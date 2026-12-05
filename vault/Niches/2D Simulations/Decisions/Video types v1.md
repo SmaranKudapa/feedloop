@@ -2,7 +2,7 @@
 type: decision
 niche: "2D Simulations"
 date: 2026-12-05
-status: proposed
+status: active
 tags: [decision]
 ---
 # Video types v1
@@ -31,9 +31,7 @@ Every sim runs on **real data or real audience input, never random labels**:
 - No logos or copyrighted characters. Flags, names, colours and public-domain music are fine.
 - Each short ends with a comment prompt that feeds the next video.
 
-## What this needs from the engine (next build)
-- A rigid-body physics engine (planck.js / Box2D) for tracks, obstacles, polygons and stacking.
-- New renderers: obstacle elimination race, stat-scaled arena, note staircase, fit-the-outline puzzle.
-- A data step: the ideator fetches the real stat with a source and shows it on the end card.
-- Comment mining: the analyst reads top comments → request queue → "Requested by" credit.
-- League table: results stored per competitor across videos.
+## Engine status (Dec 5 2026)
+Built: `stat_arena` (data showdown, sized by a real stat), `elimination_race` (obstacle track with flags), `note_staircase` (name that tune, plays in the song's real rhythm), `fit_outline` (will it fit, country outlines).
+Real stats: area / borders / languages offline, population / GDP from the World Bank. The agent never invents numbers.
+Still to build: comment mining → "Requested by" credit, and a league table across videos.

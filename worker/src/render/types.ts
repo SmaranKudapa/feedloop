@@ -1,9 +1,21 @@
-export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war';
+export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war'
+  | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline';
 export type TwistKind = 'none' | 'gravity_flip' | 'speed_up' | 'shrink_arena' | 'split' | 'chaos';
 
 export interface Competitor {
   label: string;
   color: string; // hex
+  code?: string; // ISO 3166-1 alpha-2 -> draws the country flag
+  stat?: number; // real value that drives the physics (filled in by the data step)
+  statText?: string; // formatted value for the end card, e.g. "8,515,767 km²"
+}
+
+export interface StatInfo {
+  key: string; // 'area' | 'population' | 'borders' | 'languages' | 'gdp' | 'custom'
+  label: string; // "Land area"
+  unit?: string;
+  source: string; // shown on the end card
+  effect: 'size' | 'mass'; // what the stat controls
 }
 
 /** Everything the renderer needs. Produced by the ideator agent (or by hand). */
@@ -28,12 +40,18 @@ export interface SimSpec {
     power?: number; // territory_war: captures before bouncing
     ballsPerTeam?: number; // territory_war
   };
+  stat?: StatInfo; // data formats
+  melody?: string; // note_staircase: key into the melody library
+  outline?: { country: string }; // fit_outline: ISO alpha-2 of the shape to fill
+  pieces?: number; // fit_outline
   endCard: string; // e.g. "Who did you pick? Comment below"
   sound: { scale: 'major' | 'minor' | 'pentatonic' | 'blues'; root: number }; // root = MIDI note
 }
 
 export interface SoundEvent {
   t: number; // seconds
-  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win';
+  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk';
   strength: number; // 0..1
+  midi?: number; // 'note': exact pitch to play
+  dur?: number; // 'note': seconds
 }

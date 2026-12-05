@@ -1,8 +1,44 @@
 // npm run render:sample [template]  -> renders a demo video to ./out/sample-<template>/
+import { resolveStats } from '../data/countries.js';
 import { renderSim } from './render.js';
 import type { SimSpec, Template } from './types.js';
 
+const C = (code: string, label: string, color = '#888888') => ({ code, label, color });
 const samples: Record<Template, SimSpec> = {
+  stat_arena: {
+    template: 'stat_arena', seed: 5, durationSec: 40,
+    hook: 'Every country is sized by its *real* land area. Who stays on?',
+    subtext: 'Small = fast. Big = heavy.',
+    competitors: [C('br', 'Brazil'), C('ru', 'Russia'), C('in', 'India'), C('jp', 'Japan'), C('it', 'Italy'), C('ca', 'Canada'), C('ng', 'Nigeria'), C('ch', 'Switzerland'), C('mx', 'Mexico'), C('kr', 'S. Korea'), C('au', 'Australia'), C('gb', 'UK')],
+    palette: { bg: '#0d1117', fg: '#f0f3f6', accent: '#ffd166' },
+    twist: { kind: 'shrink_arena', atSec: 12, banner: 'Platform shrinks!' },
+    stat: { key: 'area', label: 'Land area', source: '', effect: 'size' },
+    params: {}, endCard: 'Which country did you pick?', sound: { scale: 'pentatonic', root: 60 },
+  },
+  elimination_race: {
+    template: 'elimination_race', seed: 9, durationSec: 45,
+    hook: '10 countries. One track. Who reaches the *bottom* first?',
+    competitors: [C('us', 'USA'), C('br', 'Brazil'), C('fr', 'France'), C('de', 'Germany'), C('jp', 'Japan'), C('in', 'India'), C('mx', 'Mexico'), C('es', 'Spain'), C('kr', 'S. Korea'), C('ar', 'Argentina')],
+    palette: { bg: '#0f0f16', fg: '#eef0f5', accent: '#4cc9f0' },
+    twist: { kind: 'speed_up', atSec: 14, banner: 'Spinners x2!' },
+    params: {}, endCard: 'Did your country make the podium?', sound: { scale: 'pentatonic', root: 64 },
+  },
+  note_staircase: {
+    template: 'note_staircase', seed: 1, durationSec: 30,
+    hook: 'Which song is this? Guess *before* the end', subtext: 'Every step is one note',
+    competitors: [], melody: 'jingle_bells',
+    palette: { bg: '#0b1020', fg: '#f4f6ff', accent: '#ff6b6b' },
+    twist: { kind: 'none', atSec: 10, banner: '' },
+    params: {}, endCard: 'Did you get it in time?', sound: { scale: 'major', root: 60 },
+  },
+  fit_outline: {
+    template: 'fit_outline', seed: 4, durationSec: 22,
+    hook: 'Which country is this hole? Will the *last* piece fit?',
+    competitors: [C('it', 'Italy', '#2a9d8f')], outline: { country: 'it' }, pieces: 11,
+    palette: { bg: '#1a120c', fg: '#fff7ec', accent: '#ffd166' },
+    twist: { kind: 'none', atSec: 10, banner: '' },
+    params: { grid: 28 }, endCard: 'Guessed it before the end?', sound: { scale: 'major', root: 55 },
+  },
   ring_escape: {
     template: 'ring_escape', seed: 7, durationSec: 45,
     hook: 'Which ball breaks the *MOST* rings?', subtext: 'Pick one before it starts',
@@ -46,6 +82,7 @@ const samples: Record<Template, SimSpec> = {
 
 const which = (process.argv[2] as Template) || 'ring_escape';
 const t0 = Date.now();
-renderSim(samples[which], `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
-  .then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
+const spec = samples[which];
+resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
+  ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });

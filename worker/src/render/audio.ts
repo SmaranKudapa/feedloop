@@ -55,6 +55,14 @@ export function synthesize(events: SoundEvent[], durationSec: number, spec: SimS
     } else if (e.kind === 'twist') {
       crunch(e.t, 0.6, 0.4);
       for (let k = 0; k < 3; k++) tone(e.t + k * 0.06, freq(spec.sound.root + 12 + k * 7), 0.7, 0.18);
+    } else if (e.kind === 'note' && e.midi != null) {
+      // piano-ish: a few decaying partials, length follows the note
+      const len = Math.min(1.6, Math.max(0.25, (e.dur ?? 0.4) * 1.4));
+      tone(e.t, freq(e.midi), len, 0.26, 0.45);
+      tone(e.t, freq(e.midi + 12), len * 0.5, 0.05, 0);
+    } else if (e.kind === 'thunk') {
+      tone(e.t, freq(spec.sound.root - 24 + Math.round(e.strength * 7)), 0.25, 0.4, 0.1);
+      crunch(e.t, 0.12, 0.35);
     } else if (e.kind === 'win') {
       [0, 4, 7, 12].forEach((iv, k) => tone(e.t + k * 0.11, freq(spec.sound.root + 12 + iv), 1.2, 0.2));
     }

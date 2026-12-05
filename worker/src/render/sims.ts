@@ -28,7 +28,7 @@ export class Rng {
 const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
 
-function hexA(hex: string, a: number) {
+export function hexA(hex: string, a: number) {
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -703,12 +703,3 @@ export class TerritoryWar extends Sim {
   }
 }
 
-export function createSim(spec: SimSpec): Sim {
-  switch (spec.template) {
-    case 'ring_escape': return new RingEscape(spec);
-    case 'battle_royale': return new BattleRoyale(spec);
-    case 'growth_bounce': return new GrowthBounce(spec);
-    case 'territory_war': return new TerritoryWar(spec);
-    default: throw new Error(`Unknown template ${(spec as SimSpec).template}`);
-  }
-}

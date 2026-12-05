@@ -16,10 +16,16 @@
     "@anthropic-ai/sdk": "^1.17.0",
     "@napi-rs/canvas": "^1.2.1",
     "@supabase/supabase-js": "^2.120.0",
-    "googleapis": "^191.0.0"
+    "flag-icons": "^7.6.0",
+    "googleapis": "^191.0.0",
+    "planck": "^1.4.2",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/topojson-client": "^3.1.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },

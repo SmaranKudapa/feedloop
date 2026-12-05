@@ -2,8 +2,10 @@ import { createCanvas } from '@napi-rs/canvas';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { preloadAssets } from './assets.js';
 import { synthesize } from './audio.js';
-import { createSim, H, W } from './sims.js';
+import { createSim } from './registry.js';
+import { H, W } from './sims.js';
 import type { SimSpec } from './types.js';
 
 const FPS = 30;
@@ -28,6 +30,7 @@ function simulate(spec: SimSpec) {
 
 export async function renderSim(spec: SimSpec, outDir: string, opts: { voicePath?: string; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   mkdirSync(outDir, { recursive: true });
+  await preloadAssets(spec);
   const pre = simulate(spec);
   const wav = join(outDir, 'audio.wav');
   synthesize(pre.events, pre.duration + 0.5, spec, wav);

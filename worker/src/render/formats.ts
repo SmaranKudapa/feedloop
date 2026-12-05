@@ -1,0 +1,689 @@
+import type { SKRSContext2D } from '@napi-rs/canvas';
+import { Box, Circle, Edge, Vec2, World, type Body } from 'planck';
+import { countryOutline, flagImage, pointInRing } from './assets.js';
+import { MELODIES, toMidi } from './melodies.js';
+import { CX, H, hexA, Rng, Sim, W } from './sims.js';
+import type { Competitor, SimSpec } from './types.js';
+
+const TAU = Math.PI * 2;
+const S = 40; // px per physics metre
+const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+const easeBack = (t: number) => { const c = 1.6; t = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
+
+// ---------------------------------------------------------------- shared drawing
+function flagBall(ctx: SKRSContext2D, x: number, y: number, r: number, c: Competitor, alpha = 1, label = true) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = r * 0.5; ctx.shadowOffsetY = r * 0.15;
+  ctx.fillStyle = c.color;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  const img = flagImage(c.code);
+  if (img) {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+    ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.05, x, y, r * 1.05);
+  g.addColorStop(0, 'rgba(255,255,255,0.45)'); g.addColorStop(0.45, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.07); ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  if (label && r >= 15) {
+    const size = Math.max(15, Math.min(30, r * 0.5));
+    ctx.font = `800 ${size}px Inter`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = '#fff';
+    ctx.strokeText(c.label, x, y + r + 4); ctx.fillText(c.label, x, y + r + 4);
+  }
+  ctx.restore();
+}
+
+function textFit(ctx: SKRSContext2D, text: string, weight: number, size: number, maxW: number) {
+  ctx.font = `${weight} ${size}px Inter`;
+  while (ctx.measureText(text).width > maxW && size > 14) { size -= 2; ctx.font = `${weight} ${size}px Inter`; }
+  return size;
+}
+
+/** End card for data formats: winner flag, the real stat that decided it, and its source. */
+function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, podium: Competitor[]) {
+  const k = Math.min(1, (sim.t - sim.finishT) / 0.45);
+  ctx.fillStyle = `rgba(0,0,0,${0.72 * k})`; ctx.fillRect(0, 0, W, H);
+  if (!winner) return;
+  ctx.globalAlpha = k;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.font = '800 42px Inter'; ctx.fillText(sim.winnerLine, CX, 640);
+  const r = 120 * easeBack(k);
+  flagBall(ctx, CX, 820, Math.max(1, r), winner, 1, false);
+  textFit(ctx, winner.label.toUpperCase(), 900, 96, 960); ctx.fillStyle = '#fff'; ctx.fillText(winner.label.toUpperCase(), CX, 1010);
+  const st = sim.spec.stat;
+  if (st && winner.statText) {
+    ctx.font = '700 40px Inter'; ctx.fillStyle = sim.spec.palette.accent;
+    ctx.fillText(`${st.label}: ${winner.statText}`, CX, 1090);
+  }
+  if (podium.length > 1) {
+    ctx.font = '700 34px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText(podium.slice(1, 3).map((c, i) => `${i + 2}. ${c.label}`).join('     '), CX, 1160);
+  }
+  ctx.font = '700 40px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(sim.spec.endCard, CX, 1250);
+  if (st) { ctx.font = '500 24px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(`Source: ${st.source}`, CX, 1305); }
+  ctx.globalAlpha = 1;
+}
+
+/** Map a stat to radii (area-proportional) inside [rmin, rmax]. */
+function statRadii(comps: Competitor[], rmin: number, rmax: number) {
+  const v = comps.map((c) => (c.stat && c.stat > 0 ? Math.sqrt(c.stat) : NaN));
+  const ok = v.filter((x) => !Number.isNaN(x));
+  if (!ok.length) return comps.map(() => (rmin + rmax) / 2);
+  const lo = Math.min(...ok), hi = Math.max(...ok);
+  return v.map((x) => (Number.isNaN(x) ? (rmin + rmax) / 2 : hi === lo ? (rmin + rmax) / 2 : rmin + ((x - lo) / (hi - lo)) * (rmax - rmin)));
+}
+
+// ================================================================ 1. Stat arena (sumo)
+interface Fighter { c: Competitor; idx: number; body: Body | null; r: number; out: number; nextDash: number; place: number }
+
+export class StatArena extends Sim {
+  world = new World({ gravity: new Vec2(0, 0) });
+  fighters: Fighter[] = [];
+  platform = 440;
+  shrinkRate: number;
+  dashPower = 1;
+  placeCounter: number;
+  podium: Competitor[] = [];
+  cy = 1010;
+
+  constructor(spec: SimSpec) {
+    super(spec);
+    const n = this.comps.length;
+    const [rmin, rmax] = n <= 6 ? [30, 78] : n <= 12 ? [22, 62] : n <= 24 ? [15, 44] : [10, 30];
+    const radii = statRadii(this.comps, rmin, rmax);
+    this.placeCounter = n;
+    this.shrinkRate = (440 * 0.55) / Math.max(10, spec.durationSec * 0.8);
+    // spiral layout so big and small are mixed
+    const order = [...this.comps.keys()].sort(() => this.rng.next() - 0.5);
+    order.forEach((idx, k) => {
+      const a = k * 2.399963 + 0.3, d = 60 + 300 * Math.sqrt((k + 0.5) / n);
+      const r = radii[idx];
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2((CX + Math.cos(a) * d) / S, (this.cy + Math.sin(a) * d) / S), linearDamping: 1.4, bullet: true });
+      body.createFixture({ shape: new Circle(r / S), density: 1, restitution: 0.75, friction: 0 });
+      this.fighters.push({ c: this.comps[idx], idx, body, r, out: -1, nextDash: 0.8 + this.rng.range(0, 0.8), place: 0 });
+    });
+    this.world.on('begin-contact', (ct) => {
+      const a = ct.getFixtureA().getBody(), b = ct.getFixtureB().getBody();
+      const rel = Vec2.sub(a.getLinearVelocity(), b.getLinearVelocity()).length() * S;
+      if (rel > 80) this.emit('bounce', Math.min(1, rel / 900));
+    });
+  }
+
+  applyTwist() {
+    const k = this.spec.twist.kind;
+    if (k === 'shrink_arena') this.shrinkRate *= 2.2;
+    else if (k === 'chaos' || k === 'gravity_flip') {
+      for (const f of this.fighters) if (f.body) f.body.applyLinearImpulse(new Vec2(this.rng.range(-1, 1) * f.body.getMass() * 9, this.rng.range(-1, 1) * f.body.getMass() * 9), f.body.getWorldCenter(), true);
+    } else this.dashPower = 1.7;
+  }
+
+  physics(dt: number) {
+    if (this.t > 3) this.platform = Math.max(130, this.platform - this.shrinkRate * dt);
+    const alive = this.fighters.filter((f) => f.body);
+    const avgMass = alive.reduce((m, f) => m + f.body!.getMass(), 0) / Math.max(1, alive.length);
+    for (const f of alive) {
+      const p = f.body!.getPosition();
+      const x = p.x * S, y = p.y * S;
+      if (this.t >= f.nextDash && this.t > 1) {
+        // dash at the nearest rival: same push for everyone, so light fighters are quick and heavy ones hit hard
+        let best: Fighter | null = null, bd = Infinity;
+        for (const o of alive) if (o !== f) { const q = o.body!.getPosition(); const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; best = o; } }
+        let dx = CX / S - p.x, dy = this.cy / S - p.y;
+        if (best) { const q = best.body!.getPosition(); dx = q.x - p.x; dy = q.y - p.y; }
+        const len = Math.hypot(dx, dy) || 1;
+        const J = avgMass * 5.2 * this.dashPower;
+        f.body!.applyLinearImpulse(new Vec2((dx / len) * J, (dy / len) * J), f.body!.getWorldCenter(), true);
+        f.nextDash = this.t + this.rng.range(0.8, 1.6);
+      }
+      if (Math.hypot(x - CX, y - this.cy) > this.platform + f.r * 0.15) {
+        f.out = this.t; f.place = this.placeCounter--;
+        this.world.destroyBody(f.body!); f.body = null;
+        this.burst(x, y, f.c.color, 30, 420);
+        this.emit('death', 0.9);
+        (f as any).ox = x; (f as any).oy = y;
+      }
+    }
+    this.world.step(dt, 6, 2);
+    const left = this.fighters.filter((f) => f.body);
+    if (left.length <= 1) {
+      const w = left[0] ?? [...this.fighters].sort((a, b) => b.out - a.out)[0];
+      w.place = 1;
+      this.podium = [w, ...this.fighters.filter((f) => f !== w).sort((a, b) => a.place - b.place)].map((f) => f.c);
+      this.finish(w.c, 'LAST ONE ON THE PLATFORM');
+    }
+  }
+
+  timeUp() {
+    const left = this.fighters.filter((f) => f.body).sort((a, b) => {
+      const pa = a.body!.getPosition(), pb = b.body!.getPosition();
+      return Math.hypot(pa.x * S - CX, pa.y * S - this.cy) - Math.hypot(pb.x * S - CX, pb.y * S - this.cy);
+    });
+    this.podium = left.map((f) => f.c);
+    this.finish(left[0]?.c ?? null, 'CLOSEST TO THE CENTRE');
+  }
+
+  drawWorld(ctx: SKRSContext2D) {
+    const { accent, fg } = this.spec.palette;
+    const R = this.platform;
+    const g = ctx.createRadialGradient(CX, this.cy, R * 0.2, CX, this.cy, R);
+    g.addColorStop(0, hexA(fg, 0.10)); g.addColorStop(1, hexA(fg, 0.03));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, this.cy, R, 0, TAU); ctx.fill();
+    ctx.lineWidth = 14; ctx.strokeStyle = hexA('#ff4d4d', 0.55);
+    ctx.beginPath(); ctx.arc(CX, this.cy, R - 7, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = accent;
+    ctx.beginPath(); ctx.arc(CX, this.cy, R, 0, TAU); ctx.stroke();
+    // falling fighters shrink away
+    for (const f of this.fighters) {
+      if (f.body || f.out < 0) continue;
+      const k = (this.t - f.out) / 0.7;
+      if (k < 1) flagBall(ctx, (f as any).ox, (f as any).oy, f.r * (1 - k), f.c, 1 - k, false);
+    }
+    const alive = this.fighters.filter((f) => f.body).sort((a, b) => a.r - b.r);
+    for (const f of alive) { const p = f.body!.getPosition(); flagBall(ctx, p.x * S, p.y * S, f.r, f.c); }
+  }
+
+  scoreboard() { return this.comps.map(() => ({ value: '', rank: 0 })); }
+
+  drawScoreboard(ctx: SKRSContext2D) {
+    const left = this.fighters.filter((f) => f.body).length;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 64px Inter'; ctx.fillStyle = this.spec.palette.fg;
+    ctx.fillText(`${left} LEFT`, CX, 1530);
+    const outs = this.fighters.filter((f) => !f.body && f.out >= 0).sort((a, b) => b.out - a.out).slice(0, 6);
+    if (outs.length) {
+      ctx.font = '600 28px Inter'; ctx.fillStyle = hexA(this.spec.palette.fg, 0.7);
+      ctx.fillText(`Out: ${outs.map((o) => o.c.label).join(', ')}`, CX, 1600);
+    }
+    if (this.spec.stat) {
+      ctx.font = '600 28px Inter'; ctx.fillStyle = hexA(this.spec.palette.fg, 0.6);
+      ctx.fillText(`Size = real ${this.spec.stat.label.toLowerCase()}`, CX, 1650);
+    }
+  }
+
+  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.podium); }
+}
+
+// ================================================================ 2. Elimination race (obstacle track)
+interface Racer { c: Competitor; body: Body; r: number; finished: number; still: number }
+
+export class EliminationRace extends Sim {
+  world = new World({ gravity: new Vec2(0, 34) });
+  racers: Racer[] = [];
+  statics: { kind: 'peg' | 'bumper'; x: number; y: number; r: number }[] = [];
+  segments: [number, number, number, number][] = [];
+  spinners: { body: Body; len: number }[] = [];
+  gate: Body | null;
+  L: number;
+  cam = 0;
+  order: Racer[] = [];
+  x0 = 100; x1 = 980;
+
+  constructor(spec: SimSpec) {
+    super(spec);
+    const n = this.comps.length;
+    this.L = 7600 + Math.min(8, n) * 120;
+    const radii = this.spec.stat ? statRadii(this.comps, 16, 30) : this.comps.map(() => (n > 16 ? 17 : n > 10 ? 21 : 25));
+    const ground = this.world.createBody();
+    const seg = (x1: number, y1: number, x2: number, y2: number) => { ground.createFixture({ shape: new Edge(new Vec2(x1 / S, y1 / S), new Vec2(x2 / S, y2 / S)), friction: 0.05, restitution: 0.4 }); this.segments.push([x1, y1, x2, y2]); };
+    seg(this.x0, -400, this.x0, this.L + 400); seg(this.x1, -400, this.x1, this.L + 400);
+    const peg = (x: number, y: number, r: number, kind: 'peg' | 'bumper' = 'peg') => {
+      ground.createFixture({ shape: new Circle(new Vec2(x / S, y / S), r / S), restitution: kind === 'bumper' ? 1.15 : 0.5, friction: 0.05 });
+      this.statics.push({ kind, x, y, r });
+    };
+    // start gate
+    this.gate = this.world.createBody({ position: new Vec2(CX / S, 420 / S) });
+    this.gate.createFixture({ shape: new Box((this.x1 - this.x0) / 2 / S, 6 / S) });
+    // build the course from seeded sections
+    let y = 600;
+    const kinds = ['pegs', 'funnel', 'spinners', 'zigzag', 'bumpers', 'pegs', 'funnel', 'spinners', 'zigzag', 'pegs'];
+    const rng = new Rng(spec.seed + 7);
+    for (let s = 0; y < this.L - 1700; s++) {
+      const kind = kinds[(s + Math.floor(rng.range(0, 3))) % kinds.length];
+      const h = 700 + rng.range(0, 300);
+      if (kind === 'pegs') {
+        const gap = 92 + rng.range(0, 25);
+        for (let row = 0; row * gap < h - 80; row++) for (let x = this.x0 + 40 + (row % 2) * gap / 2; x < this.x1 - 30; x += gap) peg(x + rng.range(-6, 6), y + 40 + row * gap, 8);
+      } else if (kind === 'funnel') {
+        const mid = CX + rng.range(-180, 180), open = 120;
+        seg(this.x0, y + 20, mid - open / 2, y + h - 140); seg(this.x1, y + 20, mid + open / 2, y + h - 140);
+      } else if (kind === 'spinners') {
+        for (let row = 0; row < 2; row++) for (let k = 0; k < 3; k++) {
+          const sx = this.x0 + (this.x1 - this.x0) * (k + 0.5) / 3, sy = y + 180 + row * 330, len = 120;
+          const b = this.world.createBody({ type: 'kinematic', position: new Vec2(sx / S, sy / S) });
+          b.createFixture({ shape: new Box(len / S, 7 / S), restitution: 0.6 });
+          b.setAngularVelocity((k + row) % 2 ? 2.4 : -2.4);
+          this.spinners.push({ body: b, len });
+        }
+      } else if (kind === 'zigzag') {
+        for (let k = 0; k < 3; k++) {
+          const yy = y + 80 + k * (h / 3), fromLeft = k % 2 === 0;
+          if (fromLeft) seg(this.x0, yy, this.x1 - 130, yy + 230); else seg(this.x1, yy, this.x0 + 130, yy + 230);
+        }
+      } else if (kind === 'bumpers') {
+        for (let k = 0; k < 7; k++) peg(this.x0 + 80 + rng.range(0, this.x1 - this.x0 - 160), y + 80 + rng.range(0, h - 160), 30 + rng.range(0, 14), 'bumper');
+      }
+      y += h;
+    }
+    // final funnel into the finish line
+    seg(this.x0, this.L - 700, CX - 70, this.L - 120); seg(this.x1, this.L - 700, CX + 70, this.L - 120);
+    // racers in a grid at the top, shuffled
+    const order = [...this.comps.keys()].sort(() => this.rng.next() - 0.5);
+    const cols = Math.min(8, n);
+    order.forEach((idx, k) => {
+      const col = k % cols, row = Math.floor(k / cols);
+      const x = this.x0 + 70 + (col + 0.5) * ((this.x1 - this.x0 - 140) / cols) + this.rng.range(-4, 4);
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(x / S, (380 - row * 46) / S), bullet: true });
+      body.createFixture({ shape: new Circle(radii[idx] / S), density: 1, restitution: 0.45, friction: 0.05 });
+      this.racers.push({ c: this.comps[idx], body, r: radii[idx], finished: -1, still: 0 });
+    });
+    this.world.on('begin-contact', (ct) => {
+      const a = ct.getFixtureA().getBody(), b = ct.getFixtureB().getBody();
+      const rel = Vec2.sub(a.getLinearVelocity(), b.getLinearVelocity()).length() * S;
+      if (rel > 260) this.emit('bounce', Math.min(1, rel / 1400));
+    });
+  }
+
+  applyTwist() {
+    for (const s of this.spinners) s.body.setAngularVelocity(s.body.getAngularVelocity() * 1.9);
+    if (this.spec.twist.kind === 'chaos') for (const r of this.racers) if (r.finished < 0) r.body.applyLinearImpulse(new Vec2(this.rng.range(-1, 1) * r.body.getMass() * 8, -r.body.getMass() * 4), r.body.getWorldCenter(), true);
+  }
+
+  physics(dt: number) {
+    if (this.gate && this.t > 1.2) { this.world.destroyBody(this.gate); this.gate = null; this.emit('twist', 0.6); }
+    this.world.step(dt, 6, 2);
+    for (const r of this.racers) {
+      if (r.finished >= 0) continue;
+      const p = r.body.getPosition(), v = r.body.getLinearVelocity();
+      if (p.y * S > this.L) {
+        r.finished = this.t; this.order.push(r);
+        r.body.setType('static'); r.body.setPosition(new Vec2(-50, -50));
+        this.emit('thunk', this.order.length === 1 ? 1 : 0.4);
+        if (this.order.length === 1) this.burst(CX, H - 300, r.c.color, 50, 600);
+      }
+      // nudge marbles that get wedged
+      r.still = v.length() * S < 25 ? r.still + dt : 0;
+      if (r.still > 1.4) { r.body.applyLinearImpulse(new Vec2(this.rng.range(-1, 1) * r.body.getMass() * 4, -r.body.getMass() * 3), r.body.getWorldCenter(), true); r.still = 0; }
+    }
+    const pending = this.racers.filter((r) => r.finished < 0);
+    const top = pending.length ? Math.max(...pending.map((r) => r.body.getPosition().y * S)) : this.L;
+    const target = Math.min(this.L + 300 - H, Math.max(0, top - 1150));
+    this.cam += (target - this.cam) * Math.min(1, dt * 4);
+    if (this.order.length >= Math.min(3, this.racers.length) && (pending.length === 0 || this.t - this.order[0].finished > 4)) {
+      this.finish(this.order[0].c, 'FIRST TO THE FINISH');
+    }
+  }
+
+  timeUp() { this.finish(this.order[0]?.c ?? this.leader()?.c ?? null, 'FIRST TO THE FINISH'); }
+  leader() { return [...this.racers].filter((r) => r.finished < 0).sort((a, b) => b.body.getPosition().y - a.body.getPosition().y)[0]; }
+
+  draw(ctx: SKRSContext2D) {
+    // the race scrolls, so the base layout is drawn by hand: world first, then overlays
+    const { bg, fg, accent } = this.spec.palette;
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(0, -this.cam);
+    ctx.fillStyle = hexA(fg, 0.04); ctx.fillRect(this.x0, this.cam - 10, this.x1 - this.x0, H + 20);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hexA(fg, 0.85); ctx.lineWidth = 8;
+    for (const [x1, y1, x2, y2] of this.segments) { if (Math.max(y1, y2) < this.cam - 50 || Math.min(y1, y2) > this.cam + H + 50) continue; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+    for (const s of this.statics) {
+      if (s.y < this.cam - 60 || s.y > this.cam + H + 60) continue;
+      ctx.fillStyle = s.kind === 'bumper' ? accent : hexA(fg, 0.8);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = accent;
+    for (const sp of this.spinners) {
+      const p = sp.body.getPosition(), a = sp.body.getAngle();
+      ctx.save(); ctx.translate(p.x * S, p.y * S); ctx.rotate(a); ctx.fillRect(-sp.len, -7, sp.len * 2, 14); ctx.restore();
+    }
+    // finish line
+    for (let x = this.x0; x < this.x1; x += 40) for (let k = 0; k < 2; k++) { ctx.fillStyle = (x / 40 + k) % 2 ? '#fff' : '#111'; ctx.fillRect(x, this.L + k * 20, 40, 20); }
+    for (const r of this.racers) { if (r.finished >= 0) continue; const p = r.body.getPosition(); flagBall(ctx, p.x * S, p.y * S, r.r, r.c, 1, this.racers.length <= 16); }
+    for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2 + this.cam, p.size, p.size); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    // top band behind the hook
+    const g = ctx.createLinearGradient(0, 0, 0, 560);
+    g.addColorStop(0, hexA(bg, 0.96)); g.addColorStop(0.75, hexA(bg, 0.85)); g.addColorStop(1, hexA(bg, 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 560);
+    this.drawHook(ctx);
+    this.drawScoreboard(ctx);
+    this.drawTwistBanner(ctx);
+    if (this.finished) this.drawEndCard(ctx);
+  }
+
+  drawWorld() {}
+  scoreboard() { return this.comps.map(() => ({ value: '', rank: 0 })); }
+
+  drawScoreboard(ctx: SKRSContext2D) {
+    // live top 3 (finishers first, then by depth) + progress rail
+    const live = [...this.order, ...[...this.racers].filter((r) => r.finished < 0).sort((a, b) => b.body.getPosition().y - a.body.getPosition().y)].slice(0, 3);
+    const y0 = 1500;
+    ctx.fillStyle = hexA(this.spec.palette.bg, 0.8);
+    ctx.beginPath(); ctx.roundRect(150, y0 - 20, 780, 210, 26); ctx.fill();
+    live.forEach((r, i) => {
+      const y = y0 + 30 + i * 62;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '900 36px Inter'; ctx.fillStyle = i === 0 ? '#ffd166' : '#fff'; ctx.fillText(`${i + 1}`, 185, y);
+      flagBall(ctx, 260, y, 22, r.c, 1, false);
+      ctx.font = '700 34px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(r.c.label, 300, y);
+      if (r.finished >= 0) { ctx.textAlign = 'right'; ctx.font = '700 28px Inter'; ctx.fillStyle = this.spec.palette.accent; ctx.fillText('FINISHED', 900, y); }
+    });
+    const lead = this.leader();
+    const prog = this.order.length ? 1 : lead ? Math.min(1, lead.body.getPosition().y * S / this.L) : 0;
+    ctx.fillStyle = hexA(this.spec.palette.fg, 0.15); ctx.fillRect(40, 600, 10, 800);
+    ctx.fillStyle = this.spec.palette.accent; ctx.fillRect(40, 600, 10, 800 * prog);
+  }
+
+  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.order.map((r) => r.c)); }
+}
+
+// ================================================================ 3. Note staircase ("which song is this?")
+interface Step { x: number; y: number; t: number; midi: number | null; name: string; dur: number }
+
+export class NoteStaircase extends Sim {
+  steps: Step[] = [];
+  g = 2600;
+  cam = 0;
+  title: string;
+  credit: string;
+  end: number;
+
+  constructor(spec: SimSpec) {
+    super(spec);
+    const mel = MELODIES[spec.melody ?? 'ode_to_joy'] ?? MELODIES.ode_to_joy;
+    this.title = mel.title; this.credit = mel.credit;
+    const spb = 60 / mel.bpm;
+    let t = 1.2, x = 200, y = 900, dir = 1, col = 0;
+    const cols = 6, dx = 136;
+    const notes = mel.notes;
+    for (let i = 0; i < notes.length; i++) {
+      const [name, beats] = notes[i];
+      const midi = toMidi(name);
+      if (midi != null) this.steps.push({ x, y, t, midi, name: name.replace(/\d/, ''), dur: beats * spb });
+      t += beats * spb;
+      if (midi != null && i < notes.length - 1) {
+        // next step position: drop scales with the wait, so long notes get big arcs
+        let nextBeats = beats, j = i + 1;
+        while (j < notes.length && toMidi(notes[j][0]) == null) { nextBeats += notes[j][1]; j++; }
+        const d = nextBeats * spb;
+        col++;
+        if (col >= cols) { col = 0; dir = -dir; } else x += dir * dx;
+        y += 50 + 150 * d;
+      }
+    }
+    this.end = t + 0.3;
+    spec.durationSec = Math.max(spec.durationSec, this.end + 1); // the song decides the length
+  }
+
+  marble(t: number) {
+    const s = this.steps;
+    if (t <= s[0].t) { const k = (t - (s[0].t - 0.6)) / 0.6; return { x: s[0].x, y: s[0].y - 26 - (1 - Math.max(0, k)) ** 2 * 600 }; }
+    for (let i = 0; i < s.length - 1; i++) {
+      if (t >= s[i].t && t < s[i + 1].t) {
+        const d = s[i + 1].t - s[i].t, u = (0.5 * this.g * d * d - (s[i + 1].y - s[i].y)) / d, tt = t - s[i].t;
+        return { x: s[i].x + (s[i + 1].x - s[i].x) * (tt / d), y: s[i].y - 26 - u * tt + 0.5 * this.g * tt * tt };
+      }
+    }
+    const last = s[s.length - 1], tt = t - last.t;
+    return { x: last.x, y: last.y - 26 - 500 * tt + 0.5 * this.g * tt * tt };
+  }
+
+  physics(dt: number) {
+    for (const s of this.steps) if (this.t < s.t && this.t + dt >= s.t) {
+      this.events.push({ t: s.t, kind: 'note', strength: 0.8, midi: s.midi!, dur: s.dur });
+      this.burst(s.x, s.y - 10, `hsl(${((s.midi! % 12) / 12) * 360},85%,62%)`, 10, 260);
+    }
+    const m = this.marble(this.t + dt);
+    this.cam += (m.y - 980 - this.cam) * Math.min(1, dt * 6);
+    if (this.t >= this.end) this.finish(null, 'THE SONG WAS', this.title.toUpperCase());
+  }
+
+  applyTwist() {}
+  timeUp() { this.finish(null, 'THE SONG WAS', this.title.toUpperCase()); }
+  scoreboard() { return []; }
+
+  draw(ctx: SKRSContext2D) {
+    const { bg, fg } = this.spec.palette;
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(0, -this.cam);
+    for (const s of this.steps) {
+      if (s.y < this.cam - 100 || s.y > this.cam + H + 100) continue;
+      const hit = this.t >= s.t, age = this.t - s.t;
+      const hue = ((s.midi! % 12) / 12) * 360;
+      const pop = hit && age < 0.25 ? 1 + 0.25 * (1 - age / 0.25) : 1;
+      const w = 118 * pop, hgt = 26 * pop;
+      ctx.shadowColor = `hsl(${hue},90%,60%)`; ctx.shadowBlur = hit && age < 0.6 ? 40 * (1 - age / 0.6) : 0;
+      ctx.fillStyle = hit ? `hsl(${hue},85%,62%)` : `hsla(${hue},60%,55%,0.45)`;
+      ctx.beginPath(); ctx.roundRect(s.x - w / 2, s.y - hgt / 2, w, hgt, 10); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.font = '800 20px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = hit ? '#111' : hexA(fg, 0.6); ctx.fillText(s.name, s.x, s.y + 1);
+    }
+    for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
+    ctx.globalAlpha = 1;
+    // marble with a short trail
+    for (let k = 6; k >= 0; k--) {
+      const m = this.marble(this.t - k * 0.025);
+      ctx.globalAlpha = k === 0 ? 1 : 0.12 * (6 - k) / 6;
+      const g = ctx.createRadialGradient(m.x - 8, m.y - 9, 2, m.x, m.y, 26);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#dfe7ff'); g.addColorStop(1, '#7f8fb8');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x, m.y, 24, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    const gr = ctx.createLinearGradient(0, 0, 0, 540);
+    gr.addColorStop(0, hexA(bg, 0.97)); gr.addColorStop(0.8, hexA(bg, 0.8)); gr.addColorStop(1, hexA(bg, 0));
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, 540);
+    this.drawHook(ctx);
+    // progress: notes played
+    const played = this.steps.filter((s) => this.t >= s.t).length;
+    ctx.fillStyle = hexA(fg, 0.15); ctx.fillRect(140, 1560, 800, 12);
+    ctx.fillStyle = this.spec.palette.accent; ctx.fillRect(140, 1560, 800 * played / this.steps.length, 12);
+    ctx.font = '700 30px Inter'; ctx.textAlign = 'center'; ctx.fillStyle = hexA(fg, 0.75);
+    ctx.fillText(this.t > this.end * 0.82 && !this.finished ? 'Last chance to guess...' : `${played}/${this.steps.length} notes`, CX, 1620);
+    this.drawTwistBanner(ctx);
+    if (this.finished) this.drawEndCard(ctx);
+  }
+
+  drawWorld() {}
+
+  drawEndCard(ctx: SKRSContext2D) {
+    const k = Math.min(1, (this.t - this.finishT) / 0.4);
+    ctx.fillStyle = `rgba(0,0,0,${0.7 * k})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText('THE SONG WAS', CX, 800);
+    const size = textFit(ctx, this.title.toUpperCase(), 900, 100, 960);
+    ctx.fillStyle = this.spec.palette.accent; ctx.font = `900 ${size}px Inter`; ctx.fillText(this.title.toUpperCase(), CX, 920);
+    ctx.font = '600 34px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(this.credit, CX, 1010);
+    ctx.font = '700 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(this.spec.endCard, CX, 1120);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ================================================================ 4. Fit the outline ("will it fit?")
+interface Piece { cells: [number, number][]; color: string; from: [number, number]; t0: number; t1: number; landed: boolean }
+
+export class FitOutline extends Sim {
+  cells: boolean[][] = [];
+  owner: number[][] = [];
+  pieces: Piece[] = [];
+  G: number;
+  cell: number;
+  ox: number; oy: number;
+  name: string;
+  grain: { x: number; y: number; w: number; a: number }[] = [];
+
+  constructor(spec: SimSpec) {
+    super(spec);
+    const code = spec.outline?.country ?? 'it';
+    this.name = spec.competitors[0]?.label ?? code.toUpperCase();
+    const ring = countryOutline(code);
+    this.G = Math.round(Math.min(34, Math.max(14, spec.params.grid ?? 24)));
+    const box = 840;
+    this.cell = box / this.G;
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+    const wN = Math.max(...xs), hN = Math.max(...ys);
+    this.ox = CX - (wN * box) / 2; this.oy = 1000 - (hN * box) / 2;
+    for (let gy = 0; gy < this.G; gy++) { this.cells.push([]); this.owner.push([]); for (let gx = 0; gx < this.G; gx++) { this.cells[gy].push(pointInRing((gx + 0.5) / this.G, (gy + 0.5) / this.G, ring)); this.owner[gy].push(-1); } }
+    this.keepLargestComponent();
+    this.cutPieces(Math.max(5, Math.min(16, spec.pieces ?? 10)));
+    const tones = ['#c8955d', '#a8743f', '#d9b382', '#8f5d33', '#b98450', '#e0bf8f'];
+    const sides: [number, number][] = [[0, -1400], [-1200, 0], [1200, 0], [0, 1400]];
+    let t = 1.2;
+    const per = Math.max(0.55, (spec.durationSec - 5) / (this.pieces.length + 1.5));
+    this.pieces.forEach((p, i) => {
+      const last = i === this.pieces.length - 1;
+      p.color = tones[i % tones.length];
+      p.from = sides[i % 4];
+      p.t0 = t; p.t1 = t + (last ? per * 2.2 : per * 0.85);
+      t = p.t1 + (last ? 0 : per * 0.15);
+    });
+    const r = new Rng(spec.seed + 3);
+    for (let k = 0; k < 140; k++) this.grain.push({ x: r.range(0, W), y: r.range(380, 1700), w: r.range(80, 400), a: r.range(0.03, 0.09) });
+  }
+
+  keepLargestComponent() {
+    const seen = this.cells.map((row) => row.map(() => false));
+    let best: [number, number][] = [];
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) {
+      if (!this.cells[y][x] || seen[y][x]) continue;
+      const comp: [number, number][] = [], stack: [number, number][] = [[x, y]]; seen[y][x] = true;
+      while (stack.length) { const [cx, cy] = stack.pop()!; comp.push([cx, cy]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < this.G && ny < this.G && this.cells[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; stack.push([nx, ny]); } } }
+      if (comp.length > best.length) best = comp;
+    }
+    const keep = new Set(best.map(([x, y]) => `${x},${y}`));
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) this.cells[y][x] = keep.has(`${x},${y}`);
+  }
+
+  /** Grow N compact regions from spread-out seeds: these are the puzzle pieces. */
+  cutPieces(n: number) {
+    const all: [number, number][] = [];
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) all.push([x, y]);
+    const seeds: [number, number][] = [all[Math.floor(this.rng.next() * all.length)]];
+    while (seeds.length < Math.min(n, all.length)) {
+      let bp = all[0], bd = -1;
+      for (const p of all) { const d = Math.min(...seeds.map((s) => (s[0] - p[0]) ** 2 + (s[1] - p[1]) ** 2)); if (d > bd) { bd = d; bp = p; } }
+      seeds.push(bp);
+    }
+    const fronts = seeds.map((s, i) => { this.owner[s[1]][s[0]] = i; return [s]; });
+    let grew = true;
+    while (grew) {
+      grew = false;
+      fronts.forEach((front, i) => {
+        const next: [number, number][] = [];
+        for (const [x, y] of front) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => this.rng.next() - 0.5)) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < this.G && ny < this.G && this.cells[ny][nx] && this.owner[ny][nx] < 0) { this.owner[ny][nx] = i; next.push([nx, ny]); grew = true; }
+        }
+        fronts[i] = next;
+      });
+    }
+    const groups: [number, number][][] = seeds.map(() => []);
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.owner[y][x] >= 0) groups[this.owner[y][x]].push([x, y]);
+    // place big pieces first and save a mid-sized one for the dramatic last slot
+    const sorted = groups.map((cells, i) => ({ cells, i })).filter((g) => g.cells.length).sort((a, b) => b.cells.length - a.cells.length);
+    const lastIdx = Math.floor(sorted.length / 2);
+    const lastPiece = sorted.splice(lastIdx, 1)[0];
+    sorted.push(lastPiece);
+    this.pieces = sorted.map((g) => ({ cells: g.cells, color: '', from: [0, 0], t0: 0, t1: 0, landed: false }));
+    // re-index owner by placement order
+    this.pieces.forEach((p, k) => { for (const [x, y] of p.cells) this.owner[y][x] = k; });
+  }
+
+  physics(dt: number) {
+    for (const p of this.pieces) {
+      if (!p.landed && this.t + dt >= p.t1) {
+        p.landed = true;
+        const last = p === this.pieces[this.pieces.length - 1];
+        this.emit('thunk', last ? 1 : 0.5);
+        for (const [x, y] of p.cells.filter((_, i) => i % 3 === 0)) this.burst(this.ox + (x + 0.5) * this.cell, this.oy + (y + 0.5) * this.cell, '#e8d2b0', 2, 160);
+        if (last) this.finish(this.comps[0] ?? null, 'IT FITS PERFECTLY', this.name.toUpperCase());
+      }
+    }
+  }
+
+  applyTwist() {
+    const now = this.t;
+    for (const p of this.pieces) if (p.t0 > now) { p.t0 = now + (p.t0 - now) * 0.6; p.t1 = now + (p.t1 - now) * 0.6; }
+  }
+
+  scoreboard() { return []; }
+
+  drawWorld(ctx: SKRSContext2D) {
+    // wood floor
+    ctx.fillStyle = '#6b4a2f'; ctx.fillRect(0, 380, W, 1340);
+    for (const g of this.grain) { ctx.fillStyle = `rgba(30,15,5,${g.a})`; ctx.fillRect(g.x, g.y, g.w, 3); }
+    const c = this.cell;
+    // the hole
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) { ctx.fillStyle = '#1b120b'; ctx.fillRect(this.ox + x * c, this.oy + y * c, c + 0.6, c + 0.6); }
+    ctx.lineWidth = 3;
+    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) {
+      if (!this.cells[y][x]) continue;
+      const px = this.ox + x * c, py = this.oy + y * c;
+      if (y === 0 || !this.cells[y - 1][x]) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(px, py + 1); ctx.lineTo(px + c, py + 1); ctx.stroke(); }
+      if (y === this.G - 1 || !this.cells[y + 1][x]) { ctx.strokeStyle = 'rgba(255,220,170,0.25)'; ctx.beginPath(); ctx.moveTo(px, py + c); ctx.lineTo(px + c, py + c); ctx.stroke(); }
+    }
+    // pieces
+    this.pieces.forEach((p, k) => {
+      if (this.t < p.t0) return;
+      const last = k === this.pieces.length - 1;
+      const u = (this.t - p.t0) / (p.t1 - p.t0);
+      const e = last ? ease(u) : easeBack(u);
+      const offX = p.from[0] * (1 - e), offY = p.from[1] * (1 - e);
+      const lift = p.landed ? 0 : (1 - e) * 0.18;
+      ctx.save();
+      const cxp = this.ox + p.cells.reduce((m, q) => m + q[0] + 0.5, 0) / p.cells.length * c, cyp = this.oy + p.cells.reduce((m, q) => m + q[1] + 0.5, 0) / p.cells.length * c;
+      ctx.translate(cxp + offX, cyp + offY); ctx.scale(1 + lift, 1 + lift); ctx.translate(-cxp, -cyp);
+      if (!p.landed) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 18 * (1 - e) + 4; }
+      ctx.fillStyle = p.color;
+      for (const [x, y] of p.cells) ctx.fillRect(this.ox + x * c - 0.3, this.oy + y * c - 0.3, c + 0.6, c + 0.6);
+      ctx.shadowColor = 'transparent';
+      // bevel along the piece outline + subtle grain
+      for (const [x, y] of p.cells) {
+        const px = this.ox + x * c, py = this.oy + y * c;
+        const same = (dx: number, dy: number) => this.owner[y + dy]?.[x + dx] === k;
+        ctx.lineWidth = 3;
+        if (!same(0, -1)) { ctx.strokeStyle = 'rgba(255,240,210,0.55)'; ctx.beginPath(); ctx.moveTo(px, py + 1.5); ctx.lineTo(px + c, py + 1.5); ctx.stroke(); }
+        if (!same(-1, 0)) { ctx.strokeStyle = 'rgba(255,240,210,0.4)'; ctx.beginPath(); ctx.moveTo(px + 1.5, py); ctx.lineTo(px + 1.5, py + c); ctx.stroke(); }
+        if (!same(0, 1)) { ctx.strokeStyle = 'rgba(40,20,5,0.6)'; ctx.beginPath(); ctx.moveTo(px, py + c - 1.5); ctx.lineTo(px + c, py + c - 1.5); ctx.stroke(); }
+        if (!same(1, 0)) { ctx.strokeStyle = 'rgba(40,20,5,0.5)'; ctx.beginPath(); ctx.moveTo(px + c - 1.5, py); ctx.lineTo(px + c - 1.5, py + c); ctx.stroke(); }
+        if ((x * 7 + y * 3) % 4 === 0) { ctx.fillStyle = 'rgba(60,30,10,0.12)'; ctx.fillRect(px + 2, py + c * 0.45, c - 4, 2); }
+      }
+      ctx.restore();
+    });
+    if (this.finished) {
+      const k = Math.min(1, (this.t - this.finishT) / 0.5);
+      ctx.globalAlpha = 0.5 * (1 - k);
+      ctx.fillStyle = '#fff2c8';
+      for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) ctx.fillRect(this.ox + x * c, this.oy + y * c, c, c);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  drawScoreboard(ctx: SKRSContext2D) {
+    const placed = this.pieces.filter((p) => p.landed).length;
+    const lastFlying = this.t >= this.pieces[this.pieces.length - 1].t0 && !this.finished;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(290, 1500, 500, 100, 30); ctx.fill();
+    ctx.font = '900 52px Inter'; ctx.fillStyle = lastFlying ? '#ffd166' : '#fff';
+    ctx.fillText(lastFlying ? 'LAST PIECE...' : `${placed}/${this.pieces.length} PIECES`, CX, 1552);
+  }
+
+  drawEndCard(ctx: SKRSContext2D) {
+    const k = Math.min(1, (this.t - this.finishT - 0.5) / 0.4);
+    if (k <= 0) return;
+    ctx.fillStyle = `rgba(0,0,0,${0.62 * k})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 46px Inter'; ctx.fillStyle = '#fff'; ctx.fillText('IT FITS PERFECTLY. IT WAS', CX, 720);
+    if (this.comps[0]) flagBall(ctx, CX, 880, 105 * easeBack(k), this.comps[0], 1, false);
+    const size = textFit(ctx, this.name.toUpperCase(), 900, 104, 960);
+    ctx.font = `900 ${size}px Inter`; ctx.fillStyle = this.spec.palette.accent; ctx.fillText(this.name.toUpperCase(), CX, 1060);
+    ctx.font = '700 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(this.spec.endCard, CX, 1160);
+    ctx.globalAlpha = 1;
+  }
+}

@@ -2,6 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
 import { db, must, Run, type Channel, type Post } from '../db.js';
+import { resolveStats } from '../data/countries.js';
 import { renderSim } from '../render/render.js';
 import { ideate } from './ideator.js';
 import { nextSlot } from './schedule.js';
@@ -26,7 +27,18 @@ async function upload(path: string, key: string, type: string) {
 
 /** queued -> ideating -> rendering -> awaiting_approval | scheduled */
 export async function produce(channel: Channel, post: Post) {
-  const { idea, spec } = await ideate(channel, post);
+  const { idea, spec: rawSpec } = await ideate(channel, post);
+  // real numbers only: the data step fills in each competitor's stat from the dataset / World Bank
+  let spec = rawSpec;
+  if (rawSpec.stat) {
+    try {
+      const r = await resolveStats(rawSpec.competitors, rawSpec.stat);
+      spec = { ...rawSpec, competitors: r.competitors, stat: r.stat };
+    } catch (e) {
+      spec = { ...rawSpec, stat: rawSpec.template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' } : undefined };
+      if (spec.stat) spec = { ...spec, ...(await resolveStats(spec.competitors, spec.stat)) };
+    }
+  }
   must(await db.from('posts').update({
     status: 'rendering', title: idea.title, hook: spec.hook, caption: idea.caption, hashtags: idea.hashtags,
     idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover }, spec, predicted_score: idea.predicted_score,
