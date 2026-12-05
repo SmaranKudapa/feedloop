@@ -1,0 +1,185 @@
+'use server';
+
+import { refresh } from 'next/cache';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
+import { db, isDemo, must } from '@/lib/db';
+import { demo, newId } from '@/lib/demo';
+import type { Channel, Post, Ref } from '@/lib/types';
+
+// Server Actions are public endpoints: every one re-checks the session.
+async function guard() {
+  if (!validSession((await cookies()).get(COOKIE)?.value)) throw new Error('Not signed in');
+}
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const now = () => new Date().toISOString();
+
+export async function login(_: unknown, f: FormData) {
+  if (!checkPassword(str(f, 'password'))) return { error: 'That password doesn’t match DASHBOARD_PASSWORD.' };
+  (await cookies()).set(COOKIE, sessionToken(), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 30 * 86400, path: '/' });
+  redirect('/');
+}
+
+export async function logout() {
+  (await cookies()).delete(COOKIE);
+  redirect('/login');
+}
+
+function channelFields(f: FormData) {
+  const times = str(f, 'post_times').split(/[,\s]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)).map((t) => t.padStart(5, '0'));
+  return {
+    name: str(f, 'name'), niche: str(f, 'niche'), twist: str(f, 'twist') || null,
+    posts_per_day: Math.min(24, Math.max(0, Number(f.get('posts_per_day') ?? 2))),
+    post_times: times.length ? times : ['09:00', '17:30'],
+    timezone: str(f, 'timezone') || 'America/Los_Angeles',
+    require_approval: f.get('require_approval') === 'on',
+  };
+}
+
+export async function createChannel(_: unknown, f: FormData) {
+  await guard();
+  const fields = channelFields(f);
+  if (!fields.name || !fields.niche) return { error: 'Give the channel a name and a niche.' };
+  let id: string;
+  if (isDemo) {
+    id = newId();
+    demo().channels.push({ id, ...fields, style: {}, autopilot: true, status: 'active', created_at: now() } as Channel);
+  } else {
+    id = (must(await db().from('channels').insert(fields).select('id').single()) as { id: string }).id;
+  }
+  redirect(`/channels/${id}/accounts?new=1`);
+}
+
+export async function updateChannel(id: string, _: unknown, f: FormData) {
+  await guard();
+  const fields = channelFields(f);
+  if (!fields.name || !fields.niche) return { error: 'Name and niche can’t be empty.', ok: false };
+  if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
+  else must(await db().from('channels').update(fields).eq('id', id));
+  refresh();
+  return { error: null, ok: true };
+}
+
+export async function setChannelFlag(id: string, patch: Partial<Pick<Channel, 'autopilot' | 'require_approval' | 'status'>>) {
+  await guard();
+  if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, patch);
+  else must(await db().from('channels').update(patch).eq('id', id));
+  refresh();
+}
+
+export async function deleteChannel(id: string, confirmName: string) {
+  await guard();
+  if (isDemo) {
+    const s = demo();
+    if (s.channels.find((c) => c.id === id)?.name !== confirmName) return { error: 'Type the channel name exactly to delete it.' };
+    s.channels = s.channels.filter((c) => c.id !== id);
+  } else {
+    const { data } = await db().from('channels').select('name').eq('id', id).single();
+    if ((data as { name: string } | null)?.name !== confirmName) return { error: 'Type the channel name exactly to delete it.' };
+    must(await db().from('channels').delete().eq('id', id));
+  }
+  redirect('/');
+}
+
+/** "Make the next post from my prompt": jumps the queue ahead of agent ideas. */
+export async function createUserPost(channelId: string, _: unknown, f: FormData) {
+  await guard();
+  const prompt = str(f, 'prompt');
+  if (prompt.length < 8) return { error: 'Describe the video in a sentence or two.', ok: false };
+  const post_now = f.get('when') === 'now';
+  const row = { channel_id: channelId, origin: 'user' as const, prompt, post_now, priority: 10 };
+  if (isDemo) {
+    demo().posts.push({ id: newId(), status: 'queued', title: null, hook: null, caption: null, hashtags: null, idea: null, spec: null, predicted_score: null, video_url: null, thumbnail_url: null, scheduled_for: null, published_at: null, error: null, created_at: now(), ...row } as Post);
+  } else {
+    must(await db().from('posts').insert(row));
+  }
+  refresh();
+  return { error: null, ok: true };
+}
+
+type PostAction = 'approve' | 'reject' | 'publish_now' | 'retry' | 'delete';
+export async function postAction(postId: string, action: PostAction) {
+  await guard();
+  if (isDemo) {
+    const s = demo();
+    const p = s.posts.find((x) => x.id === postId);
+    if (!p) return;
+    if (action === 'approve') { p.status = 'scheduled'; p.scheduled_for = new Date(Date.now() + 4 * 3600_000).toISOString(); }
+    if (action === 'reject') p.status = 'rejected';
+    if (action === 'publish_now') { p.status = 'scheduled'; p.scheduled_for = now(); }
+    if (action === 'retry') { p.status = p.video_url ? 'scheduled' : 'queued'; p.error = null; }
+    if (action === 'delete') s.posts = s.posts.filter((x) => x.id !== postId);
+  } else {
+    const { data: p } = await db().from('posts').select('channel_id').eq('id', postId).single();
+    if (!p) return;
+    const channel_id = (p as { channel_id: string }).channel_id;
+    if (action === 'approve') must(await db().from('posts').update({ status: 'scheduled', scheduled_for: null }).eq('id', postId).eq('status', 'awaiting_approval'));
+    if (action === 'reject') must(await db().from('posts').update({ status: 'rejected' }).eq('id', postId));
+    if (action === 'delete') must(await db().from('posts').delete().eq('id', postId).in('status', ['queued', 'awaiting_approval', 'scheduled', 'failed', 'rejected']));
+    if (action === 'publish_now') must(await db().from('commands').insert({ channel_id, type: 'publish_now', payload: { post_id: postId } }));
+    if (action === 'retry') must(await db().from('commands').insert({ channel_id, type: 'retry_post', payload: { post_id: postId } }));
+  }
+  refresh();
+}
+
+export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync') {
+  await guard();
+  if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });
+  else must(await db().from('commands').insert({ channel_id: channelId, type }));
+  refresh();
+}
+
+export async function addRef(channelId: string, _: unknown, f: FormData) {
+  await guard();
+  const url = str(f, 'url');
+  const notes = str(f, 'notes') || null;
+  if (!url && !notes) return { error: 'Paste a link, write a note, or both.', ok: false };
+  if (url && !/^https?:\/\//.test(url)) return { error: 'Links need to start with http:// or https://', ok: false };
+  const platform = /youtu/.test(url) ? 'youtube' : /tiktok/.test(url) ? 'tiktok' : /instagram/.test(url) ? 'instagram' : url ? 'web' : null;
+  const row = { channel_id: channelId, source: 'user' as const, url: url || `note:${Date.now()}`, notes, platform, pinned: true, active: true, title: url ? null : notes?.slice(0, 80) ?? null };
+  if (isDemo) demo().refs.unshift({ id: newId(), views: null, velocity: null, score: null, created_at: now(), ...row } as Ref);
+  else {
+    const { error } = await db().from('refs').upsert(row, { onConflict: 'channel_id,url' });
+    if (error) return { error: error.message, ok: false };
+    // also save it as a note in the Obsidian vault so it lives with the rest of the references
+    const { data: ch } = await db().from('channels').select('niche,style').eq('id', channelId).single();
+    if (ch) await saveVaultNote(String((ch as any).style?.vault_niche || (ch as any).niche), url, notes).catch(() => {});
+  }
+  refresh();
+  return { error: null, ok: true };
+}
+
+async function saveVaultNote(niche: string, url: string, notes: string | null) {
+  const token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPO || 'SmaranKudapa/feedloop';
+  if (!token) return;
+  const branch = process.env.GITHUB_BRANCH || 'main', dir = process.env.VAULT_DIR || 'vault';
+  const title = (notes?.split('\n')[0] || url || 'Reference').replace(/[\\/:*?"<>|#^[\]]/g, '').slice(0, 70).trim();
+  const path = `${dir}/Niches/${niche}/References/${new Date().toISOString().slice(0, 10)} ${title}.md`;
+  const body = `---\ntype: "reference"\nniche: ${JSON.stringify(niche)}\nsource: "you"\nurl: ${JSON.stringify(url)}\npinned: true\ntags: ["reference", "owner"]\n---\n# ${title}\n\n- **Link:** ${url || '(none)'}\n\n## Why it works / what to take from it\n${notes ?? ''}\n`;
+  await fetch(`https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ message: `dashboard: add reference ${title}`.slice(0, 72), content: Buffer.from(body).toString('base64'), branch }),
+  });
+}
+
+export async function refAction(refId: string, action: 'pin' | 'unpin' | 'remove') {
+  await guard();
+  const patch = action === 'remove' ? { active: false } : { pinned: action === 'pin' };
+  if (isDemo) Object.assign(demo().refs.find((r) => r.id === refId)!, patch);
+  else must(await db().from('refs').update(patch).eq('id', refId));
+  refresh();
+}
+
+export async function accountAction(accountId: string, action: 'enable' | 'disable' | 'disconnect' | 'privacy', value?: string) {
+  await guard();
+  const patch = action === 'privacy' ? { privacy: value ?? null } : { enabled: action === 'enable' };
+  if (isDemo) {
+    const s = demo();
+    if (action === 'disconnect') s.accounts = s.accounts.filter((a) => a.id !== accountId);
+    else Object.assign(s.accounts.find((a) => a.id === accountId)!, patch);
+  } else if (action === 'disconnect') must(await db().from('platform_accounts').delete().eq('id', accountId));
+  else must(await db().from('platform_accounts').update(patch).eq('id', accountId));
+  refresh();
+}

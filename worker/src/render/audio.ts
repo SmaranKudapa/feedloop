@@ -1,0 +1,73 @@
+import { writeFileSync } from 'node:fs';
+import type { SimSpec, SoundEvent } from './types.js';
+
+const RATE = 44100;
+const SCALES: Record<SimSpec['sound']['scale'], number[]> = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  pentatonic: [0, 2, 4, 7, 9],
+  blues: [0, 3, 5, 6, 7, 10],
+};
+const freq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
+/**
+ * Turns sim events into a satisfying soundtrack: every bounce plays the next
+ * note of a climbing scale (the "melody bounce" sound viral sims use),
+ * breaks/deaths get a noisy crunch, the twist gets a riser hit.
+ */
+export function synthesize(events: SoundEvent[], durationSec: number, spec: SimSpec, outPath: string) {
+  const n = Math.ceil(durationSec * RATE);
+  const buf = new Float32Array(n);
+  const scale = SCALES[spec.sound.scale] ?? SCALES.pentatonic;
+  let step = 0;
+  let noiseSeed = spec.seed || 1;
+  const noise = () => { noiseSeed = (noiseSeed * 1103515245 + 12345) & 0x7fffffff; return (noiseSeed / 0x7fffffff) * 2 - 1; };
+
+  const tone = (t: number, f: number, len: number, amp: number, harm = 0.3) => {
+    const s0 = Math.floor(t * RATE), len_s = Math.floor(len * RATE);
+    for (let i = 0; i < len_s && s0 + i < n; i++) {
+      const x = i / RATE;
+      const env = Math.min(1, i / 120) * Math.exp(-x * (6 / len));
+      buf[s0 + i] += amp * env * (Math.sin(2 * Math.PI * f * x) + harm * Math.sin(4 * Math.PI * f * x) + 0.1 * Math.sin(6 * Math.PI * f * x));
+    }
+  };
+  const crunch = (t: number, len: number, amp: number) => {
+    const s0 = Math.floor(t * RATE), len_s = Math.floor(len * RATE);
+    let lp = 0;
+    for (let i = 0; i < len_s && s0 + i < n; i++) {
+      lp += (noise() - lp) * 0.25;
+      buf[s0 + i] += amp * lp * Math.exp(-(i / RATE) * (5 / len));
+    }
+  };
+
+  for (const e of events) {
+    if (e.kind === 'bounce' || e.kind === 'flip') {
+      const deg = step % (scale.length * 2);
+      const midi = spec.sound.root + scale[deg % scale.length] + 12 * Math.floor(deg / scale.length);
+      step++;
+      tone(e.t, freq(midi), e.kind === 'flip' ? 0.18 : 0.32, 0.16 + 0.14 * e.strength);
+    } else if (e.kind === 'break') {
+      crunch(e.t, 0.35, 0.5);
+      tone(e.t, freq(spec.sound.root + 24), 0.5, 0.25, 0.5);
+    } else if (e.kind === 'death') {
+      crunch(e.t, 0.5, 0.7);
+      tone(e.t, freq(spec.sound.root - 12), 0.6, 0.3, 0.2);
+    } else if (e.kind === 'twist') {
+      crunch(e.t, 0.6, 0.4);
+      for (let k = 0; k < 3; k++) tone(e.t + k * 0.06, freq(spec.sound.root + 12 + k * 7), 0.7, 0.18);
+    } else if (e.kind === 'win') {
+      [0, 4, 7, 12].forEach((iv, k) => tone(e.t + k * 0.11, freq(spec.sound.root + 12 + iv), 1.2, 0.2));
+    }
+  }
+
+  // soft limiter
+  for (let i = 0; i < n; i++) buf[i] = Math.tanh(buf[i] * 1.2) * 0.85;
+
+  const data = Buffer.alloc(44 + n * 2);
+  data.write('RIFF', 0); data.writeUInt32LE(36 + n * 2, 4); data.write('WAVE', 8);
+  data.write('fmt ', 12); data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22);
+  data.writeUInt32LE(RATE, 24); data.writeUInt32LE(RATE * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34);
+  data.write('data', 36); data.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, buf[i])) * 32767), 44 + i * 2);
+  writeFileSync(outPath, data);
+}

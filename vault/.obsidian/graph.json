@@ -1,0 +1,29 @@
+{
+  "collapse-filter": true,
+  "search": "",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    { "query": "path:\"Shared/Hooks\"", "color": { "a": 1, "rgb": 12970092 } },
+    { "query": "path:\"Shared\"", "color": { "a": 1, "rgb": 15277899 } },
+    { "query": "path:\"Formats\"", "color": { "a": 1, "rgb": 3122583 } },
+    { "query": "path:\"Channels\"", "color": { "a": 1, "rgb": 11108320 } },
+    { "query": "path:\"Decisions\" OR path:\"Research\"", "color": { "a": 1, "rgb": 14704703 } },
+    { "query": "path:\"References\"", "color": { "a": 1, "rgb": 10724248 } }
+  ],
+  "collapse-display": false,
+  "showArrow": false,
+  "textFadeMultiplier": -0.6,
+  "nodeSizeMultiplier": 1.2,
+  "lineSizeMultiplier": 1,
+  "collapse-forces": true,
+  "centerStrength": 0.5,
+  "repelStrength": 12,
+  "linkStrength": 1,
+  "linkDistance": 180,
+  "scale": 0.6,
+  "close": false
+}

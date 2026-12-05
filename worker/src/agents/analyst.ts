@@ -1,0 +1,31 @@
+import { db, Run, type Channel, type PlatformAccount } from '../db.js';
+import { platforms } from '../platforms/index.js';
+
+/** Pulls follower counts and per-video stats from every platform -> growth charts + feedback for the ideator. */
+export async function analyze(channel: Channel) {
+  const { data: accts } = await db.from('platform_accounts').select('*').eq('channel_id', channel.id).eq('enabled', true);
+  if (!accts?.length) return;
+  const run = await Run.start('analyst', channel.id, null, 'Pulling growth and video stats');
+  const lines: string[] = [];
+  try {
+    for (const acct of accts as PlatformAccount[]) {
+      try {
+        const { data: pubs } = await db.from('publications').select('id,external_id').eq('channel_id', channel.id).eq('platform', acct.platform)
+          .eq('status', 'published').gte('published_at', new Date(Date.now() - 30 * 86400_000).toISOString());
+        const ids = (pubs ?? []).map((p: any) => p.external_id).filter(Boolean);
+        const s = await platforms[acct.platform].stats(acct, ids);
+        await db.from('metrics').insert({ channel_id: channel.id, platform: acct.platform, followers: s.followers, total_views: s.totalViews });
+        for (const p of pubs ?? []) {
+          const v = s.videos[(p as any).external_id];
+          if (v) await db.from('publications').update({ ...v, stats_at: new Date().toISOString() }).eq('id', (p as any).id);
+        }
+        lines.push(`${acct.platform}: ${s.followers.toLocaleString()} followers`);
+      } catch (e) {
+        await run.log(`${acct.platform}: ${e instanceof Error ? e.message : e}`, 'warn');
+      }
+    }
+    await run.ok(lines.join(' · ') || 'No stats available yet');
+  } catch (e) {
+    await run.fail(e);
+  }
+}

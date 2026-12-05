@@ -1,0 +1,58 @@
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { logout } from '@/app/actions';
+import { authMode } from '@/lib/auth';
+import { listChannels, workerStatus } from '@/lib/data';
+import { ago } from '@/lib/format';
+import { Logo } from '@/components/bits';
+import { ChannelSwitcher } from '@/components/nav';
+
+// Everything here is live data, so the static shell is just the frame; content streams in.
+async function TopbarLive() {
+  const [channels, worker] = await Promise.all([listChannels(), workerStatus()]);
+  return (
+    <>
+      <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
+      <span className="worker" title={worker.seenAt ? `Last heartbeat ${new Date(worker.seenAt).toLocaleString()}` : 'No heartbeat yet'}>
+        <span className={`dot ${worker.demo ? '' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
+        {worker.demo ? 'Demo data' : worker.online ? `Worker online · ${ago(worker.seenAt)}` : worker.seenAt ? `Worker offline · ${ago(worker.seenAt)}` : 'Worker not started'}
+      </span>
+      {authMode() === 'password' && <form action={logout}><button className="btn ghost sm">Sign out</button></form>}
+    </>
+  );
+}
+
+async function DemoBanner() {
+  const worker = await workerStatus();
+  if (!worker.demo) return null;
+  return (
+    <div className="banner" role="note">
+      You’re looking at sample data. Add your Supabase keys to the dashboard’s environment to connect your real channels (README, step 2).
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      <div style={{ height: 34, width: 260, background: 'var(--slab)', borderRadius: 8, marginBottom: 24 }} />
+      <div className="panel" style={{ height: 180 }} />
+      <div className="panel" style={{ height: 260 }} />
+    </div>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <header className="topbar">
+        <Link href="/" className="brand"><Logo /> Feedloop</Link>
+        <Suspense fallback={<div style={{ flex: 1 }} />}><TopbarLive /></Suspense>
+      </header>
+      <main>
+        <Suspense fallback={null}><DemoBanner /></Suspense>
+        <Suspense fallback={<Skeleton />}>{children}</Suspense>
+      </main>
+    </>
+  );
+}

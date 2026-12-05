@@ -1,0 +1,114 @@
+import { config } from './config.js';
+import { db, lastRunAt, must, Run, type Channel, type Post } from './db.js';
+import { analyze } from './agents/analyst.js';
+import { produce } from './agents/producer.js';
+import { publish } from './agents/publisher.js';
+import { nextSlot } from './agents/schedule.js';
+import { scout } from './agents/scout.js';
+import { loadVault, syncRefs, vaultNiche } from './vault.js';
+
+const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
+
+async function channels(): Promise<Channel[]> {
+  return must(await db.from('channels').select('*').eq('status', 'active')) as Channel[];
+}
+
+/** Keep about one day of posts in the pipeline for every autopilot channel. */
+async function plan(channel: Channel) {
+  if (!channel.autopilot || channel.posts_per_day < 1) return;
+  const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
+  const missing = channel.posts_per_day - (count ?? 0);
+  if (missing <= 0) return;
+  const run = await Run.start('planner', channel.id);
+  for (let i = 0; i < missing; i++) await db.from('posts').insert({ channel_id: channel.id, origin: 'agent' });
+  await run.ok(`Queued ${missing} new post${missing > 1 ? 's' : ''} to keep ${channel.posts_per_day}/day going`);
+}
+
+async function handleCommands() {
+  const { data } = await db.from('commands').select('*').eq('status', 'pending').order('created_at').limit(10);
+  for (const cmd of data ?? []) {
+    try {
+      const { data: ch } = await db.from('channels').select('*').eq('id', cmd.channel_id).single();
+      if (cmd.type === 'scout_now' && ch) await scout(ch as Channel);
+      if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
+      if (cmd.type === 'vault_sync' && ch) {
+        const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
+        const n = await syncRefs(ch as Channel, await loadVault(vaultNiche(ch as Channel)));
+        await run.ok(`Synced ${n} vault references`);
+      }
+      if (cmd.type === 'publish_now') await db.from('posts').update({ status: 'scheduled', scheduled_for: new Date().toISOString() }).eq('id', cmd.payload.post_id).in('status', ['scheduled', 'awaiting_approval']);
+      if (cmd.type === 'retry_post') {
+        const { data: p } = await db.from('posts').select('video_url').eq('id', cmd.payload.post_id).single();
+        await db.from('posts').update(p?.video_url ? { status: 'scheduled', scheduled_for: new Date().toISOString(), error: null } : { status: 'queued', error: null }).eq('id', cmd.payload.post_id);
+      }
+      await db.from('commands').update({ status: 'done', done_at: new Date().toISOString() }).eq('id', cmd.id);
+    } catch (e) {
+      console.error('command failed', cmd.type, e);
+      await db.from('commands').update({ status: 'failed', done_at: new Date().toISOString() }).eq('id', cmd.id);
+    }
+  }
+}
+
+async function tick() {
+  await db.from('worker_heartbeats').upsert({ worker_id: config.workerId, seen_at: new Date().toISOString(), info: { version: 1 } });
+  await handleCommands();
+  const chans = await channels();
+  const byId = new Map(chans.map((c) => [c.id, c]));
+
+  for (const ch of chans) {
+    if (Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
+    await plan(ch);
+  }
+
+  // approved posts arrive as scheduled with no time yet -> give them the next slot
+  const { data: unslotted } = await db.from('posts').select('id,channel_id').eq('status', 'scheduled').is('scheduled_for', null);
+  for (const p of unslotted ?? []) {
+    const ch = byId.get(p.channel_id);
+    if (ch) await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id);
+  }
+
+  // publish everything that's due
+  const { data: due } = await db.from('posts').select('*').eq('status', 'scheduled').lte('scheduled_for', new Date().toISOString()).order('scheduled_for');
+  for (const p of (due ?? []) as Post[]) {
+    const ch = byId.get(p.channel_id);
+    if (ch) await publish(ch, p);
+  }
+
+  // make one video per tick (user prompts first, thanks to priority)
+  const { data: claimed } = await db.rpc('claim_next_post', { worker: config.workerId });
+  const post = (claimed as Post[] | null)?.[0];
+  if (post) {
+    const ch = byId.get(post.channel_id);
+    if (ch) {
+      try {
+        await produce(ch, post);
+      } catch (e) {
+        await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
+      }
+    }
+  }
+}
+
+async function recover() {
+  // anything this worker was holding when it last stopped goes back in line
+  await db.from('posts').update({ status: 'queued', locked_by: null }).eq('locked_by', config.workerId).in('status', ['ideating', 'rendering']);
+  await db.from('posts').update({ status: 'scheduled', locked_by: null }).eq('locked_by', config.workerId).eq('status', 'publishing');
+  await db.from('agent_runs').update({ status: 'failed', summary: 'Worker restarted', finished_at: new Date().toISOString() }).eq('status', 'running').lt('started_at', new Date(Date.now() - 30 * 60_000).toISOString());
+}
+
+async function main() {
+  console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
+  await recover();
+  for (;;) {
+    const t0 = Date.now();
+    try {
+      await tick();
+    } catch (e) {
+      console.error('tick failed:', e);
+    }
+    await new Promise((r) => setTimeout(r, Math.max(1000, config.tickMs - (Date.now() - t0))));
+  }
+}
+
+main();
