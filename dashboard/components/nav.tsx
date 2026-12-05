@@ -11,6 +11,7 @@ export function ChannelSwitcher({ channels }: { channels: { id: string; name: st
       {channels.map((c) => (
         <Link key={c.id} href={`/channels/${c.id}`} aria-current={path.startsWith(`/channels/${c.id}`) ? 'page' : undefined}>{c.name}</Link>
       ))}
+      <Link href="/costs" aria-current={path === '/costs' ? 'page' : undefined}>Costs</Link>
       <Link href="/channels/new" aria-current={path === '/channels/new' ? 'page' : undefined}>+ New</Link>
     </nav>
   );
@@ -18,7 +19,7 @@ export function ChannelSwitcher({ channels }: { channels: { id: string; name: st
 
 export function Tabs({ base, needsOk }: { base: string; needsOk: number }) {
   const path = usePathname();
-  const tabs: [string, string][] = [['', 'Live'], ['/queue', 'Queue'], ['/references', 'References'], ['/growth', 'Growth'], ['/accounts', 'Accounts'], ['/settings', 'Settings']];
+  const tabs: [string, string][] = [['', 'HQ'], ['/videos', 'Videos'], ['/queue', 'Queue'], ['/strategy', 'Strategy'], ['/growth', 'Growth'], ['/costs', 'Costs'], ['/references', 'References'], ['/accounts', 'Accounts'], ['/settings', 'Settings']];
   return (
     <nav className="tabs" aria-label="Channel sections">
       {tabs.map(([href, label]) => (

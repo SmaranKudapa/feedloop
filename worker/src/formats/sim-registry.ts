@@ -1,6 +1,6 @@
-import { EliminationRace, FitOutline, NoteStaircase, StatArena } from './formats.js';
-import { BattleRoyale, GrowthBounce, RingEscape, Sim, TerritoryWar } from './sims.js';
-import type { SimSpec } from './types.js';
+import { EliminationRace, FitOutline, NoteStaircase, StatArena } from '../render/formats.js';
+import { BattleRoyale, GrowthBounce, RingEscape, Sim, TerritoryWar } from '../render/sims.js';
+import type { SimSpec } from '../render/types.js';
 
 export function createSim(spec: SimSpec): Sim {
   switch (spec.template) {

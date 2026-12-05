@@ -30,5 +30,6 @@ export const config = {
   tickMs: Number(process.env.TICK_MS || 15000),
   scoutEveryHours: Number(process.env.SCOUT_EVERY_HOURS || 6),
   analyzeEveryHours: Number(process.env.ANALYZE_EVERY_HOURS || 3),
+  strategizeEveryHours: Number(process.env.STRATEGIZE_EVERY_HOURS || 24),
   workDir: process.env.WORK_DIR || '/tmp/feedloop',
 };

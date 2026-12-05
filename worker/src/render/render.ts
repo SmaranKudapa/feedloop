@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { preloadAssets } from './assets.js';
 import { synthesize } from './audio.js';
-import { createSim } from './registry.js';
+import { createSim } from '../formats/sim-registry.js';
 import { H, W } from './sims.js';
 import type { SimSpec } from './types.js';
 

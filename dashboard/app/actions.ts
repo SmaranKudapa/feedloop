@@ -123,7 +123,7 @@ export async function postAction(postId: string, action: PostAction) {
   refresh();
 }
 
-export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync') {
+export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now') {
   await guard();
   if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });
   else must(await db().from('commands').insert({ channel_id: channelId, type }));
@@ -182,4 +182,37 @@ export async function accountAction(accountId: string, action: 'enable' | 'disab
   } else if (action === 'disconnect') must(await db().from('platform_accounts').delete().eq('id', accountId));
   else must(await db().from('platform_accounts').update(patch).eq('id', accountId));
   refresh();
+}
+
+async function mergeStyle(id: string, patch: Record<string, unknown>) {
+  if (isDemo) { const c = demo().channels.find((x) => x.id === id)!; c.style = { ...c.style, ...patch }; return; }
+  const { data } = await db().from('channels').select('style').eq('id', id).single();
+  must(await db().from('channels').update({ style: { ...((data as { style: Record<string, unknown> } | null)?.style ?? {}), ...patch } }).eq('id', id));
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+/** Brand kit: what every video shows (intro sting, host mascot, catchphrase, handle). */
+export async function updateBrand(id: string, _: unknown, f: FormData) {
+  await guard();
+  const primary = str(f, 'primary'), secondary = str(f, 'secondary');
+  if (!HEX.test(primary) || !HEX.test(secondary)) return { error: 'Colours need to be 6-digit hex, like #ffc93c.', ok: false };
+  const name = str(f, 'brand_name');
+  if (!name) return { error: 'The channel needs a name to show on videos.', ok: false };
+  const handle = str(f, 'handle').replace(/^([^@])/, '@$1');
+  await mergeStyle(id, { brand: {
+    name: name.slice(0, 28), handle: handle || undefined, catchphrase: str(f, 'catchphrase').slice(0, 48), primary, secondary,
+    intro: f.get('intro') === 'on', mascot: { enabled: f.get('mascot') === 'on', name: str(f, 'mascot_name').slice(0, 16) || 'Pip', color: primary },
+  } });
+  refresh();
+  return { error: null, ok: true };
+}
+
+/** Which video formats the agents may make for this channel. */
+export async function updateFormats(id: string, _: unknown, f: FormData) {
+  await guard();
+  const formats = f.getAll('formats').map(String).filter(Boolean);
+  if (!formats.length) return { error: 'Leave at least one format on.', ok: false };
+  await mergeStyle(id, { formats });
+  refresh();
+  return { error: null, ok: true };
 }

@@ -1,36 +1,64 @@
-// Sample data for DEMO mode (no Supabase env set). Clearly fictional; lets you click
+// Sample data for DEMO mode (no Supabase env set). Clearly labelled as a sample; lets you click
 // through the dashboard before connecting anything. Lives in server memory only.
-import type { AgentEvent, AgentRun, Channel, Metric, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
 
 export interface DemoState {
   channels: Channel[]; accounts: PlatformAccount[]; refs: Ref[]; posts: Post[]; publications: Publication[];
-  runs: AgentRun[]; events: AgentEvent[]; metrics: Metric[]; commands: { type: string; channel_id: string; payload: unknown }[];
+  runs: AgentRun[]; events: AgentEvent[]; metrics: Metric[]; costs: Cost[]; commands: { type: string; channel_id: string; payload: unknown }[];
 }
 
-const H = 3600_000;
+const H = 3600_000, D = 24 * H;
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 const id = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 
+// deterministic pseudo-random so the sample looks the same on every reload
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
 function build(): DemoState {
+  seed = 7;
+  const strategy: Strategy = {
+    weights: { stat_arena: 0.46, note_staircase: 0.27, fit_outline: 0.17, elimination_race: 0.1 },
+    updated_at: iso(5 * H), sample: 22, confidence: 'medium',
+    playbook: {
+      insights: [
+        'Country-vs-country Data showdowns average 3.1× the views of everything else: viewers comment to defend their own country.',
+        'Hooks phrased as a question (“Who stays on?”) beat statements by about 40% on watch time.',
+        'Name that tune works best with songs everyone knows by the 4th note (Jingle Bells, Ode to Joy); obscure melodies flop.',
+        'Videos with 9–16 competitors outperform smaller fields: more chances that the viewer’s pick is in it.',
+      ],
+      do: ['Use population or land area as the stat: instantly understood', 'Put the viewer’s likely country (US, India, Brazil) in every showdown', 'Keep the hook a question with one highlighted word'],
+      dont: ['Avoid stats that need explaining (GDP per capita lost people)', 'Stop using 4-competitor fields', 'Skip Will it fit? on tiny countries nobody recognises'],
+      next_ideas: ['Every country sized by population: who survives the shrinking platform?', 'Guess the song: Für Elise played on 40 steps', 'Will it fit? Japan built from 9 pieces'],
+    },
+    top: [], lifts: [
+      { feature: 'format', value: 'stat_arena', n: 9, lift: 0.42, avgViews: 61200 },
+      { feature: 'hook_question', value: 'question', n: 14, lift: 0.21, avgViews: 38900 },
+      { feature: 'competitors', value: '9-16', n: 11, lift: 0.18, avgViews: 41700 },
+      { feature: 'stat', value: 'population', n: 5, lift: 0.15, avgViews: 52300 },
+      { feature: 'post_hour_utc', value: '00-06', n: 8, lift: 0.06, avgViews: 30100 },
+      { feature: 'length', value: '30-40s', n: 6, lift: -0.04, avgViews: 22800 },
+      { feature: 'format', value: 'elimination_race', n: 4, lift: -0.19, avgViews: 12100 },
+      { feature: 'competitors', value: '1-3', n: 3, lift: -0.27, avgViews: 8300 },
+      { feature: 'hook_question', value: 'statement', n: 8, lift: -0.31, avgViews: 14800 },
+    ],
+  };
   const ch: Channel = {
-    id: 'demo-channel', name: 'Sample: Physics Picks', niche: '2D physics simulations',
-    twist: 'Every sim is a prediction game: a question in the first second, competitors named after what is trending this week, and a surprise rule change halfway through.',
-    style: {}, autopilot: true, require_approval: false, posts_per_day: 2, post_times: ['09:00', '17:30'],
-    timezone: 'America/Los_Angeles', status: 'active', created_at: iso(30 * 24 * H),
+    id: 'demo-channel', name: 'Fun Sims (sample)', niche: '2D Simulations',
+    twist: 'The real world decides: every video is a prediction game built on real data, songs or places, so viewers pick a side in the first second.',
+    style: { brand: { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } }, strategy },
+    autopilot: true, require_approval: false, posts_per_day: 2, post_times: ['09:00', '17:30'],
+    timezone: 'America/Los_Angeles', status: 'active', created_at: iso(16 * D),
   };
   const accounts: PlatformAccount[] = [
-    { id: id(), channel_id: ch.id, platform: 'youtube', handle: 'sample-handle', enabled: true, privacy: 'public', created_at: iso(29 * 24 * H) },
-    { id: id(), channel_id: ch.id, platform: 'tiktok', handle: 'sample.handle', enabled: true, privacy: 'SELF_ONLY', created_at: iso(29 * 24 * H) },
+    { id: id(), channel_id: ch.id, platform: 'youtube', handle: '@funsims-sample', external_id: null, enabled: true, privacy: 'public', created_at: iso(15 * D) },
+    { id: id(), channel_id: ch.id, platform: 'tiktok', handle: 'funsims.sample', external_id: null, enabled: true, privacy: 'PUBLIC_TO_EVERYONE', created_at: iso(15 * D) },
   ];
   const refs: Ref[] = [
-    { id: id(), channel_id: ch.id, source: 'user', platform: 'youtube', url: 'https://youtube.com/shorts/sample00001', title: 'Sample reference you added', notes: 'Love how the ring shatters with a bass hit. Copy that energy.', views: 2_400_000, velocity: 9800, score: null, pinned: true, active: true, created_at: iso(3 * 24 * H) },
-    ...[
-      ['Sample trend: 100 balls, 1 escapes', 1_900_000, 21000, 94], ['Sample trend: Countries battle in a circle', 860_000, 7400, 81],
-      ['Sample trend: Ball grows every bounce', 530_000, 5100, 72], ['Sample trend: Pong wars but 4 teams', 310_000, 2600, 61],
-      ['Sample trend: Marble race elimination', 220_000, 1500, 52],
-    ].map(([title, views, velocity, score], i) => ({
+    { id: id(), channel_id: ch.id, source: 'user', platform: 'youtube', url: 'https://youtube.com/shorts/sample00001', title: 'Sample reference you added', notes: 'Love the bass hit when a country gets knocked out.', views: 2_400_000, velocity: 9800, score: null, pinned: true, active: true, created_at: iso(3 * H) },
+    ...([['Sample trend: every country sized by population', 1_900_000, 21000, 94], ['Sample trend: 8 marbles play one song', 860_000, 7400, 81], ['Sample trend: perfect fit satisfying', 530_000, 5100, 72]] as const).map(([title, v, velocity, score], i) => ({
       id: id(), channel_id: ch.id, source: 'agent' as const, platform: 'youtube', url: `https://youtube.com/shorts/sample1000${i}`,
-      title: title as string, notes: null, views: views as number, velocity: velocity as number, score: score as number, pinned: false, active: true, created_at: iso((i + 2) * H),
+      title, notes: null, views: v, velocity, score, pinned: false, active: true, created_at: iso((i + 2) * H),
     })),
   ];
   const mk = (p: Partial<Post>): Post => ({
@@ -39,49 +67,71 @@ function build(): DemoState {
     scheduled_for: null, published_at: null, error: null, created_at: iso(H), ...p,
   });
   const posts: Post[] = [
-    mk({ status: 'rendering', title: 'Which ball breaks the MOST rings?', hook: 'Which ball breaks the *MOST* rings?', spec: { template: 'ring_escape' }, predicted_score: 78, idea: { why_viral: 'Builds on the top trend (1 escapes) but adds teams so viewers pick a side.' }, created_at: iso(0.2 * H) }),
-    mk({ status: 'queued', origin: 'user', prompt: 'Battle royale of this week\'s top 6 snacks, arena shrinks at 10s', priority: 10, created_at: iso(0.1 * H) }),
-    mk({ status: 'scheduled', title: 'Cats vs Dogs vs Birds: who takes the map?', hook: 'Cats vs Dogs vs Birds', spec: { template: 'territory_war' }, predicted_score: 71, scheduled_for: new Date(Date.now() + 5 * H).toISOString(), created_at: iso(2 * H) }),
+    mk({ status: 'rendering', title: 'Every country sized by population. Who stays on?', hook: 'Every country sized by its *real* population', spec: { template: 'stat_arena' }, predicted_score: 81, thumbnail_url: '/demo/stat_arena.jpg', idea: { why_viral: 'Strategist: population showdowns are the top format; 12 countries incl. US, India, Brazil.' }, created_at: iso(0.2 * H) }),
+    mk({ status: 'queued', origin: 'user', prompt: 'Name that tune with the Tetris theme, 50 steps', priority: 10, created_at: iso(0.1 * H) }),
+    mk({ status: 'scheduled', title: 'Which song is this? Guess before the end', hook: 'Which song is this?', spec: { template: 'note_staircase' }, predicted_score: 72, thumbnail_url: '/demo/note_staircase.jpg', scheduled_for: new Date(Date.now() + 5 * H).toISOString(), created_at: iso(2 * H) }),
   ];
   const publications: Publication[] = [];
-  const titles = ['Planets fight. Last one standing wins.', 'It grows every bounce. How many to fill it?', 'Can ONE ball escape 12 rings?', '4 colors, 1 map, 30 seconds', 'Gravity flips at 10s. Who survives?', 'Pick a ball before it starts'];
-  const templates = ['battle_royale', 'growth_bounce', 'ring_escape', 'territory_war', 'battle_royale', 'ring_escape'];
-  titles.forEach((title, i) => {
-    const p = mk({ status: 'published', title, hook: title, spec: { template: templates[i] }, predicted_score: 55 + i * 4, published_at: iso((i * 12 + 6) * H), scheduled_for: iso((i * 12 + 6) * H), created_at: iso((i * 12 + 8) * H) });
+  const costs: Cost[] = [];
+  const catalog: [string, string, number][] = [
+    ['stat_arena', 'Every country sized by land area. Who stays on?', 88000], ['note_staircase', 'Guess the song before the last step', 41000],
+    ['fit_outline', 'Will these pieces fit? Guess the country', 23000], ['stat_arena', 'Countries sized by GDP fight on a shrinking platform', 31000],
+    ['elimination_race', 'Last marble out each round is eliminated', 9000], ['stat_arena', 'Which country has the most neighbours? Physics decides', 64000],
+    ['note_staircase', 'Can you name this tune in 5 notes?', 52000], ['fit_outline', 'Italy in 7 pieces. Will it fit?', 18000],
+    ['stat_arena', 'Every country sized by population. Last one on wins', 143000], ['elimination_race', '12 countries race. Who makes the podium?', 14000],
+    ['note_staircase', 'This song is 200 years old. Name it', 27000],
+  ];
+  // two posts a day for 11 days -> a live streak
+  for (let i = 0; i < 22; i++) {
+    const [template, title, base0] = catalog[i % catalog.length];
+    const base = Math.round(base0 * (0.55 + rnd() * 0.9) * (i < 2 ? 0.35 : 1));
+    const at = (i * 0.5 + 0.25) * D + rnd() * 3 * H;
+    const p = mk({ status: 'published', title, hook: title, spec: { template }, predicted_score: 55 + Math.round(rnd() * 35), thumbnail_url: `/demo/${template}.jpg`, origin: i % 7 === 3 ? 'user' : 'agent', published_at: iso(at), scheduled_for: iso(at), created_at: iso(at + 2 * H) });
     posts.push(p);
-    const base = [41000, 12000, 88000, 6400, 23000, 15000][i];
     publications.push(
       { id: id(), post_id: p.id, platform: 'youtube', url: 'https://youtube.com/shorts/sample', status: 'published', error: null, views: base, likes: Math.round(base * 0.06), comments: Math.round(base * 0.008), shares: 0, published_at: p.published_at },
-      { id: id(), post_id: p.id, platform: 'tiktok', url: null, status: 'published', error: null, views: Math.round(base * 1.7), likes: Math.round(base * 0.12), comments: Math.round(base * 0.015), shares: Math.round(base * 0.01), published_at: p.published_at },
+      { id: id(), post_id: p.id, platform: 'tiktok', url: 'https://www.tiktok.com/@funsims.sample', status: 'published', error: null, views: Math.round(base * 1.6), likes: Math.round(base * 0.11), comments: Math.round(base * 0.014), shares: Math.round(base * 0.01), published_at: p.published_at },
     );
-  });
+    const made = new Date(p.created_at).getTime();
+    const inTok = 9000 + Math.round(rnd() * 5000), outTok = 1800 + Math.round(rnd() * 900);
+    costs.push(
+      { channel_id: ch.id, post_id: p.id, kind: 'llm', provider: 'claude-sonnet-5-5', units: inTok + outTok, unit_label: 'tokens', usd: (inTok * 2 + outTok * 10) / 1e6, created_at: new Date(made).toISOString() },
+      { channel_id: ch.id, post_id: p.id, kind: 'render', provider: 'worker', units: 25 + rnd() * 20, unit_label: 'seconds', usd: ((25 + rnd() * 20) / 3600) * 0.041, created_at: new Date(made + 60_000).toISOString() },
+      { channel_id: ch.id, post_id: p.id, kind: 'storage', provider: 'supabase', units: 6.5, unit_label: 'MB', usd: (6.5 / 1024) * 0.021, created_at: new Date(made + 90_000).toISOString() },
+    );
+  }
+  for (let d = 0; d < 16; d++) {
+    costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-sonnet-5-5', units: 22000, unit_label: 'tokens', usd: 0.024 + rnd() * 0.01, created_at: iso(d * D + 3 * H) }); // scout
+    if (d % 1 === 0) costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-sonnet-5-5', units: 9000, unit_label: 'tokens', usd: 0.03, created_at: iso(d * D + 5 * H) }); // strategist
+  }
   posts.push(mk({ status: 'failed', title: 'Snacks battle royale', error: 'Sample error: TikTok token expired - reconnect TikTok on the Accounts tab', spec: { template: 'battle_royale' }, created_at: iso(80 * H) }));
 
   const metrics: Metric[] = [];
-  for (let d = 30; d >= 0; d--) {
-    const k = (30 - d) / 30;
-    metrics.push({ channel_id: ch.id, platform: 'youtube', followers: Math.round(40 + 2100 * k ** 1.8), total_views: Math.round(1000 + 190000 * k ** 2), captured_at: iso(d * 24 * H) });
-    metrics.push({ channel_id: ch.id, platform: 'tiktok', followers: Math.round(10 + 3600 * k ** 2.2), total_views: Math.round(500 + 310000 * k ** 2.3), captured_at: iso(d * 24 * H) });
+  for (let d = 16; d >= 0; d--) {
+    const k = (16 - d) / 16;
+    metrics.push({ channel_id: ch.id, platform: 'youtube', followers: Math.round(30 + 2400 * k ** 1.8), total_views: Math.round(1000 + 590000 * k ** 2), captured_at: iso(d * D) });
+    metrics.push({ channel_id: ch.id, platform: 'tiktok', followers: Math.round(10 + 4100 * k ** 2.1), total_views: Math.round(500 + 910000 * k ** 2.2), captured_at: iso(d * D) });
   }
 
   const runs: AgentRun[] = [];
   const events: AgentEvent[] = [];
   const log = (agent: AgentRun['agent'], status: AgentRun['status'], summary: string, ago: number, postId: string | null = null) => {
-    const r: AgentRun = { id: id(), channel_id: ch.id, post_id: postId, agent, status, summary, started_at: iso(ago), finished_at: status === 'running' ? null : iso(ago - 60_000) };
-    runs.push(r);
+    runs.push({ id: id(), channel_id: ch.id, post_id: postId, agent, status, summary, started_at: iso(ago), finished_at: status === 'running' ? null : iso(ago - 60_000) });
     events.push({ id: events.length + 1, channel_id: ch.id, agent, level: status === 'failed' ? 'error' : 'info', message: summary, created_at: iso(ago - 60_000) });
   };
-  log('analyst', 'succeeded', 'youtube: 2,140 followers · tiktok: 3,610 followers', 1.5 * H);
-  log('scout', 'succeeded', 'Found 38 trending references. Hottest: "Sample trend: 100 balls, 1 escapes" (21,000 views/hr)', 1.2 * H);
+  log('publisher', 'succeeded', 'Posted “Every country sized by population. Last one on wins” to YouTube Shorts and TikTok', 7 * H, posts[11].id);
+  log('strategist', 'succeeded', 'Learned from 22 videos. Leaning into Data showdown (46%). Top insight: country-vs-country showdowns average 3.1× the views of everything else.', 5 * H);
+  log('analyst', 'succeeded', 'youtube: 2,430 followers · tiktok: 4,110 followers', 1.5 * H);
+  log('scout', 'succeeded', 'Found 38 trending references. Hottest: “Sample trend: every country sized by population” (21,000 views/hr)', 1.2 * H);
   log('planner', 'succeeded', 'Queued 1 new post to keep 2/day going', 0.3 * H);
-  log('ideator', 'succeeded', 'Picked "Which ball breaks the MOST rings?" - ring_escape, predicted 78/100.', 0.25 * H, posts[0].id);
-  log('renderer', 'running', 'Rendering ring escape sim... 50%', 0.05 * H, posts[0].id);
-  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, commands: [] };
+  log('ideator', 'succeeded', 'Picked “Every country sized by population. Who stays on?” (Data showdown, predicted 81/100)', 0.25 * H, posts[0].id);
+  log('renderer', 'running', 'Rendering Data showdown… 50%', 0.05 * H, posts[0].id);
+  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, commands: [] };
 }
 
-const g = globalThis as unknown as { __simDemo?: DemoState };
+const g = globalThis as unknown as { __feedloopDemo?: DemoState };
 export function demo(): DemoState {
-  if (!g.__simDemo) g.__simDemo = build();
-  return g.__simDemo;
+  if (!g.__feedloopDemo) g.__feedloopDemo = build();
+  return g.__feedloopDemo;
 }
 export const newId = id;

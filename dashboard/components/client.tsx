@@ -60,7 +60,7 @@ export function ComposeNext({ channelId }: { channelId: string }) {
   );
 }
 
-export function AgentButton({ channelId, type, children }: { channelId: string; type: 'scout_now' | 'analyze_now' | 'vault_sync'; children: React.ReactNode }) {
+export function AgentButton({ channelId, type, children }: { channelId: string; type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now'; children: React.ReactNode }) {
   const [pending, start] = useTransition();
   const [sent, setSent] = useState(false);
   return (

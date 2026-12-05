@@ -1,0 +1,43 @@
+# Free way to run the Feedloop worker: GitHub runs it on a schedule, it does whatever is due
+# (scout, strategist, make videos, publish), then exits. No server to pay for.
+# Turn it on: repo Settings -> Secrets and variables -> Actions
+#   Variables: FEEDLOOP_ENABLED = true
+#   Secrets:   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, YOUTUBE_API_KEY,
+#              GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET,
+#              INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET (leave any you don't use unset)
+name: worker
+on:
+  schedule:
+    - cron: '7 */2 * * *'   # every 2 hours
+  workflow_dispatch: {}
+concurrency: { group: feedloop-worker, cancel-in-progress: false }
+permissions:
+  contents: write          # lets the worker write strategy/trend notes into vault/
+jobs:
+  run:
+    if: vars.FEEDLOOP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter > /dev/null
+      - run: npm ci
+      - run: npx tsx src/index.ts --once
+        env:
+          WORKER_ID: github-actions
+          ONCE_MAX_MINUTES: '45'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          INSTAGRAM_APP_ID: ${{ secrets.INSTAGRAM_APP_ID }}
+          INSTAGRAM_APP_SECRET: ${{ secrets.INSTAGRAM_APP_SECRET }}

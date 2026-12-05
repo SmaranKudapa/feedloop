@@ -66,6 +66,7 @@ export abstract class Sim {
     this.rng = new Rng(spec.seed);
     this.gy = spec.params.gravity ?? 0;
     this.baseSpeed = spec.params.speed ?? 600;
+    if (spec.brand?.intro) this.events.push({ t: 0.05, kind: 'jingle', strength: 1 });
   }
 
   get comps() {
@@ -217,6 +218,122 @@ export abstract class Sim {
     this.drawScoreboard(ctx);
     this.drawTwistBanner(ctx);
     if (this.finished) this.drawEndCard(ctx);
+    this.drawBrand(ctx);
+  }
+
+  /** Where the mascot looks (screen coords). Formats with a camera override this. */
+  focus(): { x: number; y: number } { return { x: CX, y: CY }; }
+
+  /** Channel identity: intro sting, mascot host that reacts, catchphrase on the end card. */
+  drawBrand(ctx: SKRSContext2D) {
+    const b = this.spec.brand;
+    if (!b) return;
+    const t = this.t;
+    // ---- intro sting: badge pops in the middle, then flies into the mascot's name tag
+    if (b.intro && t < 0.9) {
+      const k = Math.min(1, t / 0.3), out = Math.max(0, (t - 0.55) / 0.35);
+      const pop = k < 1 ? 1 - Math.pow(1 - k, 3) * Math.cos(k * 6) : 1;
+      const x = CX + (110 - CX) * out * out, y = 1000 + (1468 - 1000) * out * out, sc = (0.4 + 0.6 * pop) * (1 - 0.7 * out);
+      ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(-0.05 * (1 - out));
+      ctx.font = '900 84px Inter';
+      const w = ctx.measureText(b.name.toUpperCase()).width + 90;
+      ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30;
+      ctx.fillStyle = b.primary; ctx.beginPath(); ctx.roundRect(-w / 2, -66, w, 132, 38); ctx.fill();
+      ctx.shadowBlur = 0; ctx.lineWidth = 8; ctx.strokeStyle = b.secondary; ctx.stroke();
+      ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.name.toUpperCase(), 0, 4);
+      ctx.restore();
+    }
+    // ---- mascot host
+    if (b.mascot.enabled && t > 0.55) this.drawMascot(ctx, b);
+    // ---- catchphrase under the end card
+    if (this.finished && t > this.finishT + 0.6) {
+      const k = Math.min(1, (t - this.finishT - 0.6) / 0.4);
+      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 36px Inter';
+      const line = `${b.name.toUpperCase()}  ·  ${b.catchphrase}`;
+      const lw = ctx.measureText(line).width + 56, lh = b.handle ? 112 : 70;
+      ctx.fillStyle = 'rgba(10,10,10,0.82)'; ctx.beginPath(); ctx.roundRect(CX - lw / 2, 1540, lw, lh, 35); ctx.fill();
+      ctx.fillStyle = b.primary; ctx.fillText(line, CX, 1575);
+      if (b.handle) { ctx.font = '700 28px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(b.handle, CX, 1618); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  drawMascot(ctx: SKRSContext2D, b: NonNullable<SimSpec['brand']>) {
+    const t = this.t;
+    const recent = (kinds: string[], win: number) => this.events.some((e) => kinds.includes(e.kind) && t - e.t >= 0 && t - e.t < win);
+    const mood: 'idle' | 'gasp' | 'cheer' = this.finished ? 'cheer' : recent(['death', 'break', 'twist'], 0.9) ? 'gasp' : 'idle';
+    const enter = Math.min(1, (t - 0.55) / 0.35);
+    const r = 46;
+    const bob = mood === 'cheer' ? -Math.abs(Math.sin(t * 9)) * 18 : mood === 'gasp' ? -6 : Math.sin(t * 3) * 4;
+    const mx = 108, my = 1402 + bob + (1 - enter) * 160;
+    const f = this.focus();
+    const dx = f.x - mx, dy = f.y - my, dl = Math.hypot(dx, dy) || 1;
+    ctx.save();
+    // antenna
+    ctx.strokeStyle = b.mascot.color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(mx + 6, my - r + 4); ctx.quadraticCurveTo(mx + 14, my - r - 22, mx + 22, my - r - 26); ctx.stroke();
+    ctx.shadowColor = b.secondary; ctx.shadowBlur = 18 + 10 * Math.sin(t * 6);
+    ctx.fillStyle = b.secondary; ctx.beginPath(); ctx.arc(mx + 22, my - r - 28, 9, 0, TAU); ctx.fill();
+    ctx.shadowBlur = 0;
+    // body
+    const sq = mood === 'cheer' ? 1 + 0.06 * Math.sin(t * 18) : 1;
+    ctx.translate(mx, my); ctx.scale(1 / sq, sq); ctx.translate(-mx, -my);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = b.mascot.color; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    const sh = ctx.createRadialGradient(mx - 16, my - 18, 4, mx, my, r);
+    sh.addColorStop(0, 'rgba(255,255,255,0.45)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.fill();
+    // cheeks
+    ctx.fillStyle = hexA(b.secondary, 0.45);
+    ctx.beginPath(); ctx.ellipse(mx - 27, my + 12, 8, 5, 0, 0, TAU); ctx.ellipse(mx + 27, my + 12, 8, 5, 0, 0, TAU); ctx.fill();
+    // eyes
+    const blink = (t % 3.3) < 0.12 && mood === 'idle';
+    for (const sx of [-15, 15]) {
+      const ex = mx + sx, ey = my - 8;
+      if (mood === 'cheer') {
+        ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex, ey + 4, 8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        continue;
+      }
+      const eh = blink ? 2 : mood === 'gasp' ? 17 : 14;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 12, eh, 0, 0, TAU); ctx.fill();
+      if (!blink) {
+        ctx.fillStyle = '#1a1206';
+        ctx.beginPath(); ctx.arc(ex + (dx / dl) * 4.5, ey + (dy / dl) * 5.5, mood === 'gasp' ? 4.5 : 6, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + (dx / dl) * 4.5 - 2, ey + (dy / dl) * 5.5 - 2.5, 1.8, 0, TAU); ctx.fill();
+      }
+      if (mood === 'gasp') { ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ex - 9, ey - 25 + (sx < 0 ? 2 : -2)); ctx.lineTo(ex + 9, ey - 25 + (sx < 0 ? -2 : 2)); ctx.stroke(); }
+    }
+    // mouth
+    ctx.fillStyle = '#1a1206'; ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    if (mood === 'gasp') { ctx.beginPath(); ctx.ellipse(mx, my + 18, 7, 9, 0, 0, TAU); ctx.fill(); }
+    else if (mood === 'cheer') { ctx.beginPath(); ctx.moveTo(mx - 14, my + 10); ctx.quadraticCurveTo(mx, my + 34, mx + 14, my + 10); ctx.closePath(); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(mx, my + 8, 11, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); }
+    ctx.restore();
+    // name tag
+    ctx.font = '900 22px Inter';
+    const label = b.name.toUpperCase();
+    const tw = ctx.measureText(label).width + 26;
+    ctx.fillStyle = b.primary; ctx.beginPath(); ctx.roundRect(108 - tw / 2, 1458 + (1 - enter) * 160, tw, 34, 17); ctx.fill();
+    ctx.fillStyle = '#1a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 108, 1476 + (1 - enter) * 160);
+    // speech bubble at key moments
+    const lines = this.spec.mascotLines ?? {};
+    let say = '';
+    if (t > 0.9 && t < 2.9) say = lines.start || 'Pick one!';
+    if (this.twistApplied && t - this.twistT < 1.7 && !this.finished) say = lines.twist || 'Whoa!';
+    if (this.finished && t > this.finishT + 0.2) say = lines.end || 'Called it?';
+    if (say) {
+      ctx.font = '800 30px Inter';
+      const w = ctx.measureText(say).width + 40;
+      const bx = 168, by = 1330 + bob * 0.5;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.roundRect(bx, by, w, 58, 22); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx + 10, by + 40); ctx.lineTo(bx - 14, by + 66); ctx.lineTo(bx + 30, by + 52); ctx.fill();
+      ctx.fillStyle = '#1a1206'; ctx.textAlign = 'left'; ctx.fillText(say, bx + 20, by + 30);
+    }
   }
 
   drawBall(ctx: SKRSContext2D, b: Ball, label?: string, sub?: string) {

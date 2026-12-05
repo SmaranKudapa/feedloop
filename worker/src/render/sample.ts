@@ -82,7 +82,14 @@ const samples: Record<Template, SimSpec> = {
 
 const which = (process.argv[2] as Template) || 'ring_escape';
 const t0 = Date.now();
-const spec = samples[which];
+const BRAND = { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } };
+const LINES: Partial<Record<Template, SimSpec['mascotLines']>> = {
+  stat_arena: { start: 'Pick a country!', twist: 'It\'s shrinking!', end: 'Did you call it?' },
+  note_staircase: { start: 'Guess the song!', end: 'Got it?' },
+  fit_outline: { start: 'Which country?', end: 'Knew it!' },
+  elimination_race: { start: 'Pick a marble!', twist: 'Faster!', end: 'Podium?' },
+};
+const spec = { ...samples[which], brand: BRAND, mascotLines: LINES[which] };
 resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
   ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });

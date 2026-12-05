@@ -23,5 +23,7 @@ export const compact = (n: number | null | undefined) =>
 
 export const full = (n: number | null | undefined) => (n == null ? '-' : n.toLocaleString('en-US'));
 
-export const templateName = (t?: string) =>
-  ({ stat_arena: 'Data showdown', elimination_race: 'Elimination race', note_staircase: 'Name that tune', fit_outline: 'Will it fit?', ring_escape: 'Ring escape', battle_royale: 'Battle royale', growth_bounce: 'Growth bounce', territory_war: 'Territory war' } as Record<string, string>)[t ?? ''] ?? 'Sim';
+export { formatLabel as templateName } from './formats';
+
+export const usd = (n: number | null | undefined, digits?: number) =>
+  n == null ? '-' : n === 0 ? '$0' : `$${n.toLocaleString('en-US', { minimumFractionDigits: digits ?? (n < 0.01 ? 4 : n < 1 ? 3 : 2), maximumFractionDigits: digits ?? (n < 0.01 ? 4 : n < 1 ? 3 : 2) })}`;

@@ -1,6 +1,6 @@
 # Feedloop
 
-Agentic content engine: agents scout what's working in a niche, read your Obsidian reference vault, make short videos, post them to YouTube Shorts, TikTok and Instagram Reels, and learn from the results. A dashboard shows what every agent is doing and lets you step in. Supports any number of channels; each channel has a niche, and each niche has its own group of references in the vault (plus a Shared group for all niches). The first niche is 2D simulations, but nothing is tied to it.
+Agentic content engine: agents scout what's working in a niche, learn from which of your own videos did best, read your Obsidian reference vault, make short videos, post them to YouTube Shorts, TikTok and Instagram Reels, and learn from the results. A dashboard shows what every agent is doing and lets you step in. Supports any number of channels; each channel has a niche, and each niche has its own group of references in the vault (plus a Shared group for all niches). The first niche is 2D simulations, but nothing is tied to it.
 
 ```
              ┌──────────────── Supabase (Postgres + Storage) ───────────────┐
@@ -10,9 +10,9 @@ Agentic content engine: agents scout what's working in a niche, read your Obsidi
                      │ service key                              │ service key
    ┌─────────────────┴──────────────┐            ┌──────────────┴─────────────────┐
    │ dashboard/  (Next.js on Vercel)│            │ worker/  (Docker, always on)   │
-   │ live pipeline, growth, queue,  │  commands  │ scout → ideator → renderer →   │
-   │ approvals, your own briefs,    │ ─────────► │ scheduler → publisher → analyst│
-   │ references, OAuth connections  │            │ (loops every 15s, all channels)│
+   │ HQ (quests, agents, log),      │  commands  │ scout → strategist → ideator → │
+   │ videos, strategy, costs, queue,│ ─────────► │ renderer → publisher → analyst │
+   │ brand kit, references, OAuth   │            │ (loops, or --once on a cron)   │
    └────────────────────────────────┘            └────────────────────────────────┘
 ```
 
@@ -26,13 +26,22 @@ Agentic content engine: agents scout what's working in a niche, read your Obsidi
 | **Renderer** | Runs the simulation deterministically and draws 1080×1920 frames with canvas, generates the sound (each bounce plays the next note of a scale, plus crunches for breaks and knockouts), encodes the video with ffmpeg and uploads it to Supabase Storage. It can also add a spoken hook if you set `OPENAI_API_KEY`. A 30s video renders in about 15s. |
 | **Scheduler** | Gives the video the channel's next free posting slot, in the channel's time zone. If you turned on approval, it waits for you first. |
 | **Publisher** | Posts the same video to every connected platform through their official APIs (YouTube Data API, TikTok Content Posting API, Instagram API). |
-| **Analyst** (every 3h) | Pulls follower counts and per-video stats. These feed the growth charts and the ideator's "what's working" list. |
+| **Analyst** (every 3h) | Pulls follower counts and per-video stats. These feed the growth charts and the strategist. |
+| **Strategist** (daily, or "Run strategist") | Scores every published video (views adjusted for age, plus likes, comments and shares), measures which features go with higher scores (format, hook style, stat, number of competitors, length, song, posting hour), then has Claude explain *why* the winners won. It writes a playbook (do / don't / next ideas) that goes into every new idea, sets the format mix for the next videos (always keeping 10%+ on something else so it keeps learning), and saves a dated report to `vault/Niches/<niche>/Strategy/`. |
 
-The first format (2D simulations) has 4 templates: `ring_escape`, `battle_royale`, `growth_bounce` and `territory_war`. Six kinds of mid-video twist work across all of them. To preview them, run `cd worker && npm run render:sample battle_royale`.
+Every video carries the channel's **brand kit** (Settings → Brand kit): an intro sting with a jingle, a host mascot (Pip by default) who reacts to what happens and talks in speech bubbles, and the catchphrase plus handle on the end card.
+
+## Formats and niches (how it scales)
+A video type is a **format**: a plug-in in `worker/src/formats/` with an id, a family, a guide for the ideator, competitor limits and a `render()` function. The ideator, strategist, dashboard and cost tracking only see that interface, so a new format can be anything that writes an mp4: a different simulation, a slideshow, a text story, a voiced explainer.
+1. Add a `FormatDef` to `FORMATS` in `worker/src/formats/index.ts` (copy an existing one; new families can bring their own renderer).
+2. The worker publishes the catalog to the `formats` table on boot, so it shows up under Settings → Video formats on every channel.
+3. Tick it for the channels that should use it. The strategist starts it on a small share and grows it if it performs.
+
+A new **niche** is just a new channel with a different niche name plus a `vault/Niches/<niche>/` folder (copy `Templates/Niche.md`). Current formats (all in the `physics-sim` family): Data showdown, Name that tune, Will it fit?, Elimination race (plus 4 older ones). Preview any of them with `cd worker && npm run render:sample stat_arena`.
 
 ## Stepping in
 
-- **Make the next video yourself** (Live tab): write a brief. It goes ahead of the agent's own ideas. You can choose whether it posts at the next slot or as soon as it's ready.
+- **Make the next video yourself** (HQ tab): write a brief. It goes ahead of the agent's own ideas. You can choose whether it posts at the next slot or as soon as it's ready.
 - **References**: paste a link and/or a note. Your references are pinned and shown to the ideator ahead of anything the scout finds. You can also pin trending ones.
 - **Queue**: approve, reject, post now, retry or remove any video.
 - **Autopilot off**: the agent only makes the videos you ask for. **Pause** stops every agent on that channel.
@@ -57,8 +66,10 @@ The first format (2D simulations) has 4 templates: `ring_escape`, `battle_royale
 2. Set the env vars from `dashboard/.env.example`. At minimum you need `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DASHBOARD_PASSWORD` and `APP_URL` (your Vercel URL).
 3. If you open the dashboard with no Supabase env set, it runs in **demo mode** with clearly labeled sample data. Locally: `cd dashboard && npm i && npm run dev`.
 
-### 3. Worker on an always-on server
-Rendering needs ffmpeg and a few minutes of CPU, so the worker runs outside Vercel. Use any Docker host (Railway, Render, Fly.io, a VPS) and point it at `worker/Dockerfile`. A small instance with about 1 GB of RAM is enough for one worker. Set the env vars from `worker/.env.example`. To run it locally: `cd worker && npm i && npm run dev` (needs ffmpeg and the Inter font).
+### 3. Worker
+Rendering needs ffmpeg and a few minutes of CPU, so the worker runs outside Vercel. Two options:
+- **Free: GitHub Actions.** `.github/workflows/worker.yml` runs the worker every 2 hours with `--once` (it does everything that's due, then exits). In the repo's Settings → Secrets and variables → Actions, add the secrets listed at the top of that file and a variable `FEEDLOOP_ENABLED` = `true`. Commands from the dashboard (Scout now, Post now…) then wait until the next run; use "Run workflow" on the Actions tab to go immediately.
+- **Always on (~$5/month):** any Docker host (Railway Hobby, Render, Fly.io, a VPS) pointed at `worker/Dockerfile`. A small instance with about 1 GB of RAM is enough for one worker. Set the env vars from `worker/.env.example`. To run it locally: `cd worker && npm i && npm run dev` (needs ffmpeg and the Inter font).
 
 ### 4. Platform apps (one-time; each needs its own developer account)
 In each app, set the redirect URI to `https://YOUR-APP/api/oauth/<platform>/callback`. Put the keys in **both** the dashboard and the worker env. Then use **Accounts → Connect** for each channel.
@@ -70,6 +81,9 @@ In each app, set the redirect URI to `https://YOUR-APP/api/oauth/<platform>/call
 | Instagram | developers.facebook.com: create an app and add *Instagram API with Instagram Login* | Business or Creator account; `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights` | You need Meta app review before accounts other than your test users can connect. |
 
 Until those reviews go through, the whole pipeline still works end to end. Videos just land as private and you flip them public by hand.
+
+## Costs
+The worker logs every Claude call (real token counts), every render (seconds of CPU) and every upload (MB) to the `costs` table. The dashboard's **Costs** page (all channels) and each channel's **Costs** tab show spend per day, per channel, per video and per 1,000 views. Prices are in `worker/src/costs.ts`. Set `HOSTING_USD_PER_MONTH` on the dashboard if you pay for an always-on worker so projections include it.
 
 ## Things to know
 - **No scraping.** The scout uses official APIs only. Scraping TikTok and Instagram breaks their terms and gets the accounts that post the videos banned. YouTube's public data is the best open trend signal. Each extra source is a function in `worker/src/agents/scout.ts` that returns rows in the same shape.

@@ -17,6 +17,7 @@ async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
   const out = await askJSON<{ queries: string[] }>(
     `Channel niche: "${channel.niche}". Twist: "${channel.twist ?? ''}".\nGive 6 short YouTube search queries (2-4 words) that surface viral short-form videos in this niche and adjacent ones we could learn from.`,
     { type: 'object', properties: { queries: { type: 'array', items: { type: 'string' } } }, required: ['queries'] },
+    undefined, 1000, { channelId: channel.id, agent: 'scout' },
   );
   const queries = out.queries.slice(0, 6);
   await db.from('channels').update({ style: { ...channel.style, search_queries: queries } }).eq('id', channel.id);

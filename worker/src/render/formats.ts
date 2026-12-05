@@ -354,8 +354,10 @@ export class EliminationRace extends Sim {
     this.drawScoreboard(ctx);
     this.drawTwistBanner(ctx);
     if (this.finished) this.drawEndCard(ctx);
+    this.drawBrand(ctx);
   }
 
+  focus() { const l = this.leader(); return l ? { x: l.body.getPosition().x * S, y: l.body.getPosition().y * S - this.cam } : { x: CX, y: 1200 }; }
   drawWorld() {}
   scoreboard() { return this.comps.map(() => ({ value: '', rank: 0 })); }
 
@@ -488,8 +490,10 @@ export class NoteStaircase extends Sim {
     ctx.fillText(this.t > this.end * 0.82 && !this.finished ? 'Last chance to guess...' : `${played}/${this.steps.length} notes`, CX, 1620);
     this.drawTwistBanner(ctx);
     if (this.finished) this.drawEndCard(ctx);
+    this.drawBrand(ctx);
   }
 
+  focus() { const m = this.marble(this.t); return { x: m.x, y: m.y - this.cam }; }
   drawWorld() {}
 
   drawEndCard(ctx: SKRSContext2D) {

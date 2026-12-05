@@ -4,34 +4,7 @@ import { briefing, loadVault, syncRefs, vaultNiche } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
-
-const TEMPLATES = `
-ring_escape   - balls bounce inside concentric spinning rings, each with a gap; slipping through a gap shatters that ring.
-                1 competitor = "can it escape?"; 2-4 = "which breaks the most rings?". params: rings 6-14, gapDeg 30-60,
-                spin 0.6-2.0, speed 500-800, growth 0-0.6 (ball grows per bounce). Lasts ~20-40s.
-battle_royale - 3-8 labeled balls bump each other; every hit removes HP (shown inside the ball); last one standing wins.
-                params: hp 120-260 (higher = longer, 200 is ~25s with 6 balls), speed 500-750, gravity 0-600.
-growth_bounce - 1-3 balls grow a little on every wall bounce until the circle is full. "How many bounces to fill it?"
-                params: growth 4-10 (lower = longer), speed 700-1000, gravity 900-1600. Lasts ~15-30s.
-territory_war - 2-4 teams own colored territory on a grid; each team's balls capture enemy cells. Ends at durationSec,
-                winner = most territory. params: grid 18-32, speed 800-1100, power 2-5 (captures before bouncing),
-                ballsPerTeam 1-3. Use durationSec 25-35.
---- v1 strategy formats (prefer these; see the vault decision) ---
-stat_arena    - DATA SHOWDOWN. 4-30 countries as flag balls on a shrinking platform; each one's SIZE (and mass) is a real stat;
-                everyone dashes at rivals (small = quick, big = heavy); fall off = out; last one on wins. Needs competitors with
-                "code" (ISO 3166 alpha-2) and stat.key in: ${Object.keys(STATS).join(', ')} (values are fetched for you - never invent numbers).
-                Lasts ~20-35s. Upsets happen; say so in the hook.
-elimination_race - DATA SHOWDOWN / PICK YOUR SIDE. 6-16 flag marbles race down a long obstacle track (pegs, spinners, funnels,
-                bumpers); first to the bottom wins, podium on the end card. Optional stat makes marble size real. ~20-30s.
-note_staircase - NAME THAT TUNE. A marble bounces down glowing steps, each step = the next note, in the song's real rhythm.
-                Set melody to one of: ${Object.keys(MELODIES).map((k) => `${k} (${MELODIES[k].title}${MELODIES[k].season ? ', ' + MELODIES[k].season : ''})`).join('; ')}.
-                The title/caption/hook must NOT reveal the song. competitors: []. Length = the song.
-fit_outline   - WILL IT FIT. Wooden pieces slide into a hole shaped like a country; last piece decides it; end card reveals the
-                country + flag. outline.country = ISO alpha-2 of a country with a recognisable shape (it, jp, us, br, in, au, gb, fr,
-                es, mx, ca, cl, ar, gr, eg, za, kr, ph, nz, no...). competitors = [{label: country name, code, color}]. pieces 8-14,
-                params.grid 22-30. The hook asks which country it is; never name it before the end. ~18-24s.
-Twist kinds (fires once at twist.atSec, banner text shown big): gravity_flip, speed_up, shrink_arena (ring_escape: rings
-reverse), split (every ball clones itself), chaos (random shove + sideways gravity), none.`;
+import { catalog, FORMATS, formatsFor, getFormat, type FormatDef } from '../formats/index.js';
 
 const RULES = `Rendering rules:
 - 1080x1920 vertical. hook: max 9 words, the question/stakes viewers must stay for; wrap 1-3 words in *asterisks* to color them.
@@ -47,7 +20,7 @@ const RULES = `Rendering rules:
 const specSchema = {
   type: 'object',
   properties: {
-    template: { type: 'string', enum: ['stat_arena', 'elimination_race', 'note_staircase', 'fit_outline', 'ring_escape', 'battle_royale', 'growth_bounce', 'territory_war'] },
+    template: { type: 'string', enum: FORMATS.map((f) => f.id), description: 'format id' },
     durationSec: { type: 'number' },
     hook: { type: 'string' },
     subtext: { type: 'string' },
@@ -80,6 +53,7 @@ const ideaSchema = {
           caption: { type: 'string' },
           hashtags: { type: 'array', items: { type: 'string' } },
           voiceover: { type: 'string', description: 'Optional one-line spoken hook, max 12 words' },
+          mascot_lines: { type: 'object', description: 'What the channel mascot says in its speech bubble, max 4 words each, playful, never spoils the answer', properties: { start: { type: 'string' }, twist: { type: 'string' }, end: { type: 'string' } } },
           spec: specSchema,
         },
         required: ['title', 'concept', 'why_viral', 'predicted_score', 'caption', 'hashtags', 'spec'],
@@ -91,7 +65,7 @@ const ideaSchema = {
 
 export interface Idea {
   title: string; concept: string; why_viral: string; predicted_score: number;
-  caption: string; hashtags: string[]; voiceover?: string; spec: Omit<SimSpec, 'seed'>;
+  caption: string; hashtags: string[]; voiceover?: string; mascot_lines?: { start?: string; twist?: string; end?: string }; spec: Omit<SimSpec, 'seed'>;
 }
 
 async function context(channel: Channel) {
@@ -126,14 +100,13 @@ function clamp(n: unknown, lo: number, hi: number, d: number) {
 }
 
 /** Make the model's spec safe to render no matter what it returned. */
-export function sanitize(spec: any, seed: number): SimSpec {
-  const templates: Template[] = ['stat_arena', 'elimination_race', 'note_staircase', 'fit_outline', 'ring_escape', 'battle_royale', 'growth_bounce', 'territory_war'];
-  const template: Template = templates.includes(spec.template) ? spec.template : 'stat_arena';
-  const maxComp = ({ territory_war: 4, growth_bounce: 3, ring_escape: 4, battle_royale: 8, stat_arena: 30, elimination_race: 16, note_staircase: 0, fit_outline: 1 } as Record<Template, number>)[template];
-  const minComp = ({ battle_royale: 2, territory_war: 2, stat_arena: 3, elimination_race: 3, note_staircase: 0, fit_outline: 1, ring_escape: 1, growth_bounce: 1 } as Record<Template, number>)[template];
+export function sanitize(spec: any, seed: number, fallbackFormat?: string): SimSpec {
+  const def: FormatDef = getFormat(spec.template) ?? getFormat(fallbackFormat ?? '') ?? FORMATS[0];
+  const template = def.id as Template;
+  const maxComp = def.maxCompetitors, minComp = def.minCompetitors;
   const hex = (c: unknown, d: string) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
   const fallback = ['#ff4d6d', '#4cc9f0', '#ffd166', '#06d6a0', '#b388ff', '#ff9f1c', '#f72585', '#90e0ef'];
-  const countryFormat = template === 'stat_arena' || template === 'elimination_race' || template === 'fit_outline';
+  const countryFormat = !!def.countries;
   let comps = (Array.isArray(spec.competitors) ? spec.competitors : [])
     .map((c: any, i: number) => {
       const wc = typeof c?.code === 'string' ? country(c.code) : undefined;
@@ -184,27 +157,44 @@ export function sanitize(spec: any, seed: number): SimSpec {
   };
 }
 
+/** Weighted pick (the strategist's weights), with a 15% exploration floor so new formats still get tried. */
+function pickFormat(formats: FormatDef[], weights: Record<string, number> | undefined) {
+  const w = formats.map((f) => 0.15 / formats.length + 0.85 * (weights?.[f.id] ?? 1 / formats.length));
+  const total = w.reduce((m, x) => m + x, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < formats.length; i++) { r -= w[i]; if (r <= 0) return formats[i]; }
+  return formats[0];
+}
+
 /** Comes up with the next video. If the post has your own prompt, that prompt is the brief. */
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
   try {
+    const formats = formatsFor(channel.style);
+    const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
     const vault = await loadVault(vaultNiche(channel)).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });
     if (vault.length) { await run.log(`Read ${vault.length} vault notes`); void syncRefs(channel, vault).catch(() => {}); }
-    const ctx = `${briefing(vault)}\n\n${await context(channel)}`;
+    const playbook = strategy?.playbook
+      ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
+      : '';
+    const ctx = `${briefing(vault)}\n\n${playbook}\n\n${await context(channel)}`;
+    const target = post.origin === 'user' ? null : pickFormat(formats, strategy?.weights);
+    if (target) await run.log(`Format for this slot: ${target.label}${strategy?.weights ? ' (chosen from the strategist\'s weights)' : ''}`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
-      : `Come up with 3 different video ideas, each using the template that fits it best. Lean on the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+      : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks. Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
     const out = await askJSON<{ ideas: Idea[] }>(
-      `${ctx}\n\nAVAILABLE SIMULATION TEMPLATES:${TEMPLATES}\n\n${RULES}\n\nTASK: ${brief}`,
+      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nTASK: ${brief}`,
       ideaSchema,
-      'You are the creative director of a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels. You follow the strategy in the vault. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.',
+      `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
       8000,
+      { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
     if (!out.ideas?.length) throw new Error('No ideas returned');
     const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
-    const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9));
+    const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`);
-    await run.ok(`Picked "${idea.title}" - ${spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`);
+    await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`);
     return { idea, spec };
   } catch (e) {
     await run.fail(e);

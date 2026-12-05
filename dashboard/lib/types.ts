@@ -3,7 +3,7 @@ export const PLATFORMS: Platform[] = ['youtube', 'tiktok', 'instagram'];
 export const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube Shorts', tiktok: 'TikTok', instagram: 'Instagram Reels' };
 
 export type PostStatus = 'queued' | 'ideating' | 'rendering' | 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
-export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner';
+export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist';
 
 export interface Channel {
   id: string; name: string; niche: string; twist: string | null; style: Record<string, unknown>;
@@ -11,7 +11,7 @@ export interface Channel {
   timezone: string; status: 'active' | 'paused'; created_at: string;
 }
 export interface PlatformAccount {
-  id: string; channel_id: string; platform: Platform; handle: string | null; enabled: boolean; privacy: string | null; created_at: string;
+  id: string; channel_id: string; platform: Platform; handle: string | null; external_id?: string | null; enabled: boolean; privacy: string | null; created_at: string;
 }
 export interface Ref {
   id: string; channel_id: string; source: 'agent' | 'user' | 'vault'; platform: string | null; url: string | null; title: string | null;
@@ -38,3 +38,29 @@ export interface Metric { channel_id: string; platform: Platform; followers: num
 export interface ChannelSummary extends Channel {
   followers: number; followers7dAgo: number; views7d: number; pipeline: number; published: number; accounts: Platform[];
 }
+
+export type CostKind = 'llm' | 'render' | 'tts' | 'storage' | 'api' | 'hosting';
+export interface Cost { channel_id: string | null; post_id: string | null; kind: CostKind; provider: string | null; units: number; unit_label: string | null; usd: number; created_at: string }
+
+export interface Brand {
+  name: string; handle?: string; catchphrase: string; primary: string; secondary: string; intro: boolean;
+  mascot: { enabled: boolean; name: string; color: string };
+}
+export interface Strategy {
+  weights: Record<string, number>; updated_at: string; sample: number; confidence: 'low' | 'medium' | 'high';
+  playbook: { insights: string[]; do: string[]; dont: string[]; next_ideas: string[] };
+  top: { id: string; title: string; views: number; format: string }[];
+  lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[];
+}
+export interface FormatInfo { id: string; family: string; label: string; pitch: string; tags: string[] }
+
+export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
+  const b = ((c.style as { brand?: Partial<Brand> })?.brand ?? {}) as Partial<Brand>;
+  return {
+    name: b.name || c.name, handle: b.handle || undefined, catchphrase: b.catchphrase ?? 'You pick. Physics decides.',
+    primary: b.primary || '#ffc93c', secondary: b.secondary || '#ff6b6b', intro: b.intro ?? true,
+    mascot: { enabled: b.mascot?.enabled ?? true, name: b.mascot?.name || 'Pip', color: b.mascot?.color || b.primary || '#ffc93c' },
+  };
+}
+export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
+export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);

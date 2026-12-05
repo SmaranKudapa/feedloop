@@ -2,7 +2,8 @@ import 'server-only';
 import { connection } from 'next/server';
 import { db, isDemo, must } from './db';
 import { demo } from './demo';
-import type { AgentEvent, AgentRun, Channel, ChannelSummary, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import { FORMATS } from './formats';
+import type { AgentEvent, AgentRun, Channel, ChannelSummary, Cost, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -71,12 +72,12 @@ export async function getActivity(channelId: string): Promise<{ runs: AgentRun[]
   if (isDemo) {
     const s = demo();
     return {
-      runs: s.runs.filter((r) => r.channel_id === channelId).sort((a, b) => +new Date(b.started_at) - +new Date(a.started_at)).slice(0, 40),
+      runs: s.runs.filter((r) => r.channel_id === channelId).sort((a, b) => +new Date(b.started_at) - +new Date(a.started_at)).slice(0, 200),
       events: s.events.filter((e) => e.channel_id === channelId).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 60),
     };
   }
   const [runs, events] = await Promise.all([
-    db().from('agent_runs').select('*').eq('channel_id', channelId).order('started_at', { ascending: false }).limit(40),
+    db().from('agent_runs').select('*').eq('channel_id', channelId).order('started_at', { ascending: false }).limit(200),
     db().from('agent_events').select('*').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(60),
   ]);
   return { runs: must(runs) as AgentRun[], events: must(events) as AgentEvent[] };
@@ -98,7 +99,33 @@ export async function getMetrics(channelId: string): Promise<Metric[]> {
 export async function getAccounts(channelId: string): Promise<PlatformAccount[]> {
   await connection();
   if (isDemo) return demo().accounts.filter((a) => a.channel_id === channelId);
-  return must(await db().from('platform_accounts').select('id,channel_id,platform,handle,enabled,privacy,created_at').eq('channel_id', channelId)) as PlatformAccount[];
+  return must(await db().from('platform_accounts').select('id,channel_id,platform,handle,external_id,enabled,privacy,created_at').eq('channel_id', channelId)) as PlatformAccount[];
+}
+
+/** Spend records for one channel, or every channel when channelId is null. */
+export async function getCosts(channelId: string | null, days = 30): Promise<Cost[]> {
+  await connection();
+  const since = Date.now() - days * DAY;
+  if (isDemo) return demo().costs.filter((c) => (!channelId || c.channel_id === channelId) && new Date(c.created_at).getTime() >= since);
+  let q = db().from('costs').select('channel_id,post_id,kind,provider,units,unit_label,usd,created_at').gte('created_at', new Date(since).toISOString()).order('created_at').limit(20000);
+  if (channelId) q = q.eq('channel_id', channelId);
+  const { data, error } = await q;
+  return error ? [] : (data as Cost[]);
+}
+
+/** Format catalog the worker publishes on boot; falls back to the built-in list. */
+export async function getFormats(): Promise<FormatInfo[]> {
+  await connection();
+  if (isDemo) return FORMATS;
+  const { data, error } = await db().from('formats').select('id,family,label,pitch,tags').order('id');
+  return error || !data?.length ? FORMATS : (data as FormatInfo[]);
+}
+
+/** Every channel's posts with publications (for the overview's player cards). */
+export async function allPosts(): Promise<Post[]> {
+  await connection();
+  if (isDemo) { const s = demo(); return s.posts.map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id) })); }
+  return must(await db().from('posts').select('id,channel_id,origin,status,published_at,created_at,publications(views)').order('published_at', { ascending: false, nullsFirst: false }).limit(2000)) as Post[];
 }
 
 /** Online if any worker checked in within the last 2 minutes. */

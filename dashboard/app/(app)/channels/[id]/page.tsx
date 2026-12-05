@@ -1,5 +1,8 @@
 import Link from 'next/link';
-import { getActivity, getChannel, getPosts } from '@/lib/data';
+import { getAccounts, getActivity, getChannel, getPosts, getRefs, listChannels } from '@/lib/data';
+import { achievements, dailyQuests, streaks } from '@/lib/game';
+import { strategyOf } from '@/lib/types';
+import { Achievements, AgentParty, BattleLog, QuestBoard } from '@/components/game';
 import { ago, templateName, when } from '@/lib/format';
 import type { AgentName, Post, PostStatus } from '@/lib/types';
 import { AgentButton, ComposeNext } from '@/components/client';
@@ -26,15 +29,16 @@ function Chip({ p, tz, base }: { p: Post; tz: string; base: string }) {
 
 export default async function Live({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, { runs, events }] = await Promise.all([getChannel(id), getPosts(id), getActivity(id)]);
+  const [channel, posts, { runs, events }, refs, accounts, summaries] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id), getRefs(id), getAccounts(id), listChannels()]);
   if (!channel) return null;
+  const followers = summaries.find((c) => c.id === id)?.followers ?? 0;
   const base = `/channels/${id}`;
   const running = new Set(runs.filter((r) => r.status === 'running').map((r) => r.agent));
-  const lastScout = runs.find((r) => r.agent === 'scout');
 
   return (
     <div className="grid-live">
       <div className="stack">
+        <QuestBoard quests={dailyQuests(channel, posts, refs)} />
         <section className="panel" aria-labelledby="compose-h">
           <h2 id="compose-h" className="sr-only">Direct the next video</h2>
           <ComposeNext channelId={id} />
@@ -66,30 +70,19 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
             })}
           </div>
         </section>
+        <Achievements list={achievements(posts, followers, accounts, streaks(posts, channel.timezone).best, !!strategyOf(channel))} />
       </div>
 
-      <aside className="panel" aria-labelledby="feed-h">
-        <div className="panel-head">
-          <h2 id="feed-h">Agent activity</h2>
+      <div className="stack">
+        <AgentParty runs={runs}>
           <div className="row">
             <AgentButton channelId={id} type="scout_now">Scout now</AgentButton>
+            <AgentButton channelId={id} type="strategize_now">Run strategist</AgentButton>
             <AgentButton channelId={id} type="analyze_now">Pull stats</AgentButton>
           </div>
-        </div>
-        <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>Last trend scan: {lastScout ? `${ago(lastScout.started_at)} ago` : 'not yet'}</p>
-        {events.length ? (
-          <ol className="feed">
-            {events.map((e) => (
-              <li key={e.id}>
-                <time className="mono" dateTime={e.created_at}>{ago(e.created_at)}</time>
-                <span className={e.level === 'error' ? 'err' : e.level === 'warn' ? 'warn' : ''}>
-                  <span className="who">{e.agent}</span>{e.message}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : <p className="muted">Nothing yet. Once the worker is running, every step the agents take shows up here.</p>}
-      </aside>
+        </AgentParty>
+        <BattleLog events={events} />
+      </div>
     </div>
   );
 }

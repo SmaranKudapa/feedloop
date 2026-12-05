@@ -10,6 +10,17 @@ export interface Competitor {
   statText?: string; // formatted value for the end card, e.g. "8,515,767 km²"
 }
 
+/** Channel identity drawn on every video: intro sting, mascot host, catchphrase. */
+export interface Brand {
+  name: string;
+  handle?: string;
+  catchphrase: string;
+  primary: string;
+  secondary: string;
+  intro: boolean;
+  mascot: { enabled: boolean; name: string; color: string };
+}
+
 export interface StatInfo {
   key: string; // 'area' | 'population' | 'borders' | 'languages' | 'gdp' | 'custom'
   label: string; // "Land area"
@@ -44,13 +55,15 @@ export interface SimSpec {
   melody?: string; // note_staircase: key into the melody library
   outline?: { country: string }; // fit_outline: ISO alpha-2 of the shape to fill
   pieces?: number; // fit_outline
+  brand?: Brand;
+  mascotLines?: { start?: string; twist?: string; end?: string };
   endCard: string; // e.g. "Who did you pick? Comment below"
   sound: { scale: 'major' | 'minor' | 'pentatonic' | 'blues'; root: number }; // root = MIDI note
 }
 
 export interface SoundEvent {
   t: number; // seconds
-  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk';
+  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle';
   strength: number; // 0..1
   midi?: number; // 'note': exact pitch to play
   dur?: number; // 'note': seconds

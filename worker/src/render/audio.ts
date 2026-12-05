@@ -63,6 +63,10 @@ export function synthesize(events: SoundEvent[], durationSec: number, spec: SimS
     } else if (e.kind === 'thunk') {
       tone(e.t, freq(spec.sound.root - 24 + Math.round(e.strength * 7)), 0.25, 0.4, 0.1);
       crunch(e.t, 0.12, 0.35);
+    } else if (e.kind === 'jingle') {
+      // channel signature: a quick rising sparkle that resolves on the octave
+      [0, 7, 12, 16, 19, 24].forEach((iv, k) => tone(e.t + k * 0.065, freq(spec.sound.root + 12 + iv), 0.45, 0.16, 0.35));
+      crunch(e.t + 0.39, 0.15, 0.15);
     } else if (e.kind === 'win') {
       [0, 4, 7, 12].forEach((iv, k) => tone(e.t + k * 0.11, freq(spec.sound.root + 12 + iv), 1.2, 0.2));
     }

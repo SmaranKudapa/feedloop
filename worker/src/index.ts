@@ -5,6 +5,8 @@ import { produce } from './agents/producer.js';
 import { publish } from './agents/publisher.js';
 import { nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
+import { strategize } from './agents/strategist.js';
+import { FORMATS } from './formats/index.js';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -31,6 +33,7 @@ async function handleCommands() {
       const { data: ch } = await db.from('channels').select('*').eq('id', cmd.channel_id).single();
       if (cmd.type === 'scout_now' && ch) await scout(ch as Channel);
       if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
+      if (cmd.type === 'strategize_now' && ch) await strategize(ch as Channel);
       if (cmd.type === 'vault_sync' && ch) {
         const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
         const n = await syncRefs(ch as Channel, await loadVault(vaultNiche(ch as Channel)));
@@ -49,7 +52,8 @@ async function handleCommands() {
   }
 }
 
-async function tick() {
+async function tick(): Promise<boolean> {
+  let busy = false;
   await db.from('worker_heartbeats').upsert({ worker_id: config.workerId, seen_at: new Date().toISOString(), info: { version: 1 } });
   await handleCommands();
   const chans = await channels();
@@ -58,6 +62,7 @@ async function tick() {
   for (const ch of chans) {
     if (Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
+    if (Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) await strategize(ch);
     await plan(ch);
   }
 
@@ -72,13 +77,14 @@ async function tick() {
   const { data: due } = await db.from('posts').select('*').eq('status', 'scheduled').lte('scheduled_for', new Date().toISOString()).order('scheduled_for');
   for (const p of (due ?? []) as Post[]) {
     const ch = byId.get(p.channel_id);
-    if (ch) await publish(ch, p);
+    if (ch) { busy = true; await publish(ch, p); }
   }
 
   // make one video per tick (user prompts first, thanks to priority)
   const { data: claimed } = await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
   if (post) {
+    busy = true;
     const ch = byId.get(post.channel_id);
     if (ch) {
       try {
@@ -88,6 +94,12 @@ async function tick() {
       }
     }
   }
+  return busy;
+}
+
+/** Publish the format catalog so the dashboard can offer it per channel. */
+async function syncFormats() {
+  await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, updated_at: new Date().toISOString() })));
 }
 
 async function recover() {
@@ -100,6 +112,17 @@ async function recover() {
 async function main() {
   console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
   await recover();
+  await syncFormats().catch((e) => console.error('format sync failed', e));
+  // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
+  if (process.argv.includes('--once')) {
+    const deadline = Date.now() + Number(process.env.ONCE_MAX_MINUTES || 40) * 60_000;
+    let idle = 0;
+    while (Date.now() < deadline && idle < 2) {
+      try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
+    }
+    await recover();
+    process.exit(0);
+  }
   for (;;) {
     const t0 = Date.now();
     try {

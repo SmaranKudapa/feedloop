@@ -1,16 +1,21 @@
 import Link from 'next/link';
-import { listChannels } from '@/lib/data';
-import { compact } from '@/lib/format';
+import { allPosts, getCosts, listChannels } from '@/lib/data';
+import { summary } from '@/lib/costs';
+import { compact, usd } from '@/lib/format';
+import { levelFor, streaks, xpFor } from '@/lib/game';
+import { brandOf } from '@/lib/types';
+import { Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
+import { Streak, XPBar } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 
 export default async function Overview() {
-  const channels = await listChannels();
+  const [channels, posts, costs] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30)]);
   if (!channels.length) {
     return (
       <div className="panel empty">
         <h1>Start your first channel</h1>
-        <p>Pick a niche and a twist. The agents scout what’s trending, make simulation videos and post them to every platform you connect.</p>
+        <p>Pick a niche and a twist. The agents scout what’s trending, make videos and post them to every platform you connect.</p>
         <Link href="/channels/new" className="btn primary">Create a channel</Link>
       </div>
     );
@@ -18,36 +23,42 @@ export default async function Overview() {
   const followers = channels.reduce((s, c) => s + c.followers, 0);
   const before = channels.reduce((s, c) => s + c.followers7dAgo, 0);
   const views = channels.reduce((s, c) => s + c.views7d, 0);
+  const spend = summary(costs, posts, channels[0].timezone);
   return (
     <>
       <div className="chead">
         <div>
-          <h1>Channels</h1>
-          <p className="muted" style={{ marginTop: 6 }}>{channels.length} running · {compact(followers)} followers ({followers - before >= 0 ? '+' : ''}{compact(followers - before)} this week) · {compact(views)} views on this week’s posts</p>
+          <h1>Your channels</h1>
+          <p className="muted" style={{ marginTop: 6 }}>{channels.length} running · {compact(followers)} followers ({followers - before >= 0 ? '+' : ''}{compact(followers - before)} this week) · {compact(views)} views on this week’s posts · <Link href="/costs">{usd(spend.total, 2)} spent in 30 days</Link></p>
         </div>
         <Link href="/channels/new" className="btn primary">New channel</Link>
       </div>
-      <div className="chan-list">
+      <div className="roster">
         {channels.map((c) => {
+          const mine = posts.filter((p) => p.channel_id === c.id);
+          const brand = brandOf(c);
           const delta = c.followers - c.followers7dAgo;
           return (
-            <Link key={c.id} href={`/channels/${c.id}`} className="chan">
-              <div>
-                <div className="row" style={{ gap: 10 }}>
+            <Link key={c.id} href={`/channels/${c.id}`} className="pcard" style={{ '--ball': brand.primary, '--ball-dim': `${brand.primary}26` } as React.CSSProperties}>
+              <div className="row" style={{ gap: 14, flexWrap: 'nowrap' }}>
+                <Mascot color={brand.mascot.color} accent={brand.secondary} size={58} mood={delta > 0 ? 'cheer' : 'idle'} />
+                <div style={{ minWidth: 0 }}>
                   <h2>{c.name}</h2>
-                  {c.status === 'paused' ? <span className="tag wait">Paused</span> : c.autopilot ? <span className="tag live">Autopilot</span> : <span className="tag">Manual</span>}
-                </div>
-                <p className="muted" style={{ marginTop: 4 }}>{c.niche}</p>
-                <div className="row" style={{ marginTop: 8, gap: 12, fontSize: 13 }}>
-                  {c.accounts.length ? c.accounts.map((p) => (
-                    <span key={p} className="row" style={{ gap: 6 }}><i className="pdot" style={{ background: PLATFORM_COLOR[p] }} />{PLATFORM_LABEL[p]}</span>
-                  )) : <span className="faint">No platforms connected</span>}
+                  <p className="muted" style={{ fontSize: 13.5 }}>{c.niche} · {c.status === 'paused' ? 'Paused' : c.autopilot ? 'Autopilot' : 'Manual'}</p>
                 </div>
               </div>
-              <div className="stat"><div className="v">{compact(c.followers)}</div><div className="l">followers <span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{compact(delta)}</span> 7d</div></div>
-              <div className="stat"><div className="v">{compact(c.views7d)}</div><div className="l">views, last 7d</div></div>
-              <div className="stat"><div className="v">{c.pipeline}</div><div className="l">in the pipeline</div></div>
-              <span className="btn sm">Open</span>
+              <XPBar lvl={levelFor(xpFor(mine, c.followers))} compact />
+              <div className="pc-stats">
+                <div><b className="num">{compact(c.followers)}</b><span>followers <em className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{compact(delta)}</em></span></div>
+                <div><b className="num">{compact(c.views7d)}</b><span>views 7d</span></div>
+                <div><b className="num">{c.pipeline}</b><span>in the pipeline</span></div>
+              </div>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <Streak {...streaks(mine, c.timezone)} />
+                <span className="row" style={{ gap: 10, fontSize: 12.5 }}>
+                  {c.accounts.length ? c.accounts.map((p) => <span key={p} className="row" style={{ gap: 5 }}><i className="pdot" style={{ background: PLATFORM_COLOR[p] }} />{PLATFORM_LABEL[p].split(' ')[0]}</span>) : <span className="faint">No platforms yet</span>}
+                </span>
+              </div>
             </Link>
           );
         })}
