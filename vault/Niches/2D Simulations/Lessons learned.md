@@ -11,7 +11,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 88×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 89×)_
   - e.g. merged from earlier reviews
 - Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 83×)_
   - e.g. merged from earlier reviews
@@ -27,13 +27,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. Owner feedback on the first race videos
 
 ## Will it fit?
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 23×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 24×)_
   - e.g. merged from earlier reviews
-- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas, and keep the silhouette recognisable at a glance. _(caught 22×)_
+- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas, and keep the silhouette recognisable at a glance. _(caught 23×)_
   - e.g. merged from earlier reviews
 - On the end card, keep the completed shape bright and visible. Place the country label and flag so they don't cover it. _(caught 17×)_
   - e.g. merged from earlier reviews
-- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 15×)_
+- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 16×)_
   - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
