@@ -1,6 +1,6 @@
 ---
 type: "principle"
-scope: "shared"
+scope: "channel"
 tags: ["principle"]
 ---
 # Seeded fairness

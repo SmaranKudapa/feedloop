@@ -4,7 +4,10 @@ import json, os, re, textwrap
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "vault")
 NICHE = "2D Simulations"
-N = f"Niches/{NICHE}"
+CHANNEL = "Fun Sims"
+N = f"Channels/{CHANNEL}"
+# hooks and principles that only fit this channel live in its folder, the rest in Shared/
+CHANNEL_ONLY = {"Which song is this", "Will it fit", "Progress counter", "Seeded fairness"}
 
 def slug(s):
     s = re.sub(r"[\\/:*?\"<>|#^\[\]]", "", s)
@@ -42,7 +45,8 @@ HOOKS = {
     "Real stakes from real data": "Tie the sim's rules to a real statistic (population, speed, wins) and reveal the stat at the end, so the result feels like it means something.",
 }
 for h, body in HOOKS.items():
-    write(f"Shared/Hooks/Hook - {h}.md", fm({"type": "hook", "scope": "shared", "tags": ["hook"]}) + f"# Hook: {h}\n\n{body}\n\nUsed by: see backlinks.\n")
+    where, scope = (f"{N}/Hooks", "channel") if h in CHANNEL_ONLY else ("Shared/Hooks", "shared")
+    write(f"{where}/Hook - {h}.md", fm({"type": "hook", "scope": scope, "tags": ["hook"]}) + f"# Hook: {h}\n\n{body}\n\nUsed by: see backlinks.\n")
 
 PRINCIPLES = {
     "Retention first": "Both YouTube Shorts and TikTok rank primarily on whether people keep watching: swipe-away in the first seconds, completion, then rewatches. Likes and comments multiply good retention; they don't replace it.",
@@ -55,7 +59,8 @@ PRINCIPLES = {
     "Seeded fairness": "Country/competitor channels increasingly publish the random seed or say results are unscripted. Viewers argue less about rigging and more about their pick.",
 }
 for p, body in PRINCIPLES.items():
-    write(f"Shared/Principles/{p}.md", fm({"type": "principle", "scope": "shared", "tags": ["principle"]}) + f"# {p}\n\n{body}\n")
+    where, scope = (f"{N}/Principles", "channel") if p in CHANNEL_ONLY else ("Shared/Principles", "shared")
+    write(f"{where}/{p}.md", fm({"type": "principle", "scope": scope, "tags": ["principle"]}) + f"# {p}\n\n{body}\n")
 
 PLATFORM = {
     "YouTube Shorts signals (2026)": "First-2-second hold, view-through rate and loops drive distribution. Every replay counts as a view since March 2025, so loopable endings inflate both views and the ranking signal. Shorts under ~30s with very high completion get pushed hardest.",
@@ -117,7 +122,7 @@ CHANNELS = {
     "Apex Marbles": ("2026 country marble league with published seeds and divisions.", "https://www.youtube.com/results?search_query=Apex+Marble+Nations"),
 }
 for c, (desc, url) in CHANNELS.items():
-    write(f"{N}/Channels/{slug(c)}.md", fm({"type": "channel", "niche": NICHE, "url": url, "tags": ["channel"]}) + f"# {c}\n\n{desc}\n\n[Open channel]({url})\n\nVideos: see backlinks.\n")
+    write(f"{N}/Benchmarks/{slug(c)}.md", fm({"type": "channel", "niche": NICHE, "url": url, "tags": ["channel"]}) + f"# {c}\n\n{desc}\n\n[Open channel]({url})\n\nVideos: see backlinks.\n")
 
 # ---------------------------------------------------------------- references
 # (title, channel, url, views, published, formats, hooks, why)

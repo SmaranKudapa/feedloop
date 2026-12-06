@@ -132,7 +132,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
         <section className="panel" aria-labelledby="next-h">
           <div className="panel-head"><h2 id="next-h">Ideas it wants to try next</h2></div>
           <ul className="insights">{(s.playbook.next_ideas ?? []).map((x) => <li key={x}>{x}</li>)}</ul>
-          <p className="hint" style={{ marginTop: 10 }}>The full report is also saved in your Obsidian vault under Niches/{channel.niche}/Strategy.</p>
+          <p className="hint" style={{ marginTop: 10 }}>The full report is also saved in your Obsidian vault under Channels/{String((channel.style as any)?.vault_folder || channel.name)}/Strategy.</p>
         </section>
       </>}
     </div>

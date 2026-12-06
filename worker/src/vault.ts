@@ -14,6 +14,8 @@ const api = (path: string, init?: RequestInit) =>
     headers: { Authorization: `Bearer ${config.github.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(init?.headers ?? {}) },
   });
 
+const safe = (s: string) => s.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+
 const blobCache = new Map<string, string>();
 
 export interface Note { path: string; name: string; props: Record<string, any>; body: string }
@@ -34,12 +36,31 @@ export function parseNote(path: string, text: string): Note {
   return { path, name: path.split('/').pop()!.replace(/\.md$/, ''), props, body: m ? text.slice(m[0].length) : text };
 }
 
-/** Every note in Shared/ plus the channel's niche folder. */
-export async function loadVault(niche: string): Promise<Note[]> {
+/**
+ * Vault layout (one folder per channel, so adding a channel is copying one folder):
+ *   Shared/                  hooks, principles, platform notes for every channel
+ *   Channels/<channel>/      everything for one channel (home note, Decisions, Research,
+ *                            Formats, Hooks, Benchmarks, References, Strategy, Lessons learned)
+ *   Templates/New channel/   the folder a new channel starts from (copied automatically)
+ */
+export const CHANNELS_DIR = 'Channels';
+export const TEMPLATE_DIR = 'Templates/New channel';
+
+/** The channel's folder name under Channels/: style.vault_folder, else the channel's name. */
+export const vaultFolder = (ch: Pick<Channel, 'name' | 'style'>) => safe(String((ch.style as any)?.vault_folder || ch.name)) || 'Untitled channel';
+/** Vault-relative path of the channel's folder, e.g. "Channels/Fun Sims". */
+export const channelDir = (ch: Pick<Channel, 'name' | 'style'>) => `${CHANNELS_DIR}/${vaultFolder(ch)}`;
+
+/** Every note in Shared/ plus the channel's folder. A channel with no folder yet gets one from the template. */
+export async function loadVault(ch: Channel): Promise<Note[]> {
+  const dir = channelDir(ch);
   if (!enabled()) { void report('vault', 'Obsidian vault', 'warn', 'Vault not connected: the agents are working without your references and research.', 'Set GITHUB_TOKEN for the worker (on GitHub Actions it is automatic).'); return []; }
   try {
-    const notes = await loadVaultInner(niche);
-    void report('vault', 'Obsidian vault', notes.length ? 'ok' : 'warn', notes.length ? `Reading ${notes.length} notes (Shared + Niches/${niche}).` : `No notes found in vault/Niches/${niche} or vault/Shared.`, notes.length ? undefined : `Create the folder vault/Niches/${niche} in Obsidian, or set the channel's vault niche to an existing folder.`);
+    const { notes, created } = await loadVaultInner(ch, dir);
+    const own = notes.filter((n) => n.path.startsWith(`${dir}/`)).length;
+    void report('vault', 'Obsidian vault', notes.length ? 'ok' : 'warn',
+      notes.length ? `Reading ${notes.length} notes (Shared + ${dir}${own ? '' : ', which is empty'}).${created ? ` Created ${dir} from the template; fill in its home note.` : ''}` : `No notes found in vault/${dir} or vault/Shared.`,
+      notes.length ? undefined : `Create the folder vault/${dir} in Obsidian (copy vault/${TEMPLATE_DIR}), or set the channel's vault folder to an existing one.`);
     return notes;
   } catch (e) {
     void report('vault', 'Obsidian vault', 'error', `Could not read the vault: ${e instanceof Error ? e.message : e}`, 'Check that GITHUB_TOKEN can read this repo (Contents: read).');
@@ -47,37 +68,62 @@ export async function loadVault(niche: string): Promise<Note[]> {
   }
 }
 
-async function loadVaultInner(niche: string): Promise<Note[]> {
+async function blobText(sha: string): Promise<string | undefined> {
+  let text = blobCache.get(sha);
+  if (text === undefined) {
+    const b = await api(`/git/blobs/${sha}`);
+    if (!b.ok) return undefined;
+    text = Buffer.from((await b.json()).content, 'base64').toString('utf8');
+    blobCache.set(sha, text);
+  }
+  return text;
+}
+
+async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]; created: number }> {
   const res = await api(`/git/trees/${config.github.branch}?recursive=1`);
   if (!res.ok) throw new Error(`Vault tree: ${res.status}`);
   const tree: { path: string; type: string; sha: string }[] = (await res.json()).tree;
   const root = config.github.vaultDir;
-  const wanted = tree.filter((t) => t.type === 'blob' && t.path.endsWith('.md') &&
-    (t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/Niches/${niche}/`)));
+  const md = tree.filter((t) => t.type === 'blob' && t.path.endsWith('.md'));
   const notes: Note[] = [];
-  for (const t of wanted) {
-    let text = blobCache.get(t.sha);
-    if (text === undefined) {
-      const b = await api(`/git/blobs/${t.sha}`);
-      if (!b.ok) continue;
-      text = Buffer.from((await b.json()).content, 'base64').toString('utf8');
-      blobCache.set(t.sha, text);
+  let created = 0;
+  // a new channel (no home note yet): copy the template's notes into Channels/<channel>/,
+  // keeping any note the scout or strategist already wrote there
+  const have = new Set(tree.map((t) => t.path));
+  if (!have.has(`${root}/${dir}/${vaultFolder(ch)}.md`)) {
+    for (const t of md.filter((t) => t.path.startsWith(`${root}/${TEMPLATE_DIR}/`))) {
+      const text = await blobText(t.sha);
+      if (text === undefined) continue;
+      const { path, content } = fromTemplate(t.path.slice(`${root}/${TEMPLATE_DIR}/`.length), text, ch);
+      if (have.has(`${root}/${dir}/${path}`)) continue;
+      if (await writeNote(`${dir}/${path}`, content, `vault: start ${dir} from the template`)) created++;
+      notes.push(parseNote(`${dir}/${path}`, content));
     }
-    notes.push(parseNote(t.path.slice(root.length + 1), text));
   }
-  return notes;
+  for (const t of md.filter((t) => t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/${dir}/`))) {
+    const text = await blobText(t.sha);
+    if (text !== undefined) notes.push(parseNote(t.path.slice(root.length + 1), text));
+  }
+  return { notes, created };
 }
 
-export const vaultNiche = (ch: Channel) => String((ch.style as any)?.vault_niche || ch.niche);
+/** Fill a template note for a channel: {{channel}} and {{niche}} placeholders, and "New channel.md" becomes "<channel>.md". */
+export function fromTemplate(relPath: string, text: string, ch: Pick<Channel, 'name' | 'niche' | 'style'>) {
+  const fill = (s: string) => s.replaceAll('{{channel}}', ch.name).replaceAll('{{niche}}', ch.niche || '');
+  return { path: relPath === 'New channel.md' ? `${vaultFolder(ch)}.md` : relPath, content: fill(text) };
+}
 
 /** Compact briefing for the ideator: decision + research + formats + hooks + best references. */
 export function briefing(notes: Note[]): string {
   if (!notes.length) return '';
   const strip = (s: string, n: number) => s.replace(/```[\s\S]*?```/g, '').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
-  const by = (type: string) => notes.filter((n) => n.props.type === type);
+  // notes marked draft (template stubs not filled in yet) are skipped
+  const by = (type: string) => notes.filter((n) => n.props.type === type && n.props.draft !== true && n.props.draft !== 'true');
+  const about = by('channel-home')[0]?.body.match(/## About this channel\n([\s\S]*?)(?=\n## |\n\*\*|$)/)?.[1];
   const decisions = by('decision').sort((a, b) => String(b.props.date).localeCompare(String(a.props.date)));
   const refs = by('reference').sort((a, b) => Number(!!b.props.pinned) - Number(!!a.props.pinned) || (b.props.views ?? 0) - (a.props.views ?? 0));
   const parts = [
+    about?.trim() && `ABOUT THIS CHANNEL (from the vault, follow its house rules):\n${strip(about, 1500)}`,
     decisions[0] && `CURRENT STRATEGY (from the vault, follow it):\n${strip(decisions[0].body, 3500)}`,
     by('research')[0] && `RESEARCH SUMMARY:\n${strip(by('research')[0].body, 2000)}`,
     `FORMATS (status in brackets):\n${by('format').map((f) => `- ${f.name} [${f.props.status ?? '?'}]: ${strip(f.body.split('\n').find((l) => l.startsWith('**State')) ?? '', 200)}`).join('\n')}`,
@@ -101,8 +147,6 @@ export async function syncRefs(ch: Channel, notes: Note[]) {
   return rows.length;
 }
 
-const safe = (s: string) => s.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
-
 /** Create a note (skips if it already exists). */
 export async function writeNote(relPath: string, content: string, message: string) {
   if (!enabled()) return false;
@@ -116,7 +160,7 @@ export async function writeNote(relPath: string, content: string, message: strin
   return res.ok;
 }
 
-export function referenceNote(r: { title: string; url: string; niche: string; views?: number | null; published?: string | null; velocity?: number | null; score?: number | null; source: 'scout' | 'you'; notes?: string | null; channel?: string | null }) {
+export function referenceNote(r: { title: string; url: string; dir: string; niche: string; views?: number | null; published?: string | null; velocity?: number | null; score?: number | null; source: 'scout' | 'you'; notes?: string | null; channel?: string | null }) {
   const props: Record<string, unknown> = {
     type: 'reference', niche: r.niche, source: r.source, url: r.url, channel: r.channel ?? null, views: r.views ?? null,
     published: r.published?.slice(0, 10) ?? null, velocity: r.velocity ?? null, score: r.score ?? null, pinned: r.source === 'you',
@@ -125,8 +169,8 @@ export function referenceNote(r: { title: string; url: string; niche: string; vi
   const fmLines = Object.entries(props).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
   return {
     path: r.source === 'scout'
-      ? `Niches/${r.niche}/References/Trending/${new Date().toISOString().slice(0, 10)} ${safe(r.title)}.md`
-      : `Niches/${r.niche}/References/${safe(r.title || r.url)}.md`,
+      ? `${r.dir}/References/Trending/${new Date().toISOString().slice(0, 10)} ${safe(r.title)}.md`
+      : `${r.dir}/References/${safe(r.title || r.url)}.md`,
     content: `---\n${fmLines.join('\n')}\n---\n# ${r.title}\n\n- **Link:** ${r.url}\n${r.views ? `- **Views:** ${r.views.toLocaleString()}\n` : ''}${r.velocity ? `- **Views/hour:** ${Math.round(r.velocity).toLocaleString()}\n` : ''}${r.score ? `- **Viral potential:** ${r.score}/100\n` : ''}\n## Why it works / what to take from it\n${r.notes || (r.source === 'scout' ? 'Found by the scout. Add your take here; the ideator reads it.' : '')}\n`,
   };
 }

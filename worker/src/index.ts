@@ -17,7 +17,7 @@ import { consolidate, recordLessons } from './lessons.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadVault, syncRefs, vaultNiche } from './vault.js';
+import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { cleanupStorage } from './cleanup.js';
 
@@ -49,7 +49,7 @@ async function handleCommands() {
       if (cmd.type === 'invent_format' && ch) await inventFormat(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook);
       if (cmd.type === 'vault_sync' && ch) {
         const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
-        const n = await syncRefs(ch as Channel, await loadVault(vaultNiche(ch as Channel)));
+        const n = await syncRefs(ch as Channel, await loadVault(ch as Channel));
         await run.ok(`Synced ${n} vault references`);
       }
       if (cmd.type === 'publish_now') await db.from('posts').update({ status: 'scheduled', scheduled_for: new Date().toISOString() }).eq('id', cmd.payload.post_id).in('status', ['scheduled', 'awaiting_approval']);

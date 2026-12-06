@@ -1,11 +1,11 @@
 import { db, type Channel } from './db.js';
 import { getFormat } from './formats/index.js';
-import { putNote, vaultNiche } from './vault.js';
+import { channelDir, putNote } from './vault.js';
 
 /**
  * Lessons: rules learned from reviewing videos (and from the owner). Every idea and every review
  * must follow them, so a mistake found once isn't repeated. Mirrored to the vault as
- * Niches/<niche>/Lessons learned.md.
+ * Channels/<channel>/Lessons learned.md.
  */
 export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; kind?: 'rule' | 'engine' | 'allow' }
 
@@ -90,7 +90,7 @@ export async function syncLessonsNote(channel: Channel) {
   const { data: eng } = await db.from('lessons').select('format_id,rule,hits').eq('channel_id', channel.id).eq('kind', 'engine').eq('active', true).order('hits', { ascending: false });
   const engine = (eng ?? []).length ? `\n\n## Engine problems (need a code fix, the ideator can't avoid them)\n${(eng ?? []).map((e: any) => `- [${getFormat(e.format_id)?.label ?? e.format_id}] ${e.rule} _(seen ${e.hits}×)_`).join('\n')}` : '';
   const body = [...by.entries()].map(([k, items]) => `## ${k}\n${items.map((l) => `- ${l.rule}${l.source === 'owner' ? ' **(owner)**' : ''} _(caught ${l.hits}×)_${l.example ? `\n  - e.g. ${l.example}` : ''}`).join('\n')}`).join('\n\n');
-  return putNote(`Niches/${vaultNiche(channel)}/Lessons learned.md`,
-    `---\ntype: "lessons"\nniche: ${JSON.stringify(vaultNiche(channel))}\nupdated: "${new Date().toISOString().slice(0, 10)}"\ntags: ["lessons", "qa"]\n---\n# Lessons learned (${channel.name})\n\nRules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).\n\n${body}${engine}\n`,
+  return putNote(`${channelDir(channel)}/Lessons learned.md`,
+    `---\ntype: "lessons"\nchannel: ${JSON.stringify(channel.name)}\nniche: ${JSON.stringify(channel.niche)}\nupdated: "${new Date().toISOString().slice(0, 10)}"\ntags: ["lessons", "qa"]\n---\n# Lessons learned (${channel.name})\n\nRules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).\n\n${body}${engine}\n`,
     `reviewer: update lessons for ${channel.name}`);
 }

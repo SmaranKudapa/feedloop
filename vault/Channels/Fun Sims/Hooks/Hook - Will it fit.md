@@ -1,6 +1,6 @@
 ---
 type: "hook"
-scope: "shared"
+scope: "channel"
 tags: ["hook"]
 ---
 # Hook: Will it fit
