@@ -68,6 +68,8 @@ export async function setChannelFlag(id: string, patch: Partial<Pick<Channel, 'a
   await guard();
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, patch);
   else must(await db().from('channels').update(patch).eq('id', id));
+  // resuming (or turning autopilot on) starts the agents right away instead of at the next hourly run
+  if (!isDemo && (patch.status === 'active' || patch.autopilot === true)) await kickWorker();
   refresh();
 }
 
