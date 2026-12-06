@@ -69,6 +69,11 @@ export async function scout(channel: Channel) {
     // TikTok / Reddit / Instagram via the Monid wallet: bonus sources that never break the YouTube scan
     if (config.monidApiKey) found.push(...await monidTrends(channel, queries, run));
 
+    // the same video often shows up under several searches/hashtags; one row per URL (upsert needs it)
+    const unique = [...new Map(found.map((f) => [f.url, f])).values()];
+    found.length = 0;
+    found.push(...unique);
+
     // Viral-potential score: momentum (views/hour, log-scaled) + engagement + freshness
     const scored = found.map((f) => {
       const hours = Math.max(1, (Date.now() - new Date(f.published_at).getTime()) / 3600_000);
