@@ -58,11 +58,8 @@ export async function publish(channel: Channel, post: Post) {
     const status = ok > 0 ? 'published' : 'failed';
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
-    // Telegram ping per published video; quiet (no sound) overnight in the channel's time zone
-    if (links.length) {
-      const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: channel.timezone || 'America/Los_Angeles' }).format(new Date()));
-      await notify(`📺 ${channel.name} posted: ${post.title ?? post.hook ?? 'new video'}\n\n${links.join('\n')}`, hour >= 22 || hour < 8);
-    }
+    // Telegram ping per published video
+    if (links.length) await notify(`📺 ${channel.name} posted: ${post.title ?? post.hook ?? 'new video'}\n\n${links.join('\n')}`);
   } catch (e) {
     await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
     await run.fail(e);
