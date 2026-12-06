@@ -9,10 +9,10 @@ import { PLATFORM_COLOR } from '@/components/bits';
 import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 import { TimezoneForm } from '@/components/timezone-form';
-import { getTimezone, ZONES } from '@/lib/settings';
+import { getAlerts, getTimezone, ZONES } from '@/lib/settings';
 
 export default async function Overview() {
-  const [channels, posts, costs, health, tz] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth(), getTimezone()]);
+  const [channels, posts, costs, health, tz, alerts] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth(), getTimezone(), getAlerts()]);
   if (!channels.length) {
     return (
       <div className="panel empty">
@@ -35,7 +35,7 @@ export default async function Overview() {
         <Link href="/channels/new" className="btn primary">New channel</Link>
       </div>
       <TimezoneForm current={tz} zones={ZONES} />
-      <HealthPanel checks={health.checks} failed24h={health.failed24h} channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
+      <HealthPanel checks={health.checks} failed24h={health.failed24h} channels={channels.map((c) => ({ id: c.id, name: c.name }))} alerts={alerts} />
       <div className="roster">
         {channels.map((c) => {
           const mine = posts.filter((p) => p.channel_id === c.id);

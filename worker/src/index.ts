@@ -8,7 +8,9 @@ import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
 import { inventFormat } from './agents/inventor.js';
-import { report } from './health.js';
+import { diagnose, report } from './health.js';
+import { sendAlerts } from './alerts.js';
+import { checkToken } from './platforms/index.js';
 import { reviewVideo } from './agents/reviewer.js';
 import { consolidate, recordLessons } from './lessons.js';
 import { execFileSync } from 'node:child_process';
@@ -193,6 +195,20 @@ async function bootChecks() {
   const need = new Set((accts ?? []).map((a: any) => a.platform));
   const missing = [need.has('youtube') && !config.google.clientId && 'GOOGLE_CLIENT_ID/SECRET', need.has('tiktok') && !config.tiktok.clientKey && 'TIKTOK_CLIENT_KEY/SECRET', need.has('instagram') && !config.instagram.appId && 'INSTAGRAM_APP_ID/SECRET'].filter(Boolean);
   await report('platform_keys', 'Platforms', missing.length ? 'error' : 'ok', missing.length ? `Connected accounts need app keys the worker doesn't have: ${missing.join(', ')}.` : 'Worker has the app keys for every connected platform.', missing.length ? 'Add those as GitHub secrets (same values as in Vercel).' : undefined);
+  // expired or revoked platform sign-ins (e.g. YouTube in Testing mode lapses after 7 days): catch it before a post is due
+  const { data: full } = await db.from('platform_accounts').select('*, channels(name)').eq('enabled', true);
+  for (const a of (full ?? []) as any[]) {
+    const label = `${a.channels?.name ?? 'Channel'} · ${a.platform}`;
+    try {
+      if (!(await checkToken(a))) continue;
+      await report(`signin:${a.channel_id}:${a.platform}`, 'Platforms', 'ok', `${label}: signed in.`, undefined, a.channel_id);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const d = diagnose(msg);
+      if (d.status !== 'error') continue; // network blips: try again next run
+      await report(`signin:${a.channel_id}:${a.platform}`, 'Platforms', 'error', `${label}: the sign-in stopped working, so videos can't post there. ${d.why}.`, `Open ${a.channels?.name ?? 'the channel'} → Accounts and press Connect on ${a.platform} again.`, a.channel_id);
+    }
+  }
 }
 
 /** Publish the format catalog so the dashboard can offer it per channel. */
@@ -240,6 +256,7 @@ async function main() {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
     }
     await recover();
+    await sendAlerts();
     // GitHub Actions minutes are the free runner's budget: log what this run used
     const minutes = Math.ceil((Date.now() - started) / 60_000) + 1; // + ~1 min of setup (checkout, npm ci)
     await db.from('costs').insert({ kind: 'hosting', provider: 'github-actions', units: minutes, unit_label: 'minutes', usd: 0, meta: {} }).then(() => {}, () => {});
@@ -252,6 +269,7 @@ async function main() {
     } catch (e) {
       console.error('tick failed:', e);
     }
+    await sendAlerts();
     await new Promise((r) => setTimeout(r, Math.max(1000, config.tickMs - (Date.now() - t0))));
   }
 }

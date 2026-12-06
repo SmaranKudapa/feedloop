@@ -363,3 +363,24 @@ export async function setPlanCalibration(_: unknown, f: FormData): Promise<{ err
   refresh();
   return { error: null, ok: true };
 }
+
+/** Where System health alerts go: an ntfy topic (phone push) and/or an email address. */
+export async function saveAlerts(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean; tested?: boolean }> {
+  await guard();
+  const topic = str(f, 'ntfy_topic').replace(/^https?:\/\/ntfy\.sh\//i, '');
+  const email = str(f, 'email');
+  if (topic && !/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return { error: 'Topic names use only letters, numbers, - and _.', ok: false };
+  if (topic && topic.length < 12) return { error: 'Use a longer, random topic name (12+ characters): anyone who guesses it can read your alerts.', ok: false };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'That email address doesn’t look right.', ok: false };
+  if (isDemo) return { error: null, ok: true };
+  const settings = { ntfy_topic: topic || null, email: email || null };
+  must(await db().from('worker_state').upsert({ key: 'alerts', value: settings, updated_at: now() }));
+  let tested = false;
+  if (f.get('test') && (topic || email)) {
+    const { push } = await import('@/lib/alerts');
+    tested = await push(settings, { title: 'Feedloop alerts are on', message: 'You’ll get a message here when something in System health breaks, and another when it’s fixed.', priority: 3, tags: ['bell'] });
+    if (!tested) return { error: 'Saved, but the test message didn’t go through. Try again in a minute.', ok: false };
+  }
+  refresh();
+  return { error: null, ok: true, tested };
+}

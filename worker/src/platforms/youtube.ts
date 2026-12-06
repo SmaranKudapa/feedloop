@@ -10,6 +10,15 @@ function client(acct: PlatformAccount) {
   return google.youtube({ version: 'v3', auth });
 }
 
+/** Throws if Google refuses the saved sign-in (expired or revoked). Costs no API quota. */
+export async function checkYouTube(acct: PlatformAccount): Promise<boolean> {
+  if (!config.google.clientId || !config.google.clientSecret) return false; // missing keys are reported separately
+  const auth = new google.auth.OAuth2(config.google.clientId, config.google.clientSecret);
+  auth.setCredentials({ refresh_token: acct.credentials.refresh_token });
+  await auth.getAccessToken();
+  return true;
+}
+
 export async function publishYouTube(acct: PlatformAccount, post: Post, file: string): Promise<PublishResult> {
   const yt = client(acct);
   const tags = (post.hashtags ?? []).map((h) => h.replace(/^#/, ''));

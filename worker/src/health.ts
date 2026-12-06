@@ -15,6 +15,7 @@ export async function report(key: string, area: string, status: Health, message:
 /** Turn an error into a plain-language diagnosis. */
 export function diagnose(msg: string): { status: Health; why: string; fix?: string } {
   const m = msg.toLowerCase();
+  if (/invalid_grant|token has been expired or revoked|refresh token/.test(m)) return { status: 'error', why: 'Sign-in expired or was revoked' };
   if (/not signed in|invalid bearer|401|unauthori[sz]ed|invalid api key|incorrect api key|authentication/.test(m)) return { status: 'error', why: 'Login or key rejected (expired or wrong)' };
   if (/usage limit|rate limit|429|quota/.test(m)) return { status: 'warn', why: 'Hit a usage limit or quota; retrying on the next run' };
   if (/timed out|timeout|econnreset|enotfound|fetch failed|503|502/.test(m)) return { status: 'warn', why: 'Temporary network problem; retrying on the next run' };
