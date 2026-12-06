@@ -510,6 +510,9 @@ details[open] > summary .rmore::after { content: ' ▴'; }
 .tzform label { margin: 0; font-size: 13px; color: var(--chalk); }
 .tzform select { width: auto; min-width: 220px; padding: 5px 8px; font-size: 13px; }
 .tzform .form-ok, .tzform .form-error, .tzform .hint { margin: 0; font-size: 12.5px; }
+.alertsform { display: grid; gap: 4px; max-width: 520px; margin-top: 8px; }
+.alertsform label { margin-top: 8px; font-size: 13px; }
+.alertsform .hint { margin: 0 0 6px; }
 
 .worker .dot.wait { background: var(--hold); }
 .worker .dot.pulse { animation: pulse 1.4s ease-in-out infinite; }

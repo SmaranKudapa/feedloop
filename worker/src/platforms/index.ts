@@ -1,7 +1,7 @@
 import type { Platform, PlatformAccount, Post } from '../db.js';
 import { publishInstagram, statsInstagram } from './instagram.js';
 import { publishTikTok, statsTikTok } from './tiktok.js';
-import { publishYouTube, statsYouTube } from './youtube.js';
+import { checkYouTube, publishYouTube, statsYouTube } from './youtube.js';
 
 export interface PublishResult { externalId: string; url: string | null; note?: string }
 export interface StatsResult {
@@ -19,3 +19,8 @@ export const platforms: Record<Platform, {
   tiktok: { publish: publishTikTok, stats: statsTikTok },
   instagram: { publish: (a, p) => publishInstagram(a, p), stats: statsInstagram },
 };
+
+/** True if the saved sign-in still works; throws if the platform rejects it; false if there's no cheap check. */
+export async function checkToken(acct: PlatformAccount): Promise<boolean> {
+  return acct.platform === 'youtube' ? checkYouTube(acct) : false;
+}

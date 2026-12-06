@@ -17,3 +17,12 @@ export async function getTimezone(): Promise<string> {
 export function valid(tz: string) {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
 }
+
+/** Where System health alerts go (Home → Alerts). */
+export async function getAlerts(): Promise<{ ntfy_topic: string | null; email: string | null }> {
+  await connection();
+  if (isDemo) return { ntfy_topic: null, email: null };
+  const { data } = await db().from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
+  const v = (data as { value?: { ntfy_topic?: string | null; email?: string | null } } | null)?.value ?? {};
+  return { ntfy_topic: v.ntfy_topic ?? null, email: v.email ?? null };
+}
