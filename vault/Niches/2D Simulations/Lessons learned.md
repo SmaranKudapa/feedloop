@@ -11,15 +11,15 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 87×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 88×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 82×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 83×)_
   - e.g. merged from earlier reviews
 - Where there is a winner, show the winning moment in full before the end card. That means the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 54×)_
   - e.g. merged from earlier reviews
 - Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 38×)_
   - e.g. merged from earlier reviews
-- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 4×)_
+- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 5×)_
   - e.g. merged from earlier reviews
 
 ## Elimination race
