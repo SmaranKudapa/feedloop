@@ -8,9 +8,11 @@ import { Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
+import { TimezoneForm } from '@/components/timezone-form';
+import { getTimezone, ZONES } from '@/lib/settings';
 
 export default async function Overview() {
-  const [channels, posts, costs, health] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth()]);
+  const [channels, posts, costs, health, tz] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth(), getTimezone()]);
   if (!channels.length) {
     return (
       <div className="panel empty">
@@ -32,6 +34,7 @@ export default async function Overview() {
         </div>
         <Link href="/channels/new" className="btn primary">New channel</Link>
       </div>
+      <TimezoneForm current={tz} zones={ZONES} />
       <HealthPanel checks={health.checks} failed24h={health.failed24h} channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
       <div className="roster">
         {channels.map((c) => {

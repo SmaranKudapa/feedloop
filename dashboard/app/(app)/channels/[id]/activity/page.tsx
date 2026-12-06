@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { getRuns } from '@/lib/data';
+import { getTimezone } from '@/lib/settings';
 import { AGENTS } from '@/lib/game';
 import { RunLog } from '@/components/run-log';
 
 export default async function Activity({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ agent?: string; failed?: string }> }) {
   const { id } = await params;
   const { agent, failed } = await searchParams;
-  const runs = await getRuns(id, { limit: 150, agent, failed: failed === '1' });
+  const [runs, tz] = await Promise.all([getRuns(id, { limit: 150, agent, failed: failed === '1' }), getTimezone()]);
   const href = (a?: string, f?: boolean) => `?${new URLSearchParams({ ...(a ? { agent: a } : {}), ...(f ? { failed: '1' } : {}) })}`;
   return (
     <section className="panel" aria-labelledby="act-h">
@@ -20,7 +21,7 @@ export default async function Activity({ params, searchParams }: { params: Promi
         <span className="sep" />
         <Link href={href(agent, failed !== '1')} className={failed === '1' ? 'on bad' : ''}>Failures only</Link>
       </nav>
-      <RunLog runs={runs} />
+      <RunLog runs={runs} tz={tz} />
     </section>
   );
 }

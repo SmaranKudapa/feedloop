@@ -14,7 +14,15 @@ export class PlanLimitError extends Error {
 
 export const isPlanLimit = (e: unknown): e is PlanLimitError => e instanceof PlanLimitError || (e as any)?.name === 'PlanLimitError';
 
-const fmt = (d: Date) => d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+/** The dashboard's time zone setting (Home page), used for times written into messages. */
+export let displayTz = 'America/Los_Angeles';
+export async function loadSettings() {
+  const { data } = await db.from('worker_state').select('value').eq('key', 'settings').maybeSingle();
+  const tz = (data as any)?.value?.timezone;
+  if (tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); displayTz = tz; } catch { /* keep default */ } }
+}
+
+const fmt = (d: Date) => d.toLocaleString('en-US', { timeZone: displayTz, weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 let cached: Date | null = null;
 let loaded = false;

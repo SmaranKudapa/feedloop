@@ -4,8 +4,6 @@ import { useActionState, useEffect, useState } from 'react';
 import { updateSchedule } from '@/app/actions';
 import type { Channel } from '@/lib/types';
 
-const ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York', 'Europe/London', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney', 'UTC'];
-
 /** Posts per day + the times they go out. One time per post; extra times are spare slots. */
 export function ScheduleForm({ channel }: { channel: Channel }) {
   const [state, action, pending] = useActionState(updateSchedule.bind(null, channel.id), { error: null, ok: false } as { error: string | null; ok: boolean; started?: boolean; times?: string[]; moved?: number });
@@ -45,10 +43,7 @@ export function ScheduleForm({ channel }: { channel: Channel }) {
           </div>
           <input type="hidden" name="post_times" value={times.join(',')} />
         </div>
-        <div>
-          <label htmlFor="tz">Time zone</label>
-          <select id="tz" name="timezone" defaultValue={channel.timezone} style={{ width: 'auto' }}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select>
-        </div>
+        <p className="hint" style={{ alignSelf: 'end', margin: 0 }}>Times are in {channel.timezone.replace(/_/g, ' ')}. <a href="/#timezone">Change</a></p>
       </div>
       <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
         <p className="hint" style={{ margin: 0 }}>{n === 0 ? 'Paused: only videos you ask for get made.' : `${n} video${n > 1 ? 's' : ''} a day. On the free GitHub runner, posts go out within about an hour of each time.`}</p>

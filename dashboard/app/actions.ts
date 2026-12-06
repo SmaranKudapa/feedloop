@@ -8,6 +8,7 @@ import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
 import type { Channel, Post, Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
+import { getTimezone, valid } from '@/lib/settings';
 
 // Server Actions are public endpoints: every one re-checks the session.
 async function guard() {
@@ -33,7 +34,6 @@ function scheduleFields(f: FormData) {
   return {
     posts_per_day,
     post_times: fillTimes(times.length ? times : ['09:00', '17:30'], posts_per_day),
-    timezone: str(f, 'timezone') || 'America/Los_Angeles',
   };
 }
 function channelFields(f: FormData) {
@@ -49,7 +49,7 @@ export async function createChannel(_: unknown, f: FormData) {
     id = newId();
     demo().channels.push({ id, ...fields, style: {}, autopilot: true, status: 'active', created_at: now() } as Channel);
   } else {
-    id = (must(await db().from('channels').insert(fields).select('id').single()) as { id: string }).id;
+    id = (must(await db().from('channels').insert({ ...fields, timezone: await getTimezone() }).select('id').single()) as { id: string }).id;
   }
   redirect(`/channels/${id}/accounts?new=1`);
 }
@@ -222,11 +222,27 @@ export async function updateSchedule(id: string, _: unknown, f: FormData): Promi
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
   else must(await db().from('channels').update(fields).eq('id', id));
   // move videos that are already waiting onto the new times (fewer per day = they spread over more days)
-  const moved = await reslot(id, fields.post_times, fields.timezone);
+  const moved = await reslot(id, fields.post_times, await getTimezone());
   // start the worker now so new videos get made immediately, not at the next hourly run
   const started = isDemo ? false : await kickWorker();
   refresh();
   return { error: null, ok: true, started, times: fields.post_times, moved };
+}
+
+/** The dashboard-wide time zone: used for every time shown and every channel's posting times. */
+export async function setTimezone(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean; moved?: number }> {
+  await guard();
+  const tz = str(f, 'timezone');
+  if (!valid(tz)) return { error: 'Pick a time zone from the list.', ok: false };
+  if (isDemo) { for (const c of demo().channels) c.timezone = tz; refresh(); return { error: null, ok: true }; }
+  must(await db().from('worker_state').upsert({ key: 'settings', value: { timezone: tz }, updated_at: new Date().toISOString() }));
+  // channels post at their times in this zone (the worker reads channels.timezone)
+  must(await db().from('channels').update({ timezone: tz }).neq('timezone', tz));
+  const { data: chans } = await db().from('channels').select('id,post_times,posts_per_day');
+  let moved = 0;
+  for (const c of (chans ?? []) as { id: string; post_times: string[]; posts_per_day: number }[]) moved += await reslot(c.id, fillTimes(c.post_times ?? [], c.posts_per_day), tz);
+  refresh();
+  return { error: null, ok: true, moved };
 }
 
 /** Re-time every scheduled (not yet publishing) post onto the channel's current schedule, in order. */

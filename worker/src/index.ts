@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
-import { isPlanLimit, pausedUntil } from './limits.js';
+import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
@@ -193,6 +193,7 @@ async function recover() {
 
 async function main() {
   console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
+  await loadSettings().catch(() => {});
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();

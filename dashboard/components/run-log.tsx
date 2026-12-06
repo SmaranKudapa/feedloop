@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { agentColor, AGENTS } from '@/lib/game';
-import { ago, DISPLAY_TZ } from '@/lib/format';
+import { ago } from '@/lib/format';
 import type { RunWithEvents } from '@/lib/types';
 
 const isPlain = (v: unknown) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
@@ -32,7 +32,7 @@ export function Detail({ value, depth = 0 }: { value: unknown; depth?: number })
 }
 
 /** One row per agent run; open it to see every step it took and what it produced. */
-export function RunLog({ runs, compact = false, channelId }: { runs: RunWithEvents[]; compact?: boolean; channelId?: string }) {
+export function RunLog({ runs, compact = false, channelId, tz }: { runs: RunWithEvents[]; compact?: boolean; channelId?: string; tz: string }) {
   if (!runs.length) return <p className="muted">Nothing yet. Once the worker runs, every step the agents take shows up here.</p>;
   return (
     <ol className="runs">
@@ -57,7 +57,7 @@ export function RunLog({ runs, compact = false, channelId }: { runs: RunWithEven
               <ol className="steps">
                 {r.events.map((e) => (
                   <li key={e.id} className={e.level}>
-                    <time className="mono faint">{new Date(e.created_at).toLocaleTimeString('en-US', { timeZone: DISPLAY_TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>
+                    <time className="mono faint">{new Date(e.created_at).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>
                     <div>
                       <p className="smsg">{e.message}</p>
                       {e.detail != null && <div className="sdetail"><Detail value={e.detail} /></div>}

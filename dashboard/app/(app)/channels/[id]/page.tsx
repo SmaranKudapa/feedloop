@@ -85,7 +85,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
         </AgentParty>
         <section className="panel" aria-labelledby="log-h">
           <div className="panel-head"><h2 id="log-h">Activity log</h2><span className="muted" style={{ fontSize: 13 }}>Open a row for every step</span></div>
-          <RunLog runs={detailed} compact channelId={id} />
+          <RunLog runs={detailed} compact channelId={id} tz={channel.timezone} />
         </section>
       </div>
     </div>

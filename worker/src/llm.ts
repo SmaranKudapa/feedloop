@@ -1,4 +1,4 @@
-import { assertNotPaused, isPlanLimit, pause, PlanLimitError, resetTime } from './limits.js';
+import { assertNotPaused, displayTz, isPlanLimit, pause, PlanLimitError, resetTime } from './limits.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -155,7 +155,7 @@ async function notePlan(info: any) {
   const resets = resetsRaw ? new Date(typeof resetsRaw === 'number' && resetsRaw < 1e12 ? resetsRaw * 1000 : resetsRaw) : null;
   const pctRaw = info.utilization ?? info.used_percentage ?? info.usedPercentage;
   const pct = typeof pctRaw === 'number' ? Math.round(pctRaw <= 1 ? pctRaw * 100 : pctRaw) : null;
-  const when = resets && !isNaN(+resets) ? resets.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+  const when = resets && !isNaN(+resets) ? resets.toLocaleString('en-US', { timeZone: displayTz, weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
   let health: 'ok' | 'warn' | 'error' = 'ok', msg = 'Your Claude plan has room: Feedloop\'s last request went through.';
   if (/reject|exceed|limited/.test(status)) { health = 'warn'; msg = `Your Claude plan's ${kind || 'usage'} limit is reached${when ? ` until ${when}` : ''}. Feedloop pauses its thinking until then and catches up after.`; }
   else if (/warn/.test(status)) { health = 'warn'; msg = `Your Claude plan is close to its ${kind || 'usage'} limit${pct != null ? ` (${pct}% used)` : ''}${when ? `; resets ${when}` : ''}.`; }
