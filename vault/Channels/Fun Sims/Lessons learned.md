@@ -12,7 +12,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 100×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 101×)_
   - e.g. merged from earlier reviews
 - Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 88×)_
   - e.g. merged from earlier reviews
@@ -42,7 +42,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The title "Can You Name This Song Before the Last Step? 🎄" has a Christmas tree emoji. That strongly hints the song is a Christmas tune, which spoils the guessing game.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
-- [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 3×)_
+- [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
 - [Elimination race] Make marbles large relative to the track width. Scale their size strongly by the data, and keep the flags and labels readable. _(seen 1×)_
 - [Elimination race] The camera must follow the true first-place marble, and the marble shown must match leaderboard rank 1 on every frame. _(seen 1×)_
 - [Elimination race] Show the winner crossing a clear finish line, or show the final elimination, before the end card (lessons 5 and 6). _(seen 1×)_
