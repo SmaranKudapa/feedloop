@@ -180,11 +180,17 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
       : '';
     const ctx = `${briefing(vault)}\n\n${playbook}\n\n${await context(channel)}`;
-    // variety: a format used in the last few videos is much less likely to be picked again right away
-    const { data: recentPosts } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).in('status', ['rendering', 'scheduled', 'publishing', 'published']).order('updated_at', { ascending: false }).limit(3);
-    const recent = (recentPosts ?? []).map((r: any) => r.spec?.template).filter(Boolean) as string[];
-    const varied = live.map((x) => ({ ...x, weight: x.weight * 0.25 ** recent.filter((t) => t === x.def.id).length }));
+    // variety: balance the line-up. Every waiting video and each of the last few posted ones makes its
+    // format much less likely; the format of the video right before this slot is skipped entirely.
+    const [{ data: waiting }, { data: posted }] = await Promise.all([
+      db.from('posts').select('spec,scheduled_for').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).in('status', ['ideating', 'rendering', 'scheduled', 'publishing']).order('scheduled_for', { ascending: false, nullsFirst: true }),
+      db.from('posts').select('spec').eq('channel_id', channel.id).eq('status', 'published').order('published_at', { ascending: false }).limit(4),
+    ]);
+    const used = [...(waiting ?? []), ...(posted ?? [])].map((r: any) => r.spec?.template).filter(Boolean) as string[];
+    const previous = (waiting ?? []).map((r: any) => r.spec?.template).find(Boolean) ?? (posted ?? []).map((r: any) => r.spec?.template).find(Boolean);
+    const varied = live.map((x) => ({ ...x, weight: x.def.id === previous && live.length > 1 ? 0 : x.weight * 0.15 ** used.filter((t) => t === x.def.id).length }));
     const target = post.origin === 'user' ? null : pickFormat(varied.some((x) => x.weight > 0) ? varied : live);
+    if (target && used.length) await run.log(`Line-up so far: ${used.map((t) => live.find((x) => x.def.id === t)?.def.label ?? t).join(', ')}. Picked ${target.label} for variety and results.`);
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
