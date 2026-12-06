@@ -238,7 +238,7 @@ export class EliminationRace extends Sim {
     const n = this.comps.length;
     this.L = 7600 + Math.min(8, n) * 120;
     // big enough that flags and names read on a phone (reviewer: ~4% of the width was unreadable)
-    const radii = this.spec.stat ? statRadii(this.comps, n > 10 ? 26 : 30, n > 10 ? 40 : 48) : this.comps.map(() => (n > 16 ? 28 : n > 10 ? 34 : 42));
+    const radii = this.spec.stat ? statRadii(this.comps, n <= 6 ? 30 : n <= 10 ? 26 : 22, n <= 6 ? 66 : n <= 10 ? 56 : 44) : this.comps.map(() => (n > 16 ? 28 : n > 10 ? 34 : 46));
     const maxR = Math.max(...radii);
     const ground = this.world.createBody();
     const seg = (x1: number, y1: number, x2: number, y2: number) => { ground.createFixture({ shape: new Edge(new Vec2(x1 / S, y1 / S), new Vec2(x2 / S, y2 / S)), friction: 0.05, restitution: 0.4 }); this.segments.push([x1, y1, x2, y2]); };
@@ -259,7 +259,9 @@ export class EliminationRace extends Sim {
       const h = 700 + rng.range(0, 300);
       if (kind === 'pegs') {
         const gap = 2 * maxR + 46 + rng.range(0, 20); // always wide enough for the biggest marble
-        for (let row = 0; row * gap < h - 80; row++) for (let x = this.x0 + 40 + (row % 2) * gap / 2; x < this.x1 - 30; x += gap) peg(x + rng.range(-6, 6), y + 40 + row * gap, 8);
+        // keep a full marble's width between the walls and the outer pegs, or big marbles wedge there
+        const inset = 2 * maxR + 28;
+        for (let row = 0; row * gap < h - 80; row++) for (let x = this.x0 + inset + (row % 2) * gap / 2; x <= this.x1 - inset; x += gap) peg(x + rng.range(-6, 6), y + 40 + row * gap, 8);
       } else if (kind === 'funnel') {
         const open = Math.max(140, 4 * maxR + 20), mid = CX + rng.range(-150, 150); // wider than two marbles: no jams
         seg(this.x0, y + 20, mid - open / 2, y + h - 140); seg(this.x1, y + 20, mid + open / 2, y + h - 140);
@@ -280,7 +282,7 @@ export class EliminationRace extends Sim {
           if (fromLeft) seg(this.x0, yy, this.x1 - gapZ, yy + 230); else seg(this.x1, yy, this.x0 + gapZ, yy + 230);
         }
       } else if (kind === 'bumpers') {
-        for (let k = 0; k < 7; k++) peg(this.x0 + 80 + rng.range(0, this.x1 - this.x0 - 160), y + 80 + rng.range(0, h - 160), 30 + rng.range(0, 14), 'bumper');
+        for (let k = 0; k < 6; k++) peg(this.x0 + 2 * maxR + 60 + rng.range(0, this.x1 - this.x0 - 4 * maxR - 120), y + 80 + rng.range(0, h - 160), 30 + rng.range(0, 14), 'bumper');
       }
       y += h;
     }
@@ -323,7 +325,11 @@ export class EliminationRace extends Sim {
       }
       // nudge marbles that get wedged
       r.still = v.length() * S < 25 ? r.still + dt : 0;
-      if (r.still > 1.4) { r.body.applyLinearImpulse(new Vec2(this.rng.range(-1, 1) * r.body.getMass() * 4, -r.body.getMass() * 3), r.body.getWorldCenter(), true); r.still = 0; }
+      if (r.still > 1.2) {
+        // unstick: push away from whichever wall is closer (wedges happen against walls), and a bit up
+        const px = r.body.getPosition().x * S, away = px < CX ? 1 : -1;
+        r.body.applyLinearImpulse(new Vec2(away * r.body.getMass() * (3 + this.rng.range(0, 3)), -r.body.getMass() * 4), r.body.getWorldCenter(), true); r.still = 0;
+      }
     }
     const pending = this.racers.filter((r) => r.finished < 0);
     const top = pending.length ? Math.max(...pending.map((r) => r.body.getPosition().y * S)) : this.L;
