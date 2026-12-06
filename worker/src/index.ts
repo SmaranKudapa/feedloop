@@ -65,7 +65,6 @@ async function tick(): Promise<boolean> {
   for (const ch of chans) {
     if (Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
-    if (Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) await strategize(ch);
     await plan(ch);
   }
 
@@ -96,6 +95,10 @@ async function tick(): Promise<boolean> {
         await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
       }
     }
+  }
+  // slow, thoughtful work last, so it never holds up a due post or the next video
+  for (const ch of chans) {
+    if (Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) { busy = true; await strategize(ch); }
   }
   return busy;
 }

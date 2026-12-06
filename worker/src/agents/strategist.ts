@@ -116,7 +116,9 @@ export async function strategize(channel: Channel) {
     const why = needsInvention(next, lastInv, trendDown);
     if (why) {
       await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy: { ...strategy, last_invention_at: Date.now() } } }).eq('id', channel.id);
-      await inventFormat({ ...channel, style: { ...(channel.style ?? {}), strategy } } as Channel, why, playbook, allFormats().length);
+      const ok = await inventFormat({ ...channel, style: { ...(channel.style ?? {}), strategy } } as Channel, why, playbook, allFormats().length);
+      // a failed invention is retried with a fresh idea about a day later instead of waiting a week
+      if (!ok) await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy: { ...strategy, last_invention_at: Date.now() - 6 * 86400_000 } } }).eq('id', channel.id);
     }
   } catch (e) {
     await run.fail(e);

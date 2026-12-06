@@ -36,7 +36,7 @@ async function prepare(code: string, spec: SimSpec, dir: string) {
 
 function child(mode: string, job: string, timeoutMs: number, onStdout?: (b: Buffer) => void, onSpawn?: (p: import('node:child_process').ChildProcess) => void) {
   const readable = [MODULES, job, '/usr/share/fonts', '/etc/fonts', '/usr/local/share/fonts', '/usr/share/fontconfig'].filter(existsSync);
-  const args = ['--permission', '--allow-addons', ...readable.map((p) => `--allow-fs-read=${p}`), `--allow-fs-write=${job}`, BUNDLE, mode, job];
+  const args = ['--no-warnings', '--permission', '--allow-addons', ...readable.map((p) => `--allow-fs-read=${p}`), `--allow-fs-write=${job}`, BUNDLE, mode, job];
   // a clean environment: no API keys or tokens ever reach generated code
   const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: join(job, 'tmp'), TMPDIR: join(job, 'tmp') };
   return new Promise<void>((res, rej) => {
@@ -46,7 +46,15 @@ function child(mode: string, job: string, timeoutMs: number, onStdout?: (b: Buff
     if (onStdout) p.stdout!.on('data', onStdout);
     onSpawn?.(p);
     const timer = setTimeout(() => { p.kill('SIGKILL'); rej(new Error(`sandbox ${mode} timed out after ${timeoutMs / 1000}s`)); }, timeoutMs);
-    p.on('close', (c) => { clearTimeout(timer); c === 0 ? res() : rej(new Error(`sandbox ${mode} failed: ${err.trim().split('\n').slice(-12).join('\n')}`)); });
+    p.on('close', (c) => {
+      clearTimeout(timer);
+      if (c === 0) return res();
+      // keep the actual error + the first stack frames from the format's own code
+      const lines = err.split('\n').filter((l) => l.trim() && !/SecurityWarning|trace-warnings|ExperimentalWarning/.test(l));
+      const i = lines.findIndex((l) => /Error|error:/.test(l));
+      const core = (i >= 0 ? lines.slice(Math.max(0, i - 2), i + 6) : lines.slice(-10)).join('\n');
+      rej(new Error(`sandbox ${mode} failed: ${core}`));
+    });
   });
 }
 

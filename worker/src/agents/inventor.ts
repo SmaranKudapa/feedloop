@@ -139,7 +139,7 @@ async function uploadSample(path: string, id: string) {
   return db.storage.from('videos').getPublicUrl(`formats/${id}.mp4`).data.publicUrl;
 }
 
-export async function inventFormat(channel: Channel, reason: string, playbook?: any, _n?: number) {
+export async function inventFormat(channel: Channel, reason: string, playbook?: any, _n?: number): Promise<boolean> {
   const run = await Run.start('inventor', channel.id, null, `Inventing a new format (${reason})`);
   const dir = join(config.workDir, `lab-${Date.now()}`);
   try {
@@ -186,7 +186,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
           sampleUrl = await uploadSample(res.videoPath, id);
         }
       }
-      if (!qa.ok) { await run.fail(new Error(`Gave up on "${p.label}" after 3 attempts: ${qa.problems.join('; ').slice(0, 300)}`)); return; }
+      if (!qa.ok) { await run.fail(new Error(`Gave up on "${p.label}" after 3 attempts: ${qa.problems.join('; ').slice(0, 300)}. Will try a different idea tomorrow.`)); return false; }
       row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['generated'], origin: 'generated', code, guide: meta.guide, min_competitors: meta.min_competitors ?? 0, max_competitors: meta.max_competitors ?? 16, countries: !!meta.countries, broken: false };
     }
 
@@ -197,8 +197,10 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
       `---\ntype: "format"\nstatus: "experimental"\norigin: "${row.origin}"\nformat_id: "${id}"\nniche: ${JSON.stringify(vaultNiche(channel))}\ntags: ["format", "invented"]\n---\n# ${p.label}\n\n**State:** experimental since ${new Date().toISOString().slice(0, 10)}\n\n${p.pitch}\n\n## Why\n${p.why}\n\n## Design\n${p.design}\n\n${sampleUrl ? `[Test render](${sampleUrl})\n` : ''}`,
       `format lab: ${p.label}`).catch(() => false);
     await run.ok(`New format "${p.label}" passed testing and is now an experiment (~12% of videos). The strategist keeps it if it beats the channel average after ${4} videos.`);
+    return true;
   } catch (e) {
     await run.fail(e);
+    return false;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
