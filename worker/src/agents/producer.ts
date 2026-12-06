@@ -87,7 +87,7 @@ export async function produce(channel: Channel, post: Post) {
       const rv = await Run.start('reviewer', channel.id, post.id, `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
       let verdict;
       try {
-        verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id });
+        verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, qa: res.qa ?? [], spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id });
       } catch (e) {
         // reviewer unavailable (e.g. AI limit): don't post unreviewed videos; retry the whole post later
         await rv.fail(e);

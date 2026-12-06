@@ -119,6 +119,16 @@ export class StatArena extends Sim {
   physics(dt: number) {
     if (this.t > 3) this.platform = Math.max(210, this.platform - this.shrinkRate * dt);
     const alive = this.fighters.filter((f) => f.body);
+    if (this.t > 1 && alive.length) {
+      const z = this.zoom();
+      for (const f of alive) {
+        const p = f.body!.getPosition();
+        const onPlat = Math.hypot(p.x * S - CX, p.y * S - this.cy) <= this.platform;
+        if (!onPlat) continue;
+        const sx = CX + (p.x * S - CX) * z, sy = this.cy + (p.y * S - this.cy) * z;
+        this.measure('fighters_in_frame', 'share of moments where every fighter still on the platform is fully inside the frame', sx - f.r * z >= 0 && sx + f.r * z <= W && sy - f.r * z >= 300 && sy + f.r * z <= H - 200);
+      }
+    }
     const avgMass = alive.reduce((m, f) => m + f.body!.getMass(), 0) / Math.max(1, alive.length);
     for (const f of alive) {
       const p = f.body!.getPosition();
@@ -308,12 +318,19 @@ export class EliminationRace extends Sim {
     const top = pending.length ? Math.max(...pending.map((r) => r.body.getPosition().y * S)) : this.L;
     // the leader is always on screen: smooth follow, but hard-clamped so it stays between
     // the hook band (top) and the leaderboard (bottom) even when it drops fast
-    const maxCam = this.L + 300 - H;
-    const target = Math.min(maxCam, Math.max(0, top - 1000));
+    // let the camera go past the track ends so the leader is never under the hook (start) or behind
+    // the leaderboard (finish): the finish line can scroll up to y=1380
+    const maxCam = this.L + 540 - H, minCam = -420;
+    const target = Math.min(maxCam, Math.max(minCam, top - 1000));
     let cam = this.cam + (target - this.cam) * Math.min(1, dt * 6);
     cam = Math.max(cam, top - 1320); // leader no lower than y=1320 on screen
     cam = Math.min(cam, top - 640); // ...and no higher than y=640
-    this.cam = Math.min(maxCam, Math.max(0, cam));
+    this.cam = Math.min(maxCam, Math.max(minCam, cam));
+    const lead = this.leader();
+    if (lead && this.t > 0.5) {
+      const sx = lead.body.getPosition().x * S, sy = lead.body.getPosition().y * S - this.cam;
+      this.measure('leader_on_screen', 'share of the race where the leading marble is fully on screen (between the hook and the leaderboard)', sy >= 560 - lead.r && sy <= 1420 + lead.r && sx >= lead.r * 0.5 && sx <= W - lead.r * 0.5);
+    }
     if (this.order.length >= Math.min(3, this.racers.length) && (pending.length === 0 || this.t - this.order[0].finished > 4)) {
       this.finish(this.order[0].c, 'FIRST TO THE FINISH');
     }

@@ -13,8 +13,9 @@ const SUB = 8; // physics substeps per frame
 const OUTRO = 2.2; // seconds of end card after the sim resolves
 
 export type SimFactory = (spec: SimSpec) => Sim;
-export interface RenderResult { videoPath: string; thumbPath: string; durationSec: number; winner: string | null }
-export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean }
+export interface QaFact { key: string; label: string; value: number }
+export interface RenderResult { videoPath: string; thumbPath: string; durationSec: number; winner: string | null; qa: QaFact[] }
+export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean; qa: QaFact[] }
 
 /** Headless pass: run the sim to learn its length and collect sound events. */
 export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
@@ -22,7 +23,7 @@ export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
   const dt = 1 / (FPS * SUB);
   const cap = spec.durationSec + OUTRO + 1;
   while (sim.t < cap && !(sim.finished && sim.t >= sim.finishT + OUTRO)) sim.step(dt);
-  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished };
+  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished, qa: (sim as any).qaSummary?.() ?? [] };
 }
 
 /** Draws every frame of the video as raw RGBA. */
@@ -67,7 +68,7 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
   }
   ff.stdin.end();
   await done;
-  return { videoPath, thumbPath, durationSec: pre.duration, winner: pre.winner };
+  return { videoPath, thumbPath, durationSec: pre.duration, winner: pre.winner, qa: pre.qa ?? [] };
 }
 
 export async function toPng(rgba: Buffer, scale = 1) {

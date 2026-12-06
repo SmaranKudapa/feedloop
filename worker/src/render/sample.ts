@@ -84,5 +84,5 @@ const t0 = Date.now();
 const BRAND = { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } };
 const spec = { ...samples[which], brand: BRAND };
 resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
-  ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
+  ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  qa=${JSON.stringify(r.qa.map((q) => [q.key, +q.value.toFixed(3)]))}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });

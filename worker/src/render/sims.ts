@@ -104,6 +104,16 @@ export abstract class Sim {
     this.emit('win', 1);
   }
 
+  /** Facts the engine measures while it runs, checked by the reviewer (0..1 fractions or counts). */
+  qa: Record<string, { hit: number; of: number; label: string }> = {};
+  measure(key: string, label: string, ok: boolean) {
+    const m = (this.qa[key] ??= { hit: 0, of: 0, label });
+    m.of++; if (ok) m.hit++;
+  }
+  qaSummary(): { key: string; label: string; value: number }[] {
+    return Object.entries(this.qa).filter(([, m]) => m.of > 0).map(([key, m]) => ({ key, label: m.label, value: m.hit / m.of }));
+  }
+
   step(dt: number) {
     const tw = this.spec.twist;
     if (!this.twistApplied && tw.kind !== 'none' && this.t >= tw.atSec && !this.finished) {

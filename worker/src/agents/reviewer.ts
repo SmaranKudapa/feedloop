@@ -11,6 +11,13 @@ import { join } from 'node:path';
 import type { Channel } from '../db.js';
 import { getFormat } from '../formats/index.js';
 import { lessonsFor, lessonsText, type Lesson } from '../lessons.js';
+import type { QaFact } from '../render/render.js';
+
+/** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
+const QA_MIN: Record<string, { min: number; problem: string; rule: string }> = {
+  leader_on_screen: { min: 0.97, problem: 'The leading marble left the screen during the race', rule: 'Race camera must keep the leading marble between the hook and the leaderboard at all times' },
+  fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
+};
 import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 
@@ -20,7 +27,8 @@ export interface Verdict { pass: boolean; score: number; summary: string; issues
 function contactSheet(videoPath: string, duration: number, dir: string) {
   const out = join(dir, 'review-sheet.png');
   const n = 12;
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=240:-1,tile=4x3:padding=6:color=white`, '-frames:v', '1', out]);
+  // 360px-wide frames so flags, labels and small marbles are actually legible to the reviewer
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=360:-1,tile=4x3:padding=6:color=white`, '-frames:v', '1', out]);
   const last = join(dir, 'review-end.png');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-sseof', '-0.6', '-i', videoPath, '-frames:v', '1', '-vf', 'scale=432:-1', last]);
   return [out, last].map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
@@ -44,7 +52,7 @@ const schema = {
   },
 };
 
-export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
+export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
   const { spec } = args;
   const fmt = getFormat(spec.template);
   const lessons = await lessonsFor(channel, spec.template);
@@ -61,6 +69,7 @@ THE PLAN
 - Competitors: ${comps || '(none)'}
 - ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
 - Result the engine reported: ${args.winner ?? 'n/a'}
+${(args.qa ?? []).length ? `- Measured by the engine on every frame (exact, trust these over what you think you see): ${(args.qa ?? []).map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}` : ''}
 - Title: "${args.title}"  Caption: "${args.caption}"
 
 CHECK EVERYTHING
@@ -75,6 +84,8 @@ CHECK EVERYTHING
 LESSONS LEARNED SO FAR (numbered):
 ${lessonsText(lessons)}
 
+Grade on this scale: 9-10 = scroll-stopping and flawless; 7-8 = clear and satisfying, small nitpicks only; 5-6 = works but something is off; under 5 = confusing or broken. A clean, understandable video with an obvious result should pass even if it's simple. Don't invent problems to look thorough, and don't flag the same thing twice.
+
 Be strict but fair: a viewer should never be confused. Mark something a blocker only if it would make a viewer scroll away or feel cheated. Say for each problem whether a different PLAN (competitors, data, hook, length, caption) would fix it, or whether it's in the ENGINE (drawing, camera, physics, layout). Re-use existing lesson numbers instead of restating them.`,
     schema,
     'You are a strict QA reviewer and short-form video editor. You look carefully at every frame.',
@@ -83,5 +94,13 @@ Be strict but fair: a viewer should never be confused. Mark something a blocker 
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');
   const violated = (v.violated_lessons ?? []).map((n) => lessons[n - 1]).filter(Boolean);
+  // hard engine checks
+  for (const q of args.qa ?? []) {
+    const lim = QA_MIN[q.key];
+    if (lim && q.value < lim.min) {
+      const issue: Issue = { problem: `${lim.problem} (${Math.round(q.value * 100)}% of the time it was fine; needs ${Math.round(lim.min * 100)}%)`, severity: 'blocker', rule: lim.rule, applies_to: 'this_format', fix_in: 'engine' };
+      issues.push(issue); blockers.push(issue);
+    }
+  }
   return { pass: !!v.pass && v.score >= 6 && blockers.length === 0 && !violated.some((l) => l.source === 'owner'), score: Number(v.score) || 0, summary: v.summary ?? '', issues, violated, fix: v.fix ?? '' };
 }
