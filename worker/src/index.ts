@@ -96,8 +96,9 @@ async function tick(): Promise<boolean> {
   }
 
   // circuit breaker: if a channel's videos keep failing review, stop burning plan usage on it this hour
-  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
-  const { data: recentFails } = await db.from('posts').select('channel_id').eq('status', 'failed').gte('created_at', since);
+  // only failures since the last code change count: a fix shouldn't be blocked by the bug it fixed
+  const since = new Date(Math.max(Date.now() - 3 * 3600_000, breakerResetAt)).toISOString();
+  const { data: recentFails } = await db.from('posts').select('channel_id').eq('status', 'failed').gte('updated_at', since);
   const failing = new Set<string>();
   for (const ch of chans) if ((recentFails ?? []).filter((r: any) => r.channel_id === ch.id).length >= 3) {
     failing.add(ch.id);
@@ -200,9 +201,25 @@ async function recover() {
   await db.from('agent_runs').update({ status: 'failed', summary: 'Worker restarted', finished_at: new Date().toISOString() }).eq('status', 'running').lt('started_at', new Date(Date.now() - 30 * 60_000).toISOString());
 }
 
+let breakerResetAt = 0;
+/** Fingerprint of the worker's code; when it changes, old review failures stop counting. */
+async function noteCodeVersion() {
+  const { createHash } = await import('node:crypto');
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const h = createHash('sha1');
+  const walk = (d: string) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.ts$/.test(f)) h.update(readFileSync(p)); } };
+  walk(join(process.cwd(), 'src'));
+  const hash = h.digest('hex');
+  const { data } = await db.from('worker_state').select('value').eq('key', 'code').maybeSingle();
+  const v = (data as any)?.value ?? {};
+  if (v.hash !== hash) await db.from('worker_state').upsert({ key: 'code', value: { hash, changed_at: new Date().toISOString() }, updated_at: new Date().toISOString() });
+  breakerResetAt = v.hash !== hash ? Date.now() : new Date(v.changed_at ?? 0).getTime();
+}
+
 async function main() {
   console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
   await loadSettings().catch(() => {});
+  await noteCodeVersion().catch((e) => console.error('version check failed', e));
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
