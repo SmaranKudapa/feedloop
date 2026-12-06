@@ -305,6 +305,7 @@ a.plink:hover { border-color: var(--ball); }
 .member.failed { border-color: rgba(240,122,106,.5); }
 .mname { font: 700 14px var(--f-display); }
 .mrole { font-size: 12px; color: var(--trace); }
+.mnext { font-size: 12px; color: var(--trace); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mlast { font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avatar .body { transform-origin: 50% 90%; }
 .avatar.working .body { animation: hop 0.9s var(--ease) infinite; }
