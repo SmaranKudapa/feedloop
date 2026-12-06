@@ -9,12 +9,12 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Fill the frame. Make competitors and labels large enough to read on a phone, with no big empty areas. _(caught 7×)_
+- Fill the frame. Make competitors and labels large enough to read on a phone, with no big empty areas. _(caught 8×)_
   - e.g. The competitors are tiny in a mostly empty frame. The flags and labels are barely readable on a phone (the France label is microscopic). There are large black empty areas above and below the arena, and the arena shrinks to a small blob.
-- Scale competitors so differences are clearly visible and the flags and labels are readable on a phone. Fill the arena. _(caught 7×)_
-  - e.g. Country sizes don't match the data. France (68.7M) is a tiny dot, and Germany (83.5M) and Turkey (85.9M) are barely different in size. The flags are small, and the labels are about 6px and unreadable. Frames 5-11 show two small flags in a big empty circle.
 - Make the mechanic readable at a glance. The winner must follow visibly from the stat, and the video must show the winning moment before the end card. _(caught 7×)_
   - e.g. The hook says 'survives the drop', but no drop or fall is visible. Both elimination events are unclear, so the result feels arbitrary and not tied to Population. Nothing links the winner to the data. A viewer would expect the biggest country, Turkey, to win.
+- Scale competitors so differences are clearly visible and the flags and labels are readable on a phone. Fill the arena. _(caught 7×)_
+  - e.g. Country sizes don't match the data. France (68.7M) is a tiny dot, and Germany (83.5M) and Turkey (85.9M) are barely different in size. The flags are small, and the labels are about 6px and unreadable. Frames 5-11 show two small flags in a big empty circle.
 - Make marbles large enough to read, with visible size differences that match the data. Avoid long stretches of empty track. _(caught 7×)_
   - e.g. Marbles are tiny with micro labels, so they are hard to tell apart. Brazil's marble at 212.8M is barely larger than the others, so the 'size = population' premise is invisible. Large parts of the track are empty dark space with only thin lines and dots.
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 6×)_
@@ -23,30 +23,34 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The end card says England wins, but no frame shows England finishing or escaping. The last frames show only a faint France marble, and the leaderboard is dimmed. The result feels unearned and does not clearly match the 'escape first' hook. The final panel also dims the hook rather than clearing it.
 - Show every elimination physically and clearly on screen, and show the winning moment before the end card. _(caught 5×)_
   - e.g. Turkey disappears between the frame 6 and frame 7 samples with no visible elimination. The counter goes from '3 LEFT' to '2 LEFT' with no clear fall or push-off. Germany's elimination is also never shown. The result jumps straight to the end card.
-- Show every elimination clearly and physically. Keep the pace tight, with no long dead stretches. _(caught 5×)_
-  - e.g. Turkey, the biggest country, is eliminated at about frame 4 with only a small red particle puff. The viewer can't see how or why it lost, and it looks like a glitch. Frames 5-11 then show a long, slow, near-static stretch of Germany versus a tiny France. France's elimination is never shown either; t
 - Fill the frame. Make the arena and competitors large, with labels readable on a phone and clearly different sizes that match the data. _(caught 5×)_
   - e.g. The flags are tiny, and the labels (Australia, Italy, Japan) are unreadable on a phone. Most of the frame is empty black space, with the arena in the upper-middle and a large void below it. The size differences are only modest.
+- Show every elimination clearly and physically. Keep the pace tight, with no long dead stretches. _(caught 5×)_
+  - e.g. Turkey, the biggest country, is eliminated at about frame 4 with only a small red particle puff. The viewer can't see how or why it lost, and it looks like a glitch. Frames 5-11 then show a long, slow, near-static stretch of Germany versus a tiny France. France's elimination is never shown either; t
+- Scale the target shape to fill at least 70% of the frame width or height, with pieces large enough to read on a phone. _(caught 4×)_
+  - e.g. The hole (Chile silhouette) is a tiny dark sliver, about 5% of the frame width, in the middle of a huge empty brown board. Most of the frame is empty. The country is unrecognisable and the pieces are only a few pixels across.
 - Make the stat-to-size mapping obvious and the winner's cause visible. Flags must be large enough to read, with clearly different sizes. _(caught 4×)_
   - e.g. France is the smallest competitor, and Turkey and Germany are only slightly bigger. The population data (85.9m, 83.5m, 68.7m) does not look like the sizes shown. France wins by being smallest, which contradicts the 'bigger doesn't mean safer' framing and the readable-stat mechanic. Viewers can't tel
-- Scale marbles to a large share of the arena width, with clearly different sizes that follow the data. Make flags and labels readable on a phone. _(caught 3×)_
-  - e.g. Marbles are tiny, about 15px in a 240px-wide frame, and the labels are unreadable. The sizes don't visibly differ, so GDP size doesn't map to marble size. The arena is mostly empty dark space, with long stretches showing a single small marble.
-- Fill the frame with a narrow, tight arena and large competitors, with no long empty stretches. _(caught 3×)_
-  - e.g. Most of the frame is empty dark track with a few specks. The arena isn't filled, and in several frames the marbles are scattered, off to the edges, or barely visible.
-- Remove decorative UI that does not help the viewer understand the action. Use the full vertical canvas. _(caught 3×)_
+- Remove decorative UI that does not help the viewer understand the action. Use the full vertical canvas. _(caught 4×)_
   - e.g. The progress dots and the small emoji mascot at the bottom-left add clutter. They are meaningless to viewers and add to the empty look. The dark top and bottom bars waste space.
-- Scale the target shape to fill at least 70% of the frame width or height, with pieces large enough to read on a phone. _(caught 3×)_
-  - e.g. The hole (Chile silhouette) is a tiny dark sliver, about 5% of the frame width, in the middle of a huge empty brown board. Most of the frame is empty. The country is unrecognisable and the pieces are only a few pixels across.
+- Give pieces and background strong contrast so each placement reads at a glance on a phone. _(caught 3×)_
+  - e.g. The pieces are in similar brown tones and nearly match the wood background. Piece boundaries are hard to see, and the pieces show little contrast against the dark hole and the table.
 - Never shrink or alter the arena over time. Use a static arena so the outcome comes from the setup and data alone. _(caught 3×)_
   - e.g. The platform visibly shrinks across the whole video. Frames 5-11 show the circle getting smaller. This is a shrinking-arena mechanic, and the plan calls it the 'drop'. It reads as an arena-shrinking twist, so the outcome doesn't come only from the setup and data.
 - Show every elimination physically on screen, and make the winner's cause follow visibly from the stat. _(caught 3×)_
   - e.g. The eliminations are not shown. The count jumps from 5 LEFT to 2 LEFT between frames with no visible falls. Then Italy is declared the winner with no cause shown. The 2-left frames show India (largest) with Italy, and then Italy wins. The viewer cannot tell how or why Italy beat India, and it contra
+- Remove mascots and progress UI that don't explain the action. _(caught 3×)_
+  - e.g. The emoji with a fuse in the bottom-left corner and the row of progress dots are decorative and unexplained. They add clutter and don't help the viewer understand the action.
 - Never add speed-up, boost or twist events or banners mid-race; the outcome must come from the setup and data alone. _(caught 3×)_
   - e.g. A 'SPEED UP' banner appears mid-video (frame 5), which signals a random speed-up event. This breaks the lesson that the outcome must come from the setup and data alone.
 - Show the final elimination and the winning moment before the end card, and make sure the end card matches it. _(caught 3×)_
   - e.g. The winning moment is not shown. The video goes from a 2-left frame straight to the end card with Italy. There is no final elimination of India.
+- Scale marbles to a large share of the arena width, with clearly different sizes that follow the data. Make flags and labels readable on a phone. _(caught 3×)_
+  - e.g. Marbles are tiny, about 15px in a 240px-wide frame, and the labels are unreadable. The sizes don't visibly differ, so GDP size doesn't map to marble size. The arena is mostly empty dark space, with long stretches showing a single small marble.
 - Show each elimination and the winner crossing a clear finish line on screen before the end card. Make the end card match what was shown. _(caught 3×)_
   - e.g. Eliminations are not shown clearly. Marbles vanish and the board shows only 3 ranks, so a viewer can't tell who was eliminated or when. There is no visible finish line and no winner crossing it before the end card, which just fades in with ENGLAND.
+- Fill the frame with a narrow, tight arena and large competitors, with no long empty stretches. _(caught 3×)_
+  - e.g. Most of the frame is empty dark track with a few specks. The arena isn't filled, and in several frames the marbles are scattered, off to the edges, or barely visible.
 - Keep the arena static and fixed-size for the entire video; never shrink or alter it. _(caught 2×)_
   - e.g. The circular arena visibly shrinks across the whole video, from a large circle to a tiny one. This is the banned arena-shrinking twist, and it is what forces the outcome.
 - Make the track and mechanic readable at a glance, so the winner visibly follows from the stat. Keep leaderboard order consistent with what is on screen. _(caught 2×)_
@@ -57,22 +61,18 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The first-place marble is not reliably on screen. In the last frames England is not visible while the camera shows Argentina or Brazil. In the end card, France is cut off at the right edge. The camera doesn't follow the leader.
 - Use a narrow, tight arena and large competitors so the frame is filled and no stretch of track is empty. _(caught 2×)_
   - e.g. Huge empty areas in most frames: a wide dark arena with sparse pegs and one or two tiny marbles. It looks dead and unfinished.
-- Remove mascots and progress UI that don't explain the action. _(caught 2×)_
-  - e.g. The emoji with a fuse in the bottom-left corner and the row of progress dots are decorative and unexplained. They add clutter and don't help the viewer understand the action.
-- Give pieces and background strong contrast so each placement reads at a glance on a phone. _(caught 2×)_
-  - e.g. The pieces are in similar brown tones and nearly match the wood background. Piece boundaries are hard to see, and the pieces show little contrast against the dark hole and the table.
-- Scale marbles to a large share of the arena width, with obvious size differences that follow the data, and flags readable on a phone. _(caught 1×)_
-  - e.g. Marbles are tiny dots with microscopic labels. The GDP-to-size mapping can't be seen: England ($4T) and Argentina ($683B) look nearly the same size. The viewer can't tell why Argentina wins.
+- Scale the target shape to fill at least 70% of the frame in both width and height. Use the full vertical canvas. _(caught 2×)_
+  - e.g. The map fills only about 70% of the width and about 35% of the height. There are large empty brown areas below it and a dark band at the bottom. The pieces are small for a phone screen.
+- Remove mascots and progress dots unless they explain the mechanic. _(caught 2×)_
+  - e.g. The emoji mascot and the row of progress dots are decorative UI that doesn't explain the action. They clutter the lower frame.
 - Use only a static, readable obstacle layout with no unexplained objects or events appearing mid-race. _(caught 1×)_
   - e.g. Yellow circles and blobs appear mid-video (frame 8) and the obstacles change between sections. These look like random events or chaos objects, and nothing explains them.
 - Keep the arena static and fixed-size for the whole video. Never shrink or alter it. _(caught 1×)_
   - e.g. The circular arena visibly shrinks across the video, from a large ring to a small one. This is the shrinking-platform twist the lessons forbid.
-- Remove mascots and progress dots unless they explain the mechanic. _(caught 1×)_
-  - e.g. The emoji mascot and the row of progress dots are decorative UI that doesn't explain the action. They clutter the lower frame.
 - Show the winner clearly crossing the finish line, with the camera on the leader, before the end card. The end card must match that shown result. _(caught 1×)_
   - e.g. The winning moment is missing. The race goes to a white finish bar with Brazil and France still on the track, and then the end card says Argentina. The viewer feels cheated.
-- Scale the target shape to fill at least 70% of the frame in both width and height. Use the full vertical canvas. _(caught 1×)_
-  - e.g. The map fills only about 70% of the width and about 35% of the height. There are large empty brown areas below it and a dark band at the bottom. The pieces are small for a phone screen.
+- Scale marbles to a large share of the arena width, with obvious size differences that follow the data, and flags readable on a phone. _(caught 1×)_
+  - e.g. Marbles are tiny dots with microscopic labels. The GDP-to-size mapping can't be seen: England ($4T) and Argentina ($683B) look nearly the same size. The viewer can't tell why Argentina wins.
 
 ## Elimination race
 - The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 5×)_
@@ -85,15 +85,23 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The leaderboard lists only 3 of the 4 competitors. In the final frames Brazil is still on the track but isn't listed. Eliminations aren't shown clearly, and marbles often vanish or sit off-screen.
 
 ## Will it fit?
-- Show the decisive final action large and clear, with the camera close on it, before the end card. _(caught 3×)_
+- Show the decisive final action large and clear, with the camera close on it, before the end card. _(caught 4×)_
   - e.g. The puzzle mechanic is not readable. Pieces appear as specks and fill the hole gradually, with no visible 'last piece decides it' moment. One piece drifts in from the bottom late in the video. The fit or no-fit result is not legible.
-- Zoom the camera on the final piece and show it dropping in and completing the shape clearly before the end card. _(caught 2×)_
-  - e.g. The final piece lands at around frame 11 and the end card follows immediately. The last piece closing the hole is small, far from the camera, and never shown up close. The 'last piece decides it' payoff is weak.
-- Keep the completed result visible on the end card, and don't stack labels over the key visual. _(caught 2×)_
+- Keep the completed result visible on the end card, and don't stack labels over the key visual. _(caught 3×)_
   - e.g. The end card dims everything. The flag and the AUSTRALIA label sit over the map, so the finished shape is hidden. The hook text is also greyed out but still visible.
-- Zoom the camera on the last piece and show it dropping in and completing the shape for a beat before the end card. _(caught 1×)_
-  - e.g. The final piece is small and far from the camera (frames 10-11). The last frame before the end card still shows a dark gap. The shape never visibly completes before the dim end card, so the 'last piece decides it' payoff is missing.
-- Keep the completed shape bright and visible on the end card, with the label placed so it doesn't cover the key visual. _(caught 1×)_
+- Zoom the camera on the final piece and show it dropping in and completing the shape clearly before the end card. _(caught 3×)_
+  - e.g. The final piece lands at around frame 11 and the end card follows immediately. The last piece closing the hole is small, far from the camera, and never shown up close. The 'last piece decides it' payoff is weak.
+- Keep the completed shape bright and visible on the end card, with the label placed so it doesn't cover the key visual. _(caught 2×)_
   - e.g. The end card dims the map and stacks a big flag and 'AUSTRALIA' over the middle of the silhouette. The completed shape is barely visible, so the result isn't shown.
-- Make sure the silhouette is recognisable at a glance. Fit the camera or orientation to elongated shapes so the whole shape fills the frame. _(caught 1×)_
+- Zoom the camera on the last piece and show it dropping in and completing the shape for a beat before the end card. _(caught 2×)_
+  - e.g. The final piece is small and far from the camera (frames 10-11). The last frame before the end card still shows a dark gap. The shape never visibly completes before the dim end card, so the 'last piece decides it' payoff is missing.
+- Make sure the silhouette is recognisable at a glance. Fit the camera or orientation to elongated shapes so the whole shape fills the frame. _(caught 2×)_
   - e.g. The hook asks 'Which country is this?', but a thin vertical line can't be guessed. Chile's long thin shape needs a zoom or rotation to read as a country. The video is unguessable and gives no payoff.
+- Scale the target shape to fill at least 70% of the visible play area, and fit the orientation or crop to elongated shapes. _(caught 1×)_
+  - e.g. The map fills only part of the arena. There are big empty areas to the left, below and above it, plus dark bars at the top and bottom. The shape is not scaled to 70% or more of the frame.
+- Zoom the camera on the last piece and hold on it dropping in and completing the shape for a beat before the end card. _(caught 1×)_
+  - e.g. The last piece is not shown dropping in with a close-up. The final frames show a small piece sliding in with no camera zoom. The 'last piece decides it' moment is weak. The tiny final gap near the bottom left is hard to notice, and it looks like the video jumps straight to the end card.
+- Keep the completed shape bright on the end card, and place the label where it does not cover the key visual. _(caught 1×)_
+  - e.g. The end card dims the whole completed shape to a dark overlay. The 'JAPAN' label and flag sit directly over the middle of the map. The hook text is also greyed out. The finished result is not bright or clearly visible.
+- Give the target hole and the pieces strong contrast with the background, so the silhouette and every placement read at a glance. _(caught 1×)_
+  - e.g. The silhouette is near-black on brown, and the placed pieces are brown on brown. The shape and each placement are hard to read on a phone. Japan's thin, elongated shape is only vaguely recognisable.
