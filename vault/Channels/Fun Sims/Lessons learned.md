@@ -11,13 +11,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 98×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 99×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 87×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 88×)_
   - e.g. merged from earlier reviews
 - Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 40×)_
   - e.g. merged from earlier reviews
-- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 8×)_
+- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 9×)_
   - e.g. merged from earlier reviews
 - Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 4×)_
   - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
@@ -35,6 +35,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 16×)_
   - e.g. merged from earlier reviews
+
+## Name that tune
+- For note_staircase, never put the song name, a themed emoji or any hint at the song in the title or caption. _(caught 1×)_
+  - e.g. The title "Can You Name This Song Before the Last Step? 🎄" has a Christmas tree emoji. That strongly hints the song is a Christmas tune, which spoils the guessing game.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 2×)_
