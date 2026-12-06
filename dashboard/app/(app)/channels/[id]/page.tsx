@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getActivity, getChannel, getPosts, getRuns } from '@/lib/data';
+import { getAgentSchedule } from '@/lib/agent-schedule';
 import { RunLog } from '@/components/run-log';
 import { AgentParty } from '@/components/game';
 import { ScheduleForm } from '@/components/schedule-form';
@@ -30,6 +31,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const [channel, posts, { runs }, detailed] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id), getRuns(id, { limit: 25 })]);
   if (!channel) return null;
+  const next = await getAgentSchedule(channel);
   const base = `/channels/${id}`;
   const running = new Set(runs.filter((r) => r.status === 'running').map((r) => r.agent));
 
@@ -74,7 +76,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
       </div>
 
       <div className="stack">
-        <AgentParty runs={runs}>
+        <AgentParty runs={runs} next={next} tz={channel.timezone}>
           <div className="row">
             <RunNowButton />
             <AgentButton channelId={id} type="scout_now">Scout now</AgentButton>

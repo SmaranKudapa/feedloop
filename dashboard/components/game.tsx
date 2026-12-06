@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { AgentAvatar, Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, agentColor, views } from '@/lib/game';
-import { ago, compact, full, templateName } from '@/lib/format';
+import { ago, clock, compact, full, templateName } from '@/lib/format';
+import type { AgentSchedule, NextRun } from '@/lib/agent-schedule';
 import { usageLabel } from '@/lib/plan';
 import type { AgentEvent, AgentRun, Brand, Platform, PlatformAccount, Post } from '@/lib/types';
 import { PLATFORM_LABEL } from '@/lib/types';
@@ -68,7 +69,17 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
   );
 }
 
-export function AgentParty({ runs, children }: { runs: AgentRun[]; children?: React.ReactNode }) {
+/** "Next run 3:00 PM · in 2h": for agents that work on their own clock rather than per video. */
+function NextRunLine({ n, tz, label = 'Next run' }: { n: NextRun; tz: string; label?: string }) {
+  const sameDay = n.at && new Date(n.at).toLocaleDateString('en-US', { timeZone: tz }) === new Date().toLocaleDateString('en-US', { timeZone: tz });
+  return (
+    <div className="mnext" title={n.at && !n.now ? `${n.note}. Starts with the hourly run at this time.` : n.note}>
+      {n.now ? `${label}: in this run` : n.at ? <>{label} {clock(n.at, tz, !sameDay)} <span className="faint">· {ago(n.at)}</span></> : <>{label}: <span className="faint">{n.note}</span></>}
+    </div>
+  );
+}
+
+export function AgentParty({ runs, children, next, tz }: { runs: AgentRun[]; children?: React.ReactNode; next?: AgentSchedule; tz?: string }) {
   const today = Date.now() - 86400_000;
   return (
     <section className="panel" aria-labelledby="party-h">
@@ -80,6 +91,7 @@ export function AgentParty({ runs, children }: { runs: AgentRun[]; children?: Re
           const working = last?.status === 'running';
           const failed = last?.status === 'failed';
           const n = mine.filter((r) => new Date(r.started_at).getTime() > today).length;
+          const sched = next?.[a.key as keyof AgentSchedule];
           return (
             <li key={a.key} className={`member ${working ? 'working' : ''} ${failed ? 'failed' : ''}`} style={{ '--agent': a.color } as React.CSSProperties}>
               <AgentAvatar agent={a.key} color={a.color} working={working} />
@@ -90,6 +102,8 @@ export function AgentParty({ runs, children }: { runs: AgentRun[]; children?: Re
                 </div>
                 <div className="mrole">{a.role}{n ? ` · ${n} run${n > 1 ? 's' : ''} today` : ''}</div>
                 {last && <div className="mlast" title={last.summary ?? ''}>{last.summary ?? '…'} <span className="faint">· {ago(last.started_at)}</span></div>}
+                {sched && tz && !working && <NextRunLine n={sched} tz={tz} />}
+                {a.key === 'publisher' && next?.cleanup && tz && <NextRunLine n={next.cleanup} tz={tz} label="Storage cleanup" />}
               </div>
             </li>
           );
