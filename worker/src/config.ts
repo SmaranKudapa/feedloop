@@ -22,6 +22,7 @@ export const config = {
   get codeModel() { return process.env.LLM_CODE_MODEL || ({ 'claude-code': 'opus', openai: 'gpt-6.2-sol', anthropic: 'claude-opus-5-5' } as const)[this.llmProvider]; },
 
   youtubeApiKey: opt('YOUTUBE_API_KEY'), // trend scouting (public data)
+  monidApiKey: opt('MONID_API_KEY'), // optional: TikTok trend scouting via Monid's pay-per-use wallet
   google: { clientId: opt('GOOGLE_CLIENT_ID'), clientSecret: opt('GOOGLE_CLIENT_SECRET') },
   tiktok: { clientKey: opt('TIKTOK_CLIENT_KEY'), clientSecret: opt('TIKTOK_CLIENT_SECRET') },
   instagram: { appId: opt('INSTAGRAM_APP_ID'), appSecret: opt('INSTAGRAM_APP_SECRET'), graphVersion: process.env.IG_GRAPH_VERSION || 'v25.0' },

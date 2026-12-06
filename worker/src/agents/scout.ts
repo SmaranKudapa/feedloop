@@ -3,11 +3,13 @@ import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { diagnose, report } from '../health.js';
 import { referenceNote, vaultNiche, writeNote } from '../vault.js';
+import { MonidError, monidRun } from '../monid.js';
 
 /**
- * Trend scout. Uses official APIs only (scraping TikTok/Instagram breaks their
- * terms and gets the posting accounts banned). YouTube Data API gives public
- * Shorts with view counts, which is the best open signal for what's taking off.
+ * Trend scout. YouTube Data API gives public Shorts with view counts (free).
+ * With MONID_API_KEY set, TikTok keyword search also runs through Monid's paid data
+ * wallet (TikHub, ~$0.001 per search). That data comes from Monid's provider, never from
+ * our posting accounts, so it can't get them flagged.
  * To add a source, push more rows into `found` in the same shape.
  */
 interface Found { platform: string; url: string; title: string; views: number; likes: number; comments: number; published_at: string }
@@ -42,27 +44,72 @@ async function youtubeStats(ids: string[]) {
   return out;
 }
 
+/** TikTok videos from the last 7 days for each query, most liked first. ~$0.001 per query. */
+async function tiktokSearch(queries: string[], run: Run): Promise<Found[]> {
+  const out: Found[] = [];
+  let spent = 0;
+  for (const q of queries) {
+    const r = await monidRun<any>('tikhub', '/api/v1/tiktok/app/v3/fetch_video_search_result',
+      { queryParams: { keyword: q, count: 20, sort_type: 1, publish_time: 7, region: 'US' } },
+      { maxCost: 0.01, tag: 'feedloop-scout' });
+    spent += r.cost?.value ?? 0;
+    const items: any[] = r.output?.data?.search_item_list ?? r.output?.search_item_list ?? [];
+    for (const it of items) {
+      const a = it.aweme_info;
+      if (!a?.aweme_id || a.is_ads) continue;
+      const st = a.statistics ?? {};
+      out.push({
+        platform: 'tiktok', url: `https://www.tiktok.com/@${a.author?.unique_id ?? '_'}/video/${a.aweme_id}`,
+        title: String(a.desc || q).slice(0, 200),
+        views: +(st.play_count ?? 0), likes: +(st.digg_count ?? 0), comments: +(st.comment_count ?? 0),
+        // create_time is unix seconds; if it's missing, assume mid-window (search is limited to 7 days)
+        published_at: new Date(a.create_time ? a.create_time * 1000 : Date.now() - 3.5 * 86400_000).toISOString(),
+      });
+    }
+  }
+  await run.log(`TikTok via Monid: ${out.length} videos from ${queries.length} searches ($${spent.toFixed(4)})`);
+  return out;
+}
+
 export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
   try {
-    if (!config.youtubeApiKey) {
+    if (!config.youtubeApiKey && !config.monidApiKey) {
       void report('youtube_api', 'Trend scouting', 'warn', 'No YouTube API key, so the scout is off.', 'Add YOUTUBE_API_KEY as a GitHub secret (Google Cloud console → YouTube Data API v3 → Credentials).');
       await run.ok('Skipped: set YOUTUBE_API_KEY to enable trend scouting. Your own references are still used.');
       return;
     }
     const queries = await searchQueries(channel, run);
-    const since = new Date(Date.now() - 10 * 86400_000).toISOString();
-    const ids = new Set<string>();
-    for (const q of queries) {
-      const s = await yt('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: since, maxResults: '15' });
-      for (const it of s.items ?? []) ids.add(it.id.videoId);
+    const found: Found[] = [];
+    if (config.youtubeApiKey) {
+      const since = new Date(Date.now() - 10 * 86400_000).toISOString();
+      const ids = new Set<string>();
+      for (const q of queries) {
+        const s = await yt('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: since, maxResults: '15' });
+        for (const it of s.items ?? []) ids.add(it.id.videoId);
+      }
+      const stats = await youtubeStats([...ids]);
+      found.push(...Object.values(stats).map((v: any) => ({
+        platform: 'youtube', url: `https://youtube.com/shorts/${v.id}`, title: v.snippet.title,
+        views: +(v.statistics.viewCount ?? 0), likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0),
+        published_at: v.snippet.publishedAt,
+      })));
     }
-    const stats = await youtubeStats([...ids]);
-    const found: Found[] = Object.values(stats).map((v: any) => ({
-      platform: 'youtube', url: `https://youtube.com/shorts/${v.id}`, title: v.snippet.title,
-      views: +(v.statistics.viewCount ?? 0), likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0),
-      published_at: v.snippet.publishedAt,
-    }));
+    // TikTok is a bonus source: if Monid fails, keep the YouTube results and flag it in System health
+    if (config.monidApiKey) {
+      try {
+        const tt = await tiktokSearch(queries, run);
+        found.push(...tt);
+        void report('monid', 'TikTok trends (Monid)', 'ok', `Monid working: ${tt.length} TikTok videos found.`);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        const status = e instanceof MonidError && e.status === 401 ? 'error' : 'warn';
+        const fix = e instanceof MonidError && e.status === 402 ? 'Top up your Monid wallet at app.monid.ai.'
+          : status === 'error' ? 'Check the MONID_API_KEY GitHub secret (app.monid.ai → Access → API keys).' : undefined;
+        void report('monid', 'TikTok trends (Monid)', status, msg.slice(0, 300), fix);
+        await run.log(`TikTok via Monid failed: ${msg.slice(0, 200)}`, 'warn');
+      }
+    }
 
     // Viral-potential score: momentum (views/hour, log-scaled) + engagement + freshness
     const scored = found.map((f) => {
@@ -88,7 +135,7 @@ export async function scout(channel: Channel) {
 
     // enrich references you added by hand (YouTube links get live stats)
     const { data: mine } = await db.from('refs').select('id,url').eq('channel_id', channel.id).eq('source', 'user');
-    const userYt = (mine ?? []).map((r: any) => ({ id: r.id, vid: r.url?.match(/(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/)?.[1] })).filter((r) => r.vid);
+    const userYt = !config.youtubeApiKey ? [] : (mine ?? []).map((r: any) => ({ id: r.id, vid: r.url?.match(/(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/)?.[1] })).filter((r) => r.vid);
     if (userYt.length) {
       const st = await youtubeStats(userYt.map((r) => r.vid!));
       for (const r of userYt) {
@@ -104,7 +151,7 @@ export async function scout(channel: Channel) {
     }
     if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });
     const top = rows[0];
-    void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${rows.length} trending videos found.`);
+    if (config.youtubeApiKey) void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${found.filter((f) => f.platform === 'youtube').length} trending videos found.`);
     await run.ok(`Found ${rows.length} trending references${top ? `. Hottest: "${top.title}" (${top.velocity.toLocaleString()} views/hr)` : ''}`, { queries, top: rows.slice(0, 15).map((r) => ({ title: r.title, url: r.url, views: r.views, per_hour: r.velocity, score: r.score })) });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
