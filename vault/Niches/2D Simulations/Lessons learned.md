@@ -9,15 +9,15 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 11×)_
+- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 12×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 83×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 84×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 78×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 79×)_
   - e.g. merged from earlier reviews
-- Where there is a winner, show the winning moment in full before the end card. That means the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 51×)_
+- Where there is a winner, show the winning moment in full before the end card. That means the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 52×)_
   - e.g. merged from earlier reviews
-- Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 35×)_
+- Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 36×)_
   - e.g. merged from earlier reviews
 - The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 4×)_
   - e.g. merged from earlier reviews
@@ -38,7 +38,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 2×)_
-- [Elimination race] Show the winning moment in full (a finish line crossing or final elimination). Never let marbles get stuck or stall, and cut or end the race as soon as the result is decided. _(seen 1×)_
 - [Elimination race] Scale competitor sizes strongly and visibly by the data. Make marbles large relative to the track and keep their flags and labels readable. _(seen 1×)_
 - [Data showdown] Show the final elimination as a large, clear fall, and keep the pace tight with no long stalls between eliminations. _(seen 1×)_
+- [Elimination race] Show the winning moment in full (a finish line crossing or final elimination). Never let marbles get stuck or stall, and cut or end the race as soon as the result is decided. _(seen 1×)_
 - [Data showdown] Show the winning moment cleanly. Don't draw the winner banner over the arena while fighters are still visible. Avoid duplicate sprites. _(seen 1×)_
+- [Elimination race] Keep survivors from overlapping and keep the pace tight; avoid jams or stalls where marbles sit stacked and the race looks frozen. _(seen 1×)_
+- [Elimination race] Show the winning moment in full (the final elimination or a clear finish line crossing) before the end card, and make each elimination a clear physical fall or exit. _(seen 1×)_
