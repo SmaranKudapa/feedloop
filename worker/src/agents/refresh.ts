@@ -1,0 +1,53 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from '../config.js';
+import { db, must, Run, type Post } from '../db.js';
+import { fmt, STATS } from '../data/countries.js';
+import { ENDING_VERSION, getFormat, hasLeaderboard, LEADERBOARD_FORMATS } from '../formats/index.js';
+import type { SimSpec } from '../render/types.js';
+import { upload } from './producer.js';
+
+const PER_RUN = 4; // renders are ~10-60 s each and need no AI
+
+/**
+ * Videos already waiting in the queue were rendered with the old winner-only ending. Re-render them
+ * from their saved spec (same seed, same data; rendering needs no AI), then send them back through
+ * the reviewer, because the engine may have changed since they were first made. A video that fails
+ * that review goes back to be remade, like any other. Videos due within 20 minutes are left alone.
+ */
+export async function refreshEndings(): Promise<boolean> {
+  const soon = new Date(Date.now() + 20 * 60_000).toISOString();
+  const { data } = await db.from('posts').select('*').eq('status', 'scheduled').not('video_url', 'is', null).gt('scheduled_for', soon)
+    .in('spec->>template', LEADERBOARD_FORMATS).order('scheduled_for').limit(30);
+  const todo = ((data as Post[] | null) ?? []).filter((p) => hasLeaderboard(p.spec?.template) && !String(p.spec?.ending ?? '').startsWith(ENDING_VERSION)).slice(0, PER_RUN);
+  for (const p of todo) {
+    const old = p.spec as SimSpec & { ending?: string };
+    const fmtDef = getFormat(old.template);
+    if (!fmtDef) continue;
+    // re-format values with today's formatter (e.g. Vatican was "0 km²", now "0.44 km²"); the numbers themselves are unchanged
+    const unit = old.stat ? STATS[old.stat.key]?.unit ?? old.stat.unit : undefined;
+    const competitors = old.competitors.map((c) => (unit && typeof c.stat === 'number' ? { ...c, statText: fmt(c.stat, unit) } : c));
+    const spec = { ...old, competitors, ending: ENDING_VERSION };
+    const run = await Run.start('renderer', p.channel_id, p.id, `Adding the leaderboard ending to queued "${p.title}"`);
+    const dir = join(config.workDir, `refresh-${p.id}`);
+    try {
+      const res = await fmtDef.render(spec, dir);
+      // the post may have been published, moved or remade while this rendered: only swap if it is still the same video
+      const { data: now } = await db.from('posts').select('status,video_url').eq('id', p.id).maybeSingle();
+      if ((now as any)?.status !== 'scheduled' || (now as any)?.video_url !== p.video_url) { await run.ok('Skipped: the video changed while this was rendering.'); continue; }
+      const meta = { channelId: p.channel_id, postId: p.id };
+      const stamp = Date.now().toString(36);
+      const video_url = await upload(res.videoPath, `${p.channel_id}/${p.id}-${stamp}.mp4`, 'video/mp4', meta);
+      const thumbnail_url = await upload(res.thumbPath, `${p.channel_id}/${p.id}-${stamp}.png`, 'image/png', meta);
+      must(await db.from('posts').update({ video_url, thumbnail_url, spec, reviewed_at: null }).eq('id', p.id).eq('status', 'scheduled'));
+      await run.ok(`Re-rendered with the full leaderboard ending (${res.durationSec.toFixed(0)}s, result: ${res.winner ?? 'n/a'}). Same slot; the reviewer checks it again.`, { video: video_url, previous: p.video_url });
+    } catch (e) {
+      await run.fail(e);
+      // mark it so a broken spec isn't retried every hour; it still posts with its old ending
+      await db.from('posts').update({ spec: { ...old, ending: `${ENDING_VERSION}-failed` } }).eq('id', p.id).eq('status', 'scheduled');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return todo.length > 0;
+}

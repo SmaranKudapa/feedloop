@@ -31,9 +31,11 @@ async function worldBank(indicator: string, code: string) {
   return out;
 }
 
-const fmt = (n: number, unit: string) => {
+export const fmt = (n: number, unit: string) => {
   if (unit === 'USD') return n >= 1e12 ? `$${(n / 1e12).toFixed(2)} trillion` : `$${(n / 1e9).toFixed(1)} billion`;
   if (unit === 'people') return n >= 1e9 ? `${(n / 1e9).toFixed(2)} billion` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n.toLocaleString('en-US');
+  // tiny values (e.g. Vatican at 0.44 km²) keep their decimals instead of rounding to "0"
+  if (n > 0 && n < 10 && !Number.isInteger(n)) return `${Number(n.toPrecision(2))} ${unit}`;
   return `${Math.round(n).toLocaleString('en-US')} ${unit}`;
 };
 

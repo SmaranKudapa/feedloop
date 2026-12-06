@@ -2,6 +2,7 @@ import { config } from './config.js';
 import { db, lastRunAt, must, Run, type Channel, type Post } from './db.js';
 import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
+import { refreshEndings } from './agents/refresh.js';
 import { publish } from './agents/publisher.js';
 import { nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
@@ -97,6 +98,9 @@ async function tick(): Promise<boolean> {
     if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
   }
+
+  // videos already waiting get the current ending of their format (no AI: a re-render of the same spec)
+  try { busy = (await refreshEndings()) || busy; } catch (e) { console.error('ending refresh failed', e); }
 
   // circuit breaker: if a channel's videos keep failing review, stop burning plan usage on it this hour
   // only failures since the last code change count: a fix shouldn't be blocked by the bug it fixed

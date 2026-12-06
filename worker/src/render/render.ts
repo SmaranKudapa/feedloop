@@ -10,7 +10,6 @@ import type { SimSpec, SoundEvent } from './types.js';
 
 export const FPS = 30;
 const SUB = 8; // physics substeps per frame
-const OUTRO = 2.2; // seconds of end card after the sim resolves
 
 export type SimFactory = (spec: SimSpec) => Sim;
 export interface QaFact { key: string; label: string; value: number }
@@ -21,8 +20,10 @@ export interface Pre { duration: number; events: SoundEvent[]; finishT: number; 
 export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
   const sim = factory(spec);
   const dt = 1 / (FPS * SUB);
-  const cap = spec.durationSec + OUTRO + 1;
-  while (sim.t < cap && !(sim.finished && sim.t >= sim.finishT + OUTRO)) sim.step(dt);
+  // the end card length is up to the sim (data formats hold a full leaderboard), so the cap allows for it
+  const outro = typeof sim.outroSec === 'function' ? sim.outroSec() : 2.2; // invented formats may not have it
+  const cap = spec.durationSec + 15 + outro + 1;
+  while (sim.t < cap && !(sim.finished && sim.t >= sim.finishT + outro)) sim.step(dt);
   return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished, qa: (sim as any).qaSummary?.() ?? [] };
 }
 
