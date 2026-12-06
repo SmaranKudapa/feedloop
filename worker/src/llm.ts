@@ -126,7 +126,14 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
       let j: any = events.filter((ev) => ev.type === 'result').pop() ?? events.at(-1);
       if (!j) { lastErr = `unparseable output: ${out.slice(0, 300)}`; continue; }
       const u = j.usage ?? {};
-      void recordLlm('claude-code', (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, meta);
+      // Keep the token breakdown and the CLI's API-equivalent figure: cache reads are far cheaper
+      // than fresh input, so the dashboard weighs each request by `equiv` to estimate plan %.
+      // (Internal weight only; the subscription has no per-token charge and the UI never shows it as money.)
+      void recordLlm('claude-code', (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, meta, {
+        fresh: u.input_tokens ?? 0, cache_read: u.cache_read_input_tokens ?? 0, cache_write: u.cache_creation_input_tokens ?? 0,
+        equiv: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : undefined,
+        models: j.modelUsage && typeof j.modelUsage === 'object' ? Object.keys(j.modelUsage) : undefined,
+      });
       if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) {
         const until = resetTime(lastErr, resetsAt);
         await pause(until);
@@ -165,5 +172,9 @@ async function notePlan(info: any) {
   if (key === lastPlan) return;
   lastPlan = key;
   await report('claude_plan', 'Claude plan', health, msg, health === 'warn' && /reached/.test(msg) ? 'Nothing to do; it resumes automatically. To use Claude less, lower videos per day or check claude.ai/settings/usage.' : undefined);
+  if (pct != null) try { // a real % from Claude: the dashboard uses it to calibrate its per-video estimates
+    const { db } = await import('./db.js');
+    await db.from('worker_state').upsert({ key: `plan_pct_${/week/.test(kind) ? 'weekly' : '5h'}`, value: { pct, kind, resets_at: resets?.toISOString() ?? null, at: new Date().toISOString() }, updated_at: new Date().toISOString() });
+  } catch { /* best effort */ }
   try { const { db } = await import('./db.js'); await db.from('worker_heartbeats').update({ info: { plan: { status: status || 'allowed', kind, resets_at: resets?.toISOString() ?? null, pct, at: new Date().toISOString() } } }).eq('worker_id', config.workerId); } catch { /* best effort */ }
 }

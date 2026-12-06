@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { AgentAvatar, Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, agentColor, views } from '@/lib/game';
-import { ago, compact, full, templateName, usd } from '@/lib/format';
+import { ago, compact, full, templateName } from '@/lib/format';
+import { fmtPct } from '@/lib/plan';
 import type { AgentEvent, AgentRun, Brand, Platform, PlatformAccount, Post } from '@/lib/types';
 import { PLATFORM_LABEL } from '@/lib/types';
 
@@ -119,7 +120,8 @@ export function BattleLog({ events, children }: { events: AgentEvent[]; children
 }
 
 const ORDER: Platform[] = ['youtube', 'tiktok', 'instagram'];
-export function VideoCard({ p, cost, rank }: { p: Post; cost?: number; rank?: number }) {
+/** `plan` is this video's estimated share of the weekly Claude limit (null before calibration). */
+export function VideoCard({ p, plan, rank }: { p: Post; plan?: number | null; rank?: number }) {
   const v = views(p);
   const pubs = [...(p.publications ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
   const likes = pubs.reduce((s, x) => s + (x.likes ?? 0), 0);
@@ -139,7 +141,7 @@ export function VideoCard({ p, cost, rank }: { p: Post; cost?: number; rank?: nu
             : <span key={x.id} className="vlink off" title={x.error ?? 'No public link'}><i className="pdot" style={{ background: PLATFORM_COLOR[x.platform] }} />{PLATFORM_LABEL[x.platform].split(' ')[0]}</span>)}
           {p.video_url && <a href={p.video_url} target="_blank" rel="noreferrer" className="vlink">File</a>}
         </div>
-        {cost != null && <div className="vcost num">Cost {usd(cost)}{v ? ` · ${usd((cost / v) * 1000)} per 1K views` : ''}</div>}
+        {plan != null && <div className="vcost num" title="Estimated share of your weekly Claude limit used to make this video">≈{fmtPct(plan)} of weekly Claude plan</div>}
       </div>
     </article>
   );

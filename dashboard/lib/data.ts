@@ -4,6 +4,7 @@ import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
 import { ago } from './format';
+import { weightOf, type PlanCalibration } from './plan';
 import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
@@ -127,6 +128,41 @@ export async function getPlanUsage(): Promise<PlanUsage> {
   ]);
   const sum = (r: { data: { units: number }[] | null }) => (r.data ?? []).reduce((s, x) => s + Number(x.units || 0), 0);
   return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: sum(mins as any), storageBytes: sum(storage as any) };
+}
+
+/** Feedloop's total plan weight (all channels) between two times. */
+export async function planWeightBetween(since: Date, until: Date): Promise<number> {
+  if (isDemo) return demo().costs.filter((c) => c.kind === 'llm' && +new Date(c.created_at) >= +since && +new Date(c.created_at) <= +until).reduce((s, c) => s + weightOf(c), 0);
+  const { data } = await db().from('costs').select('kind,units,meta,created_at,post_id,channel_id,provider,unit_label,usd').eq('kind', 'llm')
+    .gte('created_at', since.toISOString()).lte('created_at', until.toISOString()).limit(20000);
+  return ((data ?? []) as Cost[]).reduce((s, c) => s + weightOf(c), 0);
+}
+
+/**
+ * The newest calibration point for turning request weights into % of the weekly limit: either the
+ * weekly % you typed in from claude.ai, or a weekly % Claude Code itself reported (it only does so
+ * sometimes, usually near a limit).
+ */
+export async function getPlanCalibration(): Promise<PlanCalibration | null> {
+  await connection();
+  if (isDemo) {
+    const until = new Date(), since = new Date(Date.now() - 7 * DAY);
+    const weight = await planWeightBetween(since, until);
+    return weight ? { pct: 22, at: until.toISOString(), weight, since: since.toISOString(), source: 'you' } : null;
+  }
+  const [mine, seen] = await Promise.all([
+    db().from('worker_state').select('value').eq('key', 'plan_calibration').maybeSingle(),
+    db().from('worker_state').select('value').eq('key', 'plan_pct_weekly').maybeSingle(),
+  ]);
+  const manual = (mine.data?.value as PlanCalibration | undefined) ?? null;
+  const snap = seen.data?.value as { pct?: number; at?: string; resets_at?: string | null } | undefined;
+  if (snap?.pct && snap.at && (!manual || +new Date(snap.at) > +new Date(manual.at))) {
+    const at = new Date(snap.at);
+    const since = snap.resets_at ? new Date(+new Date(snap.resets_at) - 7 * DAY) : new Date(+at - 7 * DAY);
+    const weight = await planWeightBetween(since, at);
+    if (weight > 0) return { pct: snap.pct, at: at.toISOString(), weight, since: since.toISOString(), source: 'claude' };
+  }
+  return manual && manual.weight > 0 ? manual : null;
 }
 
 /** Format catalog the worker publishes on boot; falls back to the built-in list. */

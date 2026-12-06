@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { KIND_COLOR, KIND_LABEL, type DayCost } from '@/lib/cost-kinds';
 
 const usdFmt = (n: number) => (n >= 1 ? `$${n.toFixed(2)}` : `$${n.toFixed(3)}`);
+const pctFmt = (n: number) => (n === 0 ? '0%' : n < 1 ? `${n.toFixed(2)}%` : n < 10 ? `${n.toFixed(1)}%` : `${Math.round(n)}%`);
 const tokFmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
 
 /** Daily spend as stacked bars (one per day, segments by cost type), with a hover tooltip. */
-export function CostChart({ days, kinds, unit = 'usd', labels, colors }: { days: DayCost[]; kinds: string[]; unit?: 'usd' | 'tokens'; labels?: Record<string, string>; colors?: Record<string, string> }) {
+export function CostChart({ days, kinds, unit = 'usd', labels, colors }: { days: DayCost[]; kinds: string[]; unit?: 'usd' | 'tokens' | 'pct'; labels?: Record<string, string>; colors?: Record<string, string> }) {
   const color = (k: string) => colors?.[k] ?? KIND_COLOR[k] ?? '#8a8f80';
-  const money = unit === 'tokens' ? tokFmt : usdFmt;
+  const money = unit === 'tokens' ? tokFmt : unit === 'pct' ? pctFmt : usdFmt;
   const label = (k: string) => labels?.[k] ?? KIND_LABEL[k] ?? k;
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(720);
@@ -32,7 +33,7 @@ export function CostChart({ days, kinds, unit = 'usd', labels, colors }: { days:
   return (
     <div className="chart" ref={box}>
       <div className="legend">{kinds.map((k) => <span key={k}><i className="swatch" style={{ background: color(k), height: 10, width: 10, borderRadius: 2 }} />{label(k)}</span>)}</div>
-      <svg width={w} height={H} role="img" aria-label={unit === 'tokens' ? 'Claude tokens used per day for the last 30 days' : 'Spend per day for the last 30 days, split by cost type'} onMouseLeave={() => setHover(null)}>
+      <svg width={w} height={H} role="img" aria-label={unit === 'pct' ? 'Estimated share of the weekly Claude limit used per day for the last 30 days' : unit === 'tokens' ? 'Claude tokens used per day for the last 30 days' : 'Spend per day for the last 30 days, split by cost type'} onMouseLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t}><line x1={padL} x2={w} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeDasharray={t ? '2 4' : undefined} />
             <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--faint)">{money(t)}</text></g>
