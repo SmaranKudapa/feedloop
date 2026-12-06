@@ -19,10 +19,11 @@ export function valid(tz: string) {
 }
 
 /** Where System health alerts go (Home → Alerts). */
-export async function getAlerts(): Promise<{ ntfy_topic: string | null; email: string | null }> {
+export async function getAlerts(): Promise<{ ntfy_topic: string | null; email: string | null; telegram: { bot: string | null; connected: boolean } }> {
   await connection();
-  if (isDemo) return { ntfy_topic: null, email: null };
+  if (isDemo) return { ntfy_topic: null, email: null, telegram: { bot: null, connected: false } };
   const { data } = await db().from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
-  const v = (data as { value?: { ntfy_topic?: string | null; email?: string | null } } | null)?.value ?? {};
-  return { ntfy_topic: v.ntfy_topic ?? null, email: v.email ?? null };
+  const v = (data as { value?: Record<string, any> } | null)?.value ?? {};
+  // never send the bot token to the browser
+  return { ntfy_topic: v.ntfy_topic ?? null, email: v.email ?? null, telegram: { bot: v.telegram_bot ?? null, connected: !!(v.telegram_token && v.telegram_chat_id) } };
 }

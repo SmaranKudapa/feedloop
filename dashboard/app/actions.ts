@@ -373,14 +373,50 @@ export async function saveAlerts(_: unknown, f: FormData): Promise<{ error: stri
   if (topic && topic.length < 12) return { error: 'Use a longer, random topic name (12+ characters): anyone who guesses it can read your alerts.', ok: false };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'That email address doesn’t look right.', ok: false };
   if (isDemo) return { error: null, ok: true };
-  const settings = { ntfy_topic: topic || null, email: email || null };
+  const prev = ((await db().from('worker_state').select('value').eq('key', 'alerts').maybeSingle()).data as { value?: Record<string, unknown> } | null)?.value ?? {};
+  const settings = { ...prev, ntfy_topic: topic || null, email: email || null };
   must(await db().from('worker_state').upsert({ key: 'alerts', value: settings, updated_at: now() }));
   let tested = false;
   if (f.get('test') && (topic || email)) {
     const { push } = await import('@/lib/alerts');
-    tested = await push(settings, { title: 'Feedloop alerts are on', message: 'You’ll get a message here when something in System health breaks, and another when it’s fixed.', priority: 3, tags: ['bell'] });
-    if (!tested) return { error: 'Saved, but the test message didn’t go through. Try again in a minute.', ok: false };
+    const msg = { title: 'Feedloop alerts are on', message: 'You’ll get a message here when something in System health breaks, and another when it’s fixed.', priority: 3, tags: ['bell'] };
+    const pushed = topic ? await push({ ntfy_topic: topic }, msg) : false;
+    const mailed = email ? await push({ email }, msg) : false;
+    tested = pushed || mailed;
+    if (topic && !pushed) return { error: 'Saved, but the test push didn’t go through. Try again in a minute.', ok: false };
+    if (email && !mailed) return { error: `Saved${pushed ? ' and the phone test was sent' : ''}, but ntfy.sh refused the email: it only emails addresses verified on an ntfy account. Phone alerts still work.`, ok: false };
   }
   refresh();
   return { error: null, ok: true, tested };
+}
+
+/**
+ * Connect the owner's own Telegram bot: check the token, find the chat where they pressed Start,
+ * save both, and send a test. The token is never sent back to the browser.
+ */
+export async function connectTelegram(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
+  await guard();
+  if (isDemo) return { error: null, ok: true };
+  const prev = ((await db().from('worker_state').select('value').eq('key', 'alerts').maybeSingle()).data as { value?: Record<string, any> } | null)?.value ?? {};
+  if (f.get('disconnect')) {
+    must(await db().from('worker_state').upsert({ key: 'alerts', value: { ...prev, telegram_token: null, telegram_chat_id: null, telegram_bot: null }, updated_at: now() }));
+    refresh();
+    return { error: null, ok: true };
+  }
+  const token = str(f, 'telegram_token') || prev.telegram_token;
+  if (!token) return { error: 'Paste the token BotFather gave you.', ok: false };
+  if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) return { error: 'That doesn’t look like a bot token. It looks like 123456789:AAH… (copy the whole line from BotFather).', ok: false };
+  const api = (m: string) => fetch(`https://api.telegram.org/bot${token}/${m}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const me = await api('getMe');
+  if (!me?.ok) return { error: 'Telegram didn’t accept that token. Copy it again from BotFather (it’s the line under “Use this token”).', ok: false };
+  const bot = me.result.username as string;
+  const up = await api('getUpdates');
+  const chats = ((up?.result ?? []) as any[]).map((u) => u.message?.chat ?? u.my_chat_member?.chat).filter((c) => c?.type === 'private');
+  const chatId = chats.length ? chats[chats.length - 1].id : prev.telegram_bot === bot ? prev.telegram_chat_id : null;
+  must(await db().from('worker_state').upsert({ key: 'alerts', value: { ...prev, telegram_token: token, telegram_bot: bot, telegram_chat_id: chatId ?? null }, updated_at: now() }));
+  if (!chatId) return { error: `Token saved. Now open t.me/${bot} in Telegram, tap Start, then press Connect again here.`, ok: false };
+  const { telegram } = await import('@/lib/alerts');
+  if (!(await telegram(token, chatId, 'Feedloop alerts are on ✅\n\nYou’ll get a message here when something in System health breaks, and another when it’s fixed.'))) return { error: 'Saved, but the test message didn’t go through. Try again in a minute.', ok: false };
+  refresh();
+  return { error: null, ok: true };
 }
