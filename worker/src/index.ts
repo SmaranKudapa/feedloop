@@ -143,9 +143,10 @@ async function tick(): Promise<boolean> {
 }
 
 /** Review one already-queued video that never passed the reviewer; bad ones go back to be remade. */
+const backlogFailed = new Set<string>(); // videos whose review failed during this run: not retried until the next run
 async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
-  const { data } = await db.from('posts').select('*').eq('status', 'scheduled').is('reviewed_at', null).not('video_url', 'is', null).order('scheduled_for').limit(1);
-  const p = (data as Post[] | null)?.[0];
+  const { data } = await db.from('posts').select('*').eq('status', 'scheduled').is('reviewed_at', null).not('video_url', 'is', null).order('scheduled_for').limit(10);
+  const p = ((data as Post[] | null) ?? []).find((x) => !backlogFailed.has(x.id));
   const ch = p && byId.get(p.channel_id);
   if (!p || !ch) return false;
   const dir = join(config.workDir, `review-${p.id}`);
@@ -172,6 +173,7 @@ async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
     }
   } catch (e) {
     await run.fail(e);
+    backlogFailed.add(p.id);
     return false; // don't spin on the same video; it's tried again next run
   } finally {
     rmSync(dir, { recursive: true, force: true });

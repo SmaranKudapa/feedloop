@@ -33,6 +33,7 @@ async function insert(row: Record<string, unknown>) {
 }
 
 export async function recordLlm(model: string, input: number, output: number, meta?: CostMeta, extra: Record<string, unknown> = {}) {
+  if (!input && !output) return; // a refused request (e.g. plan limit reached) used nothing; logging it only inflates request counts
   const [pin, pout] = PRICES.llm(model);
   await insert({
     channel_id: meta?.channelId ?? null, post_id: meta?.postId ?? null, kind: 'llm', provider: model,
