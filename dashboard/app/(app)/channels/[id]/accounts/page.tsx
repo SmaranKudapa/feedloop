@@ -30,7 +30,7 @@ export default async function Accounts({ params, searchParams }: { params: Promi
                 <div style={{ minWidth: 0 }}>
                   <h3>{PLATFORM_LABEL[p]}</h3>
                   <p className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>
-                    {a ? <>Connected as <strong style={{ color: 'var(--chalk)' }}>@{a.handle ?? 'account'}</strong>{a.enabled ? '' : ' · posting stopped'}</> : NOTES[p]}
+                    {a ? <>Connected as <strong style={{ color: 'var(--chalk)' }}>@{(a.handle ?? 'account').replace(/^@+/, '')}</strong>{a.enabled ? '' : ' · posting stopped'}</> : NOTES[p]}
                   </p>
                   {a && <p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>{NOTES[p]}</p>}
                 </div>
