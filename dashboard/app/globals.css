@@ -515,3 +515,24 @@ details[open] > summary .rmore::after { content: ' ▴'; }
 .worker .dot.pulse { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .worker .dot.pulse { animation: none; } }
+
+/* Public pages (homepage, privacy, terms): readable long-form, no dashboard chrome */
+.public { max-width: 720px; margin: 0 auto; padding: var(--s5) var(--gutter) var(--s7); }
+.public-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; padding-bottom: var(--s5); border-bottom: 1px solid var(--rule); }
+.public-head nav { display: flex; gap: var(--s4); }
+.public-head nav a { color: var(--trace); text-decoration: none; }
+.public-head nav a:hover { color: var(--chalk); }
+.public-main { padding-top: var(--s6); }
+.public-main h1 { margin-bottom: var(--s3); }
+.public-main h2 { margin: var(--s6) 0 var(--s2); }
+.public-main p + p { margin-top: var(--s3); }
+.public-main ul { margin: var(--s2) 0; padding-left: 1.2em; }
+.public-main li + li { margin-top: var(--s2); }
+.public-main a:not(.btn) { color: var(--ball); }
+.public-main code { font-family: var(--f-mono); font-size: 0.85em; background: var(--slab-2); padding: 1px 5px; border-radius: 4px; }
+.public-main .lede { font-size: 1.05rem; color: var(--trace); margin-top: var(--s3); }
+.public-cta { margin-top: var(--s6); }
+.public-cta .btn { text-decoration: none; display: inline-flex; align-items: center; }
+.public-foot { margin-top: var(--s7); padding-top: var(--s4); border-top: 1px solid var(--rule); font-size: 13px; }
+.public-foot p + p { margin-top: var(--s1); }
+.public-foot a { color: var(--trace); }
