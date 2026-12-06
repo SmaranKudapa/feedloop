@@ -1,0 +1,205 @@
+/**
+ * Format Lab: invents new video formats so a channel never gets stuck on the same few.
+ *
+ * 1. Proposes a format from trends, the vault research and what has/hasn't worked here.
+ *    - "variant": an existing engine with new fixed rules (cheap, always renders)
+ *    - "new_engine": a brand-new renderer, written as code
+ * 2. New engines are tested in the sandbox (no secrets, no file access outside its folder):
+ *    it must finish in 12-60s, move, make sound, render fast enough, and pass a visual check of
+ *    sample frames. Failures go back to the model with the errors (up to 3 attempts).
+ * 3. Passing formats are saved, a sample video is uploaded, and the format enters this channel's
+ *    rotation as an experiment. The strategist promotes or retires it from real results.
+ */
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { config } from '../config.js';
+import { db, Run, type Channel } from '../db.js';
+import { allFormats, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { channelFormats } from '../formats/lifecycle.js';
+import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
+import { askJSON } from '../llm.js';
+import { STATS } from '../data/countries.js';
+import { briefing, loadVault, vaultNiche, writeNote } from '../vault.js';
+import { sanitize } from './ideator.js';
+import { brandFor } from '../brand.js';
+
+const EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/drain.ts'), 'utf8');
+
+const CONTRACT = `HOW A FORMAT ENGINE IS WRITTEN (TypeScript, one file, no imports):
+
+export default function create(api) { return class extends api.Sim { ... } }
+
+api = { Sim, Rng, W:1080, H:1920, CX:540, CY:1020, R:430, TAU, hexA(hex, alpha), planck (planck.js physics, use 40 px per meter),
+        flagBall(ctx, x, y, r, competitor, alpha=1, showLabel=true) /* draws a shiny ball with the country flag if competitor.code is set, else its color, label under it */,
+        flagImage(code) /* decoded flag image or undefined */, statRadii(competitors, rmin, rmax) /* radii proportional to competitor.stat */,
+        textFit(ctx, text, weight, size, maxW), MELODIES /* {key: {title, notes:[[noteName|'R', beats]], bpm}} */, toMidi(noteName) }
+
+Base class Sim gives you (already constructed with the spec):
+- this.spec: { hook, competitors:[{label,color,code?,stat?,statText?}], palette:{bg,fg,accent}, twist:{kind,atSec,banner}, params:{speed,gravity,...}, durationSec, sound, melody?, custom? }
+- this.comps (= spec.competitors), this.t (seconds), this.rng.next()/this.rng.range(a,b) — ALWAYS use this.rng, NEVER Math.random or Date (the video is simulated twice and both runs must match exactly)
+- this.balls + this.makeBall(team, x, y, r, speed?) -> {x,y,vx,vy,r,team,alive,hp,score,trail,hitFlash}; this.collideBalls(onHit?) elastic ball-ball collisions
+- this.gy, this.gx (gravity px/s², from params), this.baseSpeed (params.speed)
+- this.emit(kind, strength0to1): sound effects. kinds: 'bounce' (rising scale note), 'flip', 'break', 'death', 'twist', 'win', 'thunk', 'note' (with this.events.push({t:this.t, kind:'note', midi, dur, strength}) for exact pitches)
+- this.burst(x, y, color, n) particles (drawn for you)
+- this.finish(winnerCompetitor|null, '', bigText?) — call exactly once when the video is resolved; ~2s of end card follow automatically. If you never call it, the base ends at durationSec using scoreboard() ranks.
+- this.twistApplied/this.twistT: the base fires applyTwist() at spec.twist.atSec and shows the banner. Built-in twist kinds (gravity_flip, speed_up, chaos, split) are handled by the base; override applyTwist() for your own (call super.applyTwist()). this.arenaScale() returns 0.7-1 after a shrink_arena twist.
+- Drawing order is done for you: background -> drawWorld(ctx) -> particles -> hook text (top, y 180-480) -> drawScoreboard(ctx) -> twist banner -> drawEndCard(ctx) when finished -> mascot (bottom-left corner, x 40-180, y 1380-1500).
+You MUST implement: physics(dt) (called 240x per second while not finished), drawWorld(ctx), scoreboard() -> [{value:'', rank:number}] per competitor (rank decides a time-up winner).
+You MAY override: drawScoreboard(ctx) (default draws name chips at the bottom; override with a minimal counter or nothing), drawEndCard(ctx) (default: dark overlay + winner name big), applyTwist(), focus() -> {x,y} (where the mascot looks).
+
+RULES:
+- Keep the action between y=540 and y=1460 and away from the bottom-left mascot corner.
+- Text: NONE except competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT"). No subtitles, no instructions, no explanations.
+- Must resolve in 15-45 seconds with a clear winner/answer; tension should build (things get faster/harder over time) and a viewer should want to pick a side in the first second.
+- Performance: physics(dt) must be cheap (it runs 240x/s); drawWorld must stay under ~15 ms (avoid per-pixel loops; cache static drawings is not possible across frames, so keep shapes simple).
+- Deterministic (this.rng only). No timers, no async, no network, no file access, no globals.
+- Put any knobs of your own in spec.custom (read them with defaults, e.g. Number(this.spec.custom?.rows ?? 8)).
+
+A COMPLETE, WORKING EXAMPLE ("Drain": balls in a circle with a widening hole in the floor; fall out = eliminated):
+\`\`\`ts
+${EXAMPLE}
+\`\`\``;
+
+const proposalSchema = {
+  type: 'object',
+  required: ['kind', 'id', 'label', 'pitch', 'why', 'design'],
+  properties: {
+    kind: { type: 'string', enum: ['variant', 'new_engine'] },
+    id: { type: 'string', description: 'snake_case, unique, max 24 chars' },
+    label: { type: 'string', description: 'Short name, max 22 chars, e.g. "Gravity plinko"' },
+    pitch: { type: 'string', description: 'One sentence a human understands' },
+    why: { type: 'string', description: 'Evidence: which trends/references/results suggest this will do well here' },
+    design: { type: 'string', description: 'Exact mechanics: setup, what competitors are, how they interact, how tension builds, how it ends, what sounds happen, the twist, the hook question. Detailed enough to implement.' },
+    base: { type: 'string', description: 'variant only: engine id it remixes' },
+    fixed: { type: 'object', description: 'variant only: spec fields forced for every video, e.g. {"params":{"gravity":1200},"twist":{"kind":"gravity_flip"},"stat":{"key":"population"}}' },
+    guide: { type: 'string', description: 'variant only: instructions for the ideator (how many competitors, what to pick, how to phrase the hook)' },
+    min_competitors: { type: 'number' }, max_competitors: { type: 'number' }, countries: { type: 'boolean' },
+  },
+};
+
+const codeSchema = {
+  type: 'object',
+  required: ['code', 'guide', 'min_competitors', 'max_competitors', 'countries', 'sample_spec'],
+  properties: {
+    code: { type: 'string', description: 'The complete TypeScript module' },
+    guide: { type: 'string', description: 'Instructions for the ideator: competitor count/type, which spec fields matter, custom knobs and ranges, how to phrase the hook, typical length' },
+    min_competitors: { type: 'number' }, max_competitors: { type: 'number' },
+    countries: { type: 'boolean', description: 'true if competitors must be countries with ISO codes (flags)' },
+    sample_spec: { type: 'object', description: 'A full spec to test it with: {hook, durationSec, competitors:[{label,color,code?}], palette:{bg,fg,accent}, twist:{kind,atSec,banner}, params:{speed,gravity}, sound:{scale,root}, stat?:{key}, melody?, custom?}' },
+  },
+};
+
+const visionSchema = {
+  type: 'object', required: ['score', 'watchable', 'problems'],
+  properties: { score: { type: 'number', description: '0-10: would this stop a scroller and keep them watching?' }, watchable: { type: 'boolean', description: 'false if broken: blank/garbled frames, things off-screen, overlapping mess, nothing happening, unreadable' }, text_heavy: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+};
+
+interface QA { ok: boolean; problems: string[]; score?: number }
+
+export async function qaGenerated(code: string, spec: any, dir: string, channel: Channel): Promise<QA> {
+  const problems: string[] = [];
+  let pre;
+  try { pre = await simulateGenerated(code, spec, dir); } catch (e) { return { ok: false, problems: [String((e as Error).message).slice(0, 1500)] }; }
+  if (!pre.finished) problems.push(`never called finish() before durationSec (${spec.durationSec}s); make it resolve on its own`);
+  if (pre.duration < 13) problems.push(`too short: resolved after ${pre.duration.toFixed(1)}s, needs 15-45s`);
+  if (pre.duration > 62) problems.push(`too long: ${pre.duration.toFixed(1)}s`);
+  if (pre.events.length < 8) problems.push(`almost silent: only ${pre.events.length} sound events; emit sounds on impacts/progress`);
+  if (pre.simMs > 25_000) problems.push(`physics too slow: ${Math.round(pre.simMs / 1000)}s to simulate`);
+  if (problems.length) return { ok: false, problems };
+  let samples;
+  try { samples = await sampleGenerated(code, spec, dir); } catch (e) { return { ok: false, problems: [String((e as Error).message).slice(0, 1500)] }; }
+  if (samples.msPerFrame > 90) problems.push(`drawing too slow: ${Math.round(samples.msPerFrame)} ms per frame (budget ~40)`);
+  const st = samples.stats;
+  if (st.every((s) => s.std < 6)) problems.push('frames are nearly blank');
+  const moved = st.slice(1, -1).map((s, i) => s.small.reduce((m, v, k) => m + Math.abs(v - st[i].small[k]), 0) / s.small.length);
+  if (moved.length && Math.max(...moved) < 1.2) problems.push('nothing visibly moves between 25%, 50% and 75% of the video');
+  if (problems.length) return { ok: false, problems };
+  const images = samples.images.map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
+  const v = await askJSON<{ score: number; watchable: boolean; text_heavy?: boolean; problems: string[] }>(
+    `These are 5 frames (start, 25%, 50%, 75%, end card) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}. Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, too much text, ugly or amateur visuals.`,
+    visionSchema, 'You are a strict QA reviewer for short-form video.', 800, { channelId: channel.id, agent: 'inventor' }, { images },
+  );
+  if (!v.watchable || v.score < 6 || v.text_heavy) return { ok: false, problems: [`visual review ${v.score}/10${v.text_heavy ? ', too much text' : ''}: ${v.problems.join('; ')}`], score: v.score };
+  return { ok: true, problems: [], score: v.score };
+}
+
+async function uniqueId(base: string) {
+  let id = base.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').slice(0, 24) || 'format';
+  const { data } = await db.from('formats').select('id').like('id', `${id}%`);
+  const taken = new Set((data ?? []).map((r: any) => r.id).concat(FORMATS.map((f) => f.id)));
+  let k = 2, out = id;
+  while (taken.has(out)) out = `${id}_${k++}`;
+  return out;
+}
+
+async function uploadSample(path: string, id: string) {
+  const bytes = readFileSync(path);
+  await db.storage.from('videos').upload(`formats/${id}.mp4`, bytes, { contentType: 'video/mp4', upsert: true });
+  return db.storage.from('videos').getPublicUrl(`formats/${id}.mp4`).data.publicUrl;
+}
+
+export async function inventFormat(channel: Channel, reason: string, playbook?: any, _n?: number) {
+  const run = await Run.start('inventor', channel.id, null, `Inventing a new format (${reason})`);
+  const dir = join(config.workDir, `lab-${Date.now()}`);
+  try {
+    await loadRegistry(true);
+    const rows = await channelFormats(channel);
+    const { data: refs } = await db.from('refs').select('title,views,velocity,notes,source').eq('channel_id', channel.id).eq('active', true).order('score', { ascending: false, nullsFirst: false }).limit(25);
+    const vault = await loadVault(vaultNiche(channel)).catch(() => []);
+    const status = rows.map((r) => { const f = allFormats().find((x) => x.id === r.format_id); return `- ${r.format_id} (${f?.label ?? '?'}, ${f?.kind ?? 'builtin'}): ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}${r.reason ? ` - ${r.reason}` : ''}\n    ${f?.pitch ?? ''}`; }).join('\n');
+    const engines = FORMATS.map((f) => `${f.id}: ${f.guide}`).join('\n');
+    const variants = allFormats().filter((f) => f.kind === 'variant').length, generated = allFormats().filter((f) => f.kind === 'generated').length;
+
+    const p = await askJSON<any>(
+      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\nReal data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.`,
+      proposalSchema,
+      'You are the head of format R&D for a faceless short-video channel. You invent formats from evidence, not taste.',
+      3000, { channelId: channel.id, agent: 'inventor' },
+    );
+    const id = await uniqueId(p.id || p.label);
+    await run.log(`Idea: ${p.label} (${p.kind === 'variant' ? `remix of ${p.base}` : 'new engine'}): ${p.pitch}`);
+
+    let row: Partial<FormatRow> & Record<string, unknown>;
+    let sampleUrl: string | null = null;
+    if (p.kind === 'variant' && FORMATS.some((f) => f.id === p.base)) {
+      row = { id, family: 'physics-sim', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['variant'], origin: 'variant', base: p.base, recipe: { fixed: p.fixed ?? {} }, guide: p.guide ?? p.design, min_competitors: p.min_competitors ?? null, max_competitors: p.max_competitors ?? null, countries: !!p.countries, broken: false };
+      const def = fromRow(row as FormatRow)!;
+      const spec = sanitize({ template: id, hook: p.label, competitors: [], durationSec: 30, palette: {}, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, sound: {} }, 7, undefined, def);
+      const res = await def.render({ ...spec, brand: brandFor(channel) }, dir);
+      sampleUrl = await uploadSample(res.videoPath, id);
+    } else {
+      let code = '', meta: any = null, qa: QA = { ok: false, problems: [] };
+      for (let attempt = 1; attempt <= 3 && !qa.ok; attempt++) {
+        const prompt = attempt === 1
+          ? `${CONTRACT}\n\nWRITE THIS FORMAT ENGINE:\nName: ${p.label}\nPitch: ${p.pitch}\nDesign:\n${p.design}\n\nReturn the full module, a guide for the ideator, competitor limits, and a sample spec that shows it off.`
+          : `${CONTRACT}\n\nYour engine for "${p.label}" failed testing:\n${qa.problems.map((x) => `- ${x}`).join('\n')}\n\nCURRENT CODE:\n\`\`\`ts\n${code}\n\`\`\`\nFix every problem and return the complete corrected module (plus guide, limits and sample spec).`;
+        meta = await askJSON<any>(prompt, codeSchema, 'You are a senior creative-coding engineer. You write compact, correct, deterministic canvas + physics code that runs first time.', 12000, { channelId: channel.id, agent: 'inventor' }, { model: config.codeModel });
+        code = String(meta.code ?? '').replace(/^```[a-z]*\n?|```\s*$/g, '');
+        const def: FormatDef = { id, family: 'generated', label: p.label, pitch: p.pitch, tags: [], kind: 'generated', code, guide: meta.guide, minCompetitors: meta.min_competitors ?? 0, maxCompetitors: meta.max_competitors ?? 16, countries: !!meta.countries, render: async () => { throw new Error('unused'); } };
+        const spec = { ...sanitize({ ...meta.sample_spec, template: id }, 11, undefined, def), brand: brandFor(channel) };
+        rmSync(dir, { recursive: true, force: true });
+        qa = await qaGenerated(code, spec, dir, channel);
+        await run.log(qa.ok ? `Attempt ${attempt} passed testing (visual score ${qa.score}/10)` : `Attempt ${attempt} failed: ${qa.problems.join('; ').slice(0, 400)}`, qa.ok ? 'info' : 'warn');
+        if (qa.ok) {
+          const res = await renderGenerated(code, spec, dir);
+          sampleUrl = await uploadSample(res.videoPath, id);
+        }
+      }
+      if (!qa.ok) { await run.fail(new Error(`Gave up on "${p.label}" after 3 attempts: ${qa.problems.join('; ').slice(0, 300)}`)); return; }
+      row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['generated'], origin: 'generated', code, guide: meta.guide, min_competitors: meta.min_competitors ?? 0, max_competitors: meta.max_competitors ?? 16, countries: !!meta.countries, broken: false };
+    }
+
+    await db.from('formats').upsert({ ...row, sample_url: sampleUrl, notes: p.why, created_by_channel: channel.id, updated_at: new Date().toISOString() });
+    await db.from('channel_formats').upsert({ channel_id: channel.id, format_id: id, status: 'experimental', weight: 0.12, reason: `New experiment: ${p.why}`.slice(0, 400), status_since: new Date().toISOString() }, { onConflict: 'channel_id,format_id' });
+    await loadRegistry(true);
+    await writeNote(`Niches/${vaultNiche(channel)}/Formats/${String(p.label).replace(/[\\/:*?"<>|#^[\]]/g, '')} (invented).md`,
+      `---\ntype: "format"\nstatus: "experimental"\norigin: "${row.origin}"\nformat_id: "${id}"\nniche: ${JSON.stringify(vaultNiche(channel))}\ntags: ["format", "invented"]\n---\n# ${p.label}\n\n**State:** experimental since ${new Date().toISOString().slice(0, 10)}\n\n${p.pitch}\n\n## Why\n${p.why}\n\n## Design\n${p.design}\n\n${sampleUrl ? `[Test render](${sampleUrl})\n` : ''}`,
+      `format lab: ${p.label}`).catch(() => false);
+    await run.ok(`New format "${p.label}" passed testing and is now an experiment (~12% of videos). The strategist keeps it if it beats the channel average after ${4} videos.`);
+  } catch (e) {
+    await run.fail(e);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

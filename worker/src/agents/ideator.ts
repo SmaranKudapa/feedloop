@@ -4,26 +4,28 @@ import { briefing, loadVault, syncRefs, vaultNiche } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
-import { catalog, FORMATS, formatsFor, getFormat, type FormatDef } from '../formats/index.js';
+import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
+import { liveFormats } from '../formats/lifecycle.js';
 
 const RULES = `Rendering rules:
-- 1080x1920 vertical. hook: max 9 words, the question/stakes viewers must stay for; wrap 1-3 words in *asterisks* to color them.
+- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end.
+- hook: max 8 words, the question viewers must stay to see answered; wrap 1-2 words in *asterisks* to color them. No subtitles or explanations anywhere.
 - For country formats use real country names (short form, max 12 chars) and correct ISO codes; never logos or brands.
 - competitor labels: max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
   (teams, countries, foods, trends, memes of the week) - this is where trends and the channel twist come in.
 - palette: dark bg (#0a-#1a range), light fg, one bright accent.
-- twist.atSec should land at ~35-45% of the expected length so viewers who stay get a payoff; banner max 3 words.
-- endCard: short comment-bait CTA. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
+- twist.atSec should land at ~35-45% of the expected length so viewers who stay get a payoff; banner max 2 words (or kind none).
+- endCard: short comment-bait question - it goes in the CAPTION, not on screen. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
 - Never spoil the answer (song name, country, winner) in hook, title or caption.
 - caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 including #simulation and #satisfying.`;
 
-const specSchema = {
+const specSchema = (ids: string[]) => ({
   type: 'object',
   properties: {
-    template: { type: 'string', enum: FORMATS.map((f) => f.id), description: 'format id' },
+    template: { type: 'string', enum: ids, description: 'format id' },
     durationSec: { type: 'number' },
     hook: { type: 'string' },
-    subtext: { type: 'string' },
+    custom: { type: 'object', description: 'Format-specific knobs, only if the format guide mentions them' },
     competitors: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, color: { type: 'string' }, code: { type: 'string', description: 'ISO 3166-1 alpha-2 for countries' }, stat: { type: 'number', description: 'only for stat.key=custom, from the owner brief' } }, required: ['label', 'color'] } },
     stat: { type: 'object', properties: { key: { type: 'string', enum: [...Object.keys(STATS), 'custom'] }, label: { type: 'string' }, unit: { type: 'string' }, source: { type: 'string' } }, required: ['key'] },
     melody: { type: 'string', enum: Object.keys(MELODIES) },
@@ -36,9 +38,9 @@ const specSchema = {
     sound: { type: 'object', properties: { scale: { type: 'string', enum: ['major', 'minor', 'pentatonic', 'blues'] }, root: { type: 'number' } }, required: ['scale', 'root'] },
   },
   required: ['template', 'durationSec', 'hook', 'competitors', 'palette', 'twist', 'params', 'endCard', 'sound'],
-};
+});
 
-const ideaSchema = {
+const ideaSchema = (ids: string[]) => ({
   type: 'object',
   properties: {
     ideas: {
@@ -53,19 +55,18 @@ const ideaSchema = {
           caption: { type: 'string' },
           hashtags: { type: 'array', items: { type: 'string' } },
           voiceover: { type: 'string', description: 'Optional one-line spoken hook, max 12 words' },
-          mascot_lines: { type: 'object', description: 'What the channel mascot says in its speech bubble, max 4 words each, playful, never spoils the answer', properties: { start: { type: 'string' }, twist: { type: 'string' }, end: { type: 'string' } } },
-          spec: specSchema,
+          spec: specSchema(ids),
         },
         required: ['title', 'concept', 'why_viral', 'predicted_score', 'caption', 'hashtags', 'spec'],
       },
     },
   },
   required: ['ideas'],
-};
+});
 
 export interface Idea {
   title: string; concept: string; why_viral: string; predicted_score: number;
-  caption: string; hashtags: string[]; voiceover?: string; mascot_lines?: { start?: string; twist?: string; end?: string }; spec: Omit<SimSpec, 'seed'>;
+  caption: string; hashtags: string[]; voiceover?: string; spec: Omit<SimSpec, 'seed'>;
 }
 
 async function context(channel: Channel) {
@@ -100,9 +101,11 @@ function clamp(n: unknown, lo: number, hi: number, d: number) {
 }
 
 /** Make the model's spec safe to render no matter what it returned. */
-export function sanitize(spec: any, seed: number, fallbackFormat?: string): SimSpec {
-  const def: FormatDef = getFormat(spec.template) ?? getFormat(fallbackFormat ?? '') ?? FORMATS[0];
-  const template = def.id as Template;
+export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOverride?: FormatDef): SimSpec {
+  const def: FormatDef = defOverride ?? getFormat(spec.template) ?? getFormat(fallbackFormat ?? '') ?? FORMATS[0];
+  const id = def.id;
+  // variants reuse a built-in engine; engine-specific rules below key off the engine
+  const template = (def.engine ?? def.id) as Template;
   const maxComp = def.maxCompetitors, minComp = def.minCompetitors;
   const hex = (c: unknown, d: string) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
   const fallback = ['#ff4d6d', '#4cc9f0', '#ffd166', '#06d6a0', '#b388ff', '#ff9f1c', '#f72585', '#90e0ef'];
@@ -129,16 +132,16 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string): SimS
   const kinds: TwistKind[] = ['none', 'gravity_flip', 'speed_up', 'shrink_arena', 'split', 'chaos'];
   const p = spec.params ?? {};
   const durationSec = clamp(spec.durationSec, 12, 55, 35);
+  const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < 2000 ? spec.custom : undefined;
   return {
-    template, seed, durationSec,
-    hook: String(spec.hook ?? 'Who wins?').slice(0, 80),
-    subtext: spec.subtext ? String(spec.subtext).slice(0, 50) : undefined,
+    template: id, seed, durationSec, custom,
+    hook: String(spec.hook ?? 'Who wins?').slice(0, 70),
     competitors: comps,
     palette: { bg: hex(spec.palette?.bg, '#0b0b14'), fg: hex(spec.palette?.fg, '#f5f5f7'), accent: hex(spec.palette?.accent, '#b388ff') },
     twist: {
       kind: kinds.includes(spec.twist?.kind) ? spec.twist.kind : 'none',
       atSec: clamp(spec.twist?.atSec, 3, durationSec - 3, 10),
-      banner: String(spec.twist?.banner ?? '').slice(0, 24),
+      banner: String(spec.twist?.banner ?? '').split(/\s+/).slice(0, 2).join(' ').slice(0, 16),
     },
     params: {
       rings: clamp(p.rings, 4, 16, 10), gapDeg: clamp(p.gapDeg, 25, 70, 42), spin: clamp(p.spin, 0.3, 2.5, 1.1),
@@ -157,20 +160,19 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string): SimS
   };
 }
 
-/** Weighted pick (the strategist's weights), with a 15% exploration floor so new formats still get tried. */
-function pickFormat(formats: FormatDef[], weights: Record<string, number> | undefined) {
-  const w = formats.map((f) => 0.15 / formats.length + 0.85 * (weights?.[f.id] ?? 1 / formats.length));
-  const total = w.reduce((m, x) => m + x, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < formats.length; i++) { r -= w[i]; if (r <= 0) return formats[i]; }
-  return formats[0];
+/** Weighted pick by each format's share (set by the strategist from real results). */
+function pickFormat(live: { def: FormatDef; weight: number }[]) {
+  let r = Math.random() * live.reduce((m, x) => m + x.weight, 0);
+  for (const x of live) { r -= x.weight; if (r <= 0) return x.def; }
+  return live[0].def;
 }
 
 /** Comes up with the next video. If the post has your own prompt, that prompt is the brief. */
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
   try {
-    const formats = formatsFor(channel.style);
+    const live = await liveFormats(channel);
+    const formats = live.map((x) => x.def);
     const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
     const vault = await loadVault(vaultNiche(channel)).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });
     if (vault.length) { await run.log(`Read ${vault.length} vault notes`); void syncRefs(channel, vault).catch(() => {}); }
@@ -178,14 +180,14 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
       : '';
     const ctx = `${briefing(vault)}\n\n${playbook}\n\n${await context(channel)}`;
-    const target = post.origin === 'user' ? null : pickFormat(formats, strategy?.weights);
-    if (target) await run.log(`Format for this slot: ${target.label}${strategy?.weights ? ' (chosen from the strategist\'s weights)' : ''}`);
+    const target = post.origin === 'user' ? null : pickFormat(live);
+    if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
       : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks. Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
     const out = await askJSON<{ ideas: Idea[] }>(
       `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nTASK: ${brief}`,
-      ideaSchema,
+      ideaSchema(formats.map((f) => f.id)),
       `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
       8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },

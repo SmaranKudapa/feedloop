@@ -5,7 +5,7 @@
  * countries), and how to turn a spec into an MP4 (render). Today's formats are the
  * "physics-sim" family; a new family (narrated story, ranking slideshow, AI clips,
  * data race charts...) only needs a new entry with its own render function.
- * Channels choose which formats they use (channels.style.formats) - nothing assumes sims.
+ * Which formats a channel uses is decided per channel by results (formats/lifecycle.ts) - nothing assumes sims.
  */
 import { MELODIES } from '../render/melodies.js';
 import { renderSim, type RenderResult } from '../render/render.js';
@@ -24,10 +24,13 @@ export interface FormatDef {
   minCompetitors: number;
   maxCompetitors: number;
   countries?: boolean; // competitors must carry ISO codes
+  kind?: 'builtin' | 'variant' | 'generated';
+  engine?: string; // variants: the built-in engine they remix
+  code?: string; // generated: renderer source
   render: (spec: SimSpec, outDir: string, opts?: RenderOpts) => Promise<RenderResult>;
 }
 
-const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, family: 'physics-sim', render: renderSim });
+const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, kind: 'builtin', family: 'physics-sim', render: (spec, dir, opts) => renderSim(spec, dir, opts) });
 
 export const FORMATS: FormatDef[] = [
   sim({
@@ -72,14 +75,63 @@ export const FORMATS: FormatDef[] = [
   }),
 ];
 
-export const getFormat = (id: string) => FORMATS.find((f) => f.id === id);
+// ---------------------------------------------------------------- dynamic registry
+// Built-in formats above, plus formats the Format Lab invented (stored in the `formats` table):
+//   variant   = an existing engine with new fixed rules (params/twist/stat) and its own guide
+//   generated = an AI-written engine, rendered in the sandbox (formats/generated.ts)
+let registry: FormatDef[] = [...FORMATS];
+let loadedAt = 0;
 
-/** The formats a channel may use: its explicit list, else everything tagged v1. */
-export function formatsFor(style: Record<string, any> | null | undefined): FormatDef[] {
-  const wanted: string[] | undefined = Array.isArray(style?.formats) && style!.formats.length ? style!.formats : undefined;
-  const list = wanted ? FORMATS.filter((f) => wanted.includes(f.id)) : FORMATS.filter((f) => f.tags.includes('v1'));
-  return list.length ? list : FORMATS.filter((f) => f.tags.includes('v1'));
+export interface FormatRow {
+  id: string; family: string; label: string; pitch: string; tags: string[]; origin: 'builtin' | 'variant' | 'generated';
+  base: string | null; recipe: { fixed?: Partial<SimSpec> } | null; code: string | null; guide: string | null;
+  min_competitors: number | null; max_competitors: number | null; countries: boolean; broken: boolean;
 }
+
+export function fromRow(r: FormatRow): FormatDef | null {
+  if (r.broken) return null;
+  if (r.origin === 'variant') {
+    const base = FORMATS.find((f) => f.id === r.base);
+    if (!base) return null;
+    return {
+      id: r.id, family: base.family, label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'variant', engine: base.id,
+      guide: r.guide ?? base.guide, minCompetitors: r.min_competitors ?? base.minCompetitors, maxCompetitors: r.max_competitors ?? base.maxCompetitors, countries: r.countries || base.countries,
+      render: (spec, outDir, opts) => base.render(applyRecipe({ ...spec, template: base.id }, r.recipe?.fixed), outDir, opts),
+    };
+  }
+  if (r.origin === 'generated' && r.code) {
+    const code = r.code;
+    return {
+      id: r.id, family: r.family || 'generated', label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'generated', code,
+      guide: r.guide ?? r.pitch, minCompetitors: r.min_competitors ?? 0, maxCompetitors: r.max_competitors ?? 16, countries: r.countries,
+      render: async (spec, outDir, opts) => (await import('./generated.js')).renderGenerated(code, spec, outDir, opts),
+    };
+  }
+  return null;
+}
+
+/** Fixed fields from a variant's recipe win over whatever the ideator chose. */
+export function applyRecipe(spec: SimSpec, fixed?: Partial<SimSpec>): SimSpec {
+  if (!fixed) return spec;
+  return { ...spec, ...fixed, params: { ...spec.params, ...(fixed.params ?? {}) }, twist: fixed.twist ? { ...spec.twist, ...fixed.twist } : spec.twist, custom: { ...(spec.custom ?? {}), ...(fixed.custom ?? {}) }, template: spec.template };
+}
+
+/** Refresh invented formats from the database (cheap; call at the start of each tick). */
+export async function loadRegistry(force = false) {
+  if (!force && Date.now() - loadedAt < 60_000) return registry;
+  const { db } = await import('../db.js');
+  const { data, error } = await db.from('formats').select('id,family,label,pitch,tags,origin,base,recipe,code,guide,min_competitors,max_competitors,countries,broken').neq('origin', 'builtin');
+  if (!error) {
+    registry = [...FORMATS, ...((data ?? []) as FormatRow[]).map(fromRow).filter((f): f is FormatDef => !!f)];
+    loadedAt = Date.now();
+  }
+  return registry;
+}
+
+export const allFormats = () => registry;
+export const getFormat = (id: string) => registry.find((f) => f.id === id);
+/** The engine that actually draws a format (variants reuse a built-in one). */
+export const engineOf = (id: string) => getFormat(id)?.engine ?? id;
 
 export function catalog(formats: FormatDef[]) {
   return formats.map((f) => `${f.id.padEnd(17)}- ${f.label.toUpperCase()}. ${f.guide}`).join('\n');

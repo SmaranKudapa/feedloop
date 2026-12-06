@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "start": "node dist/index.js",
+    "start": "tsx src/index.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "render:sample": "tsx src/render/sample.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "once": "tsx src/index.ts --once"
   },
   "keywords": [],
   "author": "",
@@ -21,12 +22,13 @@
     "planck": "^1.4.2",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
-    "world-countries": "^5.1.0"
+    "world-countries": "^5.1.0",
+    "tsx": "^4.23.15",
+    "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/topojson-client": "^3.1.5",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "type": "module"

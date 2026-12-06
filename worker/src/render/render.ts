@@ -1,40 +1,49 @@
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, ImageData } from '@napi-rs/canvas';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { preloadAssets } from './assets.js';
 import { synthesize } from './audio.js';
 import { createSim } from '../formats/sim-registry.js';
-import { H, W } from './sims.js';
-import type { SimSpec } from './types.js';
+import { H, W, type Sim } from './sims.js';
+import type { SimSpec, SoundEvent } from './types.js';
 
-const FPS = 30;
+export const FPS = 30;
 const SUB = 8; // physics substeps per frame
-const OUTRO = 2.8; // seconds of end card after the sim resolves
+const OUTRO = 2.2; // seconds of end card after the sim resolves
 
-export interface RenderResult {
-  videoPath: string;
-  thumbPath: string;
-  durationSec: number;
-  winner: string | null;
-}
+export type SimFactory = (spec: SimSpec) => Sim;
+export interface RenderResult { videoPath: string; thumbPath: string; durationSec: number; winner: string | null }
+export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean }
 
 /** Headless pass: run the sim to learn its length and collect sound events. */
-function simulate(spec: SimSpec) {
-  const sim = createSim(spec);
+export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
+  const sim = factory(spec);
   const dt = 1 / (FPS * SUB);
   const cap = spec.durationSec + OUTRO + 1;
   while (sim.t < cap && !(sim.finished && sim.t >= sim.finishT + OUTRO)) sim.step(dt);
-  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null };
+  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished };
 }
 
-export async function renderSim(spec: SimSpec, outDir: string, opts: { voicePath?: string; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
+/** Draws every frame of the video as raw RGBA. */
+export async function* frameStream(spec: SimSpec, duration: number, factory: SimFactory = createSim): AsyncGenerator<Buffer> {
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const sim = factory(spec);
+  const dt = 1 / (FPS * SUB);
+  const frames = Math.ceil(duration * FPS);
+  for (let f = 0; f < frames; f++) {
+    for (let s = 0; s < SUB; s++) sim.step(dt);
+    sim.draw(ctx);
+    yield Buffer.from(canvas.data());
+  }
+}
+
+/** Encodes frames + synthesized audio into an MP4, saving the most dramatic frame as the thumbnail. */
+export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buffer>, outDir: string, opts: { voicePath?: string; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   mkdirSync(outDir, { recursive: true });
-  await preloadAssets(spec);
-  const pre = simulate(spec);
   const wav = join(outDir, 'audio.wav');
   synthesize(pre.events, pre.duration + 0.5, spec, wav);
-
   const videoPath = join(outDir, 'video.mp4');
   const thumbPath = join(outDir, 'thumb.png');
   const args = ['-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-i', wav];
@@ -47,23 +56,31 @@ export async function renderSim(spec: SimSpec, outDir: string, opts: { voicePath
   ff.stderr.on('data', (d) => { ffErr = (ffErr + d).slice(-4000); });
   const done = new Promise<void>((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}: ${ffErr}`)))));
 
-  const canvas = createCanvas(W, H);
-  const ctx = canvas.getContext('2d');
-  const sim = createSim(spec);
-  const dt = 1 / (FPS * SUB);
-  const frames = Math.ceil(pre.duration * FPS);
-  // thumbnail: the most dramatic moment, just before the result
-  const thumbFrame = Number.isFinite(pre.finishT) ? Math.max(0, Math.floor((pre.finishT - 0.4) * FPS)) : Math.floor(frames * 0.6);
-
-  for (let f = 0; f < frames; f++) {
-    for (let s = 0; s < SUB; s++) sim.step(dt);
-    sim.draw(ctx);
-    if (f === thumbFrame) writeFileSync(thumbPath, await canvas.encode('png'));
-    const ok = ff.stdin.write(canvas.data());
-    if (!ok) await new Promise((r) => ff.stdin.once('drain', r));
-    if (f % 60 === 0) opts.onProgress?.(Math.round((f / frames) * 100));
+  const total = Math.ceil(pre.duration * FPS);
+  const thumbFrame = Number.isFinite(pre.finishT) ? Math.max(0, Math.floor((pre.finishT - 0.4) * FPS)) : Math.floor(total * 0.6);
+  let f = 0;
+  for await (const frame of frames) {
+    if (f === thumbFrame) writeFileSync(thumbPath, await toPng(frame));
+    if (!ff.stdin.write(frame)) await new Promise((r) => ff.stdin.once('drain', r));
+    if (f % 60 === 0) opts.onProgress?.(Math.round((f / total) * 100));
+    f++;
   }
   ff.stdin.end();
   await done;
   return { videoPath, thumbPath, durationSec: pre.duration, winner: pre.winner };
+}
+
+export async function toPng(rgba: Buffer, scale = 1) {
+  const c = createCanvas(W, H);
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), W, H), 0, 0);
+  if (scale === 1) return c.encode('png');
+  const s = createCanvas(Math.round(W * scale), Math.round(H * scale));
+  s.getContext('2d').drawImage(c, 0, 0, s.width, s.height);
+  return s.encode('png');
+}
+
+export async function renderSim(spec: SimSpec, outDir: string, opts: { voicePath?: string; onProgress?: (pct: number) => void } = {}, factory: SimFactory = createSim): Promise<RenderResult> {
+  await preloadAssets(spec);
+  const pre = simulate(spec, factory);
+  return encode(spec, pre, frameStream(spec, pre.duration, factory), outDir, opts);
 }

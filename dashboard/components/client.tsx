@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, postAction, refAction, runAgentNow, setChannelFlag } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, postAction, refAction, runAgentNow, setChannelFlag } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -60,7 +60,7 @@ export function ComposeNext({ channelId }: { channelId: string }) {
   );
 }
 
-export function AgentButton({ channelId, type, children }: { channelId: string; type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now'; children: React.ReactNode }) {
+export function AgentButton({ channelId, type, children }: { channelId: string; type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format'; children: React.ReactNode }) {
   const [pending, start] = useTransition();
   const [sent, setSent] = useState(false);
   return (
@@ -75,10 +75,9 @@ export function PostButtons({ postId, status, hasVideo }: { postId: string; stat
   const act = (a: Parameters<typeof postAction>[1]) => start(() => postAction(postId, a));
   return (
     <div className="actions">
-      {status === 'awaiting_approval' && <button className="btn primary sm" disabled={pending} onClick={() => act('approve')}>Approve</button>}
       {(status === 'scheduled' || status === 'awaiting_approval') && <button className="btn sm" disabled={pending} onClick={() => act('publish_now')}>Post now</button>}
       {status === 'failed' && <button className="btn sm" disabled={pending} onClick={() => act('retry')}>{hasVideo ? 'Retry posting' : 'Retry'}</button>}
-      {(status === 'awaiting_approval' || status === 'scheduled') && <button className="btn ghost sm" disabled={pending} onClick={() => act('reject')}>Reject</button>}
+      {status === 'scheduled' && <button className="btn ghost sm" disabled={pending} onClick={() => act('reject')}>Don’t post</button>}
       {(status === 'queued' || status === 'rejected' || status === 'failed') && <button className="btn ghost sm" disabled={pending} onClick={() => act('delete')}>Remove</button>}
     </div>
   );
@@ -157,4 +156,16 @@ export function DeleteChannel({ channelId, name }: { channelId: string; name: st
       </dialog>
     </>
   );
+}
+
+/** Owner override on a format; by default the strategist decides from results. */
+export function FormatButtons({ channelId, formatId, status, locked }: { channelId: string; formatId: string; status: string; locked: boolean }) {
+  const [pending, start] = useTransition();
+  const act = (a: 'retire' | 'restore' | 'auto') => start(() => formatAction(channelId, formatId, a));
+  return status === 'retired'
+    ? <button className="btn ghost sm" disabled={pending} onClick={() => act('restore')}>Try again</button>
+    : <>
+        {locked && <button className="btn ghost sm" disabled={pending} onClick={() => act('auto')}>Let results decide</button>}
+        <button className="btn ghost sm" disabled={pending} onClick={() => act('retire')}>Retire</button>
+      </>;
 }

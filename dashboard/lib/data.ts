@@ -3,7 +3,7 @@ import { connection } from 'next/server';
 import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
-import type { AgentEvent, AgentRun, Channel, ChannelSummary, Cost, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -126,6 +126,18 @@ export async function allPosts(): Promise<Post[]> {
   await connection();
   if (isDemo) { const s = demo(); return s.posts.map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id) })); }
   return must(await db().from('posts').select('id,channel_id,origin,status,published_at,created_at,publications(views)').order('published_at', { ascending: false, nullsFirst: false }).limit(2000)) as Post[];
+}
+
+/** This channel's formats with their lifecycle status, share of videos and results. */
+export async function getChannelFormats(channelId: string): Promise<ChannelFormat[]> {
+  await connection();
+  if (isDemo) return demo().channelFormats;
+  const { data, error } = await db().from('channel_formats')
+    .select('format_id,status,weight,videos,avg_views,lift,reason,locked,status_since,format:formats(label,pitch,origin,base,sample_url,created_at)')
+    .eq('channel_id', channelId);
+  if (error) return [];
+  const order = { experimental: 1, active: 0, faded: 2, retired: 3 } as Record<string, number>;
+  return (data as unknown as ChannelFormat[]).sort((a, b) => order[a.status] - order[b.status] || b.weight - a.weight);
 }
 
 /** Online if any worker checked in within the last 2 minutes. */

@@ -17,7 +17,7 @@ export function ChannelSwitcher({ channels }: { channels: { id: string; name: st
   );
 }
 
-export function Tabs({ base, needsOk }: { base: string; needsOk: number }) {
+export function Tabs({ base }: { base: string }) {
   const path = usePathname();
   const tabs: [string, string][] = [['', 'HQ'], ['/videos', 'Videos'], ['/queue', 'Queue'], ['/strategy', 'Strategy'], ['/growth', 'Growth'], ['/costs', 'Costs'], ['/references', 'References'], ['/accounts', 'Accounts'], ['/settings', 'Settings']];
   return (
@@ -25,7 +25,6 @@ export function Tabs({ base, needsOk }: { base: string; needsOk: number }) {
       {tabs.map(([href, label]) => (
         <Link key={label} href={base + href} aria-current={path === base + href ? 'page' : undefined}>
           {label}
-          {label === 'Queue' && needsOk > 0 && <span className="count" aria-label={`${needsOk} waiting for approval`}>{needsOk}</span>}
         </Link>
       ))}
     </nav>

@@ -26,15 +26,16 @@ export async function logout() {
   redirect('/login');
 }
 
-function channelFields(f: FormData) {
-  const times = str(f, 'post_times').split(/[,\s]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)).map((t) => t.padStart(5, '0'));
+function scheduleFields(f: FormData) {
+  const times = str(f, 'post_times').split(/[,\s]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)).map((t) => t.padStart(5, '0')).sort();
   return {
-    name: str(f, 'name'), niche: str(f, 'niche'), twist: str(f, 'twist') || null,
-    posts_per_day: Math.min(24, Math.max(0, Number(f.get('posts_per_day') ?? 2))),
-    post_times: times.length ? times : ['09:00', '17:30'],
+    posts_per_day: Math.min(24, Math.max(0, Math.round(Number(f.get('posts_per_day') ?? 2)))),
+    post_times: times.length ? [...new Set(times)] : ['09:00', '17:30'],
     timezone: str(f, 'timezone') || 'America/Los_Angeles',
-    require_approval: f.get('require_approval') === 'on',
   };
+}
+function channelFields(f: FormData) {
+  return { name: str(f, 'name'), niche: str(f, 'niche'), twist: str(f, 'twist') || null, ...(f.has('posts_per_day') ? scheduleFields(f) : {}), require_approval: false };
 }
 
 export async function createChannel(_: unknown, f: FormData) {
@@ -98,14 +99,13 @@ export async function createUserPost(channelId: string, _: unknown, f: FormData)
   return { error: null, ok: true };
 }
 
-type PostAction = 'approve' | 'reject' | 'publish_now' | 'retry' | 'delete';
+type PostAction = 'reject' | 'publish_now' | 'retry' | 'delete';
 export async function postAction(postId: string, action: PostAction) {
   await guard();
   if (isDemo) {
     const s = demo();
     const p = s.posts.find((x) => x.id === postId);
     if (!p) return;
-    if (action === 'approve') { p.status = 'scheduled'; p.scheduled_for = new Date(Date.now() + 4 * 3600_000).toISOString(); }
     if (action === 'reject') p.status = 'rejected';
     if (action === 'publish_now') { p.status = 'scheduled'; p.scheduled_for = now(); }
     if (action === 'retry') { p.status = p.video_url ? 'scheduled' : 'queued'; p.error = null; }
@@ -114,7 +114,6 @@ export async function postAction(postId: string, action: PostAction) {
     const { data: p } = await db().from('posts').select('channel_id').eq('id', postId).single();
     if (!p) return;
     const channel_id = (p as { channel_id: string }).channel_id;
-    if (action === 'approve') must(await db().from('posts').update({ status: 'scheduled', scheduled_for: null }).eq('id', postId).eq('status', 'awaiting_approval'));
     if (action === 'reject') must(await db().from('posts').update({ status: 'rejected' }).eq('id', postId));
     if (action === 'delete') must(await db().from('posts').delete().eq('id', postId).in('status', ['queued', 'awaiting_approval', 'scheduled', 'failed', 'rejected']));
     if (action === 'publish_now') must(await db().from('commands').insert({ channel_id, type: 'publish_now', payload: { post_id: postId } }));
@@ -123,7 +122,7 @@ export async function postAction(postId: string, action: PostAction) {
   refresh();
 }
 
-export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now') {
+export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format') {
   await guard();
   if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });
   else must(await db().from('commands').insert({ channel_id: channelId, type }));
@@ -207,12 +206,26 @@ export async function updateBrand(id: string, _: unknown, f: FormData) {
   return { error: null, ok: true };
 }
 
-/** Which video formats the agents may make for this channel. */
-export async function updateFormats(id: string, _: unknown, f: FormData) {
+
+/** How often and when a channel posts. */
+export async function updateSchedule(id: string, _: unknown, f: FormData) {
   await guard();
-  const formats = f.getAll('formats').map(String).filter(Boolean);
-  if (!formats.length) return { error: 'Leave at least one format on.', ok: false };
-  await mergeStyle(id, { formats });
+  const fields = scheduleFields(f);
+  if (fields.posts_per_day > 0 && fields.post_times.length < Math.min(fields.posts_per_day, 1)) return { error: 'Add at least one posting time.', ok: false };
+  if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
+  else must(await db().from('channels').update(fields).eq('id', id));
   refresh();
   return { error: null, ok: true };
+}
+
+/** Owner override for a format on one channel: retire it now, bring it back, or let results decide again. */
+export async function formatAction(channelId: string, formatId: string, action: 'retire' | 'restore' | 'auto') {
+  await guard();
+  const patch = action === 'retire' ? { status: 'retired', locked: true, weight: 0, reason: 'Retired by you' }
+    : action === 'restore' ? { status: 'experimental', locked: false, weight: 0.12, reason: 'Brought back by you for another trial' }
+    : { locked: false };
+  const stamp = action === 'auto' ? {} : { status_since: new Date().toISOString() };
+  if (isDemo) Object.assign(demo().channelFormats.find((r) => r.format_id === formatId)!, patch, stamp);
+  else must(await db().from('channel_formats').update({ ...patch, ...stamp, updated_at: new Date().toISOString() }).eq('channel_id', channelId).eq('format_id', formatId));
+  refresh();
 }

@@ -11,7 +11,7 @@ const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const easeBack = (t: number) => { const c = 1.6; t = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
 
 // ---------------------------------------------------------------- shared drawing
-function flagBall(ctx: SKRSContext2D, x: number, y: number, r: number, c: Competitor, alpha = 1, label = true) {
+export function flagBall(ctx: SKRSContext2D, x: number, y: number, r: number, c: Competitor, alpha = 1, label = true) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = r * 0.5; ctx.shadowOffsetY = r * 0.15;
@@ -38,7 +38,7 @@ function flagBall(ctx: SKRSContext2D, x: number, y: number, r: number, c: Compet
   ctx.restore();
 }
 
-function textFit(ctx: SKRSContext2D, text: string, weight: number, size: number, maxW: number) {
+export function textFit(ctx: SKRSContext2D, text: string, weight: number, size: number, maxW: number) {
   ctx.font = `${weight} ${size}px Inter`;
   while (ctx.measureText(text).width > maxW && size > 14) { size -= 2; ctx.font = `${weight} ${size}px Inter`; }
   return size;
@@ -51,26 +51,20 @@ function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, po
   if (!winner) return;
   ctx.globalAlpha = k;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff'; ctx.font = '800 42px Inter'; ctx.fillText(sim.winnerLine, CX, 640);
   const r = 120 * easeBack(k);
   flagBall(ctx, CX, 820, Math.max(1, r), winner, 1, false);
   textFit(ctx, winner.label.toUpperCase(), 900, 96, 960); ctx.fillStyle = '#fff'; ctx.fillText(winner.label.toUpperCase(), CX, 1010);
   const st = sim.spec.stat;
   if (st && winner.statText) {
     ctx.font = '700 40px Inter'; ctx.fillStyle = sim.spec.palette.accent;
-    ctx.fillText(`${st.label}: ${winner.statText}`, CX, 1090);
+    ctx.fillText(winner.statText, CX, 1090);
   }
-  if (podium.length > 1) {
-    ctx.font = '700 34px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(podium.slice(1, 3).map((c, i) => `${i + 2}. ${c.label}`).join('     '), CX, 1160);
-  }
-  ctx.font = '700 40px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(sim.spec.endCard, CX, 1250);
-  if (st) { ctx.font = '500 24px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(`Source: ${st.source}`, CX, 1305); }
+  void podium;
   ctx.globalAlpha = 1;
 }
 
 /** Map a stat to radii (area-proportional) inside [rmin, rmax]. */
-function statRadii(comps: Competitor[], rmin: number, rmax: number) {
+export function statRadii(comps: Competitor[], rmin: number, rmax: number) {
   const v = comps.map((c) => (c.stat && c.stat > 0 ? Math.sqrt(c.stat) : NaN));
   const ok = v.filter((x) => !Number.isNaN(x));
   if (!ok.length) return comps.map(() => (rmin + rmax) / 2);
@@ -194,15 +188,6 @@ export class StatArena extends Sim {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '900 64px Inter'; ctx.fillStyle = this.spec.palette.fg;
     ctx.fillText(`${left} LEFT`, CX, 1530);
-    const outs = this.fighters.filter((f) => !f.body && f.out >= 0).sort((a, b) => b.out - a.out).slice(0, 6);
-    if (outs.length) {
-      ctx.font = '600 28px Inter'; ctx.fillStyle = hexA(this.spec.palette.fg, 0.7);
-      ctx.fillText(`Out: ${outs.map((o) => o.c.label).join(', ')}`, CX, 1600);
-    }
-    if (this.spec.stat) {
-      ctx.font = '600 28px Inter'; ctx.fillStyle = hexA(this.spec.palette.fg, 0.6);
-      ctx.fillText(`Size = real ${this.spec.stat.label.toLowerCase()}`, CX, 1650);
-    }
   }
 
   drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.podium); }
@@ -373,7 +358,6 @@ export class EliminationRace extends Sim {
       ctx.font = '900 36px Inter'; ctx.fillStyle = i === 0 ? '#ffd166' : '#fff'; ctx.fillText(`${i + 1}`, 185, y);
       flagBall(ctx, 260, y, 22, r.c, 1, false);
       ctx.font = '700 34px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(r.c.label, 300, y);
-      if (r.finished >= 0) { ctx.textAlign = 'right'; ctx.font = '700 28px Inter'; ctx.fillStyle = this.spec.palette.accent; ctx.fillText('FINISHED', 900, y); }
     });
     const lead = this.leader();
     const prog = this.order.length ? 1 : lead ? Math.min(1, lead.body.getPosition().y * S / this.L) : 0;
@@ -463,8 +447,6 @@ export class NoteStaircase extends Sim {
       ctx.fillStyle = hit ? `hsl(${hue},85%,62%)` : `hsla(${hue},60%,55%,0.45)`;
       ctx.beginPath(); ctx.roundRect(s.x - w / 2, s.y - hgt / 2, w, hgt, 10); ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.font = '800 20px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = hit ? '#111' : hexA(fg, 0.6); ctx.fillText(s.name, s.x, s.y + 1);
     }
     for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
     ctx.globalAlpha = 1;
@@ -486,8 +468,6 @@ export class NoteStaircase extends Sim {
     const played = this.steps.filter((s) => this.t >= s.t).length;
     ctx.fillStyle = hexA(fg, 0.15); ctx.fillRect(140, 1560, 800, 12);
     ctx.fillStyle = this.spec.palette.accent; ctx.fillRect(140, 1560, 800 * played / this.steps.length, 12);
-    ctx.font = '700 30px Inter'; ctx.textAlign = 'center'; ctx.fillStyle = hexA(fg, 0.75);
-    ctx.fillText(this.t > this.end * 0.82 && !this.finished ? 'Last chance to guess...' : `${played}/${this.steps.length} notes`, CX, 1620);
     this.drawTwistBanner(ctx);
     if (this.finished) this.drawEndCard(ctx);
     this.drawBrand(ctx);
@@ -500,11 +480,8 @@ export class NoteStaircase extends Sim {
     const k = Math.min(1, (this.t - this.finishT) / 0.4);
     ctx.fillStyle = `rgba(0,0,0,${0.7 * k})`; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText('THE SONG WAS', CX, 800);
-    const size = textFit(ctx, this.title.toUpperCase(), 900, 100, 960);
-    ctx.fillStyle = this.spec.palette.accent; ctx.font = `900 ${size}px Inter`; ctx.fillText(this.title.toUpperCase(), CX, 920);
-    ctx.font = '600 34px Inter'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(this.credit, CX, 1010);
-    ctx.font = '700 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(this.spec.endCard, CX, 1120);
+    const size = textFit(ctx, this.title.toUpperCase(), 900, 110, 960);
+    ctx.fillStyle = this.spec.palette.accent; ctx.font = `900 ${size}px Inter`; ctx.fillText(this.title.toUpperCase(), CX, 960);
     ctx.globalAlpha = 1;
   }
 }
@@ -672,10 +649,14 @@ export class FitOutline extends Sim {
   drawScoreboard(ctx: SKRSContext2D) {
     const placed = this.pieces.filter((p) => p.landed).length;
     const lastFlying = this.t >= this.pieces[this.pieces.length - 1].t0 && !this.finished;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(290, 1500, 500, 100, 30); ctx.fill();
-    ctx.font = '900 52px Inter'; ctx.fillStyle = lastFlying ? '#ffd166' : '#fff';
-    ctx.fillText(lastFlying ? 'LAST PIECE...' : `${placed}/${this.pieces.length} PIECES`, CX, 1552);
+    // one dot per piece; the last one pulses while it flies in
+    const n = this.pieces.length, gap = Math.min(54, 800 / n);
+    for (let i = 0; i < n; i++) {
+      const x = CX - ((n - 1) * gap) / 2 + i * gap, filled = i < placed;
+      const pulse = lastFlying && i === n - 1 ? 1 + 0.35 * Math.abs(Math.sin(this.t * 8)) : 1;
+      ctx.fillStyle = filled ? '#ffd166' : 'rgba(255,255,255,0.22)';
+      ctx.beginPath(); ctx.arc(x, 1550, 11 * pulse, 0, TAU); ctx.fill();
+    }
   }
 
   drawEndCard(ctx: SKRSContext2D) {
@@ -683,11 +664,9 @@ export class FitOutline extends Sim {
     if (k <= 0) return;
     ctx.fillStyle = `rgba(0,0,0,${0.62 * k})`; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 46px Inter'; ctx.fillStyle = '#fff'; ctx.fillText('IT FITS PERFECTLY. IT WAS', CX, 720);
     if (this.comps[0]) flagBall(ctx, CX, 880, 105 * easeBack(k), this.comps[0], 1, false);
     const size = textFit(ctx, this.name.toUpperCase(), 900, 104, 960);
     ctx.font = `900 ${size}px Inter`; ctx.fillStyle = this.spec.palette.accent; ctx.fillText(this.name.toUpperCase(), CX, 1060);
-    ctx.font = '700 44px Inter'; ctx.fillStyle = '#fff'; ctx.fillText(this.spec.endCard, CX, 1160);
     ctx.globalAlpha = 1;
   }
 }

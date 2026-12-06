@@ -1,4 +1,3 @@
-import { config } from './config.js';
 import { db } from './db.js';
 
 /**
@@ -8,18 +7,18 @@ import { db } from './db.js';
  */
 export interface CostMeta { channelId?: string | null; postId?: string | null; agent?: string }
 
-// $ per million tokens [input, output] - Claude API list prices, Dec 2026
+// $ per million tokens [input, output] - list prices, Dec 2026 (openai.com/api/pricing, claude.com/pricing)
 const LLM_PRICES: Record<string, [number, number]> = {
-  'claude-sonnet-5-5': [2, 10],
-  'claude-haiku-5-5': [0.1, 0.5],
-  'claude-opus-5-5': [4, 20],
+  'gpt-6.2-astra': [8, 40], 'gpt-6.2-sol': [2, 10], 'gpt-6.1-terra': [1, 5], 'gpt-6-luna': [0.1, 0.5],
+  'gpt-5.5': [5, 30], 'gpt-5.4': [2.5, 15], 'gpt-5.4-mini': [0.75, 4.5],
+  'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20],
 };
 
 export const PRICES = {
-  llm: () => {
-    const env = process.env.LLM_PRICE_PER_MTOK; // "in,out"
+  llm: (model: string) => {
+    const env = process.env.LLM_PRICE_PER_MTOK; // "in,out", overrides the table
     if (env) { const [i, o] = env.split(',').map(Number); return [i, o] as [number, number]; }
-    return LLM_PRICES[config.model] ?? [2, 10];
+    return LLM_PRICES[model] ?? [2, 10];
   },
   // worker compute while rendering: ~1 vCPU + 1 GB on Railway = $20 + $10 per month = ~$0.041/hour of busy time
   renderPerHour: Number(process.env.RENDER_USD_PER_HOUR ?? 0.041),
@@ -31,14 +30,12 @@ async function insert(row: Record<string, unknown>) {
   try { await db.from('costs').insert(row); } catch { /* cost logging must never break the pipeline */ }
 }
 
-export async function recordLlm(usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null } | undefined, meta?: CostMeta) {
-  if (!usage) return;
-  const [pin, pout] = PRICES.llm();
-  const usd = (usage.input_tokens * pin + usage.output_tokens * pout) / 1e6;
+export async function recordLlm(model: string, input: number, output: number, meta?: CostMeta) {
+  const [pin, pout] = PRICES.llm(model);
   await insert({
-    channel_id: meta?.channelId ?? null, post_id: meta?.postId ?? null, kind: 'llm', provider: config.model,
-    units: usage.input_tokens + usage.output_tokens, unit_label: 'tokens', usd,
-    meta: { agent: meta?.agent, input: usage.input_tokens, output: usage.output_tokens },
+    channel_id: meta?.channelId ?? null, post_id: meta?.postId ?? null, kind: 'llm', provider: model,
+    units: input + output, unit_label: 'tokens', usd: (input * pin + output * pout) / 1e6,
+    meta: { agent: meta?.agent, input, output },
   });
 }
 

@@ -26,29 +26,26 @@ export function ChannelForm({ channel }: { channel?: Channel }) {
         <textarea id="twist" name="twist" defaultValue={channel?.twist ?? ''} placeholder="What makes this channel different from every other sim channel? Leave blank and the agent will invent one." />
         <p className="hint">Every idea the agent comes up with has to apply this.</p>
       </div>
+      {!channel && (<>
       <div className="fields-2 field">
         <div>
           <label htmlFor="posts_per_day">Posts per day</label>
-          <input id="posts_per_day" name="posts_per_day" type="number" min={0} max={24} defaultValue={channel?.posts_per_day ?? 2} />
+          <input id="posts_per_day" name="posts_per_day" type="number" min={0} max={24} defaultValue={2} />
           <p className="hint">0 = the agent only makes videos you ask for.</p>
         </div>
         <div>
           <label htmlFor="post_times">Posting times</label>
-          <input id="post_times" name="post_times" type="text" defaultValue={(channel?.post_times ?? ['09:00', '17:30']).join(', ')} />
+          <input id="post_times" name="post_times" type="text" defaultValue="09:00, 17:30" />
           <p className="hint">24-hour, comma separated.</p>
         </div>
       </div>
       <div className="field">
         <label htmlFor="timezone">Time zone</label>
-        <select id="timezone" name="timezone" defaultValue={channel?.timezone ?? 'America/Los_Angeles'}>
+        <select id="timezone" name="timezone" defaultValue="America/Los_Angeles">
           {ZONES.map((z) => <option key={z}>{z}</option>)}
         </select>
       </div>
-      <div className="field">
-        <label className="check"><input type="checkbox" name="require_approval" defaultChecked={channel?.require_approval ?? false} />
-          <span>Hold every video for my approval before it posts<span className="hint" style={{ display: 'block' }}>Off = fully automatic. You can still approve or reject from the Queue at any time.</span></span>
-        </label>
-      </div>
+      </>)}
       <div className="row" style={{ marginTop: 24 }}>
         <button className="btn primary" disabled={pending}>{pending ? 'Saving…' : channel ? 'Save settings' : 'Create channel'}</button>
       </div>

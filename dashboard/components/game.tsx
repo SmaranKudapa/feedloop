@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AgentAvatar, Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
-import { AGENTS, agentColor, type Achievement, type Level, type Quest, views, XP_RULES } from '@/lib/game';
+import { AGENTS, agentColor, views } from '@/lib/game';
 import { ago, compact, full, templateName, usd } from '@/lib/format';
 import type { AgentEvent, AgentRun, Brand, Platform, PlatformAccount, Post } from '@/lib/types';
 import { PLATFORM_LABEL } from '@/lib/types';
@@ -11,21 +11,6 @@ export function profileUrl(a: Pick<PlatformAccount, 'platform' | 'handle' | 'ext
   if (a.platform === 'youtube') return h?.startsWith('@') ? `https://www.youtube.com/${h}` : a.external_id ? `https://www.youtube.com/channel/${a.external_id}` : null;
   if (!h) return null;
   return a.platform === 'tiktok' ? `https://www.tiktok.com/@${h.replace(/^@/, '')}` : `https://www.instagram.com/${h.replace(/^@/, '')}/`;
-}
-
-export function XPBar({ lvl, compact: small = false }: { lvl: Level; compact?: boolean }) {
-  return (
-    <div className={`xp ${small ? 'sm' : ''}`}>
-      <div className="xp-top">
-        <span className="lvl-badge" aria-label={`Level ${lvl.level}`}><span className="num">{lvl.level}</span></span>
-        <span className="lvl-title">{lvl.title}</span>
-        <span className="xp-num num" title={XP_RULES}>{full(lvl.xp - lvl.floor)} / {full(lvl.next - lvl.floor)} XP</span>
-      </div>
-      <div className="xp-track" role="progressbar" aria-label={`XP to level ${lvl.level + 1}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(lvl.pct * 100)}>
-        <i style={{ width: `${Math.max(2, lvl.pct * 100)}%` }} />
-      </div>
-    </div>
-  );
 }
 
 export function Streak({ current, best, postedToday }: { current: number; best: number; postedToday: boolean }) {
@@ -53,9 +38,9 @@ export function PlatformLinks({ accounts }: { accounts: PlatformAccount[] }) {
 }
 
 /** The channel header: who this is, where it lives, and how far it has come. */
-export function PlayerCard({ name, brand, niche, lvl, streak, accounts, followers, delta, controls }: {
-  name: string; brand: Brand; niche: string; lvl: Level; streak: { current: number; best: number; postedToday: boolean };
-  accounts: PlatformAccount[]; followers: number; delta: number; controls: React.ReactNode;
+export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls }: {
+  name: string; brand: Brand; niche: string; streak: { current: number; best: number; postedToday: boolean };
+  accounts: PlatformAccount[]; followers: number; delta: number; views7d: number; posted: number; controls: React.ReactNode;
 }) {
   return (
     <section className="player" aria-label="Channel">
@@ -64,62 +49,20 @@ export function PlayerCard({ name, brand, niche, lvl, streak, accounts, follower
         <div style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 10 }}>
             <h1>{name}</h1>
-            <span className="catch">“{brand.catchphrase}”</span>
           </div>
           <p className="muted" style={{ marginTop: 2 }}>{niche} · hosted by {brand.mascot.name}{brand.handle ? ` · ${brand.handle}` : ''}</p>
           <PlatformLinks accounts={accounts} />
         </div>
       </div>
       <div className="player-stats">
-        <XPBar lvl={lvl} />
-        <div className="row" style={{ gap: 16, marginTop: 10 }}>
-          <Streak {...streak} />
-          <span className="pstat"><b className="num">{compact(followers)}</b> followers <span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{compact(delta)} 7d</span></span>
+        <div className="hud">
+          <div><b className="num">{compact(followers)}</b><span>followers <em className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{compact(delta)}</em></span></div>
+          <div><b className="num">{compact(views7d)}</b><span>views, 7 days</span></div>
+          <div><b className="num">{posted}</b><span>videos posted</span></div>
         </div>
+        <div style={{ marginTop: 10 }}><Streak {...streak} /></div>
       </div>
       <div className="player-controls">{controls}</div>
-    </section>
-  );
-}
-
-export function QuestBoard({ quests }: { quests: Quest[] }) {
-  const done = quests.filter((q) => q.done).length;
-  return (
-    <section className="panel" aria-labelledby="quests-h">
-      <div className="panel-head"><h2 id="quests-h">Today’s quests</h2><span className="muted num" style={{ fontSize: 13 }}>{done}/{quests.length} done · resets at midnight</span></div>
-      <ul className="quests">
-        {quests.map((q) => (
-          <li key={q.id} className={q.done ? 'done' : ''} title={q.hint}>
-            <span className="qcheck" aria-hidden="true">{q.done ? '✓' : ''}</span>
-            <div className="qbody">
-              <div className="qlabel">{q.label}</div>
-              <div className="qtrack"><i style={{ width: `${(q.progress / q.goal) * 100}%` }} /></div>
-            </div>
-            <span className="qxp num">+{q.xp} XP</span>
-            <span className="sr-only">{q.done ? 'Complete' : `${q.progress} of ${q.goal}`}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-export function Achievements({ list }: { list: Achievement[] }) {
-  const got = list.filter((a) => a.done).length;
-  return (
-    <section className="panel" aria-labelledby="ach-h">
-      <div className="panel-head"><h2 id="ach-h">Achievements</h2><span className="muted num" style={{ fontSize: 13 }}>{got} of {list.length} unlocked</span></div>
-      <ul className="badges">
-        {[...list].sort((a, b) => Number(b.done) - Number(a.done) || b.progress / b.goal - a.progress / a.goal).map((a) => (
-          <li key={a.id} className={`badge ${a.tier} ${a.done ? 'got' : ''}`} title={a.desc}>
-            <span className="medal" aria-hidden="true">
-              <svg viewBox="0 0 40 40" width="34" height="34"><path d="M20 3 L35 11 V29 L20 37 L5 29 V11 Z" /><path d="M20 12 l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" className="star" /></svg>
-            </span>
-            <span className="bname">{a.label}</span>
-            <span className="bdesc">{a.done ? a.desc : `${compact(a.progress)} / ${compact(a.goal)}`}</span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

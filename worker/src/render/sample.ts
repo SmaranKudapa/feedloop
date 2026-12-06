@@ -7,8 +7,7 @@ const C = (code: string, label: string, color = '#888888') => ({ code, label, co
 const samples: Record<Template, SimSpec> = {
   stat_arena: {
     template: 'stat_arena', seed: 5, durationSec: 40,
-    hook: 'Every country is sized by its *real* land area. Who stays on?',
-    subtext: 'Small = fast. Big = heavy.',
+    hook: 'Biggest country *wins*?',
     competitors: [C('br', 'Brazil'), C('ru', 'Russia'), C('in', 'India'), C('jp', 'Japan'), C('it', 'Italy'), C('ca', 'Canada'), C('ng', 'Nigeria'), C('ch', 'Switzerland'), C('mx', 'Mexico'), C('kr', 'S. Korea'), C('au', 'Australia'), C('gb', 'UK')],
     palette: { bg: '#0d1117', fg: '#f0f3f6', accent: '#ffd166' },
     twist: { kind: 'shrink_arena', atSec: 12, banner: 'Platform shrinks!' },
@@ -17,7 +16,7 @@ const samples: Record<Template, SimSpec> = {
   },
   elimination_race: {
     template: 'elimination_race', seed: 9, durationSec: 45,
-    hook: '10 countries. One track. Who reaches the *bottom* first?',
+    hook: 'Which flag finishes *first*?',
     competitors: [C('us', 'USA'), C('br', 'Brazil'), C('fr', 'France'), C('de', 'Germany'), C('jp', 'Japan'), C('in', 'India'), C('mx', 'Mexico'), C('es', 'Spain'), C('kr', 'S. Korea'), C('ar', 'Argentina')],
     palette: { bg: '#0f0f16', fg: '#eef0f5', accent: '#4cc9f0' },
     twist: { kind: 'speed_up', atSec: 14, banner: 'Spinners x2!' },
@@ -25,7 +24,7 @@ const samples: Record<Template, SimSpec> = {
   },
   note_staircase: {
     template: 'note_staircase', seed: 1, durationSec: 30,
-    hook: 'Which song is this? Guess *before* the end', subtext: 'Every step is one note',
+    hook: 'Name this *song*',
     competitors: [], melody: 'jingle_bells',
     palette: { bg: '#0b1020', fg: '#f4f6ff', accent: '#ff6b6b' },
     twist: { kind: 'none', atSec: 10, banner: '' },
@@ -33,7 +32,7 @@ const samples: Record<Template, SimSpec> = {
   },
   fit_outline: {
     template: 'fit_outline', seed: 4, durationSec: 22,
-    hook: 'Which country is this hole? Will the *last* piece fit?',
+    hook: 'Which *country* is this?',
     competitors: [C('it', 'Italy', '#2a9d8f')], outline: { country: 'it' }, pieces: 11,
     palette: { bg: '#1a120c', fg: '#fff7ec', accent: '#ffd166' },
     twist: { kind: 'none', atSec: 10, banner: '' },
@@ -41,7 +40,7 @@ const samples: Record<Template, SimSpec> = {
   },
   ring_escape: {
     template: 'ring_escape', seed: 7, durationSec: 45,
-    hook: 'Which ball breaks the *MOST* rings?', subtext: 'Pick one before it starts',
+    hook: 'Which ball breaks the *MOST* rings?',
     competitors: [{ label: 'Red', color: '#ff4d6d' }, { label: 'Blue', color: '#4cc9f0' }, { label: 'Gold', color: '#ffd166' }],
     palette: { bg: '#0b0b14', fg: '#f5f5f7', accent: '#b388ff' },
     twist: { kind: 'shrink_arena', atSec: 9, banner: 'Rings reverse!' },
@@ -50,7 +49,7 @@ const samples: Record<Template, SimSpec> = {
   },
   battle_royale: {
     template: 'battle_royale', seed: 21, durationSec: 40,
-    hook: 'Planets fight. *Last one standing* wins.', subtext: 'The arena shrinks at 9s',
+    hook: 'Planets fight. *Last one standing* wins.',
     competitors: [
       { label: 'Mars', color: '#ff6b35' }, { label: 'Earth', color: '#3a86ff' }, { label: 'Venus', color: '#ffbe0b' },
       { label: 'Neptune', color: '#4361ee' }, { label: 'Saturn', color: '#e9c46a' }, { label: 'Pluto', color: '#c77dff' },
@@ -62,7 +61,7 @@ const samples: Record<Template, SimSpec> = {
   },
   growth_bounce: {
     template: 'growth_bounce', seed: 3, durationSec: 40,
-    hook: 'It grows *every* bounce. How many to fill it?', subtext: 'Guess in the comments',
+    hook: 'It grows *every* bounce. How many to fill it?',
     competitors: [{ label: 'Ball', color: '#06d6a0' }],
     palette: { bg: '#101014', fg: '#fafafa', accent: '#06d6a0' },
     twist: { kind: 'speed_up', atSec: 12, banner: 'Speed x1.5' },
@@ -83,13 +82,7 @@ const samples: Record<Template, SimSpec> = {
 const which = (process.argv[2] as Template) || 'ring_escape';
 const t0 = Date.now();
 const BRAND = { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } };
-const LINES: Partial<Record<Template, SimSpec['mascotLines']>> = {
-  stat_arena: { start: 'Pick a country!', twist: 'It\'s shrinking!', end: 'Did you call it?' },
-  note_staircase: { start: 'Guess the song!', end: 'Got it?' },
-  fit_outline: { start: 'Which country?', end: 'Knew it!' },
-  elimination_race: { start: 'Pick a marble!', twist: 'Faster!', end: 'Podium?' },
-};
-const spec = { ...samples[which], brand: BRAND, mascotLines: LINES[which] };
+const spec = { ...samples[which], brand: BRAND };
 resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
   ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });

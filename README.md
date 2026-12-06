@@ -22,20 +22,26 @@ Agentic content engine: agents scout what's working in a niche, learn from which
 |---|---|
 | **Scout** (every 6h) | Searches YouTube Shorts from the last 10 days for the channel's niche (Claude writes the search queries once), scores each video on momentum (views/hour), engagement and freshness, and keeps the top 40 as references. Also pulls live stats for YouTube links you add. |
 | **Planner** | Keeps about one day of posts in the pipeline for each autopilot channel. |
-| **Ideator** | Claude reads your pinned references, the trends, and how the channel's past posts performed, comes up with 3 ideas, scores them and picks the best one. It writes a full simulation spec: template, competitors, colors, hook, twist timing, caption and hashtags. If you wrote a brief, it follows your brief instead. |
+| **Ideator** | Picks this slot's format by its share, then the LLM reads your pinned references, the trends, the strategist's playbook and past results, comes up with 3 ideas, scores them and picks the best one. It writes the full spec: competitors, colors, hook, twist timing, caption and hashtags. If you wrote a brief, it follows your brief instead. |
 | **Renderer** | Runs the simulation deterministically and draws 1080×1920 frames with canvas, generates the sound (each bounce plays the next note of a scale, plus crunches for breaks and knockouts), encodes the video with ffmpeg and uploads it to Supabase Storage. It can also add a spoken hook if you set `OPENAI_API_KEY`. A 30s video renders in about 15s. |
-| **Scheduler** | Gives the video the channel's next free posting slot, in the channel's time zone. If you turned on approval, it waits for you first. |
+| **Scheduler** | Gives the video the channel's next free posting slot, in the channel's time zone. |
 | **Publisher** | Posts the same video to every connected platform through their official APIs (YouTube Data API, TikTok Content Posting API, Instagram API). |
 | **Analyst** (every 3h) | Pulls follower counts and per-video stats. These feed the growth charts and the strategist. |
-| **Strategist** (daily, or "Run strategist") | Scores every published video (views adjusted for age, plus likes, comments and shares), measures which features go with higher scores (format, hook style, stat, number of competitors, length, song, posting hour), then has Claude explain *why* the winners won. It writes a playbook (do / don't / next ideas) that goes into every new idea, sets the format mix for the next videos (always keeping 10%+ on something else so it keeps learning), and saves a dated report to `vault/Niches/<niche>/Strategy/`. |
+| **Strategist** (daily, or "Run strategist") | Scores every published video (views adjusted for age, plus likes, comments and shares), promotes, fades or retires formats from their results, measures which features go with higher scores (hook style, stat, number of competitors, length, song, posting hour), then has the LLM explain *why* the winners won. The playbook (do / don't / next ideas) goes into every new idea; a dated report goes to `vault/Niches/<niche>/Strategy/`. |
+| **Format Lab** (when needed, or "Invent a format") | Invents new formats so the channel never gets stuck: either a remix of an existing engine or a brand-new renderer written as code. New code is tested in a sandbox (must finish in 15-45s, move, make sound, render fast, and pass a visual review of sample frames; up to 3 attempts with the errors fed back), then enters the rotation as an experiment. |
 
-Every video carries the channel's **brand kit** (Settings → Brand kit): an intro sting with a jingle, a host mascot (Pip by default) who reacts to what happens and talks in speech bubbles, and the catchphrase plus handle on the end card.
+Videos keep text to the hook, a 1-2 word twist banner and the answer. The question and the data source go in the caption. The channel's signature is the host mascot (Pip) reacting in the corner plus a jingle; no logos or slogans on screen.
 
-## Formats and niches (how it scales)
-A video type is a **format**: a plug-in in `worker/src/formats/` with an id, a family, a guide for the ideator, competitor limits and a `render()` function. The ideator, strategist, dashboard and cost tracking only see that interface, so a new format can be anything that writes an mp4: a different simulation, a slideshow, a text story, a voiced explainer.
-1. Add a `FormatDef` to `FORMATS` in `worker/src/formats/index.ts` (copy an existing one; new families can bring their own renderer).
-2. The worker publishes the catalog to the `formats` table on boot, so it shows up under Settings → Video formats on every channel.
-3. Tick it for the channels that should use it. The strategist starts it on a small share and grows it if it performs.
+## Formats: created, tested, faded and retired automatically
+A video type is a **format**: an id, a guide for the ideator, competitor limits and a `render()` function. The ideator, strategist, dashboard and cost tracking only see that interface, so a format can be anything that writes an mp4.
+
+Each channel has its own lifecycle per format (`channel_formats`), shown on the **Strategy** tab:
+- **Testing**: a new format gets ~12% of videos (max 2 experiments at once). After 4 videos it becomes **Active** if it's at or above the channel average, otherwise it's **Retired**.
+- **Active**: shares are split by performance. If one falls clearly below average (6+ videos, -20%) it starts **Fading out**: its share shrinks every day, and after 7 days still below average it's retired. If it recovers it goes back to active.
+- The **Format Lab** invents a new one whenever fewer than 4 formats are in rotation, views trend down, or a week passes without an experiment.
+- You can override any of it (Retire / Try again), but you don't have to.
+
+Where formats come from: built-ins in `worker/src/formats/index.ts`, remixes and AI-written engines in the `formats` table. AI-written engines run in a child process with no secrets in its environment, Node's permission model (it can't read the worker's files, `.git` or anything outside its job folder, and can't start programs), and a time limit.
 
 A new **niche** is just a new channel with a different niche name plus a `vault/Niches/<niche>/` folder (copy `Templates/Niche.md`). Current formats (all in the `physics-sim` family): Data showdown, Name that tune, Will it fit?, Elimination race (plus 4 older ones). Preview any of them with `cd worker && npm run render:sample stat_arena`.
 
@@ -43,9 +49,9 @@ A new **niche** is just a new channel with a different niche name plus a `vault/
 
 - **Make the next video yourself** (HQ tab): write a brief. It goes ahead of the agent's own ideas. You can choose whether it posts at the next slot or as soon as it's ready.
 - **References**: paste a link and/or a note. Your references are pinned and shown to the ideator ahead of anything the scout finds. You can also pin trending ones.
-- **Queue**: approve, reject, post now, retry or remove any video.
+- **Queue**: post now, don't post, retry or remove any video. There is no approval step: videos post at their slot.
 - **Autopilot off**: the agent only makes the videos you ask for. **Pause** stops every agent on that channel.
-- **Settings**: change the niche, twist, posts per day, posting times, time zone and the approval requirement.
+- **Posting schedule** (HQ and Settings): videos per day, the times they go out, time zone.
 - **Multiple channels**: create as many as you want. Each one has its own niche, schedule and platform accounts. One worker serves all of them, and you can run more workers if you need more throughput (posts are claimed with row locks).
 
 ## The vault (Obsidian)
@@ -68,7 +74,7 @@ A new **niche** is just a new channel with a different niche name plus a `vault/
 
 ### 3. Worker
 Rendering needs ffmpeg and a few minutes of CPU, so the worker runs outside Vercel. Two options:
-- **Free: GitHub Actions.** `.github/workflows/worker.yml` runs the worker every 2 hours with `--once` (it does everything that's due, then exits). In the repo's Settings → Secrets and variables → Actions, add the secrets listed at the top of that file and a variable `FEEDLOOP_ENABLED` = `true`. Commands from the dashboard (Scout now, Post now…) then wait until the next run; use "Run workflow" on the Actions tab to go immediately.
+- **Free: GitHub Actions.** `.github/workflows/worker.yml` runs the worker every hour with `--once` (it does everything that's due, then exits). In the repo's Settings → Secrets and variables → Actions, add the secrets listed at the top of that file and a variable `FEEDLOOP_ENABLED` = `true`. Commands from the dashboard (Scout now, Post now…) then wait until the next run; use "Run workflow" on the Actions tab to go immediately.
 - **Always on (~$5/month):** any Docker host (Railway Hobby, Render, Fly.io, a VPS) pointed at `worker/Dockerfile`. A small instance with about 1 GB of RAM is enough for one worker. Set the env vars from `worker/.env.example`. To run it locally: `cd worker && npm i && npm run dev` (needs ffmpeg and the Inter font).
 
 ### 4. Platform apps (one-time; each needs its own developer account)

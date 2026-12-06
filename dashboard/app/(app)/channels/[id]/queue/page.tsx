@@ -51,7 +51,7 @@ export default async function Queue({ params }: { params: Promise<{ id: string }
       <section className="panel" aria-labelledby="up-h">
         <div className="panel-head">
           <h2 id="up-h">Up next</h2>
-          <span className="muted" style={{ fontSize: 13 }}>{channel.require_approval ? 'Every video waits for your OK' : 'Videos post automatically at their slot'}</span>
+          <span className="muted" style={{ fontSize: 13 }}>Videos post automatically at their slot</span>
         </div>
         {upcoming.length ? <ul className="list">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul>
           : <p className="muted">Nothing in the pipeline. Turn on Autopilot or write a brief on the Live tab.</p>}

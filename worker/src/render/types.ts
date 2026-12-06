@@ -31,11 +31,12 @@ export interface StatInfo {
 
 /** Everything the renderer needs. Produced by the ideator agent (or by hand). */
 export interface SimSpec {
-  template: Template;
+  template: Template | (string & {}); // a built-in id or an invented format's id
   seed: number;
   durationSec: number; // hard cap; most sims end on their own
   hook: string; // big question at the top, shown from frame 0
-  subtext?: string; // small line under the hook
+  subtext?: string; // unused: videos keep text to the hook, a short twist word and the answer
+  custom?: Record<string, unknown>; // knobs specific to an invented format (its guide says which)
   competitors: Competitor[]; // 1-8
   palette: { bg: string; fg: string; accent: string };
   twist: { kind: TwistKind; atSec: number; banner: string };

@@ -2,13 +2,14 @@
 # (scout, strategist, make videos, publish), then exits. No server to pay for.
 # Turn it on: repo Settings -> Secrets and variables -> Actions
 #   Variables: FEEDLOOP_ENABLED = true
-#   Secrets:   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, YOUTUBE_API_KEY,
+#   Secrets:   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY, YOUTUBE_API_KEY,
 #              GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET,
 #              INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET (leave any you don't use unset)
+#              (ANTHROPIC_API_KEY instead of OPENAI_API_KEY also works)
 name: worker
 on:
   schedule:
-    - cron: '7 */2 * * *'   # every 2 hours
+    - cron: '7 * * * *'   # every hour (posts go out within ~1h of their slot)
   workflow_dispatch: {}
 concurrency: { group: feedloop-worker, cancel-in-progress: false }
 permissions:
@@ -21,6 +22,7 @@ jobs:
     defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }   # invented formats run sandboxed, but keep the token out of .git anyway
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter > /dev/null
@@ -33,7 +35,10 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}

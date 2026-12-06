@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { getAccounts, getActivity, getChannel, getPosts, getRefs, listChannels } from '@/lib/data';
-import { achievements, dailyQuests, streaks } from '@/lib/game';
-import { strategyOf } from '@/lib/types';
-import { Achievements, AgentParty, BattleLog, QuestBoard } from '@/components/game';
+import { getActivity, getChannel, getPosts } from '@/lib/data';
+import { AgentParty, BattleLog } from '@/components/game';
+import { ScheduleForm } from '@/components/schedule-form';
 import { ago, templateName, when } from '@/lib/format';
 import type { AgentName, Post, PostStatus } from '@/lib/types';
 import { AgentButton, ComposeNext } from '@/components/client';
@@ -11,7 +10,6 @@ const STATIONS: { name: string; agent: string; agentKey: AgentName | null; statu
   { name: 'Queued', agent: 'Planner', agentKey: 'planner', statuses: ['queued'] },
   { name: 'Ideating', agent: 'Ideator', agentKey: 'ideator', statuses: ['ideating'] },
   { name: 'Rendering', agent: 'Renderer', agentKey: 'renderer', statuses: ['rendering'] },
-  { name: 'Your OK', agent: 'You', agentKey: null, statuses: ['awaiting_approval'] },
   { name: 'Scheduled', agent: 'Scheduler', agentKey: null, statuses: ['scheduled'] },
   { name: 'Posting', agent: 'Publisher', agentKey: 'publisher', statuses: ['publishing'] },
 ];
@@ -29,16 +27,18 @@ function Chip({ p, tz, base }: { p: Post; tz: string; base: string }) {
 
 export default async function Live({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, { runs, events }, refs, accounts, summaries] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id), getRefs(id), getAccounts(id), listChannels()]);
+  const [channel, posts, { runs, events }] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id)]);
   if (!channel) return null;
-  const followers = summaries.find((c) => c.id === id)?.followers ?? 0;
   const base = `/channels/${id}`;
   const running = new Set(runs.filter((r) => r.status === 'running').map((r) => r.agent));
 
   return (
     <div className="grid-live">
       <div className="stack">
-        <QuestBoard quests={dailyQuests(channel, posts, refs)} />
+        <section className="panel" aria-labelledby="sched-h">
+          <div className="panel-head"><h2 id="sched-h">Posting schedule</h2><span className="muted" style={{ fontSize: 13 }}>Applies to the next videos</span></div>
+          <ScheduleForm channel={channel} />
+        </section>
         <section className="panel" aria-labelledby="compose-h">
           <h2 id="compose-h" className="sr-only">Direct the next video</h2>
           <ComposeNext channelId={id} />
@@ -70,7 +70,6 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
             })}
           </div>
         </section>
-        <Achievements list={achievements(posts, followers, accounts, streaks(posts, channel.timezone).best, !!strategyOf(channel))} />
       </div>
 
       <div className="stack">
@@ -78,6 +77,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
           <div className="row">
             <AgentButton channelId={id} type="scout_now">Scout now</AgentButton>
             <AgentButton channelId={id} type="strategize_now">Run strategist</AgentButton>
+            <AgentButton channelId={id} type="invent_format">Invent a format</AgentButton>
             <AgentButton channelId={id} type="analyze_now">Pull stats</AgentButton>
           </div>
         </AgentParty>

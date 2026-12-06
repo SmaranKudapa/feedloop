@@ -1,0 +1,109 @@
+/**
+ * Format lifecycle, per channel. Results decide everything; nothing is hand-picked:
+ *
+ *   experimental ──(4 videos, at or above average)──▶ active ──(6+ videos, clearly below average)──▶ faded
+ *        │                                              ▲                                            │
+ *        └──(4 videos, clearly below average)──▶ retired ◀──(still below average after 7 days)────────┘
+ *                                                       (faded that recovers goes back to active)
+ *
+ * Share of upcoming videos: active formats split ~75% by performance, each experiment gets a fixed
+ * 12%, faded formats get a small and shrinking share. The Format Lab adds new experiments.
+ */
+import { db, type Channel } from '../db.js';
+import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
+
+export type Status = 'experimental' | 'active' | 'faded' | 'retired';
+export interface ChannelFormat {
+  channel_id: string; format_id: string; status: Status; weight: number; videos: number; avg_views: number | null;
+  lift: number | null; reason: string | null; locked: boolean; status_since: string; updated_at: string;
+}
+export interface FormatStats { n: number; lift: number; avgViews: number }
+
+export const TRIAL_VIDEOS = 4;
+const FADE_AFTER = 6, FADE_LIFT = -0.2, KEEP_LIFT = -0.1, RECOVER_LIFT = -0.05, RETIRE_DAYS = 7;
+const EXPERIMENT_SHARE = 0.12, MAX_EXPERIMENTS = 2;
+export const MIN_LIVE_FORMATS = 4;
+
+/** Make sure the channel has a row for every built-in format (new built-ins start active if tagged v1). */
+export async function channelFormats(channel: Channel): Promise<ChannelFormat[]> {
+  await loadRegistry();
+  const { data } = await db.from('channel_formats').select('*').eq('channel_id', channel.id);
+  const rows = (data ?? []) as ChannelFormat[];
+  const missing = FORMATS.filter((f) => !rows.some((r) => r.format_id === f.id));
+  if (missing.length) {
+    const add = missing.map((f) => ({ channel_id: channel.id, format_id: f.id, status: f.tags.includes('v1') ? 'active' : 'retired', weight: 0, reason: f.tags.includes('v1') ? 'Starting format' : 'Older format, not in use' }));
+    const { data: ins } = await db.from('channel_formats').upsert(add, { onConflict: 'channel_id,format_id' }).select('*');
+    rows.push(...((ins ?? []) as ChannelFormat[]));
+  }
+  return rows;
+}
+
+/** Formats the ideator may use right now, with their share of videos. */
+export async function liveFormats(channel: Channel): Promise<{ def: FormatDef; row: ChannelFormat; weight: number }[]> {
+  const rows = await channelFormats(channel);
+  const live = rows.filter((r) => r.status !== 'retired').map((row) => ({ row, def: allFormats().find((f) => f.id === row.format_id) })).filter((x): x is { row: ChannelFormat; def: FormatDef } => !!x.def);
+  if (!live.length) return FORMATS.filter((f) => f.tags.includes('v1')).map((def) => ({ def, row: null as unknown as ChannelFormat, weight: 1 }));
+  const sum = live.reduce((m, x) => m + (x.row.weight || 0), 0);
+  return live.map((x) => ({ ...x, weight: sum > 0 ? (x.row.weight || 0) / sum : 1 / live.length }));
+}
+
+/** Apply the rules above. Pure: returns the new status/weight for each row plus what changed. */
+export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, now = Date.now()) {
+  const changes: string[] = [];
+  const next = rows.map((r) => {
+    const s = stats.get(r.format_id) ?? { n: 0, lift: 0, avgViews: 0 };
+    let status = r.status, reason = r.reason;
+    const days = (now - new Date(r.status_since).getTime()) / 86400_000;
+    const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
+    if (!r.locked) {
+      if (status === 'experimental' && s.n >= TRIAL_VIDEOS) {
+        if (s.lift >= KEEP_LIFT) { status = 'active'; reason = `Passed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`; }
+        else { status = 'retired'; reason = `Failed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`; }
+      } else if (status === 'active' && s.n >= FADE_AFTER && s.lift < FADE_LIFT) {
+        status = 'faded'; reason = `Underperforming (${pct(s.lift)} vs average over ${s.n} videos), being phased out`;
+      } else if (status === 'faded' && s.lift > RECOVER_LIFT) {
+        status = 'active'; reason = `Recovered (${pct(s.lift)} vs average)`;
+      } else if (status === 'faded' && days >= RETIRE_DAYS && s.lift < KEEP_LIFT) {
+        status = 'retired'; reason = `Retired: still ${pct(s.lift)} vs average after ${Math.round(days)} days fading`;
+      }
+    }
+    if (status !== r.status) changes.push(`${r.format_id}: ${r.status} → ${status}`);
+    return { ...r, status, reason, videos: s.n, avg_views: s.avgViews, lift: s.n ? s.lift : null, status_since: status !== r.status ? new Date(now).toISOString() : r.status_since };
+  });
+
+  // shares
+  const active = next.filter((r) => r.status === 'active');
+  const exps = next.filter((r) => r.status === 'experimental');
+  const faded = next.filter((r) => r.status === 'faded');
+  const expShare = Math.min(exps.length * EXPERIMENT_SHARE, 0.3);
+  const fadedRaw = faded.map((r) => {
+    const days = (now - new Date(r.status_since).getTime()) / 86400_000;
+    return 0.06 * Math.pow(0.6, days); // shrinks every day it stays faded
+  });
+  const fadedShare = Math.min(0.15, fadedRaw.reduce((m, x) => m + x, 0));
+  const activeRaw = active.map((r) => Math.exp(3 * (r.lift ?? 0)));
+  const activeSum = activeRaw.reduce((m, x) => m + x, 0) || 1;
+  const rest = Math.max(0, 1 - expShare - fadedShare);
+  for (const r of next) r.weight = 0;
+  active.forEach((r, i) => { r.weight = (activeRaw[i] / activeSum) * (active.length ? rest : 0); });
+  exps.forEach((r) => { r.weight = active.length ? expShare / exps.length : (1 - fadedShare) / exps.length; });
+  faded.forEach((r, i) => { r.weight = active.length || exps.length ? fadedRaw[i] : 1 / faded.length; });
+  return { next, changes };
+}
+
+/** Should the Format Lab invent something now? */
+export function needsInvention(rows: ChannelFormat[], lastInventionAt: number, trendDown: boolean) {
+  const exps = rows.filter((r) => r.status === 'experimental').length;
+  const live = rows.filter((r) => r.status === 'active' || r.status === 'experimental').length;
+  if (exps >= MAX_EXPERIMENTS) return null;
+  const days = (Date.now() - lastInventionAt) / 86400_000;
+  if (live < MIN_LIVE_FORMATS) return `only ${live} formats in rotation`;
+  if (trendDown && days >= 3) return 'views are trending down';
+  if (exps === 0 && days >= 7) return 'weekly experiment';
+  return null;
+}
+
+export async function saveRows(rows: ChannelFormat[]) {
+  if (!rows.length) return;
+  await db.from('channel_formats').upsert(rows.map((r) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: 'channel_id,format_id' });
+}

@@ -1,10 +1,10 @@
 // Sample data for DEMO mode (no Supabase env set). Clearly labelled as a sample; lets you click
 // through the dashboard before connecting anything. Lives in server memory only.
-import type { AgentEvent, AgentRun, Channel, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
 
 export interface DemoState {
   channels: Channel[]; accounts: PlatformAccount[]; refs: Ref[]; posts: Post[]; publications: Publication[];
-  runs: AgentRun[]; events: AgentEvent[]; metrics: Metric[]; costs: Cost[]; commands: { type: string; channel_id: string; payload: unknown }[];
+  runs: AgentRun[]; events: AgentEvent[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
 }
 
 const H = 3600_000, D = 24 * H;
@@ -18,7 +18,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 function build(): DemoState {
   seed = 7;
   const strategy: Strategy = {
-    weights: { stat_arena: 0.46, note_staircase: 0.27, fit_outline: 0.17, elimination_race: 0.1 },
+    weights: { stat_arena: 0.5, note_staircase: 0.26, gravity_plinko: 0.12, fit_outline: 0.08, elimination_race: 0.04 },
     updated_at: iso(5 * H), sample: 22, confidence: 'medium',
     playbook: {
       insights: [
@@ -119,6 +119,7 @@ function build(): DemoState {
     runs.push({ id: id(), channel_id: ch.id, post_id: postId, agent, status, summary, started_at: iso(ago), finished_at: status === 'running' ? null : iso(ago - 60_000) });
     events.push({ id: events.length + 1, channel_id: ch.id, agent, level: status === 'failed' ? 'error' : 'info', message: summary, created_at: iso(ago - 60_000) });
   };
+  log('inventor', 'succeeded', 'New format “Gravity plinko” passed testing and is now an experiment (~12% of videos). The strategist keeps it if it beats the channel average after 4 videos.', 26 * H);
   log('publisher', 'succeeded', 'Posted “Every country sized by population. Last one on wins” to YouTube Shorts and TikTok', 7 * H, posts[11].id);
   log('strategist', 'succeeded', 'Learned from 22 videos. Leaning into Data showdown (46%). Top insight: country-vs-country showdowns average 3.1× the views of everything else.', 5 * H);
   log('analyst', 'succeeded', 'youtube: 2,430 followers · tiktok: 4,110 followers', 1.5 * H);
@@ -126,7 +127,19 @@ function build(): DemoState {
   log('planner', 'succeeded', 'Queued 1 new post to keep 2/day going', 0.3 * H);
   log('ideator', 'succeeded', 'Picked “Every country sized by population. Who stays on?” (Data showdown, predicted 81/100)', 0.25 * H, posts[0].id);
   log('renderer', 'running', 'Rendering Data showdown… 50%', 0.05 * H, posts[0].id);
-  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, commands: [] };
+  const cf = (format_id: string, status: ChannelFormat['status'], weight: number, videos: number, avg: number | null, lift: number | null, reason: string, sinceDays: number, format: ChannelFormat['format']): ChannelFormat =>
+    ({ format_id, status, weight, videos, avg_views: avg, lift, reason, locked: false, status_since: iso(sinceDays * D), format });
+  const builtin = (label: string, pitch: string) => ({ label, pitch, origin: 'builtin' as const, base: null, sample_url: null, created_at: null });
+  const channelFormats: ChannelFormat[] = [
+    cf('stat_arena', 'active', 0.5, 9, 61200, 0.42, 'Starting format', 16, builtin('Data showdown', 'Countries sized by a real stat fight to stay on a shrinking platform.')),
+    cf('note_staircase', 'active', 0.26, 6, 52000, 0.12, 'Starting format', 16, builtin('Name that tune', 'A marble plays a famous public-domain melody, note by note, in rhythm.')),
+    cf('gravity_plinko', 'experimental', 0.12, 1, 38000, null, 'New experiment: plinko + marble-race trend (8 marbles play one song: 14M views) suggests drop-and-bounce mechanics travel; nothing like it in rotation yet.', 1, { label: 'Gravity plinko', pitch: 'Flag marbles drop through a peg board; the slot each lands in is worth its real stat.', origin: 'generated', base: null, sample_url: '/demo/stat_arena.jpg', created_at: iso(26 * H) }),
+    cf('fit_outline', 'active', 0.08, 4, 23000, -0.08, 'Starting format', 16, builtin('Will it fit?', 'Wooden pieces fill a country-shaped hole; the last piece decides it.')),
+    cf('elimination_race', 'faded', 0.04, 7, 12100, -0.24, 'Underperforming (-24% vs average over 7 videos), being phased out', 2, builtin('Elimination race', 'Flag marbles race down an obstacle track; podium at the end.')),
+    cf('pop_or_drop', 'retired', 0, 4, 4100, -0.38, 'Failed its trial: 4 videos, -38% vs channel average', 5, { label: 'Pop or drop', pitch: 'Balloons with country flags rise; spikes pop the slowest each round.', origin: 'generated', base: null, sample_url: null, created_at: iso(12 * D) }),
+    cf('battle_royale', 'retired', 0, 0, null, null, 'Older format, not in use', 16, builtin('Battle royale', 'Labelled balls lose HP on every hit; last one standing wins.')),
+  ];
+  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, commands: [] };
 }
 
 const g = globalThis as unknown as { __feedloopDemo?: DemoState };

@@ -6,7 +6,8 @@ import { publish } from './agents/publisher.js';
 import { nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
-import { FORMATS } from './formats/index.js';
+import { FORMATS, loadRegistry } from './formats/index.js';
+import { inventFormat } from './agents/inventor.js';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -34,6 +35,7 @@ async function handleCommands() {
       if (cmd.type === 'scout_now' && ch) await scout(ch as Channel);
       if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
       if (cmd.type === 'strategize_now' && ch) await strategize(ch as Channel);
+      if (cmd.type === 'invent_format' && ch) await inventFormat(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook);
       if (cmd.type === 'vault_sync' && ch) {
         const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
         const n = await syncRefs(ch as Channel, await loadVault(vaultNiche(ch as Channel)));
@@ -55,6 +57,7 @@ async function handleCommands() {
 async function tick(): Promise<boolean> {
   let busy = false;
   await db.from('worker_heartbeats').upsert({ worker_id: config.workerId, seen_at: new Date().toISOString(), info: { version: 1 } });
+  await loadRegistry();
   await handleCommands();
   const chans = await channels();
   const byId = new Map(chans.map((c) => [c.id, c]));
@@ -99,7 +102,7 @@ async function tick(): Promise<boolean> {
 
 /** Publish the format catalog so the dashboard can offer it per channel. */
 async function syncFormats() {
-  await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, updated_at: new Date().toISOString() })));
+  await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, origin: 'builtin', guide: f.guide, min_competitors: f.minCompetitors, max_competitors: f.maxCompetitors, countries: !!f.countries, updated_at: new Date().toISOString() })));
 }
 
 async function recover() {

@@ -3,7 +3,7 @@ export const PLATFORMS: Platform[] = ['youtube', 'tiktok', 'instagram'];
 export const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube Shorts', tiktok: 'TikTok', instagram: 'Instagram Reels' };
 
 export type PostStatus = 'queued' | 'ideating' | 'rendering' | 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
-export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist';
+export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor';
 
 export interface Channel {
   id: string; name: string; niche: string; twist: string | null; style: Record<string, unknown>;
@@ -64,3 +64,10 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
 }
 export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
 export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);
+
+export type FormatStatus = 'experimental' | 'active' | 'faded' | 'retired';
+export interface ChannelFormat {
+  format_id: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null;
+  reason: string | null; locked: boolean; status_since: string;
+  format: { label: string; pitch: string; origin: 'builtin' | 'variant' | 'generated'; base: string | null; sample_url: string | null; created_at: string | null };
+}

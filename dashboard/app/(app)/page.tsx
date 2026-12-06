@@ -2,11 +2,11 @@ import Link from 'next/link';
 import { allPosts, getCosts, listChannels } from '@/lib/data';
 import { summary } from '@/lib/costs';
 import { compact, usd } from '@/lib/format';
-import { levelFor, streaks, xpFor } from '@/lib/game';
+import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
 import { Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
-import { Streak, XPBar } from '@/components/game';
+import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 
 export default async function Overview() {
@@ -47,7 +47,6 @@ export default async function Overview() {
                   <p className="muted" style={{ fontSize: 13.5 }}>{c.niche} · {c.status === 'paused' ? 'Paused' : c.autopilot ? 'Autopilot' : 'Manual'}</p>
                 </div>
               </div>
-              <XPBar lvl={levelFor(xpFor(mine, c.followers))} compact />
               <div className="pc-stats">
                 <div><b className="num">{compact(c.followers)}</b><span>followers <em className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '+' : ''}{compact(delta)}</em></span></div>
                 <div><b className="num">{compact(c.views7d)}</b><span>views 7d</span></div>
