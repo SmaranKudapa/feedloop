@@ -11,7 +11,7 @@ import { FORMATS, loadRegistry } from './formats/index.js';
 import { recoverFixedEngines } from './formats/engine-recover.js';
 import { inventFormat } from './agents/inventor.js';
 import { diagnose, flushAlerts, report } from './health.js';
-import { sendAlerts } from './alerts.js';
+import { formatChanges, sendAlerts } from './alerts.js';
 import { checkToken } from './platforms/index.js';
 import { reviewVideo } from './agents/reviewer.js';
 import { consolidate, recordLessons } from './lessons.js';
@@ -267,6 +267,7 @@ async function main() {
     await recover();
     await flushAlerts();
     await sendAlerts();
+    await formatChanges();
     // GitHub Actions minutes are the free runner's budget: log what this run used
     const minutes = Math.ceil((Date.now() - started) / 60_000) + 1; // + ~1 min of setup (checkout, npm ci)
     await db.from('costs').insert({ kind: 'hosting', provider: 'github-actions', units: minutes, unit_label: 'minutes', usd: 0, meta: {} }).then(() => {}, () => {});
@@ -280,6 +281,7 @@ async function main() {
       console.error('tick failed:', e);
     }
     await sendAlerts();
+    await formatChanges();
     await new Promise((r) => setTimeout(r, Math.max(1000, config.tickMs - (Date.now() - t0))));
   }
 }

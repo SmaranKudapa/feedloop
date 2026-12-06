@@ -89,3 +89,59 @@ export async function notify(text: string): Promise<boolean> {
     return s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, text) : false;
   } catch { return false; }
 }
+
+/**
+ * Telegram message whenever a format changes lifecycle status on a channel (new trial, active,
+ * paused/fading, retired), with the reason in plain words. One place for every path: the lifecycle,
+ * the reviewer's engine pause, engine self-repair, the Format Lab. Diffs channel_formats against
+ * worker_state 'format_state'. Changes the owner made on the dashboard aren't echoed back.
+ */
+export async function formatChanges(): Promise<number> {
+  try {
+    const [{ data: rows }, { data: st }, { data: fmts }, { data: chans }] = await Promise.all([
+      db.from('channel_formats').select('channel_id,format_id,status,reason,videos'),
+      db.from('worker_state').select('value').eq('key', 'format_state').maybeSingle(),
+      db.from('formats').select('id,label,pitch'),
+      db.from('channels').select('id,name'),
+    ]);
+    const prev = (st as any)?.value as Record<string, string> | undefined;
+    const next: Record<string, string> = {};
+    for (const r of (rows ?? []) as any[]) next[`${r.channel_id}:${r.format_id}`] = r.status;
+    let sent = 0;
+    if (prev) {
+      const label = (id: string) => (fmts ?? []).find((f: any) => f.id === id)?.label ?? id;
+      const pitch = (id: string) => (fmts ?? []).find((f: any) => f.id === id)?.pitch as string | undefined;
+      const chan = (id: string) => (chans ?? []).find((c: any) => c.id === id)?.name ?? 'Channel';
+      for (const r of (rows ?? []) as any[]) {
+        const was = prev[`${r.channel_id}:${r.format_id}`];
+        if (was === r.status) continue;
+        if (!was && r.status !== 'experimental') continue; // a new channel's starting line-up, not news
+        const why = plainReason(r.reason);
+        if (/ by you\b/.test(why)) continue; // the owner did it on the dashboard
+        const name = label(r.format_id), ch = chan(r.channel_id);
+        const msg = {
+          experimental: { head: '🧪 NEW FORMAT', what: `${ch} is trying out ${name}${pitch(r.format_id) ? ` (${pitch(r.format_id)})` : ''}. It gets a few videos to prove itself.` },
+          active: { head: '✅ FORMAT ACTIVE', what: `${name} is now a regular format on ${ch}.` },
+          faded: { head: '🟠 FORMAT PAUSED', what: /^Reviewer: renderer problems/.test(r.reason ?? '') ? `${ch} has paused ${name} videos until the bug is fixed. Other formats keep posting.` : `${ch} is phasing out ${name}, so it will only come up now and then.` },
+          retired: { head: '🔴 FORMAT RETIRED', what: `${ch} has stopped making ${name} videos.` },
+        }[r.status as 'experimental' | 'active' | 'faded' | 'retired'];
+        if (!msg) continue;
+        sent += +(await notify(`${msg.head}: ${name}\n\nWhat happened: ${msg.what}${why ? `\n\nWhy: ${why}` : ''}`));
+      }
+    }
+    await db.from('worker_state').upsert({ key: 'format_state', value: next, updated_at: new Date().toISOString() });
+    return sent;
+  } catch (e) {
+    console.error('format alerts failed', e);
+    return 0;
+  }
+}
+
+/** The lifecycle's reason, minus internal tags, in owner-friendly words. */
+function plainReason(reason: string | null): string {
+  let r = (reason ?? '').replace(/\s*\[engine [^\]]*\]/g, '').trim();
+  r = r.replace(/^Reviewer: renderer problems \((.*)\)\. Needs a code fix\.?$/s, 'The reviewer kept rejecting its videos because of a bug in how this format is drawn ($1). It needs a code fix.');
+  r = r.replace(/^New experiment:\s*/, '');
+  r = r.replace(/vs (channel )?average/g, 'views vs the channel average');
+  return r;
+}
