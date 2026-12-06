@@ -38,12 +38,19 @@ export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race'];
 export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
 /** Saved on each spec; bump it when that ending changes and videos already in the queue get re-rendered with it (agents/refresh.ts). */
 export const ENDING_VERSION = 'leaderboard-1';
+/**
+ * Per-format render version (starts with ENDING_VERSION). Bump a format's entry when its look changes and
+ * its queued videos should be re-rendered from their saved spec; other formats are left alone.
+ * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
+ */
+const RENDER_VERSIONS: Record<string, string> = { stat_arena: `${ENDING_VERSION}+cues-1` };
+export const renderVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
 
 export const FORMATS: FormatDef[] = [
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',
-    design: 'The round platform shrinks steadily from the start: that IS the core mechanic (not a random event). Countries dash at each other and fall off the edge; the camera zooms in as the platform shrinks. A round platform spans the full width, which is as tall as a circle can be in a 9:16 frame; the hook sits above and the "N LEFT" counter below. Sizes are area-proportional to the stat; the values are deliberately not printed on each fighter (owner wants minimal text). The ending is the winner for a moment, then a full leaderboard of every country\'s final place and real value, held for several seconds (owner\'s choice: it is the answer, not extra text).',
+    design: 'The round platform shrinks steadily from the start: that IS the core mechanic (not a random event). Countries dash at each other and fall off the edge; the camera zooms in as the platform shrinks. Text-free cues explain the fight and are part of the design (never clutter or extra text): a ring around each fighter whose colour and thickness show its power (its stat; blue = weak, red = strong) and whose bright arc fills up until its next dash; a dashed aim arrow just before a dash and a solid arrow as it launches at the nearest rival; faint motion trails; and a white flash where two fighters hit. A round platform spans the full width, which is as tall as a circle can be in a 9:16 frame; the hook sits above and the "N LEFT" counter below. Sizes are area-proportional to the stat; the values are deliberately not printed on each fighter (owner wants minimal text). The ending is the winner for a moment, then a full leaderboard of every country\'s final place and real value, held for several seconds (owner\'s choice: it is the answer, not extra text).',
     guide: `4-30 countries as flag balls on a shrinking platform; each one's SIZE (and mass) is a real stat; everyone dashes at rivals (small = quick, big = heavy); fall off = out; last one on wins; the end shows a full leaderboard of every country\'s place and stat value. Competitors need "code" (ISO 3166 alpha-2) and stat.key in: ${Object.keys(STATS).join(', ')} (values are fetched for you - never invent numbers). ~20-35s. Upsets happen; lean into that in the hook.`,
   }),
   sim({
