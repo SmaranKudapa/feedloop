@@ -9,18 +9,20 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 8×)_
+- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 9×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it). Make competitors large, taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 72×)_
+- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it). Make competitors large, taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 73×)_
   - e.g. merged from earlier reviews
-- Make the stat-to-size mapping obvious. Show the stat value on every competitor and scale sizes strongly in proportion to the data. Choose a stat and setup where the winner visibly follows from the data, and the result never contradicts the displayed data or the title/hook framing. If the result could contradict the hook, reframe it as a question (e.g. 'Does the biggest population win?') or pick co _(caught 68×)_
+- Make the stat-to-size mapping obvious. Show the stat value on every competitor and scale sizes strongly in proportion to the data. Choose a stat and setup where the winner visibly follows from the data, and the result never contradicts the displayed data or the title/hook framing. If the result could contradict the hook, reframe it as a question (e.g. 'Does the biggest population win?') or pick co _(caught 69×)_
   - e.g. merged from earlier reviews
-- Where there is a winner, show the winning moment in full before the end card: the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 42×)_
+- Where there is a winner, show the winning moment in full before the end card: the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 43×)_
   - e.g. merged from earlier reviews
-- Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 29×)_
+- Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 30×)_
   - e.g. merged from earlier reviews
-- Plan the hook to be large and readable on a phone. Fade or replace it when the answer appears. _(caught 9×)_
+- Plan the hook to be large and readable on a phone. Fade or replace it when the answer appears. _(caught 10×)_
   - e.g. merged from earlier reviews
+- Show the stat value on every marble and scale sizes strongly by the data. Reframe the hook as a question if the biggest doesn't win, e.g. 'Does the biggest population win?' _(caught 1×)_
+  - e.g. Population is not shown on the marbles. Sizes are nearly identical, and Brazil at 212.8M is barely bigger than Argentina at 45.9M. The stat is only revealed on the end card, so the viewer can't see how the data drives the result. Germany, the 3rd-largest population, wins, and that contradicts the 'w
 
 ## Elimination race
 - The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 6×)_
@@ -63,10 +65,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Name that tune] Use a bigger marble and bigger, brighter steps in a tight track that fills the vertical frame, with no empty stretches. _(seen 1×)_
 - [Will it fit?] Give the hole and pieces strong, distinct contrast against the wood background and against each other. _(seen 1×)_
 - [Elimination race] Make marbles large, taking a big share of the track width. Print the stat value on each marble and scale size strongly to the data. _(seen 1×)_
+- [Elimination race] Make marbles very large, filling a big share of a narrow track, with readable flags and labels, and leave no empty stretches. _(seen 1×)_
 - [Elimination race] Make marbles a large share of a narrow arena, with obvious size differences that follow the data. _(seen 1×)_
 - [Elimination race] Show every elimination as a large, clear physical fall or exit, with leaderboard order matching the screen. _(seen 1×)_
 - [Elimination race] Show the winner crossing a clear finish line, with the camera on the leader, before the end card. _(seen 1×)_
-- [Elimination race] Use a narrow track with large marbles that fill a big share of the track width, and leave no empty stretches. _(seen 1×)_
 - [Will it fit?] On the end card, fully remove the hook and replace it with the answer. Never let the two overlap. _(seen 1×)_
+- [Elimination race] Show the winner crossing a clear finish line in full before the end card, with the leader in frame. _(seen 1×)_
+- [Elimination race] Use a narrow track with large marbles that fill a big share of the track width, and leave no empty stretches. _(seen 1×)_
+- [Elimination race] Avoid unexplained random-looking objects. Keep the track clean and consistent, with obstacles that read clearly as part of the track. _(seen 1×)_
 - [Elimination race] Show each elimination as a large, clear exit and the winner crossing a clear finish line before the end card. _(seen 1×)_
 - [Will it fit?] Use the full vertical canvas for the wood arena. Scale the shape up and center it, with no dead bars. _(seen 1×)_
