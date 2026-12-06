@@ -27,7 +27,7 @@ async function voiceover(line: string, dir: string): Promise<string | undefined>
   return p;
 }
 
-export async function upload(path: string, key: string, type: string, meta: { channelId: string; postId: string }) {
+export async function upload(path: string, key: string, type: string, meta: { channelId: string; postId: string | null }) {
   const bytes = readFileSync(path);
   must(await db.storage.from('videos').upload(key, bytes, { contentType: type, upsert: true }));
   void recordStorage(bytes.length, meta);
@@ -123,7 +123,7 @@ export async function produce(channel: Channel, post: Post) {
       if (engineOnly && tries >= 1) {
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
         await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
-        void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. The reviewer keeps rejecting them because of a bug in how this format is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Other formats keep posting.`, `Ask Claude to fix the ${format.label} renderer. The details are in your vault (Lessons learned.md → Engine problems).`);
+        void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. The reviewer keeps rejecting them because of a bug in how this format is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Other formats keep posting.`, `Nothing to do yet: self-repair will try to fix the ${format.label} renderer automatically (at most 2 tries a day) and bring it back if its test videos pass. Details in your vault (Lessons learned.md → Engine problems).`);
         break;
       }
       await rv.log(`Rejected (${verdict.score}/10): ${verdict.summary}${added ? ` Learned ${added} new lesson${added > 1 ? 's' : ''}.` : ''}`, 'warn', { ...detail, video: ivid });

@@ -28,6 +28,7 @@ export interface FormatDef {
   kind?: 'builtin' | 'variant' | 'generated';
   engine?: string; // variants: the built-in engine they remix
   code?: string; // generated: renderer source
+  patched?: number; // self-repair patch number in use (formats/engine-repair.ts)
   render: (spec: SimSpec, outDir: string, opts?: RenderOpts) => Promise<RenderResult>;
 }
 
@@ -46,7 +47,48 @@ export const ENDING_VERSION = 'leaderboard-1';
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
 const RENDER_VERSIONS: Record<string, string> = { stat_arena: `${ENDING_VERSION}+cues-1+cam-2` };
-export const renderVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
+/** The version of a format's engine as written in code (without any self-repair patch). */
+export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
+/** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
+export const renderVersion = (template: string) => { const p = activePatch(template); return p ? `${codeVersion(template)}+fix-${p.n}` : codeVersion(template); };
+
+// ---------------------------------------------------------------- self-repair patches
+// When the Reviewer pauses a format for renderer problems, engine-repair.ts has Claude write a patch:
+// a sandboxed module that subclasses the built-in engine (or replaces an invented one). Patches live in
+// worker_state 'engine_repair', never in the repo, and run only in the sandbox. A patch is dropped by
+// itself when the engine's own code changes (a human fix in RENDER_VERSIONS, or new Format Lab code).
+export interface EnginePatch { code: string; base: string; codeHash?: string; n: number; at: string; summary: string }
+export interface RepairAttempt { at: string; ok: boolean; summary: string }
+export interface RepairState { patches: Record<string, EnginePatch>; attempts: Record<string, RepairAttempt[]> }
+export const REPAIR_KEY = 'engine_repair';
+let patches: Record<string, EnginePatch> = {};
+const rawCode = new Map<string, string>(); // invented engines' own code, before any patch
+
+export function hashCode(code: string) {
+  let h = 2166136261;
+  for (let i = 0; i < code.length; i++) h = Math.imul(h ^ code.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+/** The patch in use for a format, if it still matches the engine it was written for. */
+export function activePatch(id: string): EnginePatch | undefined {
+  const p = patches[id];
+  if (!p || p.base !== codeVersion(id)) return undefined;
+  const raw = rawCode.get(id);
+  if (raw !== undefined && p.codeHash !== hashCode(raw)) return undefined;
+  return p;
+}
+/** The engine source a new patch starts from: the patch in use, else the invented format's own code. */
+export const currentEngineCode = (id: string) => activePatch(id)?.code ?? rawCode.get(id);
+export const ownCodeHash = (id: string) => { const raw = rawCode.get(id); return raw === undefined ? undefined : hashCode(raw); };
+
+/** Render function for a format running a patch module in the sandbox (used by the registry and by repair tests). */
+export function patchedRender(def: FormatDef, code: string, recipe?: Partial<SimSpec>): FormatDef['render'] {
+  return async (spec, outDir, opts) => {
+    const { renderGenerated } = await import('./generated.js');
+    const s = def.kind === 'variant' ? applyRecipe({ ...spec, template: def.engine! }, recipe) : spec;
+    return renderGenerated(code, s, outDir, opts);
+  };
+}
 
 export const FORMATS: FormatDef[] = [
   sim({
@@ -107,6 +149,7 @@ export interface FormatRow {
   base: string | null; recipe: { fixed?: Partial<SimSpec> } | null; code: string | null; guide: string | null;
   min_competitors: number | null; max_competitors: number | null; countries: boolean; broken: boolean;
 }
+const recipes = new Map<string, Partial<SimSpec> | undefined>();
 
 export function fromRow(r: FormatRow): FormatDef | null {
   if (r.broken) return null;
@@ -140,9 +183,20 @@ export function applyRecipe(spec: SimSpec, fixed?: Partial<SimSpec>): SimSpec {
 export async function loadRegistry(force = false) {
   if (!force && Date.now() - loadedAt < 60_000) return registry;
   const { db } = await import('../db.js');
-  const { data, error } = await db.from('formats').select('id,family,label,pitch,tags,origin,base,recipe,code,guide,min_competitors,max_competitors,countries,broken').neq('origin', 'builtin');
+  const [{ data, error }, { data: st }] = await Promise.all([
+    db.from('formats').select('id,family,label,pitch,tags,origin,base,recipe,code,guide,min_competitors,max_competitors,countries,broken').neq('origin', 'builtin'),
+    db.from('worker_state').select('value').eq('key', REPAIR_KEY).maybeSingle(),
+  ]);
   if (!error) {
-    registry = [...FORMATS, ...((data ?? []) as FormatRow[]).map(fromRow).filter((f): f is FormatDef => !!f)];
+    const rows = (data ?? []) as FormatRow[];
+    rawCode.clear(); recipes.clear();
+    for (const r of rows) { if (r.origin === 'generated' && r.code) rawCode.set(r.id, r.code); if (r.origin === 'variant') recipes.set(r.id, r.recipe?.fixed); }
+    patches = ((st as any)?.value as RepairState | undefined)?.patches ?? {};
+    // formats with a working self-repair patch render through it (in the sandbox)
+    registry = [...FORMATS, ...rows.map(fromRow).filter((f): f is FormatDef => !!f)].map((f) => {
+      const p = activePatch(f.id);
+      return p ? { ...f, patched: p.n, render: patchedRender(f, p.code, recipes.get(f.id)) } : f;
+    });
     loadedAt = Date.now();
   }
   return registry;
@@ -150,6 +204,7 @@ export async function loadRegistry(force = false) {
 
 export const allFormats = () => registry;
 export const getFormat = (id: string) => registry.find((f) => f.id === id);
+export const recipeOf = (id: string) => recipes.get(id);
 /** The engine that actually draws a format (variants reuse a built-in one). */
 export const engineOf = (id: string) => getFormat(id)?.engine ?? id;
 
