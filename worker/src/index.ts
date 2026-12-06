@@ -16,6 +16,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
+import { cleanupStorage } from './cleanup.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
@@ -134,6 +135,9 @@ async function tick(): Promise<boolean> {
   }
   // videos queued before the reviewer existed (or while it was unavailable) get reviewed too
   if (!post && await aiOk()) busy = (await reviewBacklog(byId)) || busy;
+
+  // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
+  await cleanupStorage();
 
   // slow, thoughtful work last, so it never holds up a due post or the next video
   for (const ch of chans) {
