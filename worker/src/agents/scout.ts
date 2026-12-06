@@ -3,14 +3,14 @@ import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { diagnose, report } from '../health.js';
 import { referenceNote, vaultNiche, writeNote } from '../vault.js';
+import { monidTrends, type Found } from './trends.js';
 
 /**
- * Trend scout. Uses official APIs only (scraping TikTok/Instagram breaks their
- * terms and gets the posting accounts banned). YouTube Data API gives public
- * Shorts with view counts, which is the best open signal for what's taking off.
+ * Trend scout. YouTube Data API gives public Shorts with view counts (free).
+ * With MONID_API_KEY set, TikTok, Reddit and Instagram trends also come in through
+ * Monid's pay-per-use data wallet (see trends.ts for endpoints and prices).
  * To add a source, push more rows into `found` in the same shape.
  */
-interface Found { platform: string; url: string; title: string; views: number; likes: number; comments: number; published_at: string }
 
 async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
   const saved = (channel.style as any)?.search_queries as string[] | undefined;
@@ -45,24 +45,29 @@ async function youtubeStats(ids: string[]) {
 export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
   try {
-    if (!config.youtubeApiKey) {
+    if (!config.youtubeApiKey && !config.monidApiKey) {
       void report('youtube_api', 'Trend scouting', 'warn', 'No YouTube API key, so the scout is off.', 'Add YOUTUBE_API_KEY as a GitHub secret (Google Cloud console → YouTube Data API v3 → Credentials).');
       await run.ok('Skipped: set YOUTUBE_API_KEY to enable trend scouting. Your own references are still used.');
       return;
     }
     const queries = await searchQueries(channel, run);
-    const since = new Date(Date.now() - 10 * 86400_000).toISOString();
-    const ids = new Set<string>();
-    for (const q of queries) {
-      const s = await yt('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: since, maxResults: '15' });
-      for (const it of s.items ?? []) ids.add(it.id.videoId);
+    const found: Found[] = [];
+    if (config.youtubeApiKey) {
+      const since = new Date(Date.now() - 10 * 86400_000).toISOString();
+      const ids = new Set<string>();
+      for (const q of queries) {
+        const s = await yt('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: since, maxResults: '15' });
+        for (const it of s.items ?? []) ids.add(it.id.videoId);
+      }
+      const stats = await youtubeStats([...ids]);
+      found.push(...Object.values(stats).map((v: any) => ({
+        platform: 'youtube', url: `https://youtube.com/shorts/${v.id}`, title: v.snippet.title,
+        views: +(v.statistics.viewCount ?? 0), likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0),
+        published_at: v.snippet.publishedAt,
+      })));
     }
-    const stats = await youtubeStats([...ids]);
-    const found: Found[] = Object.values(stats).map((v: any) => ({
-      platform: 'youtube', url: `https://youtube.com/shorts/${v.id}`, title: v.snippet.title,
-      views: +(v.statistics.viewCount ?? 0), likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0),
-      published_at: v.snippet.publishedAt,
-    }));
+    // TikTok / Reddit / Instagram via the Monid wallet: bonus sources that never break the YouTube scan
+    if (config.monidApiKey) found.push(...await monidTrends(channel, queries, run));
 
     // Viral-potential score: momentum (views/hour, log-scaled) + engagement + freshness
     const scored = found.map((f) => {
@@ -71,13 +76,17 @@ export async function scout(channel: Channel) {
       const engagement = f.views ? (f.likes + 2 * f.comments) / f.views : 0;
       return { ...f, velocity, engagement, fresh: Math.max(0, 1 - hours / 240) };
     });
-    const maxV = Math.max(1, ...scored.map((s) => Math.log10(1 + s.velocity)));
-    const maxE = Math.max(0.0001, ...scored.map((s) => s.engagement));
+    // normalise within each platform: TikTok plays, Reddit upvotes and YouTube views aren't comparable
+    const maxV: Record<string, number> = {}, maxE: Record<string, number> = {};
+    for (const x of scored) {
+      maxV[x.platform] = Math.max(maxV[x.platform] ?? 1, Math.log10(1 + x.velocity));
+      maxE[x.platform] = Math.max(maxE[x.platform] ?? 0.0001, x.engagement);
+    }
     const rows = scored.map((s) => ({
       channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: s.title,
       views: s.views, likes: s.likes, comments: s.comments, published_at: s.published_at,
       velocity: Math.round(s.velocity),
-      score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV + 0.25 * s.engagement / maxE + 0.15 * s.fresh)),
+      score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV[s.platform] + 0.25 * Math.min(1, s.engagement / maxE[s.platform]) + 0.15 * s.fresh)),
       active: true,
     })).sort((a, b) => b.score - a.score).slice(0, 40);
 
@@ -88,7 +97,7 @@ export async function scout(channel: Channel) {
 
     // enrich references you added by hand (YouTube links get live stats)
     const { data: mine } = await db.from('refs').select('id,url').eq('channel_id', channel.id).eq('source', 'user');
-    const userYt = (mine ?? []).map((r: any) => ({ id: r.id, vid: r.url?.match(/(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/)?.[1] })).filter((r) => r.vid);
+    const userYt = !config.youtubeApiKey ? [] : (mine ?? []).map((r: any) => ({ id: r.id, vid: r.url?.match(/(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/)?.[1] })).filter((r) => r.vid);
     if (userYt.length) {
       const st = await youtubeStats(userYt.map((r) => r.vid!));
       for (const r of userYt) {
@@ -104,7 +113,7 @@ export async function scout(channel: Channel) {
     }
     if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });
     const top = rows[0];
-    void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${rows.length} trending videos found.`);
+    if (config.youtubeApiKey) void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${found.filter((f) => f.platform === 'youtube').length} trending videos found.`);
     await run.ok(`Found ${rows.length} trending references${top ? `. Hottest: "${top.title}" (${top.velocity.toLocaleString()} views/hr)` : ''}`, { queries, top: rows.slice(0, 15).map((r) => ({ title: r.title, url: r.url, views: r.views, per_hour: r.velocity, score: r.score })) });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
