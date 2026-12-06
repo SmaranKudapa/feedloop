@@ -11,7 +11,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 92×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 93×)_
   - e.g. merged from earlier reviews
 - Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 83×)_
   - e.g. merged from earlier reviews
@@ -21,7 +21,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 7×)_
   - e.g. merged from earlier reviews
-- Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 2×)_
+- Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 3×)_
   - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
 
 ## Elimination race
@@ -29,7 +29,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. Owner feedback on the first race videos
 
 ## Will it fit?
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 24×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 25×)_
   - e.g. merged from earlier reviews
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas, and keep the silhouette recognisable at a glance. _(caught 23×)_
   - e.g. merged from earlier reviews
