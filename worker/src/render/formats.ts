@@ -45,9 +45,10 @@ export function textFit(ctx: SKRSContext2D, text: string, weight: number, size: 
 }
 
 /** End card for data formats: winner flag, the real stat that decided it, and its source. */
-function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, podium: Competitor[]) {
-  const k = Math.min(1, (sim.t - sim.finishT) / 0.45);
-  ctx.fillStyle = `rgba(0,0,0,${0.72 * k})`; ctx.fillRect(0, 0, W, H);
+function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, podium: Competitor[], delay = 0) {
+  const k = Math.min(1, (sim.t - sim.finishT - delay) / 0.4);
+  if (k <= 0) return;
+  ctx.fillStyle = hexA(sim.spec.palette.bg, k); ctx.fillRect(0, 0, W, H);
   if (!winner) return;
   ctx.globalAlpha = k;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -78,12 +79,13 @@ interface Fighter { c: Competitor; idx: number; body: Body | null; r: number; ou
 export class StatArena extends Sim {
   world = new World({ gravity: new Vec2(0, 0) });
   fighters: Fighter[] = [];
-  platform = 440;
+  platform = 520;
+  overtime = false;
   shrinkRate: number;
   dashPower = 1;
   placeCounter: number;
   podium: Competitor[] = [];
-  cy = 1010;
+  cy = 980;
 
   constructor(spec: SimSpec) {
     super(spec);
@@ -91,11 +93,11 @@ export class StatArena extends Sim {
     const [rmin, rmax] = n <= 6 ? [42, 98] : n <= 12 ? [30, 76] : n <= 24 ? [20, 52] : [13, 36];
     const radii = statRadii(this.comps, rmin, rmax);
     this.placeCounter = n;
-    this.shrinkRate = (440 * 0.55) / Math.max(10, spec.durationSec * 0.8);
+    this.shrinkRate = (520 * 0.55) / Math.max(10, spec.durationSec * 0.8);
     // spiral layout so big and small are mixed
     const order = [...this.comps.keys()].sort(() => this.rng.next() - 0.5);
     order.forEach((idx, k) => {
-      const a = k * 2.399963 + 0.3, d = 60 + 300 * Math.sqrt((k + 0.5) / n);
+      const a = k * 2.399963 + 0.3, d = 60 + 360 * Math.sqrt((k + 0.5) / n);
       const r = radii[idx];
       const body = this.world.createBody({ type: 'dynamic', position: new Vec2((CX + Math.cos(a) * d) / S, (this.cy + Math.sin(a) * d) / S), linearDamping: 1.4, bullet: true });
       body.createFixture({ shape: new Circle(r / S), density: 1, restitution: 0.75, friction: 0 });
@@ -117,7 +119,8 @@ export class StatArena extends Sim {
   }
 
   physics(dt: number) {
-    if (this.t > 3) this.platform = Math.max(210, this.platform - this.shrinkRate * dt);
+    // overtime (time's up with 2+ left): the platform keeps closing until only one is standing
+    if (this.t > 3) this.platform = Math.max(this.overtime ? 0 : 230, this.platform - this.shrinkRate * (this.overtime ? 3 : 1) * dt);
     const alive = this.fighters.filter((f) => f.body);
     if (this.t > 1 && alive.length) {
       const z = this.zoom();
@@ -163,6 +166,8 @@ export class StatArena extends Sim {
   }
 
   timeUp() {
+    // never pick a winner by distance: keep going until the platform decides (up to 15 s extra)
+    if (this.fighters.filter((f) => f.body).length > 1 && this.t < this.spec.durationSec + 15) { this.overtime = true; return; }
     const left = this.fighters.filter((f) => f.body).sort((a, b) => {
       const pa = a.body!.getPosition(), pb = b.body!.getPosition();
       return Math.hypot(pa.x * S - CX, pa.y * S - this.cy) - Math.hypot(pb.x * S - CX, pb.y * S - this.cy);
@@ -172,7 +177,7 @@ export class StatArena extends Sim {
   }
 
   /** Zoom so the shrinking platform keeps filling ~80% of the width. */
-  zoom() { return Math.min(1.9, Math.max(1, 440 / this.platform)); }
+  zoom() { return Math.min(2.1, Math.max(1, 520 / Math.max(1, this.platform))); }
 
   drawWorld(ctx: SKRSContext2D) {
     const z = this.zoom();
@@ -210,7 +215,7 @@ export class StatArena extends Sim {
     ctx.fillText(`${left} LEFT`, CX, 1530);
   }
 
-  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.podium); }
+  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.podium, 1.0); } // let the last fall play out
 }
 
 // ================================================================ 2. Elimination race (obstacle track)
@@ -445,15 +450,15 @@ export class NoteStaircase extends Sim {
 
   marble(t: number) {
     const s = this.steps;
-    if (t <= s[0].t) { const k = (t - (s[0].t - 0.6)) / 0.6; return { x: s[0].x, y: s[0].y - 26 - (1 - Math.max(0, k)) ** 2 * 600 }; }
+    if (t <= s[0].t) { const k = (t - (s[0].t - 0.6)) / 0.6; return { x: s[0].x, y: s[0].y - 46 - (1 - Math.max(0, k)) ** 2 * 600 }; }
     for (let i = 0; i < s.length - 1; i++) {
       if (t >= s[i].t && t < s[i + 1].t) {
         const d = s[i + 1].t - s[i].t, u = (0.5 * this.g * d * d - (s[i + 1].y - s[i].y)) / d, tt = t - s[i].t;
-        return { x: s[i].x + (s[i + 1].x - s[i].x) * (tt / d), y: s[i].y - 26 - u * tt + 0.5 * this.g * tt * tt };
+        return { x: s[i].x + (s[i + 1].x - s[i].x) * (tt / d), y: s[i].y - 46 - u * tt + 0.5 * this.g * tt * tt };
       }
     }
     const last = s[s.length - 1], tt = t - last.t;
-    return { x: last.x, y: last.y - 26 - 500 * tt + 0.5 * this.g * tt * tt };
+    return { x: last.x, y: last.y - 46 - 500 * tt + 0.5 * this.g * tt * tt };
   }
 
   physics(dt: number) {
@@ -473,15 +478,17 @@ export class NoteStaircase extends Sim {
   draw(ctx: SKRSContext2D) {
     const { bg, fg } = this.spec.palette;
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(0, -this.cam);
+    // zoomed in around the marble so it and the steps read on a phone (reviewer: tiny marble, empty space)
+    const Z = NoteStaircase.Z, fy = this.cam + 980;
+    ctx.save(); ctx.translate(0, -this.cam); ctx.translate(CX, fy); ctx.scale(Z, Z); ctx.translate(-CX, -fy);
     for (const s of this.steps) {
-      if (s.y < this.cam - 100 || s.y > this.cam + H + 100) continue;
+      if (s.y < fy - 1100 / Z || s.y > fy + 1100 / Z) continue;
       const hit = this.t >= s.t, age = this.t - s.t;
       const hue = ((s.midi! % 12) / 12) * 360;
       const pop = hit && age < 0.25 ? 1 + 0.25 * (1 - age / 0.25) : 1;
-      const w = 118 * pop, hgt = 26 * pop;
+      const w = 124 * pop, hgt = 32 * pop;
       ctx.shadowColor = `hsl(${hue},90%,60%)`; ctx.shadowBlur = hit && age < 0.6 ? 40 * (1 - age / 0.6) : 0;
-      ctx.fillStyle = hit ? `hsl(${hue},85%,62%)` : `hsla(${hue},60%,55%,0.45)`;
+      ctx.fillStyle = hit ? `hsl(${hue},90%,64%)` : `hsla(${hue},75%,60%,0.8)`;
       ctx.beginPath(); ctx.roundRect(s.x - w / 2, s.y - hgt / 2, w, hgt, 10); ctx.fill();
       ctx.shadowBlur = 0;
     }
@@ -491,9 +498,9 @@ export class NoteStaircase extends Sim {
     for (let k = 6; k >= 0; k--) {
       const m = this.marble(this.t - k * 0.025);
       ctx.globalAlpha = k === 0 ? 1 : 0.12 * (6 - k) / 6;
-      const g = ctx.createRadialGradient(m.x - 8, m.y - 9, 2, m.x, m.y, 26);
+      const g = ctx.createRadialGradient(m.x - 10, m.y - 11, 2, m.x, m.y, 32);
       g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#dfe7ff'); g.addColorStop(1, '#7f8fb8');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x, m.y, 24, 0, TAU); ctx.fill();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x, m.y, 30, 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
     ctx.restore();
@@ -510,7 +517,8 @@ export class NoteStaircase extends Sim {
     this.drawBrand(ctx);
   }
 
-  focus() { const m = this.marble(this.t); return { x: m.x, y: m.y - this.cam }; }
+  static Z = 1.3;
+  focus() { const m = this.marble(this.t); return { x: CX + (m.x - CX) * NoteStaircase.Z, y: 980 + (m.y - this.cam - 980) * NoteStaircase.Z }; }
   drawWorld() {}
 
   drawEndCard(ctx: SKRSContext2D) {
@@ -551,19 +559,22 @@ export class FitOutline extends Sim {
     for (let gy = 0; gy < this.G; gy++) { this.cells.push([]); this.owner.push([]); for (let gx = 0; gx < this.G; gx++) { this.cells[gy].push(pointInRing((gx + 0.5) / this.G, (gy + 0.5) / this.G, ring)); this.owner[gy].push(-1); } }
     this.keepLargestComponent();
     this.cutPieces(Math.max(5, Math.min(16, spec.pieces ?? 10)));
-    const tones = ['#c8955d', '#a8743f', '#d9b382', '#8f5d33', '#b98450', '#e0bf8f'];
+    // light and dark stains, coloured so neighbouring pieces never match (clear placements)
+    const tones = ['#ffd9a0', '#c4733a', '#f3b46b', '#8e4f24', '#ffe9c4', '#dd9450'];
     const sides: [number, number][] = [[0, -1400], [-1200, 0], [1200, 0], [0, 1400]];
     let t = 1.2;
     const per = Math.max(0.55, (spec.durationSec - 5) / (this.pieces.length + 1.5));
     this.pieces.forEach((p, i) => {
       const last = i === this.pieces.length - 1;
-      p.color = tones[i % tones.length];
+      const near = new Set<string>();
+      for (const [x, y] of p.cells) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = this.owner[y + dy]?.[x + dx]; if (o != null && o >= 0 && o < i && o !== i) near.add(this.pieces[o].color); }
+      p.color = tones.find((t, j) => !near.has(t) && j >= 0 && (i % 2 === 0 ? j % 2 === 0 : j % 2 === 1)) ?? tones.find((t) => !near.has(t)) ?? tones[i % tones.length];
       p.from = sides[i % 4];
       p.t0 = t; p.t1 = t + (last ? per * 2.2 : per * 0.85);
       t = p.t1 + (last ? 0 : per * 0.15);
     });
     const r = new Rng(spec.seed + 3);
-    for (let k = 0; k < 140; k++) this.grain.push({ x: r.range(0, W), y: r.range(380, 1700), w: r.range(80, 400), a: r.range(0.03, 0.09) });
+    for (let k = 0; k < 190; k++) this.grain.push({ x: r.range(0, W), y: r.range(0, H), w: r.range(80, 400), a: r.range(0.03, 0.09) });
   }
 
   keepLargestComponent() {
@@ -635,7 +646,7 @@ export class FitOutline extends Sim {
 
   drawWorld(ctx: SKRSContext2D) {
     // wood floor
-    ctx.fillStyle = '#6b4a2f'; ctx.fillRect(0, 380, W, 1340);
+    ctx.fillStyle = '#5e3f26'; ctx.fillRect(0, 0, W, H);
     for (const g of this.grain) { ctx.fillStyle = `rgba(30,15,5,${g.a})`; ctx.fillRect(g.x, g.y, g.w, 3); }
     const c = this.cell;
     // the hole

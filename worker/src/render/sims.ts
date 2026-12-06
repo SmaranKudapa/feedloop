@@ -331,6 +331,15 @@ export abstract class Sim {
   }
 
   drawHook(ctx: SKRSContext2D) {
+    // the answer replaces the question: fade the hook out as the end card comes in
+    const fade = this.finished ? Math.max(0, 1 - (this.t - this.finishT) / 0.35) : 1;
+    if (fade <= 0) return;
+    ctx.save(); ctx.globalAlpha = fade;
+    this.drawHookText(ctx);
+    ctx.restore();
+  }
+
+  drawHookText(ctx: SKRSContext2D) {
     const { fg, accent } = this.spec.palette;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const size = 74;
