@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { db, must, Run, type Channel, type PlatformAccount, type Post } from '../db.js';
 import { platforms } from '../platforms/index.js';
 import { diagnose, report } from '../health.js';
+import { notify } from '../alerts.js';
 
 const warned = new Map<string, number>();
 
@@ -36,6 +37,7 @@ export async function publish(channel: Channel, post: Post) {
     const { data: done } = await db.from('publications').select('platform').eq('post_id', post.id).eq('status', 'published');
     const already = new Set((done ?? []).map((d: any) => d.platform));
     let ok = already.size;
+    const links: string[] = [];
     for (const acct of accounts) {
       if (already.has(acct.platform)) continue;
       try {
@@ -43,6 +45,7 @@ export async function publish(channel: Channel, post: Post) {
         await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: acct.platform, external_id: r.externalId, url: r.url, status: 'published', error: null, published_at: new Date().toISOString() }, { onConflict: 'post_id,platform' });
         await run.log(`${acct.platform}: live${r.url ? ` at ${r.url}` : ''}${r.note ? ` (${r.note})` : ''}`, 'info', { url: r.url, external_id: r.externalId, note: r.note });
         void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', 'ok', `${channel.name} · ${acct.platform}: last post went out fine.`, undefined, channel.id);
+        links.push(`${acct.platform}: ${r.url ?? 'posted'}${r.note ? ` (${r.note})` : ''}`);
         ok++;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -55,6 +58,11 @@ export async function publish(channel: Channel, post: Post) {
     const status = ok > 0 ? 'published' : 'failed';
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
+    // Telegram ping per published video; quiet (no sound) overnight in the channel's time zone
+    if (links.length) {
+      const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: channel.timezone || 'America/Los_Angeles' }).format(new Date()));
+      await notify(`📺 ${channel.name} posted: ${post.title ?? post.hook ?? 'new video'}\n\n${links.join('\n')}`, hour >= 22 || hour < 8);
+    }
   } catch (e) {
     await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
     await run.fail(e);
