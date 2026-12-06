@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -185,6 +185,30 @@ export function RunNowButton() {
 export function LessonRemove({ channelId, lessonId }: { channelId: string; lessonId: string }) {
   const [pending, start] = useTransition();
   return <button className="btn ghost sm" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'remove'))} aria-label="Remove this lesson">Remove</button>;
+}
+
+export function LessonAllow({ channelId, lessonId }: { channelId: string; lessonId: string }) {
+  const [pending, start] = useTransition();
+  return <button className="btn ghost sm" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'allow'))} title="The reviewer stops flagging this">Not a problem</button>;
+}
+
+export function UseIteration({ postId, iterationId }: { postId: string; iterationId: string }) {
+  const [pending, start] = useTransition();
+  const [done, setDone] = useState(false);
+  return <button className="btn sm" disabled={pending || done} onClick={() => start(async () => { await useIteration(postId, iterationId); setDone(true); })} title="Post this version anyway. The reviewer learns these issues are fine.">{done ? 'Scheduled' : pending ? 'Saving…' : 'Use this one'}</button>;
+}
+
+export function Strictness({ channelId, value }: { channelId: string; value: 'relaxed' | 'normal' | 'strict' }) {
+  const [pending, start] = useTransition();
+  const [v, setV] = useState(value);
+  const opts = [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']] as const;
+  return (
+    <div className="seg" role="radiogroup" aria-label="Reviewer strictness">
+      {opts.map(([k, label]) => (
+        <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} disabled={pending} onClick={() => { setV(k); start(() => setStrictness(channelId, k)); }}>{label}</button>
+      ))}
+    </div>
+  );
 }
 
 export function LessonAdd({ channelId }: { channelId: string }) {

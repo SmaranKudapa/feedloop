@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
 import { getFormat } from '../formats/index.js';
-import { lessonsFor, lessonsText, type Lesson } from '../lessons.js';
+import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
@@ -22,6 +22,14 @@ import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 
 export interface Issue { problem: string; severity: 'blocker' | 'minor'; rule: string; applies_to: 'this_format' | 'all'; fix_in: 'plan' | 'engine' }
+export type Strictness = 'relaxed' | 'normal' | 'strict';
+export const strictnessOf = (ch: Channel): Strictness => (['relaxed', 'normal', 'strict'].includes((ch as any).style?.reviewer?.strictness) ? (ch as any).style.reviewer.strictness : 'normal');
+const STRICT_NOTE: Record<Strictness, string> = {
+  relaxed: 'Only mark a blocker if a viewer would be confused or feel cheated. Polish issues are minor. A simple, clear video passes.',
+  normal: 'Mark a blocker if it would make a viewer scroll away or feel cheated.',
+  strict: 'Hold a high bar: anything that looks unpolished or unclear is a blocker.',
+};
+
 export interface Verdict { pass: boolean; score: number; summary: string; issues: Issue[]; violated: Lesson[]; fix: string }
 
 function contactSheet(videoPath: string, duration: number, dir: string) {
@@ -56,6 +64,8 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const { spec } = args;
   const fmt = getFormat(spec.template);
   const lessons = await lessonsFor(channel, spec.template);
+  const allows = await allowsFor(channel, spec.template);
+  const strictness = strictnessOf(channel);
   const images = contactSheet(args.videoPath, args.duration, args.dir);
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
@@ -64,7 +74,9 @@ Image 1: 12 frames in order (left to right, top to bottom) spread across the who
 
 THE PLAN
 - Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
-- BY DESIGN (never flag these): ${fmt?.design ?? 'the mechanic described above'} The small host mascot in the bottom-left corner is the channel's signature and always stays. Text is intentionally minimal (hook, 1-2 word banner, answer) by the owner's choice.
+- BY DESIGN (never flag these): ${fmt?.design ?? 'the mechanic described above'} The small host mascot in the bottom-left corner is the channel's signature and always stays. Text is intentionally minimal (hook, 1-2 word banner, answer) by the owner's choice.${allows.length ? `
+- THE OWNER SAID THESE ARE FINE (never flag them again): ${allows.map((a) => a.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}
+- Strictness the owner chose: ${strictness.toUpperCase()}. ${STRICT_NOTE[strictness]}
 - Hook on screen: "${spec.hook.replace(/\*/g, '')}"
 - Competitors: ${comps || '(none)'}
 - ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
@@ -94,13 +106,19 @@ Be strict but fair: a viewer should never be confused. Mark something a blocker 
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');
   const violated = (v.violated_lessons ?? []).map((n) => lessons[n - 1]).filter(Boolean);
-  // hard engine checks
+  // hard engine checks (these always count, whatever the strictness)
+  const hard: Issue[] = [];
   for (const q of args.qa ?? []) {
     const lim = QA_MIN[q.key];
     if (lim && q.value < lim.min) {
       const issue: Issue = { problem: `${lim.problem} (${Math.round(q.value * 100)}% of the time it was fine; needs ${Math.round(lim.min * 100)}%)`, severity: 'blocker', rule: lim.rule, applies_to: 'this_format', fix_in: 'engine' };
-      issues.push(issue); blockers.push(issue);
+      issues.push(issue); blockers.push(issue); hard.push(issue);
     }
   }
-  return { pass: !!v.pass && v.score >= 6 && blockers.length === 0 && !violated.some((l) => l.source === 'owner'), score: Number(v.score) || 0, summary: v.summary ?? '', issues, violated, fix: v.fix ?? '' };
+  const ownerBroken = violated.some((l) => l.source === 'owner');
+  const score = Number(v.score) || 0;
+  const pass = strictness === 'relaxed' ? score >= 5 && hard.length === 0 && !ownerBroken
+    : strictness === 'strict' ? !!v.pass && score >= 7 && blockers.length === 0 && violated.length === 0
+    : !!v.pass && score >= 6 && blockers.length === 0 && !ownerBroken;
+  return { pass, score: Number(v.score) || 0, summary: v.summary ?? '', issues, violated, fix: v.fix ?? '' };
 }

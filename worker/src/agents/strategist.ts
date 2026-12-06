@@ -4,6 +4,7 @@ import { channelFormats, evolve, needsInvention, saveRows, type FormatStats } fr
 import { askJSON } from '../llm.js';
 import { vaultNiche, writeNote } from '../vault.js';
 import { inventFormat } from './inventor.js';
+import { lessonsFor, lessonsText } from '../lessons.js';
 
 /**
  * Strategist: studies which of the channel's own videos did best, works out why, and steers the
@@ -91,8 +92,9 @@ export async function strategize(channel: Channel) {
     if (mature.length >= 3) {
       const ranked = [...mature].sort((a, b) => b.score - a.score);
       const fmt = (r: Row) => `- "${r.title}" [${getFormat(r.features.format)?.label ?? r.features.format}] ${r.views.toLocaleString()} views, ${r.likes} likes, ${r.comments} comments | hook: "${r.hook}" | ${Object.entries(r.features).map(([k, v]) => `${k}=${v}`).join(', ')}`;
+      const reviewed = lessonsText(await lessonsFor(channel));
       const out = await askJSON<{ insights: string[]; do: string[]; dont: string[]; next_ideas: string[]; confidence: 'low' | 'medium' | 'high' }>(
-        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\nFORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.`,
+        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\nFORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.\n\nQUALITY RULES FROM THE REVIEWER (your do/don't and ideas must never contradict these):\n${reviewed}`,
         { type: 'object', required: ['insights', 'do', 'dont', 'next_ideas', 'confidence'], properties: { insights: { type: 'array', items: { type: 'string' } }, do: { type: 'array', items: { type: 'string' } }, dont: { type: 'array', items: { type: 'string' } }, next_ideas: { type: 'array', items: { type: 'string' } }, confidence: { type: 'string', enum: ['low', 'medium', 'high'] } } },
         'You are a data-driven short-form video strategist. You never claim a pattern the numbers do not support.',
         3000, { channelId: channel.id, agent: 'strategist' },

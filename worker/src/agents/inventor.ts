@@ -22,6 +22,7 @@ import { askJSON } from '../llm.js';
 import { STATS } from '../data/countries.js';
 import { briefing, loadVault, vaultNiche, writeNote } from '../vault.js';
 import { sanitize } from './ideator.js';
+import { engineLessonsText, lessonsFor, lessonsText } from '../lessons.js';
 import { brandFor } from '../brand.js';
 
 const EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/drain.ts'), 'utf8');
@@ -153,8 +154,11 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     const engines = FORMATS.map((f) => `${f.id}: ${f.guide}`).join('\n');
     const variants = allFormats().filter((f) => f.kind === 'variant').length, generated = allFormats().filter((f) => f.kind === 'generated').length;
 
+    // everything the reviewer has taught us, so a new format doesn't repeat old mistakes
+    const learned = lessonsText(await lessonsFor(channel));
+    const engineMistakes = await engineLessonsText(channel);
     const p = await askJSON<any>(
-      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\nReal data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.`,
+      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\nReal data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
       proposalSchema,
       'You are the head of format R&D for a faceless short-video channel. You invent formats from evidence, not taste.',
       3000, { channelId: channel.id, agent: 'inventor' },
@@ -174,7 +178,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
       let code = '', meta: any = null, qa: QA = { ok: false, problems: [] };
       for (let attempt = 1; attempt <= 3 && !qa.ok; attempt++) {
         const prompt = attempt === 1
-          ? `${CONTRACT}\n\nWRITE THIS FORMAT ENGINE:\nName: ${p.label}\nPitch: ${p.pitch}\nDesign:\n${p.design}\n\nReturn the full module, a guide for the ideator, competitor limits, and a sample spec that shows it off.`
+          ? `${CONTRACT}\n\nWRITE THIS FORMAT ENGINE:\nName: ${p.label}\nPitch: ${p.pitch}\nDesign:\n${p.design}\n\nRENDERER MISTAKES THE REVIEWER CAUGHT BEFORE (avoid every one: keep things big and readable on a phone, fill the 9:16 frame, keep the action on screen, show the decisive moment before the end card, no text overlapping):\n${engineMistakes || '- (none yet)'}\n\nReturn the full module, a guide for the ideator, competitor limits, and a sample spec that shows it off.`
           : `${CONTRACT}\n\nYour engine for "${p.label}" failed testing:\n${qa.problems.map((x) => `- ${x}`).join('\n')}\n\nCURRENT CODE:\n\`\`\`ts\n${code}\n\`\`\`\nFix every problem and return the complete corrected module (plus guide, limits and sample spec).`;
         meta = await askJSON<any>(prompt, codeSchema, 'You are a senior creative-coding engineer. You write compact, correct, deterministic canvas + physics code that runs first time.', 12000, { channelId: channel.id, agent: 'inventor' }, { model: config.codeModel });
         code = String(meta.code ?? '').replace(/^```[a-z]*\n?|```\s*$/g, '');

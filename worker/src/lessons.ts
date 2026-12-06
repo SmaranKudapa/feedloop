@@ -7,7 +7,7 @@ import { putNote, vaultNiche } from './vault.js';
  * must follow them, so a mistake found once isn't repeated. Mirrored to the vault as
  * Niches/<niche>/Lessons learned.md.
  */
-export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; kind?: 'rule' | 'engine' }
+export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; kind?: 'rule' | 'engine' | 'allow' }
 
 export async function lessonsFor(channel: Channel, formatId?: string): Promise<Lesson[]> {
   const { data } = await db.from('lessons').select('id,channel_id,format_id,rule,source,example,hits,kind').eq('channel_id', channel.id).eq('active', true).eq('kind', 'rule').order('source').order('hits', { ascending: false }).limit(40);
@@ -24,6 +24,18 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/
  * Plan issues become (at most one new) rule; engine issues are filed separately for a code fix and
  * are never shown to the ideator (no plan can fix them). Too many rules get merged automatically.
  */
+/** Things the owner said are fine (from "Not a problem" / "Use this one"): the reviewer must not flag them. */
+export async function allowsFor(channel: Channel, formatId?: string): Promise<Lesson[]> {
+  const { data } = await db.from('lessons').select('id,channel_id,format_id,rule,source,example,hits,kind').eq('channel_id', channel.id).eq('active', true).eq('kind', 'allow').limit(40);
+  return ((data ?? []) as Lesson[]).filter((l) => !formatId || !l.format_id || l.format_id === formatId);
+}
+
+/** Renderer problems seen across all formats: guidance for whoever writes a new engine. */
+export async function engineLessonsText(channel: Channel): Promise<string> {
+  const { data } = await db.from('lessons').select('format_id,rule,hits').eq('channel_id', channel.id).eq('kind', 'engine').order('hits', { ascending: false }).limit(25);
+  return (data ?? []).map((l: any) => `- ${l.rule} (seen in ${l.format_id})`).join('\n');
+}
+
 export async function recordLessons(channel: Channel, formatId: string, violated: Lesson[], fresh: { rule: string; applies_to: 'this_format' | 'all'; example?: string; fix_in?: 'plan' | 'engine'; severity?: string }[]) {
   for (const l of violated) await db.from('lessons').update({ hits: l.hits + 1, last_seen_at: new Date().toISOString() }).eq('id', l.id);
   const existing = await lessonsFor(channel);

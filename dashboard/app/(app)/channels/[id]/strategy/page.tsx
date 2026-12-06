@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getChannel, getChannelFormats, getFormats, getLessons, getPosts } from '@/lib/data';
-import { LessonAdd, LessonRemove } from '@/components/client';
+import { LessonAdd, LessonAllow, LessonRemove, Strictness } from '@/components/client';
 import { FormatsPanel } from '@/components/formats-panel';
 import { formatLabel } from '@/lib/formats';
 import { ago, compact } from '@/lib/format';
@@ -15,6 +15,8 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const [channel, posts, formats, cfs, lessons] = await Promise.all([getChannel(id), getPosts(id, 300), getFormats(), getChannelFormats(id), getLessons(id)]);
   const rules = lessons.filter((l) => (l.kind ?? 'rule') === 'rule');
   const engine = lessons.filter((l) => l.kind === 'engine');
+  const allows = lessons.filter((l) => l.kind === 'allow');
+  const strict = ((channel?.style as any)?.reviewer?.strictness ?? 'normal') as 'relaxed' | 'normal' | 'strict';
   if (!channel) return null;
   const s = strategyOf(channel);
   const published = posts.filter((p) => p.status === 'published');
@@ -38,7 +40,12 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
 
       <section className="panel" aria-labelledby="les-h">
         <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
-        <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here so the same mistake isn’t made again. Your own rules count most.</p>
+        <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here. The ideator, the strategist and the Format Lab all follow these rules, so the same mistake isn’t made again. Your own rules count most.</p>
+        <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 600 }}>Reviewer strictness</span>
+          <Strictness channelId={id} value={strict} />
+          <span className="faint" style={{ fontSize: 12.5 }}>{strict === 'relaxed' ? 'Passes any clear video; only real confusion is rejected.' : strict === 'strict' ? 'High bar: anything unpolished is rejected.' : 'Rejects what would make viewers scroll away.'}</span>
+        </div>
         {rules.length ? (
           <ul className="lessons">
             {rules.map((l) => (
@@ -49,12 +56,29 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
                     {l.source === 'owner' ? 'Your rule' : 'Learned by the reviewer'} · {l.format_id ? formatLabel(l.format_id, formats) : 'all formats'} · caught {l.hits}×{l.example ? ` · e.g. ${l.example}` : ''}
                   </p>
                 </div>
-                <LessonRemove channelId={id} lessonId={l.id} />
+                <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                  {l.source === 'reviewer' && <LessonAllow channelId={id} lessonId={l.id} />}
+                  <LessonRemove channelId={id} lessonId={l.id} />
+                </div>
               </li>
             ))}
           </ul>
         ) : <p className="muted">No lessons yet.</p>}
         <LessonAdd channelId={id} />
+        {allows.length > 0 && (
+          <div style={{ marginTop: 20 }}>
+            <h3 style={{ fontSize: 15, marginBottom: 4 }}>Fine by you</h3>
+            <p className="muted" style={{ fontSize: 13, marginBottom: 10, maxWidth: '75ch' }}>Things you said aren’t a problem. The reviewer won’t reject a video for these.</p>
+            <ul className="lessons">
+              {allows.map((l) => (
+                <li key={l.id}>
+                  <div><p>{l.rule.replace(/^Fine by the owner:\s*/i, '')}</p><p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>{l.format_id ? formatLabel(l.format_id, formats) : 'all formats'}</p></div>
+                  <LessonRemove channelId={id} lessonId={l.id} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {engine.length > 0 && (
           <div style={{ marginTop: 20 }}>
             <h3 style={{ fontSize: 15, marginBottom: 4 }}>Renderer problems</h3>

@@ -229,6 +229,37 @@ export async function updateSchedule(id: string, _: unknown, f: FormData): Promi
   return { error: null, ok: true, started, times: fields.post_times, moved };
 }
 
+/** How picky the reviewer is for one channel. */
+export async function setStrictness(channelId: string, level: 'relaxed' | 'normal' | 'strict') {
+  await guard();
+  if (isDemo) { refresh(); return; }
+  const { data } = await db().from('channels').select('style').eq('id', channelId).single();
+  const style = ((data as { style: Record<string, unknown> } | null)?.style ?? {}) as Record<string, any>;
+  must(await db().from('channels').update({ style: { ...style, reviewer: { ...(style.reviewer ?? {}), strictness: level } } }).eq('id', channelId));
+  refresh();
+}
+
+/**
+ * "Use this one": post a rejected iteration anyway. The reviewer's complaints about it are saved as
+ * "fine by the owner", so it won't reject the same thing again.
+ */
+export async function useIteration(postId: string, iterationId: string) {
+  await guard();
+  if (isDemo) { refresh(); return; }
+  const it = must(await db().from('post_iterations').select('*').eq('id', iterationId).eq('post_id', postId).single()) as { video_url: string | null; thumbnail_url: string | null; spec: any; score: number | null; issues: { problem: string; severity: string }[] };
+  if (!it.video_url) return;
+  const { data: post } = await db().from('posts').select('channel_id,video_url,thumbnail_url,status').eq('id', postId).single();
+  const p = post as { channel_id: string; video_url: string | null; thumbnail_url: string | null; status: string } | null;
+  if (!p) return;
+  must(await db().from('posts').update({
+    status: 'scheduled', scheduled_for: null, video_url: it.video_url, thumbnail_url: it.thumbnail_url, spec: it.spec, error: null,
+    reviewed_at: new Date().toISOString(), review: { score: it.score, summary: 'Approved by you over the reviewer.', override: true },
+  }).eq('id', postId));
+  const allows = (it.issues ?? []).slice(0, 4).map((x) => ({ channel_id: p.channel_id, format_id: it.spec?.template ?? null, rule: `Fine by the owner: ${x.problem}`.slice(0, 400), source: 'owner', kind: 'allow', hits: 1, active: true }));
+  if (allows.length) await db().from('lessons').insert(allows);
+  refresh();
+}
+
 /** The dashboard-wide time zone: used for every time shown and every channel's posting times. */
 export async function setTimezone(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean; moved?: number }> {
   await guard();
@@ -283,8 +314,17 @@ export async function formatAction(channelId: string, formatId: string, action: 
 }
 
 /** Remove a lesson (or add your own rule) for a channel. */
-export async function lessonAction(channelId: string, lessonId: string | null, action: 'remove' | 'add', rule?: string) {
+export async function lessonAction(channelId: string, lessonId: string | null, action: 'remove' | 'add' | 'allow', rule?: string) {
   await guard();
+  // "Not a problem": the reviewer stops flagging this and nobody plans around it any more
+  if (action === 'allow' && lessonId) {
+    if (isDemo) Object.assign(demo().lessons.find((l) => l.id === lessonId)!, { kind: 'allow', source: 'owner' });
+    else {
+      const { data } = await db().from('lessons').select('rule,example').eq('id', lessonId).single();
+      const text = (data as { rule: string; example: string | null } | null);
+      must(await db().from('lessons').update({ kind: 'allow', source: 'owner', rule: `Fine by the owner: ${text?.example || text?.rule || ''}`.slice(0, 400) }).eq('id', lessonId));
+    }
+  }
   if (action === 'remove' && lessonId) {
     if (isDemo) Object.assign(demo().lessons.find((l) => l.id === lessonId)!, { active: false });
     else must(await db().from('lessons').update({ active: false }).eq('id', lessonId));

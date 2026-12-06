@@ -104,6 +104,15 @@ async function tick(): Promise<boolean> {
     void report(`breaker:${ch.id}`, 'Video quality', 'warn', `${ch.name}: 3+ videos failed review in the last 3 hours, so making new ones is paused for this hour to save your Claude plan.`, 'Open the Activity tab (Failures only) to see why. Usually a format needs fixing; it resumes automatically next hour.', ch.id);
   } else void report(`breaker:${ch.id}`, 'Video quality', 'ok', `${ch.name}: videos are passing review.`, undefined, ch.id);
 
+  // reviewer calibration: if it turns down almost everything, tell the owner how to loosen it
+  for (const ch of chans) {
+    const { data: rv } = await db.from('agent_runs').select('summary').eq('agent', 'reviewer').eq('channel_id', ch.id).eq('status', 'succeeded').gte('started_at', new Date(Date.now() - 24 * 3600_000).toISOString()).order('started_at', { ascending: false }).limit(12);
+    const verdicts = (rv ?? []).map((r: any) => String(r.summary)).filter((x) => /^(Approved|Rejected)/.test(x));
+    const rejected = verdicts.filter((x) => x.startsWith('Rejected')).length;
+    if (verdicts.length >= 8 && rejected / verdicts.length >= 0.75) void report(`reviewer_rate:${ch.id}`, 'Video quality', 'warn', `${ch.name}: the reviewer turned down ${rejected} of the last ${verdicts.length} videos.`, 'Watch a few rejected iterations on the Queue tab. If they look fine, press "Use this one" (the reviewer learns from that), mark its notes "Not a problem" on the Strategy tab, or set Reviewer strictness to Relaxed there.', ch.id);
+    else if (verdicts.length >= 4) void report(`reviewer_rate:${ch.id}`, 'Video quality', 'ok', `${ch.name}: the reviewer passed ${verdicts.length - rejected} of the last ${verdicts.length} videos.`, undefined, ch.id);
+  }
+
   // make one video per tick (user prompts first, thanks to priority)
   const { data: claimed } = (failing.size === chans.length && chans.length) || !(await aiOk()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
