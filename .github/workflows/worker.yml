@@ -44,6 +44,7 @@ jobs:
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}

@@ -11,19 +11,19 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 95×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 98×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 85×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 87×)_
   - e.g. merged from earlier reviews
 - Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 40×)_
   - e.g. merged from earlier reviews
-- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 7×)_
+- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 8×)_
   - e.g. merged from earlier reviews
-- Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 3×)_
+- Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 4×)_
   - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
 
 ## Elimination race
-- The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 11×)_
+- The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 12×)_
   - e.g. Owner feedback on the first race videos
 
 ## Will it fit?
@@ -44,6 +44,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Elimination race] End the race right after the winner crosses the line. Don't keep filming trailing marbles, and don't show stray marbles under the winner card. _(seen 1×)_
 - [Elimination race] Make competitors large relative to the track width. Scale sizes strongly by the data so the flags are readable and the winner follows from the stat. _(seen 1×)_
 - [Elimination race] Keep the first-place marble visibly in frame and clearly identifiable, and make sure the leaderboard matches the marble the camera shows. _(seen 1×)_
+- [Elimination race] Always keep the camera framing the actual first-place marble, and keep it out from under the hook text. _(seen 1×)_
 - [Data showdown] Show the final elimination as a large, clear fall, and keep the pace tight with no long stalls between eliminations. _(seen 1×)_
 - [Elimination race] Show the winner crossing the finish line, or the final elimination, on screen before the end card. The marble leaderboard-1st must be visible then (lessons 2 and 5). _(seen 1×)_
 - [Data showdown] Show the winning moment cleanly. Don't draw the winner banner over the arena while fighters are still visible. Avoid duplicate sprites. _(seen 1×)_
