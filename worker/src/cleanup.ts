@@ -1,0 +1,92 @@
+import { db, Run } from './db.js';
+import { report } from './health.js';
+
+/**
+ * Keeps the Supabase "videos" bucket small (Free plan: 1 GB). Runs once a tick, does nothing most of the time.
+ *  1. Rejected iterations: files deleted 7 days after they were made (the row, score and issues stay).
+ *  2. Published videos: the mp4 is deleted 14 days after it went live everywhere; the thumbnail stays.
+ *  3. Leftovers: any file nothing points to (deleted posts, replaced renders) is deleted after a 2-hour grace period.
+ * Format samples (formats/) are never touched.
+ */
+const DAY = 86400_000;
+export const ITERATION_DAYS = 7;
+export const PUBLISHED_DAYS = 14;
+const GRACE_MS = 2 * 3600_000; // an upload lands a moment before the row that points to it
+const EVERY_MS = 6 * 3600_000;
+
+const BUCKET = 'videos';
+const keyOf = (url: string | null | undefined) => {
+  if (!url) return null;
+  const m = url.split('?')[0].match(/\/object\/public\/videos\/(.+)$/);
+  return m ? decodeURIComponent(m[1]) : null;
+};
+
+async function remove(keys: string[]) {
+  for (let i = 0; i < keys.length; i += 100) {
+    const { error } = await db.storage.from(BUCKET).remove(keys.slice(i, i + 100));
+    if (error) throw new Error(`Storage delete failed: ${error.message}`);
+  }
+}
+
+async function allObjects() {
+  const out: { name: string; bytes: number; created_at: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.rpc('video_storage_objects').range(from, from + 999);
+    if (error) throw new Error(`Could not list storage: ${error.message}`);
+    out.push(...((data ?? []) as typeof out));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+export async function cleanupStorage(force = false) {
+  const { data: st } = await db.from('worker_state').select('value').eq('key', 'storage_cleanup').maybeSingle();
+  if (!force && Date.now() - new Date((st as any)?.value?.at ?? 0).getTime() < EVERY_MS) return;
+  const run = await Run.start('publisher', null, null, 'Cleaning up old video files');
+  try {
+    const now = Date.now();
+    const toDelete = new Set<string>();
+
+    // 1. iterations older than 7 days (not while their post is being made: "Use this one" may still want them)
+    const { data: its } = await db.from('post_iterations').select('id,video_url,thumbnail_url,posts!inner(status)').lt('created_at', new Date(now - ITERATION_DAYS * DAY).toISOString()).not('video_url', 'is', null);
+    const oldIts = (its ?? []).filter((i: any) => !['ideating', 'rendering'].includes(i.posts?.status));
+    for (const i of oldIts as any[]) for (const k of [keyOf(i.video_url), keyOf(i.thumbnail_url)]) if (k) toDelete.add(k);
+    if (oldIts.length) await db.from('post_iterations').update({ video_url: null, thumbnail_url: null }).in('id', oldIts.map((i: any) => i.id));
+
+    // 2. published 14+ days ago on every platform it was sent to: drop the mp4, keep the thumbnail
+    const { data: pubs } = await db.from('posts').select('id,video_url,publications(status)').eq('status', 'published').lt('published_at', new Date(now - PUBLISHED_DAYS * DAY).toISOString()).not('video_url', 'is', null);
+    const donePosts = (pubs ?? []).filter((p: any) => (p.publications ?? []).length > 0 && p.publications.every((x: any) => x.status === 'published'));
+    for (const p of donePosts as any[]) { const k = keyOf(p.video_url); if (k) toDelete.add(k); }
+    if (donePosts.length) await db.from('posts').update({ video_url: null }).in('id', donePosts.map((p: any) => p.id));
+
+    // 3. leftovers: files no row points to any more
+    const used = new Set<string>();
+    const [posts, iters, formats] = await Promise.all([
+      db.from('posts').select('video_url,thumbnail_url'),
+      db.from('post_iterations').select('video_url,thumbnail_url'),
+      db.from('formats').select('sample_url'),
+    ]);
+    for (const r of [...(posts.data ?? []), ...(iters.data ?? [])] as any[]) for (const k of [keyOf(r.video_url), keyOf(r.thumbnail_url)]) if (k) used.add(k);
+    for (const r of (formats.data ?? []) as any[]) { const k = keyOf(r.sample_url); if (k) used.add(k); }
+    if (posts.error || iters.error || formats.error) throw new Error('Could not read which files are in use; skipped deleting leftovers.');
+    const objects = await allObjects();
+    const sizes = new Map(objects.map((o) => [o.name, Number(o.bytes)]));
+    for (const o of objects) {
+      if (o.name.startsWith('formats/') || used.has(o.name)) continue;
+      if (now - new Date(o.created_at).getTime() > GRACE_MS) toDelete.add(o.name);
+    }
+    // never delete a file something still uses ("Use this one" copies an iteration's file onto its post)
+    for (const k of toDelete) if (used.has(k)) toDelete.delete(k);
+
+    const keys = [...toDelete].filter((k) => sizes.has(k));
+    await remove(keys);
+    const freed = keys.reduce((s, k) => s + (sizes.get(k) ?? 0), 0);
+    const left = objects.reduce((s, o) => s + Number(o.bytes), 0) - freed;
+    await db.from('worker_state').upsert({ key: 'storage_cleanup', value: { at: new Date().toISOString(), files: keys.length, freed, left }, updated_at: new Date().toISOString() });
+    const mb = (b: number) => `${(b / 1048576).toFixed(0)} MB`;
+    const pct = (left / 1024 ** 3) * 100;
+    void report('storage', 'Storage', pct >= 85 ? 'warn' : 'ok', `Video storage: ${mb(left)} of 1 GB used (${pct.toFixed(0)}%).`, pct >= 85 ? 'Old files are cleaned up automatically; if it stays this full, ask Claude to shorten how long videos are kept.' : undefined);
+    await run.ok(keys.length ? `Deleted ${keys.length} old video file${keys.length > 1 ? 's' : ''}, freed ${mb(freed)}. ${mb(left)} in use.` : `Nothing to clean up. ${mb(left)} in use.`);
+  } catch (e) {
+    await run.fail(e);
+  }
+}

@@ -120,14 +120,15 @@ export async function getPlanUsage(): Promise<PlanUsage> {
   await connection();
   if (isDemo) return { plan: { key: 'claude_plan', area: 'Claude plan', status: 'ok', message: 'Your Claude plan has room: Feedloop’s last request went through.', fix: null, channel_id: null, updated_at: new Date().toISOString() }, planInfo: { status: 'allowed', kind: '5-hour', resets_at: new Date(Date.now() + 3 * 3600_000).toISOString(), pct: null }, minutesMonth: 412, storageBytes: 142 * 1024 * 1024 };
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
-  const [plan, beat, mins, storage] = await Promise.all([
+  const [plan, beat, mins, storage, uploaded] = await Promise.all([
     db().from('system_checks').select('*').eq('key', 'claude_plan').maybeSingle(),
     db().from('worker_heartbeats').select('info').order('seen_at', { ascending: false }).limit(1).maybeSingle(),
     db().from('costs').select('units').eq('kind', 'hosting').eq('provider', 'github-actions').gte('created_at', monthStart.toISOString()),
+    db().rpc('video_storage_bytes'),
     db().from('costs').select('units').eq('kind', 'storage'),
   ]);
   const sum = (r: { data: { units: number }[] | null }) => (r.data ?? []).reduce((s, x) => s + Number(x.units || 0), 0);
-  return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: sum(mins as any), storageBytes: sum(storage as any) };
+  return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: sum(mins as any), storageBytes: storage.error ? sum(uploaded as any) : Number(storage.data ?? 0) }; // fallback: bytes ever uploaded, until migration 0005 is applied
 }
 
 /** Feedloop's total plan weight (all channels) between two times. */

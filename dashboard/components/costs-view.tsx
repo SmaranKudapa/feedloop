@@ -86,7 +86,7 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
           <Meter label="Per video" pct={null} value={`≈${fmtPct(pct(avgDirect + overheadShare))}`} note={<>of your weekly limit: {fmtPct(pct(avgDirect))} making it + {fmtPct(pct(overheadShare))} shared overhead · {madeThisWeek} made this week</>} />
         </> : <Meter label="Feedloop’s Claude use" pct={null} value={`${tok(t5h)} tokens`} note={<>last 5 hours · {tok(t7d)} this week · ~{tok(avgTok)} per video. <a href="#calibrate">Turn this into plan %</a></>} />}
         <Meter label="GitHub Actions (free runner)" pct={minPct} value={`${Math.round(minPct)}%`} note={<>{Math.round(usage.minutesMonth)} of {ACTIONS_FREE_MIN.toLocaleString()} free minutes this month</>} />
-        <Meter label="Supabase storage" pct={stPct} value={`${Math.round(stPct)}%`} note={<>{(usage.storageBytes / 1024 ** 2).toFixed(0)} MB of 1 GB free (videos + thumbnails)</>} />
+        <Meter label="Supabase storage" pct={stPct} value={`${Math.round(stPct)}%`} note={<>{(usage.storageBytes / 1024 ** 2).toFixed(0)} MB of 1 GB free (videos + thumbnails; old files are cleaned up automatically)</>} />
       </div>
       {cap ? (
         <details className="hint" style={{ marginTop: -8 }}>
@@ -147,7 +147,7 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
             {videos.length ? <div className="table-scroll"><table>
               <thead><tr><th>Video</th><th>Format</th><th className="r">Tries</th><th className="r">{cap ? 'Plan used' : 'Tokens'}</th></tr></thead>
               <tbody>{videos.map((p) => (
-                <tr key={p.id}><td style={{ minWidth: 200 }}>{p.title ?? p.prompt ?? 'Untitled'}</td><td className="muted">{templateName(p.spec?.template)}</td><td className="r">{(p.iterations?.length ?? 0) + (p.video_url ? 1 : 0) || '-'}</td><td className="r">{cap ? fmtPct(pct(byVideo.get(p.id) ?? 0)) : tok(perVideoTok.get(p.id) ?? 0)}</td></tr>
+                <tr key={p.id}><td style={{ minWidth: 200 }}>{p.title ?? p.prompt ?? 'Untitled'}</td><td className="muted">{templateName(p.spec?.template)}</td><td className="r">{(p.iterations?.length ?? 0) + (p.video_url || p.status === 'published' ? 1 : 0) || '-'}</td><td className="r">{cap ? fmtPct(pct(byVideo.get(p.id) ?? 0)) : tok(perVideoTok.get(p.id) ?? 0)}</td></tr>
               ))}
               <tr><td className="muted" colSpan={3}>Not tied to one video (scout, Format Lab, strategist, rules)</td><td className="r muted">{cap ? fmtPct(pct(overhead)) : tok(llm.filter((c) => !c.post_id).reduce((a, c) => a + Number(c.units), 0))}</td></tr>
               </tbody>
