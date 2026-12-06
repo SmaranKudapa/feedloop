@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, postAction, refAction, runAgentNow, setChannelFlag } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -168,4 +168,16 @@ export function FormatButtons({ channelId, formatId, status, locked }: { channel
         {locked && <button className="btn ghost sm" disabled={pending} onClick={() => act('auto')}>Let results decide</button>}
         <button className="btn ghost sm" disabled={pending} onClick={() => act('retire')}>Retire</button>
       </>;
+}
+
+/** Starts the worker immediately instead of waiting for the hourly run. */
+export function RunNowButton() {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <span className="row" style={{ gap: 8 }}>
+      <button className="btn sm primary" disabled={pending} onClick={() => start(async () => { const r = await runWorkerNow(); setMsg(r.started ? 'Started. Watch the log below.' : 'Needs GITHUB_TOKEN on the dashboard; otherwise it runs hourly.'); setTimeout(() => setMsg(null), 10000); })}>Run agents now</button>
+      {msg && <span className="muted" style={{ fontSize: 12.5 }}>{msg}</span>}
+    </span>
+  );
 }

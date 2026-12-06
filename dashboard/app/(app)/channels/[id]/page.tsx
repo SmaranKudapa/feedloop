@@ -4,7 +4,7 @@ import { AgentParty, BattleLog } from '@/components/game';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ago, templateName, when } from '@/lib/format';
 import type { AgentName, Post, PostStatus } from '@/lib/types';
-import { AgentButton, ComposeNext } from '@/components/client';
+import { AgentButton, ComposeNext, RunNowButton } from '@/components/client';
 
 const STATIONS: { name: string; agent: string; agentKey: AgentName | null; statuses: PostStatus[] }[] = [
   { name: 'Queued', agent: 'Planner', agentKey: 'planner', statuses: ['queued'] },
@@ -75,6 +75,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
       <div className="stack">
         <AgentParty runs={runs}>
           <div className="row">
+            <RunNowButton />
             <AgentButton channelId={id} type="scout_now">Scout now</AgentButton>
             <AgentButton channelId={id} type="strategize_now">Run strategist</AgentButton>
             <AgentButton channelId={id} type="invent_format">Invent a format</AgentButton>

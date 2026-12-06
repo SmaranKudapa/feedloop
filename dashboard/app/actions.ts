@@ -7,6 +7,7 @@ import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
 import type { Channel, Post, Ref } from '@/lib/types';
+import { fillTimes, kickWorker } from '@/lib/kick';
 
 // Server Actions are public endpoints: every one re-checks the session.
 async function guard() {
@@ -28,9 +29,10 @@ export async function logout() {
 
 function scheduleFields(f: FormData) {
   const times = str(f, 'post_times').split(/[,\s]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t)).map((t) => t.padStart(5, '0')).sort();
+  const posts_per_day = Math.min(24, Math.max(0, Math.round(Number(f.get('posts_per_day') ?? 2))));
   return {
-    posts_per_day: Math.min(24, Math.max(0, Math.round(Number(f.get('posts_per_day') ?? 2)))),
-    post_times: times.length ? [...new Set(times)] : ['09:00', '17:30'],
+    posts_per_day,
+    post_times: fillTimes(times.length ? times : ['09:00', '17:30'], posts_per_day),
     timezone: str(f, 'timezone') || 'America/Los_Angeles',
   };
 }
@@ -94,6 +96,7 @@ export async function createUserPost(channelId: string, _: unknown, f: FormData)
     demo().posts.push({ id: newId(), status: 'queued', title: null, hook: null, caption: null, hashtags: null, idea: null, spec: null, predicted_score: null, video_url: null, thumbnail_url: null, scheduled_for: null, published_at: null, error: null, created_at: now(), ...row } as Post);
   } else {
     must(await db().from('posts').insert(row));
+    void kickWorker();
   }
   refresh();
   return { error: null, ok: true };
@@ -118,6 +121,7 @@ export async function postAction(postId: string, action: PostAction) {
     if (action === 'delete') must(await db().from('posts').delete().eq('id', postId).in('status', ['queued', 'awaiting_approval', 'scheduled', 'failed', 'rejected']));
     if (action === 'publish_now') must(await db().from('commands').insert({ channel_id, type: 'publish_now', payload: { post_id: postId } }));
     if (action === 'retry') must(await db().from('commands').insert({ channel_id, type: 'retry_post', payload: { post_id: postId } }));
+    if (action === 'publish_now' || action === 'retry') void kickWorker();
   }
   refresh();
 }
@@ -125,7 +129,7 @@ export async function postAction(postId: string, action: PostAction) {
 export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format') {
   await guard();
   if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });
-  else must(await db().from('commands').insert({ channel_id: channelId, type }));
+  else { must(await db().from('commands').insert({ channel_id: channelId, type })); void kickWorker(); }
   refresh();
 }
 
@@ -208,14 +212,23 @@ export async function updateBrand(id: string, _: unknown, f: FormData) {
 
 
 /** How often and when a channel posts. */
-export async function updateSchedule(id: string, _: unknown, f: FormData) {
+type ScheduleResult = { error: string | null; ok: boolean; started?: boolean; times?: string[] };
+export async function updateSchedule(id: string, _: unknown, f: FormData): Promise<ScheduleResult> {
   await guard();
   const fields = scheduleFields(f);
   if (fields.posts_per_day > 0 && fields.post_times.length < Math.min(fields.posts_per_day, 1)) return { error: 'Add at least one posting time.', ok: false };
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
   else must(await db().from('channels').update(fields).eq('id', id));
+  // start the worker now so new videos get made immediately, not at the next hourly run
+  const started = isDemo ? false : await kickWorker();
   refresh();
-  return { error: null, ok: true };
+  return { error: null, ok: true, started, times: fields.post_times };
+}
+
+/** "Run now": start the worker immediately. */
+export async function runWorkerNow() {
+  await guard();
+  return { started: isDemo ? false : await kickWorker() };
 }
 
 /** Owner override for a format on one channel: retire it now, bring it back, or let results decide again. */
