@@ -43,7 +43,8 @@ export interface ChannelSummary extends Channel {
 }
 
 export type CostKind = 'llm' | 'render' | 'tts' | 'storage' | 'api' | 'hosting';
-export interface Cost { channel_id: string | null; post_id: string | null; kind: CostKind; provider: string | null; units: number; unit_label: string | null; usd: number; created_at: string; meta?: { agent?: string } }
+export interface Cost { channel_id: string | null; post_id: string | null; kind: CostKind; provider: string | null; units: number; unit_label: string | null; usd: number; created_at: string; meta?: CostMeta }
+export interface CostMeta { agent?: string; input?: number; output?: number; fresh?: number; cache_read?: number; cache_write?: number; equiv?: number; models?: string[] }
 
 export interface Brand {
   name: string; handle?: string; catchphrase: string; primary: string; secondary: string; intro: boolean;

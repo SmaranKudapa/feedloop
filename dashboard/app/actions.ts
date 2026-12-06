@@ -9,6 +9,7 @@ import { demo, newId } from '@/lib/demo';
 import type { Channel, Post, Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
+import { planWeightBetween } from '@/lib/data';
 
 // Server Actions are public endpoints: every one re-checks the session.
 async function guard() {
@@ -335,4 +336,30 @@ export async function lessonAction(channelId: string, lessonId: string | null, a
     else must(await db().from('lessons').insert(row));
   }
   refresh();
+}
+
+/**
+ * Calibrate the plan-% estimates: you read your weekly % off claude.ai/settings/usage, and we pair it
+ * with how much Feedloop used since that weekly window started. Use it when you haven't used Claude
+ * much yourself this week; your own use counts in that %, which makes Feedloop's estimates read high.
+ */
+export async function setPlanCalibration(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
+  await guard();
+  const pct = Number(str(f, 'pct').replace('%', ''));
+  if (!isFinite(pct) || pct <= 0 || pct > 100) return { error: 'Type the weekly % from claude.ai, between 1 and 100.', ok: false };
+  // claude.ai shows "Resets <weekday> <time>": the weekly window started 7 days before that
+  const resetDay = str(f, 'reset_day'); // 0 = Sunday … 6 = Saturday, or '' if unknown
+  let days = 7;
+  if (/^[0-6]$/.test(resetDay)) {
+    const tz = await getTimezone();
+    const today = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' }));
+    const until = (Number(resetDay) - today + 7) % 7 || 0.5; // reset day is today: assume about half a day left
+    days = 7 - until;
+  }
+  const until = new Date(), since = new Date(Date.now() - Math.max(0.5, days) * 86400_000);
+  const weight = await planWeightBetween(since, until);
+  if (!weight) return { error: 'Feedloop hasn’t recorded any Claude use in this weekly window yet. Try again after the next run.', ok: false };
+  if (!isDemo) must(await db().from('worker_state').upsert({ key: 'plan_calibration', value: { pct, at: until.toISOString(), weight, since: since.toISOString(), source: 'you' }, updated_at: now() }));
+  refresh();
+  return { error: null, ok: true };
 }

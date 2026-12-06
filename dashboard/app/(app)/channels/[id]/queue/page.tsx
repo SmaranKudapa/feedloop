@@ -1,10 +1,11 @@
-import { getChannel, getPosts } from '@/lib/data';
+import { getChannel, getCosts, getPlanCalibration, getPosts } from '@/lib/data';
+import { capacityOf, fmtPct, pctOf, videoWeights } from '@/lib/plan';
 import { compact, templateName, when } from '@/lib/format';
 import { PLATFORM_LABEL, type Post } from '@/lib/types';
 import { PLATFORM_COLOR, StatusTag } from '@/components/bits';
 import { PostButtons, UseIteration } from '@/components/client';
 
-function PostRow({ p, tz }: { p: Post; tz: string }) {
+function PostRow({ p, tz, plan }: { p: Post; tz: string; plan?: number | null }) {
   const views = (p.publications ?? []).reduce((s, x) => s + (x.views ?? 0), 0);
   return (
     <li id={p.id} className="post">
@@ -17,6 +18,7 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
           {p.origin === 'user' && <span className="tag you">Your brief</span>}
           {p.spec?.template && <span className="muted" style={{ fontSize: 13 }}>{templateName(p.spec.template)}</span>}
           {p.predicted_score != null && <span className="muted num" style={{ fontSize: 13 }}>· predicted {Math.round(p.predicted_score)}/100</span>}
+          {plan != null && <span className="muted num" style={{ fontSize: 13 }} title="Estimated share of your weekly Claude limit used to make this video, revisions included">· ≈{fmtPct(plan)} of weekly plan</span>}
         </div>
         <h3 style={{ marginTop: 6 }}>{p.title ?? (p.origin === 'user' ? 'Waiting for the ideator' : 'Agent pick, idea pending')}</h3>
         {p.origin === 'user' && p.prompt && <p className="why">Brief: “{p.prompt}”</p>}
@@ -60,8 +62,11 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
 
 export default async function Queue({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts] = await Promise.all([getChannel(id), getPosts(id, 100)]);
+  const [channel, posts, costs, cal] = await Promise.all([getChannel(id), getPosts(id, 100), getCosts(id, 60), getPlanCalibration()]);
   if (!channel) return null;
+  const cap = capacityOf(cal);
+  const { byVideo } = videoWeights(costs);
+  const planOf = (p: Post) => (byVideo.has(p.id) ? pctOf(byVideo.get(p.id)!, cap) : null);
   const order = ['awaiting_approval', 'failed', 'rendering', 'ideating', 'queued', 'scheduled', 'publishing'];
   const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const done = posts.filter((p) => p.status === 'published' || p.status === 'rejected');
@@ -72,12 +77,12 @@ export default async function Queue({ params }: { params: Promise<{ id: string }
           <h2 id="up-h">Up next</h2>
           <span className="muted" style={{ fontSize: 13 }}>Videos post automatically at their slot</span>
         </div>
-        {upcoming.length ? <ul className="list">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul>
+        {upcoming.length ? <ul className="list">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} plan={planOf(p)} />)}</ul>
           : <p className="muted">Nothing in the pipeline. Turn on Autopilot or write a brief on the Live tab.</p>}
       </section>
       <section className="panel" aria-labelledby="done-h">
         <div className="panel-head"><h2 id="done-h">Posted</h2></div>
-        {done.length ? <ul className="list">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul>
+        {done.length ? <ul className="list">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} plan={planOf(p)} />)}</ul>
           : <p className="muted">Your published videos and their numbers will show here.</p>}
       </section>
     </div>

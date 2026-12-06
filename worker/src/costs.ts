@@ -32,12 +32,12 @@ async function insert(row: Record<string, unknown>) {
   try { await db.from('costs').insert(row); } catch { /* cost logging must never break the pipeline */ }
 }
 
-export async function recordLlm(model: string, input: number, output: number, meta?: CostMeta) {
+export async function recordLlm(model: string, input: number, output: number, meta?: CostMeta, extra: Record<string, unknown> = {}) {
   const [pin, pout] = PRICES.llm(model);
   await insert({
     channel_id: meta?.channelId ?? null, post_id: meta?.postId ?? null, kind: 'llm', provider: model,
     units: input + output, unit_label: 'tokens', usd: (input * pin + output * pout) / 1e6,
-    meta: { agent: meta?.agent, input, output },
+    meta: { agent: meta?.agent, input, output, ...extra },
   });
 }
 

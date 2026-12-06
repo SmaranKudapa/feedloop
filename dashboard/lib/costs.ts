@@ -4,7 +4,7 @@ import type { DayCost } from './cost-kinds';
 export const KINDS = ['llm', 'render', 'storage', 'tts', 'api'] as const;
 const dayKey = (d: Date, tz: string) => d.toLocaleDateString('en-CA', { timeZone: tz });
 
-export function byDay(costs: Cost[], tz: string, days = 30, measure: 'usd' | 'units' = 'usd', key: (c: Cost) => string = (c) => c.kind): DayCost[] {
+export function byDay(costs: Cost[], tz: string, days = 30, measure: 'usd' | 'units' | ((c: Cost) => number) = 'usd', key: (c: Cost) => string = (c) => c.kind): DayCost[] {
   const out: DayCost[] = [];
   const idx = new Map<string, DayCost>();
   for (let i = days - 1; i >= 0; i--) {
@@ -16,7 +16,7 @@ export function byDay(costs: Cost[], tz: string, days = 30, measure: 'usd' | 'un
   for (const c of costs) {
     const row = idx.get(dayKey(new Date(c.created_at), tz));
     if (!row || c.kind === 'hosting') continue;
-    const v = measure === 'usd' ? Number(c.usd) : Number(c.units);
+    const v = typeof measure === 'function' ? measure(c) : measure === 'usd' ? Number(c.usd) : Number(c.units);
     const k = key(c);
     row.byKind[k] = (row.byKind[k] ?? 0) + v;
     row.total += v;
