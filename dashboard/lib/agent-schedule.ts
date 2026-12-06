@@ -67,7 +67,8 @@ export async function getAgentSchedule(channel: Channel): Promise<AgentSchedule>
   else if (exps > 0) out.inventor = { at: null, note: 'Only if views drop while the current experiment runs' };
   else {
     let t = strat;
-    while (t < lastInv + INVENT_WEEKLY - SLACK) t += EVERY.strategist; // only strategist runs can start it
+    // only strategist runs can start it, and the strategist goes last in a run (often 10+ minutes in)
+    while (t < lastInv + INVENT_WEEKLY - 15 * 60_000) t += EVERY.strategist;
     out.inventor = { at: new Date(t).toISOString(), now: t === strat ? out.strategist.now : false, note: 'Weekly experiment, with the strategist (sooner if views drop)' };
   }
   return out;
