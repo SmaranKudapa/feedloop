@@ -11,23 +11,23 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 8×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it), with large competitors taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 62×)_
+- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it), with large competitors taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 63×)_
   - e.g. merged from earlier reviews
-- Make the stat-to-size mapping obvious. Show the stat value on each competitor, and scale sizes clearly and in proportion to the data. The winner must visibly follow from the stat, and the result must never contradict the displayed data. _(caught 43×)_
+- Make the stat-to-size mapping obvious. Show the stat value on each competitor, and scale sizes clearly and in proportion to the data. The winner must visibly follow from the stat, and the result must never contradict the displayed data. _(caught 44×)_
   - e.g. merged from earlier reviews
-- Where there is a winner, show the winning moment in full before the end card: the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 35×)_
+- Where there is a winner, show the winning moment in full before the end card: the final elimination, or the winner crossing a clear finish line. The end card must match the result shown. _(caught 36×)_
   - e.g. merged from earlier reviews
-- Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 24×)_
+- Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 25×)_
   - e.g. merged from earlier reviews
 - Make the hook large and readable on a phone. Fade or replace it when the answer appears. _(caught 3×)_
   - e.g. merged from earlier reviews
-- Show the stat value on each marble and scale size strongly in proportion to the data. Pick a stat and title framing the result does not contradict. _(caught 1×)_
+- Show the stat value on each marble and scale size strongly in proportion to the data. Pick a stat and title framing the result does not contradict. _(caught 2×)_
   - e.g. The population mapping isn't visible. Marbles look nearly the same size, Brazil (212.8M) is only slightly bigger, and no stat values are shown on the marbles during the race. The winner is the smallest population (45.9M) while the title asks 'Biggest Population Wins?', so the result seems to contrad
 
 ## Elimination race
 - The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 5×)_
   - e.g. Owner feedback on the first race videos
-- In the leaderboard, list every competitor, and keep its order matching what is on screen. _(caught 5×)_
+- In the leaderboard, list every competitor, and keep its order matching what is on screen. _(caught 6×)_
   - e.g. merged from earlier reviews
 
 ## Will it fit?
@@ -43,6 +43,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Elimination race] Use a narrow track with large marbles that fill a big share of the track width, and leave no empty stretches. _(seen 1×)_
 - [Elimination race] Show each elimination as a large, clear exit and the winner crossing a clear finish line before the end card. _(seen 1×)_
+- [Elimination race] Make marbles large, filling a big share of a narrow track width. Show the stat value on each marble and scale sizes strongly with the data. _(seen 1×)_
+- [Elimination race] Use a tight, narrow track with no empty stretches, so the marbles fill the frame. _(seen 1×)_
+- [Elimination race] Show each elimination as a large, clear fall or exit. Never let a competitor vanish or reappear unexplained. _(seen 1×)_
 - [Elimination race] Make marbles a large share of a narrow arena, with obvious size differences that follow the data. _(seen 1×)_
 - [Elimination race] Show every elimination as a large, clear physical fall or exit, with leaderboard order matching the screen. _(seen 1×)_
 - [Elimination race] Show the winner crossing a clear finish line, with the camera on the leader, before the end card. _(seen 1×)_
