@@ -6,7 +6,7 @@ import { AlertsForm } from './alerts-form';
 const ICON = { ok: '✓', warn: '!', error: '✕' } as const;
 
 /** Anything broken outside the code (expired logins, keys, quota, worker not running), worst first. */
-export function HealthPanel({ checks, failed24h, channels, alerts }: { alerts?: { ntfy_topic: string | null; email: string | null; telegram: { bot: string | null; connected: boolean } }; checks: SystemCheck[]; failed24h: { agent: string; summary: string | null; started_at: string; channel_id: string | null }[]; channels: { id: string; name: string }[] }) {
+export function HealthPanel({ checks, failed24h, channels, alerts }: { alerts?: { telegram: { bot: string | null; connected: boolean } }; checks: SystemCheck[]; failed24h: { agent: string; summary: string | null; started_at: string; channel_id: string | null }[]; channels: { id: string; name: string }[] }) {
   const problems = checks.filter((c) => c.status !== 'ok');
   const fine = checks.filter((c) => c.status === 'ok');
   const worst = problems.some((c) => c.status === 'error') ? 'error' : problems.length ? 'warn' : 'ok';
@@ -47,7 +47,7 @@ export function HealthPanel({ checks, failed24h, channels, alerts }: { alerts?: 
           <li key={c.key} className="ok"><span className="ci" aria-hidden="true">✓</span><div><b>{c.area}</b> <span className="muted">{c.message}</span></div></li>
         ))}</ul>
       </details>
-      {alerts && <AlertsForm topic={alerts.ntfy_topic} email={alerts.email} telegram={alerts.telegram} />}
+      {alerts && <AlertsForm telegram={alerts.telegram} />}
     </section>
   );
 }
