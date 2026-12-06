@@ -130,3 +130,13 @@ export function referenceNote(r: { title: string; url: string; niche: string; vi
     content: `---\n${fmLines.join('\n')}\n---\n# ${r.title}\n\n- **Link:** ${r.url}\n${r.views ? `- **Views:** ${r.views.toLocaleString()}\n` : ''}${r.velocity ? `- **Views/hour:** ${Math.round(r.velocity).toLocaleString()}\n` : ''}${r.score ? `- **Viral potential:** ${r.score}/100\n` : ''}\n## Why it works / what to take from it\n${r.notes || (r.source === 'scout' ? 'Found by the scout. Add your take here; the ideator reads it.' : '')}\n`,
   };
 }
+
+/** Create or overwrite a note (used for living documents like "Lessons learned"). */
+export async function putNote(relPath: string, content: string, message: string) {
+  if (!enabled()) return false;
+  const path = `${config.github.vaultDir}/${relPath}`.split('/').map(encodeURIComponent).join('/');
+  const cur = await api(`/contents/${path}?ref=${config.github.branch}`);
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const res = await api(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: Buffer.from(content).toString('base64'), branch: config.github.branch, ...(sha ? { sha } : {}) }) });
+  return res.ok;
+}

@@ -1,0 +1,85 @@
+/**
+ * Reviewer: watches every rendered video before it can be queued.
+ * Looks at a 12-frame contact sheet plus the plan (hook, competitors, data, winner, caption) and
+ * checks it makes sense, the important action is visible, nothing random happens, the text is
+ * minimal and readable, and every lesson learned so far is respected. Bad videos become
+ * "iterations" and get fixed; problems become new lessons so they aren't repeated.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Channel } from '../db.js';
+import { getFormat } from '../formats/index.js';
+import { lessonsFor, lessonsText, type Lesson } from '../lessons.js';
+import { askJSON } from '../llm.js';
+import type { SimSpec } from '../render/types.js';
+
+export interface Issue { problem: string; severity: 'blocker' | 'minor'; rule: string; applies_to: 'this_format' | 'all' }
+export interface Verdict { pass: boolean; score: number; summary: string; issues: Issue[]; violated: Lesson[]; fix: string }
+
+function contactSheet(videoPath: string, duration: number, dir: string) {
+  const out = join(dir, 'review-sheet.png');
+  const n = 12;
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=240:-1,tile=4x3:padding=6:color=white`, '-frames:v', '1', out]);
+  const last = join(dir, 'review-end.png');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-sseof', '-0.6', '-i', videoPath, '-frames:v', '1', '-vf', 'scale=432:-1', last]);
+  return [out, last].map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
+}
+
+const schema = {
+  type: 'object', required: ['pass', 'score', 'summary', 'issues', 'violated_lessons', 'fix'],
+  properties: {
+    pass: { type: 'boolean', description: 'true only if this is good enough to post as-is' },
+    score: { type: 'number', description: '0-10 overall quality as a short-form video' },
+    summary: { type: 'string', description: 'One sentence verdict' },
+    issues: { type: 'array', items: { type: 'object', required: ['problem', 'severity', 'rule', 'applies_to'], properties: {
+      problem: { type: 'string', description: 'What is wrong in THIS video, concretely (which frame, what)' },
+      severity: { type: 'string', enum: ['blocker', 'minor'] },
+      rule: { type: 'string', description: 'A general rule that would prevent this in future videos (one sentence, imperative)' },
+      applies_to: { type: 'string', enum: ['this_format', 'all'] },
+    } } },
+    violated_lessons: { type: 'array', items: { type: 'number' }, description: 'Numbers of existing lessons this video breaks' },
+    fix: { type: 'string', description: 'Concrete changes to the plan/spec that would fix the blockers (or "" if it passes)' },
+  },
+};
+
+export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
+  const { spec } = args;
+  const fmt = getFormat(spec.template);
+  const lessons = await lessonsFor(channel, spec.template);
+  const images = contactSheet(args.videoPath, args.duration, args.dir);
+  const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
+  const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
+    `You are reviewing a vertical short video before it is posted on "${channel.name}".
+Image 1: 12 frames in order (left to right, top to bottom) spread across the whole ${Math.round(args.duration)}s video. Image 2: the final frame (end card).
+
+THE PLAN
+- Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
+- Hook on screen: "${spec.hook.replace(/\*/g, '')}"
+- Competitors: ${comps || '(none)'}
+- ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
+- Result the engine reported: ${args.winner ?? 'n/a'}
+- Title: "${args.title}"  Caption: "${args.caption}"
+
+CHECK EVERYTHING
+1. It makes sense: what happens matches the hook; the result is clear and consistent with the plan/data; the end card names the right answer.
+2. The important action is visible the whole time (e.g. in a race the first-place marble is on screen; nothing key is off-screen, cut off, or hidden behind the hook text, leaderboard or mascot).
+3. No random mid-video events (sudden speed-ups, gravity flips, arena/funnel shrinking "twists", chaos).
+4. Minimal text: only the hook, at most a 1-2 word banner, the answer. No subtitles. Text is readable, not overlapping, not cut off.
+5. Looks good: not blank or glitchy, competitors distinguishable, flags/labels correct, no overlapping mess, no huge empty areas.
+6. Title/caption don't spoil or hint the answer.
+7. Every lesson below is respected.
+
+LESSONS LEARNED SO FAR (numbered):
+${lessonsText(lessons)}
+
+Be strict: a viewer should never be confused. Mark something a blocker if it would make a viewer scroll away or feel cheated. For every problem, also write the general rule that would prevent it next time.`,
+    schema,
+    'You are a strict QA reviewer and short-form video editor. You look carefully at every frame.',
+    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images },
+  );
+  const issues = Array.isArray(v.issues) ? v.issues : [];
+  const blockers = issues.filter((i) => i.severity === 'blocker');
+  const violated = (v.violated_lessons ?? []).map((n) => lessons[n - 1]).filter(Boolean);
+  return { pass: !!v.pass && v.score >= 6 && blockers.length === 0 && !violated.some((l) => l.source === 'owner'), score: Number(v.score) || 0, summary: v.summary ?? '', issues, violated, fix: v.fix ?? '' };
+}

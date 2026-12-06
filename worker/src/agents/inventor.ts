@@ -51,7 +51,9 @@ You MAY override: drawScoreboard(ctx) (default draws name chips at the bottom; o
 RULES:
 - Keep the action between y=540 and y=1460 and away from the bottom-left mascot corner.
 - Text: NONE except competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT"). No subtitles, no instructions, no explanations.
-- Must resolve in 15-45 seconds with a clear winner/answer; tension should build (things get faster/harder over time) and a viewer should want to pick a side in the first second.
+- Must resolve in 15-45 seconds with a clear winner/answer that follows from the setup/data; a viewer should want to pick a side in the first second.
+- NO random mid-video events (no sudden speed-ups, gravity flips, shrinking, chaos). Ignore spec.twist entirely. Tension must come from the mechanic itself.
+- The thing viewers care about (the leader / the contested object) must be on screen at all times; if the world is bigger than the screen, the camera follows the leader.
 - Performance: physics(dt) must be cheap (it runs 240x/s); drawWorld must stay under ~15 ms (avoid per-pixel loops; cache static drawings is not possible across frames, so keep shapes simple).
 - Deterministic (this.rng only). No timers, no async, no network, no file access, no globals.
 - Put any knobs of your own in spec.custom (read them with defaults, e.g. Number(this.spec.custom?.rows ?? 8)).

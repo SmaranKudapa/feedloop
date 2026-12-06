@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getChannel, getChannelFormats, getFormats, getPosts } from '@/lib/data';
+import { getChannel, getChannelFormats, getFormats, getLessons, getPosts } from '@/lib/data';
+import { LessonAdd, LessonRemove } from '@/components/client';
 import { FormatsPanel } from '@/components/formats-panel';
 import { formatLabel } from '@/lib/formats';
 import { ago, compact } from '@/lib/format';
@@ -11,7 +12,7 @@ const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat
 
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, formats, cfs] = await Promise.all([getChannel(id), getPosts(id, 300), getFormats(), getChannelFormats(id)]);
+  const [channel, posts, formats, cfs, lessons] = await Promise.all([getChannel(id), getPosts(id, 300), getFormats(), getChannelFormats(id), getLessons(id)]);
   if (!channel) return null;
   const s = strategyOf(channel);
   const published = posts.filter((p) => p.status === 'published');
@@ -32,6 +33,27 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
       </section>
 
       <FormatsPanel channelId={id} rows={cfs} />
+
+      <section className="panel" aria-labelledby="les-h">
+        <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
+        <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here so the same mistake isn’t made again. Your own rules count most.</p>
+        {lessons.length ? (
+          <ul className="lessons">
+            {lessons.map((l) => (
+              <li key={l.id}>
+                <div>
+                  <p>{l.rule}</p>
+                  <p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>
+                    {l.source === 'owner' ? 'Your rule' : 'Learned by the reviewer'} · {l.format_id ? formatLabel(l.format_id, formats) : 'all formats'} · caught {l.hits}×{l.example ? ` · e.g. ${l.example}` : ''}
+                  </p>
+                </div>
+                <LessonRemove channelId={id} lessonId={l.id} />
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No lessons yet.</p>}
+        <LessonAdd channelId={id} />
+      </section>
 
       <div>
         <section className="panel" aria-labelledby="top-h">

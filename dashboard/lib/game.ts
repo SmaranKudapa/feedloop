@@ -29,6 +29,7 @@ export const AGENTS: { key: AgentRun['agent']; name: string; role: string; color
   { key: 'planner', name: 'Planner', role: 'Keeps the queue full', color: '#8fa0b8' },
   { key: 'ideator', name: 'Ideator', role: 'Writes each idea', color: '#e8b04b' },
   { key: 'renderer', name: 'Renderer', role: 'Builds the video', color: '#e0603f' },
+  { key: 'reviewer', name: 'Reviewer', role: 'Watches every video before it’s queued', color: '#f2c94c' },
   { key: 'publisher', name: 'Publisher', role: 'Posts everywhere', color: '#5aa0e6' },
   { key: 'analyst', name: 'Analyst', role: 'Pulls the stats', color: '#7fd3a0' },
 ];

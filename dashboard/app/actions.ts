@@ -242,3 +242,18 @@ export async function formatAction(channelId: string, formatId: string, action: 
   else must(await db().from('channel_formats').update({ ...patch, ...stamp, updated_at: new Date().toISOString() }).eq('channel_id', channelId).eq('format_id', formatId));
   refresh();
 }
+
+/** Remove a lesson (or add your own rule) for a channel. */
+export async function lessonAction(channelId: string, lessonId: string | null, action: 'remove' | 'add', rule?: string) {
+  await guard();
+  if (action === 'remove' && lessonId) {
+    if (isDemo) Object.assign(demo().lessons.find((l) => l.id === lessonId)!, { active: false });
+    else must(await db().from('lessons').update({ active: false }).eq('id', lessonId));
+  }
+  if (action === 'add' && rule?.trim()) {
+    const row = { channel_id: channelId, rule: rule.trim().slice(0, 400), source: 'owner' as const, format_id: null, hits: 1, active: true };
+    if (isDemo) demo().lessons.unshift({ ...row, id: newId(), example: null, created_at: now(), last_seen_at: now() });
+    else must(await db().from('lessons').insert(row));
+  }
+  refresh();
+}

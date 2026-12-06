@@ -3,7 +3,7 @@ export const PLATFORMS: Platform[] = ['youtube', 'tiktok', 'instagram'];
 export const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube Shorts', tiktok: 'TikTok', instagram: 'Instagram Reels' };
 
 export type PostStatus = 'queued' | 'ideating' | 'rendering' | 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
-export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor';
+export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor' | 'reviewer';
 
 export interface Channel {
   id: string; name: string; niche: string; twist: string | null; style: Record<string, unknown>;
@@ -27,6 +27,7 @@ export interface Post {
   idea: { concept?: string; why_viral?: string } | null; spec: { template?: string } | null; predicted_score: number | null;
   video_url: string | null; thumbnail_url: string | null; scheduled_for: string | null; published_at: string | null;
   error: string | null; created_at: string; publications?: Publication[];
+  reviewed_at?: string | null; review?: { score: number; summary: string; minor?: string[]; attempts?: number } | null; iterations?: Iteration[];
 }
 export interface AgentRun {
   id: string; channel_id: string | null; post_id: string | null; agent: AgentName; status: 'running' | 'succeeded' | 'failed';
@@ -73,3 +74,6 @@ export interface ChannelFormat {
   reason: string | null; locked: boolean; status_since: string;
   format: { label: string; pitch: string; origin: 'builtin' | 'variant' | 'generated'; base: string | null; sample_url: string | null; created_at: string | null };
 }
+
+export interface Iteration { id: string; post_id: string; attempt: number; video_url: string | null; thumbnail_url: string | null; score: number | null; issues: { problem: string; severity: 'blocker' | 'minor'; rule: string }[]; created_at: string }
+export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; active: boolean; created_at: string; last_seen_at: string }

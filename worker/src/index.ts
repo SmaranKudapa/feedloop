@@ -9,6 +9,11 @@ import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
 import { inventFormat } from './agents/inventor.js';
 import { report } from './health.js';
+import { reviewVideo } from './agents/reviewer.js';
+import { recordLessons } from './lessons.js';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -93,15 +98,57 @@ async function tick(): Promise<boolean> {
       try {
         await produce(ch, post);
       } catch (e) {
-        await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
+        const msg = e instanceof Error ? e.message : String(e);
+        // no reviewer available (e.g. AI usage limit): never post unreviewed; try again next run
+        if (msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
+        else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
     }
   }
+  // videos queued before the reviewer existed (or while it was unavailable) get reviewed too
+  if (!post) busy = (await reviewBacklog(byId)) || busy;
+
   // slow, thoughtful work last, so it never holds up a due post or the next video
   for (const ch of chans) {
     if (Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) { busy = true; await strategize(ch); }
   }
   return busy;
+}
+
+/** Review one already-queued video that never passed the reviewer; bad ones go back to be remade. */
+async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
+  const { data } = await db.from('posts').select('*').eq('status', 'scheduled').is('reviewed_at', null).not('video_url', 'is', null).order('scheduled_for').limit(1);
+  const p = (data as Post[] | null)?.[0];
+  const ch = p && byId.get(p.channel_id);
+  if (!p || !ch) return false;
+  const dir = join(config.workDir, `review-${p.id}`);
+  mkdirSync(dir, { recursive: true });
+  const run = await Run.start('reviewer', ch.id, p.id, `Checking already-queued "${p.title}"`);
+  try {
+    const file = join(dir, 'video.mp4');
+    const res = await fetch(p.video_url!);
+    if (!res.ok) throw new Error(`could not download the video (${res.status})`);
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+    const duration = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString()) || 30;
+    const spec = p.spec as any;
+    const v = await reviewVideo(ch, { videoPath: file, dir, duration, winner: null, spec, title: p.title ?? '', caption: p.caption ?? '', postId: p.id });
+    const added = await recordLessons(ch, spec.template, v.violated, v.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem })));
+    const detail = { score: v.score, summary: v.summary, issues: v.issues, broke_lessons: v.violated.map((l) => l.rule), new_lessons: added };
+    if (v.pass) {
+      await db.from('posts').update({ reviewed_at: new Date().toISOString(), review: { score: v.score, summary: v.summary, attempts: 1 } }).eq('id', p.id);
+      await run.ok(`Approved (${v.score}/10): ${v.summary}`, detail);
+    } else {
+      const { count } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', p.id);
+      await db.from('post_iterations').insert({ post_id: p.id, attempt: (count ?? 0) + 1, video_url: p.video_url, thumbnail_url: p.thumbnail_url, spec, score: v.score, issues: v.issues });
+      await db.from('posts').update({ status: 'queued', scheduled_for: null, video_url: null, thumbnail_url: null, priority: 5 }).eq('id', p.id);
+      await run.ok(`Rejected (${v.score}/10): ${v.summary} Sent back to be remade.`, detail);
+    }
+  } catch (e) {
+    await run.fail(e);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return true;
 }
 
 /** Problems we can see before doing any work: missing keys/logins. */

@@ -296,8 +296,14 @@ export class EliminationRace extends Sim {
     }
     const pending = this.racers.filter((r) => r.finished < 0);
     const top = pending.length ? Math.max(...pending.map((r) => r.body.getPosition().y * S)) : this.L;
-    const target = Math.min(this.L + 300 - H, Math.max(0, top - 1150));
-    this.cam += (target - this.cam) * Math.min(1, dt * 4);
+    // the leader is always on screen: smooth follow, but hard-clamped so it stays between
+    // the hook band (top) and the leaderboard (bottom) even when it drops fast
+    const maxCam = this.L + 300 - H;
+    const target = Math.min(maxCam, Math.max(0, top - 1000));
+    let cam = this.cam + (target - this.cam) * Math.min(1, dt * 6);
+    cam = Math.max(cam, top - 1320); // leader no lower than y=1320 on screen
+    cam = Math.min(cam, top - 640); // ...and no higher than y=640
+    this.cam = Math.min(maxCam, Math.max(0, cam));
     if (this.order.length >= Math.min(3, this.racers.length) && (pending.length === 0 || this.t - this.order[0].finished > 4)) {
       this.finish(this.order[0].c, 'FIRST TO THE FINISH');
     }

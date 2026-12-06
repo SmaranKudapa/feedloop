@@ -6,7 +6,9 @@ import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { FORMATS, getFormat } from '../formats/index.js';
-import { ideate } from './ideator.js';
+import { ideate, revise } from './ideator.js';
+import { reviewVideo } from './reviewer.js';
+import { recordLessons } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import { report } from '../health.js';
 import { nextSlot } from './schedule.js';
@@ -31,55 +33,102 @@ async function upload(path: string, key: string, type: string, meta: { channelId
   return db.storage.from('videos').getPublicUrl(key).data.publicUrl;
 }
 
-/** queued -> ideating -> rendering -> scheduled (no approval step: it posts at the next slot) */
-export async function produce(channel: Channel, post: Post) {
-  const { idea, spec: rawSpec } = await ideate(channel, post);
+const MAX_ATTEMPTS = 3;
+
+async function withStats(spec: SimSpec): Promise<SimSpec> {
   // real numbers only: the data step fills in each competitor's stat from the dataset / World Bank
-  let spec = { ...rawSpec, brand: brandFor(channel) };
-  if (rawSpec.stat) {
+  if (!spec.stat) return spec;
+  try {
+    const r = await resolveStats(spec.competitors, spec.stat);
+    return { ...spec, competitors: r.competitors, stat: r.stat };
+  } catch {
+    const fallback = spec.template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' as const } : undefined;
+    return fallback ? { ...spec, ...(await resolveStats(spec.competitors, fallback)) } : { ...spec, stat: undefined };
+  }
+}
+
+/**
+ * queued -> ideating -> rendering -> reviewing -> scheduled. No human approval step: the reviewer
+ * agent checks every render. A failed render is kept as an "iteration", the plan is fixed using
+ * the reviewer's notes, and it renders again (up to 3 tries). Only a passing video is queued.
+ */
+export async function produce(channel: Channel, post: Post) {
+  let { idea, spec: rawSpec } = await ideate(channel, post);
+  let spec: SimSpec = await withStats({ ...rawSpec, brand: brandFor(channel) });
+  const meta = { channelId: channel.id, postId: post.id };
+  const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
+  let attempt = (prior ?? 0);
+  const problems: string[] = [];
+
+  for (let tries = 0; tries < MAX_ATTEMPTS; tries++) {
+    attempt++;
+    must(await db.from('posts').update({
+      status: 'rendering', title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
+      idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template }, spec, predicted_score: idea.predicted_score,
+    }).eq('id', post.id));
+
+    const format = getFormat(spec.template) ?? FORMATS[0];
+    const run = await Run.start('renderer', channel.id, post.id, `Rendering a ${format.label} video${attempt > 1 ? ` (try ${attempt})` : ''}`);
+    const dir = join(config.workDir, `${post.id}-${attempt}`);
     try {
-      const r = await resolveStats(rawSpec.competitors, rawSpec.stat);
-      spec = { ...spec, competitors: r.competitors, stat: r.stat };
+      const voice = await voiceover(idea.voiceover ?? '', dir).catch(() => undefined);
+      if (voice) void recordTts((idea.voiceover ?? '').length, meta);
+      let lastPct = -1;
+      const t0 = Date.now();
+      const res = await format.render(spec, dir, {
+        voicePath: voice,
+        onProgress: (pct) => { if (pct - lastPct >= 25) { lastPct = pct; void run.log(`Rendering... ${pct}%`); } },
+      });
+      void recordRender((Date.now() - t0) / 1000, meta);
+      void report('render', 'Rendering', 'ok', `Last video rendered fine (${format.label}).`);
+      await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, spec });
+
+      // ---- review
+      const rv = await Run.start('reviewer', channel.id, post.id, `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
+      let verdict;
+      try {
+        verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id });
+      } catch (e) {
+        // reviewer unavailable (e.g. AI limit): don't post unreviewed videos; retry the whole post later
+        await rv.fail(e);
+        throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
+      }
+      const added = await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem })));
+      const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
+
+      if (verdict.pass) {
+        const video_url = await upload(res.videoPath, `${channel.id}/${post.id}.mp4`, 'video/mp4', meta);
+        const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}.png`, 'image/png', meta);
+        const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
+        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
+        return;
+      }
+
+      // ---- rejected: keep it as an iteration, learn, fix the plan, try again
+      const ivid = await upload(res.videoPath, `iterations/${post.id}/${attempt}.mp4`, 'video/mp4', meta);
+      const ithumb = await upload(res.thumbPath, `iterations/${post.id}/${attempt}.png`, 'image/png', meta);
+      await db.from('post_iterations').insert({ post_id: post.id, attempt, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
+      problems.push(...verdict.issues.filter((i) => i.severity === 'blocker').map((i) => i.problem));
+      await rv.log(`Rejected (${verdict.score}/10): ${verdict.summary}${added ? ` Learned ${added} new lesson${added > 1 ? 's' : ''}.` : ''}`, 'warn', { ...detail, video: ivid });
+      if (tries === MAX_ATTEMPTS - 1) { await rv.fail(new Error(`Still not good enough after ${MAX_ATTEMPTS} tries; dropped this video. Lessons saved so the next one avoids these problems.`)); break; }
+      await rv.ok(`Rejected (${verdict.score}/10). Fixing: ${verdict.fix || verdict.issues.map((i) => i.problem).join('; ')}`);
+      const revised = await revise(channel, post, idea, spec, verdict);
+      idea = revised.idea;
+      spec = await withStats({ ...revised.spec, brand: brandFor(channel) });
     } catch (e) {
-      spec = { ...spec, stat: rawSpec.template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' } : undefined };
-      if (spec.stat) spec = { ...spec, ...(await resolveStats(spec.competitors, spec.stat)) };
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!/^Review unavailable/.test(msg)) {
+        const storage = /storage|bucket|upload|413|payload/i.test(msg);
+        void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
+        await run.fail(e).catch(() => {});
+      }
+      throw e;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }
-  must(await db.from('posts').update({
-    status: 'rendering', title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
-    idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template }, spec, predicted_score: idea.predicted_score,
-  }).eq('id', post.id));
-
-  const format = getFormat(spec.template) ?? FORMATS[0];
-  const meta = { channelId: channel.id, postId: post.id };
-  const run = await Run.start('renderer', channel.id, post.id, `Rendering a ${format.label} video`);
-  const dir = join(config.workDir, post.id);
-  try {
-    const voice = await voiceover(idea.voiceover ?? '', dir).catch(() => undefined);
-    if (voice) void recordTts((idea.voiceover ?? '').length, meta);
-    let lastPct = -1;
-    const t0 = Date.now();
-    const res = await format.render(spec, dir, {
-      voicePath: voice,
-      onProgress: (pct) => { if (pct - lastPct >= 25) { lastPct = pct; void run.log(`Rendering... ${pct}%`); } },
-    });
-    void recordRender((Date.now() - t0) / 1000, meta);
-    const video_url = await upload(res.videoPath, `${channel.id}/${post.id}.mp4`, 'video/mp4', meta);
-    const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}.png`, 'image/png', meta);
-
-    const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
-    must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null }).eq('id', post.id));
-    void report('render', 'Rendering', 'ok', `Last video rendered and uploaded fine (${format.label}).`);
-    await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (winner: ${res.winner ?? 'n/a'}). Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: video_url, thumbnail: thumbnail_url, seconds: Math.round(res.durationSec), format: format.label, caption: captionFor(idea.caption, spec), spec });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const storage = /storage|bucket|upload|413|payload/i.test(msg);
-    void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
-    await run.fail(e);
-    throw e;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${MAX_ATTEMPTS} tries: ${problems.slice(-3).join('; ').slice(0, 400)}` }).eq('id', post.id));
 }
 
 /** The words that used to be on screen live in the caption now: the question + where the data came from. */

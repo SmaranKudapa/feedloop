@@ -3,7 +3,7 @@ import { config } from './config.js';
 
 export const db = createClient(config.supabaseUrl, config.supabaseServiceKey, { auth: { persistSession: false } });
 
-export type Agent = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor';
+export type Agent = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor' | 'reviewer';
 export type Platform = 'youtube' | 'tiktok' | 'instagram';
 
 export interface Channel {

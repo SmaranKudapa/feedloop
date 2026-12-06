@@ -22,6 +22,7 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         {p.origin === 'user' && p.prompt && <p className="why">Brief: “{p.prompt}”</p>}
         {p.idea?.why_viral && <p className="why">Why: {p.idea.why_viral}</p>}
         {p.error && <p className="why" style={{ color: 'var(--spark)' }}>{p.error}</p>}
+        {p.review && <p className="why"><span className="tag live" style={{ marginRight: 6 }}>Reviewed {Math.round(p.review.score)}/10</span>{p.review.summary}</p>}
         <div className="pubs">
           {p.status === 'scheduled' && <span>Posts {when(p.scheduled_for, tz)}</span>}
           {p.status === 'published' && <span className="num">{compact(views)} views total</span>}
@@ -35,6 +36,24 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         </div>
       </div>
       <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} />
+      {(p.iterations?.length ?? 0) > 0 && (
+        <details className="iters">
+          <summary>{p.iterations!.length} rejected iteration{p.iterations!.length > 1 ? 's' : ''} before this one</summary>
+          <ul>
+            {[...p.iterations!].sort((a, b) => a.attempt - b.attempt).map((it) => (
+              <li key={it.id}>
+                {it.thumbnail_url
+                  ? <a href={it.video_url ?? it.thumbnail_url} target="_blank" rel="noreferrer" aria-label={`Watch iteration ${it.attempt}`}><img src={it.thumbnail_url} alt="" /></a>
+                  : <div className="ithumb" />}
+                <div>
+                  <div className="row" style={{ gap: 8 }}><b>Iteration {it.attempt}</b>{it.score != null && <span className="tag bad">{Math.round(it.score)}/10</span>}{it.video_url && <a href={it.video_url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>Watch</a>}</div>
+                  <ul className="iproblems">{it.issues.map((x, i) => <li key={i} className={x.severity}>{x.problem}</li>)}</ul>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </li>
   );
 }

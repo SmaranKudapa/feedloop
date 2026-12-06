@@ -41,6 +41,7 @@ export function AgentAvatar({ agent, color, size = 44, working = false }: { agen
     renderer: <g><rect x="62" y="24" width="28" height="20" rx="3" fill={ink} /><path d="M62 24 l28 -8 l2 7 l-28 8z" fill="#fff" stroke={ink} strokeWidth="2.5" /><path d="M70 21 l4 6 M79 18 l4 6" stroke={ink} strokeWidth="2.5" /></g>,
     publisher: <g><path d="M60 34 L94 18 L80 48 L74 38 Z" fill="#fff" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" /><path d="M74 38 L94 18" stroke={ink} strokeWidth="3" /></g>,
     inventor: <g><path d="M70 12 h12 M73 12 v12 l-10 22 a4 4 0 0 0 4 6 h18 a4 4 0 0 0 4-6 l-10-22 v-12" fill="#fff" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" /><path d="M66 44 h22" stroke="#e86fb0" strokeWidth="5" /></g>,
+    reviewer: <g><rect x='62' y='14' width='30' height='34' rx='4' fill='#fff' stroke={ink} strokeWidth='3' /><path d='M68 31 l6 6 l12 -13' fill='none' stroke='#2a9d50' strokeWidth='5' strokeLinecap='round' strokeLinejoin='round' /></g>,
     analyst: <g><rect x="64" y="14" width="28" height="30" rx="4" fill="#fff" stroke={ink} strokeWidth="3" /><path d="M71 38 v-8 M78 38 v-16 M85 38 v-11" stroke={ink} strokeWidth="4" strokeLinecap="round" /></g>,
   };
   const glasses = agent === 'strategist';

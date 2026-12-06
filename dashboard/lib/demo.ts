@@ -1,10 +1,10 @@
 // Sample data for DEMO mode (no Supabase env set). Clearly labelled as a sample; lets you click
 // through the dashboard before connecting anything. Lives in server memory only.
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, SystemCheck, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, Iteration, Lesson, SystemCheck, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
 
 export interface DemoState {
   channels: Channel[]; accounts: PlatformAccount[]; refs: Ref[]; posts: Post[]; publications: Publication[];
-  runs: AgentRun[]; events: AgentEvent[]; checks: SystemCheck[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
+  runs: AgentRun[]; events: AgentEvent[]; checks: SystemCheck[]; iterations: Iteration[]; lessons: Lesson[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
 }
 
 const H = 3600_000, D = 24 * H;
@@ -157,7 +157,25 @@ function build(): DemoState {
     { key: `platform:${ch.id}:tiktok`, area: 'Platforms', status: 'error', message: 'Fun Sims (sample) · tiktok: posting failed. Login or key rejected (expired or wrong). Sample: access_token_invalid', fix: 'Reconnect tiktok on Fun Sims (sample)’s Accounts tab (tokens expire or get revoked).', channel_id: ch.id, updated_at: iso(80 * H) },
     { key: 'render', area: 'Rendering', status: 'ok', message: 'Last video rendered and uploaded fine (Name that tune).', fix: null, channel_id: null, updated_at: iso(2 * H) },
   ];
-  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, commands: [] };
+  const iterations: Iteration[] = [
+    { id: id(), post_id: posts[2].id, attempt: 1, video_url: null, thumbnail_url: '/demo/elimination_race.jpg', score: 4, created_at: iso(3 * H), issues: [
+      { problem: 'The first-place marble drops below the screen for about 4 seconds in the middle of the race.', severity: 'blocker', rule: 'In races the leader must stay on screen at all times.' },
+      { problem: '"SPINNERS X2" banner appears at 9s: a random event that changes the outcome.', severity: 'blocker', rule: 'No random mid-video events.' },
+    ] },
+    { id: id(), post_id: posts[2].id, attempt: 2, video_url: null, thumbnail_url: '/demo/note_staircase.jpg', score: 5, created_at: iso(2.6 * H), issues: [
+      { problem: 'Hook says "Guess before the end" but the song title is readable in the caption.', severity: 'blocker', rule: 'Captions never name or hint the song.' },
+    ] },
+  ];
+  posts[2].review = { score: 8, summary: 'Clear and readable; the melody is recognisable by the 4th step and the answer lands on the last note.', attempts: 3 };
+  posts[2].reviewed_at = iso(2.4 * H);
+  const lesson = (rule: string, source: Lesson['source'], hits: number, format_id: string | null = null, example: string | null = null): Lesson => ({ id: id(), channel_id: ch.id, format_id, rule, source, example, hits, active: true, created_at: iso(30 * H), last_seen_at: iso(3 * H) });
+  const lessons: Lesson[] = [
+    lesson('The marble in first place must be on screen the whole time; the camera follows the leader.', 'owner', 3, 'elimination_race'),
+    lesson('No random mid-video events (no speed-ups, gravity flips, chaos, splits or shrinking twists).', 'owner', 2),
+    lesson('Captions and titles never name or hint the song, country or winner.', 'reviewer', 2, null, 'Caption said "boot-shaped" for Italy'),
+    lesson('Use at least 6 competitors in Data showdown so viewers find their country.', 'reviewer', 1, 'stat_arena', 'Only 4 countries: the video felt empty'),
+  ];
+  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, iterations, lessons, commands: [] };
 }
 
 const g = globalThis as unknown as { __feedloopDemo?: DemoState };

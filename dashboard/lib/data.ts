@@ -4,7 +4,7 @@ import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
 import { ago } from './format';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -62,10 +62,10 @@ export async function getPosts(channelId: string, limit = 60): Promise<Post[]> {
   await connection();
   if (isDemo) {
     const s = demo();
-    return s.posts.filter((p) => p.channel_id === channelId).map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id) }))
+    return s.posts.filter((p) => p.channel_id === channelId).map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id), iterations: s.iterations.filter((x) => x.post_id === p.id) }))
       .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
   }
-  return must(await db().from('posts').select('*,publications(*)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit)) as Post[];
+  return must(await db().from('posts').select('*,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit)) as Post[];
 }
 
 export async function getActivity(channelId: string): Promise<{ runs: AgentRun[]; events: AgentEvent[] }> {
@@ -181,6 +181,14 @@ export async function getHealth(): Promise<{ checks: SystemCheck[]; failed24h: {
     db().from('agent_runs').select('agent,summary,started_at,channel_id').eq('status', 'failed').gte('started_at', since).order('started_at', { ascending: false }).limit(20),
   ]);
   return { checks: [workerCheck, ...((checks.data ?? []) as SystemCheck[])].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: (failed.data ?? []) as any };
+}
+
+/** Rules learned from reviewing videos, plus the owner's own. */
+export async function getLessons(channelId: string): Promise<Lesson[]> {
+  await connection();
+  if (isDemo) return demo().lessons.filter((l) => l.channel_id === channelId && l.active);
+  const { data } = await db().from('lessons').select('*').eq('channel_id', channelId).eq('active', true).order('source').order('hits', { ascending: false });
+  return (data ?? []) as Lesson[];
 }
 
 /** Online if any worker checked in within the last 2 minutes. */

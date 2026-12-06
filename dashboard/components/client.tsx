@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -179,5 +179,21 @@ export function RunNowButton() {
       <button className="btn sm primary" disabled={pending} onClick={() => start(async () => { const r = await runWorkerNow(); setMsg(r.started ? 'Started. Watch the log below.' : 'Needs GITHUB_TOKEN on the dashboard; otherwise it runs hourly.'); setTimeout(() => setMsg(null), 10000); })}>Run agents now</button>
       {msg && <span className="muted" style={{ fontSize: 12.5 }}>{msg}</span>}
     </span>
+  );
+}
+
+export function LessonRemove({ channelId, lessonId }: { channelId: string; lessonId: string }) {
+  const [pending, start] = useTransition();
+  return <button className="btn ghost sm" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'remove'))} aria-label="Remove this lesson">Remove</button>;
+}
+
+export function LessonAdd({ channelId }: { channelId: string }) {
+  const [pending, start] = useTransition();
+  const [v, setV] = useState('');
+  return (
+    <form className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); if (!v.trim()) return; start(async () => { await lessonAction(channelId, null, 'add', v); setV(''); }); }}>
+      <input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add your own rule, e.g. Never use more than 12 countries" aria-label="New rule" />
+      <button className="btn sm" disabled={pending || !v.trim()}>Add rule</button>
+    </form>
   );
 }

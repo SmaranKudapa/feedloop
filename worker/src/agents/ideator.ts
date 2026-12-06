@@ -6,6 +6,7 @@ import { MELODIES } from '../render/melodies.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
 import { liveFormats } from '../formats/lifecycle.js';
+import { lessonsFor, lessonsText } from '../lessons.js';
 
 const RULES = `Rendering rules:
 - 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end.
@@ -14,7 +15,7 @@ const RULES = `Rendering rules:
 - competitor labels: max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
   (teams, countries, foods, trends, memes of the week) - this is where trends and the channel twist come in.
 - palette: dark bg (#0a-#1a range), light fg, one bright accent.
-- twist.atSec should land at ~35-45% of the expected length so viewers who stay get a payoff; banner max 2 words (or kind none).
+- NO random mid-video events: twist.kind is always "none" (no speed-ups, gravity flips, chaos, splits, shrinking). Tension comes from the setup and the real data.
 - endCard: short comment-bait question - it goes in the CAPTION, not on screen. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
 - Never spoil or hint the answer (song name, country, winner) in hook, title or caption - no clues like "boot" for Italy.
 - caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 including #simulation and #satisfying.`;
@@ -129,7 +130,6 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
   const stat = (template === 'stat_arena' || template === 'elimination_race') && (STATS[statKey] || (statKey === 'custom' && comps.every((c: any) => typeof c.stat === 'number')))
     ? { key: statKey, label: String(spec.stat?.label ?? STATS[statKey]?.label ?? 'Value'), unit: spec.stat?.unit ? String(spec.stat.unit) : undefined, source: String(spec.stat?.source ?? 'owner brief'), effect: 'size' as const }
     : template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' as const } : undefined;
-  const kinds: TwistKind[] = ['none', 'gravity_flip', 'speed_up', 'shrink_arena', 'split', 'chaos'];
   const p = spec.params ?? {};
   const durationSec = clamp(spec.durationSec, 12, 55, 35);
   const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < 2000 ? spec.custom : undefined;
@@ -139,7 +139,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
     competitors: comps,
     palette: { bg: hex(spec.palette?.bg, '#0b0b14'), fg: hex(spec.palette?.fg, '#f5f5f7'), accent: hex(spec.palette?.accent, '#b388ff') },
     twist: {
-      kind: kinds.includes(spec.twist?.kind) ? spec.twist.kind : 'none',
+      kind: 'none' as TwistKind, // owner rule: no random mid-video events
       atSec: clamp(spec.twist?.atSec, 3, durationSec - 3, 10),
       banner: String(spec.twist?.banner ?? '').split(/\s+/).slice(0, 2).join(' ').slice(0, 16),
     },
@@ -185,8 +185,9 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
       : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks. Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+    const lessons = await lessonsFor(channel, target?.id);
     const out = await askJSON<{ ideas: Idea[] }>(
-      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nTASK: ${brief}`,
+      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}`,
       ideaSchema(formats.map((f) => f.id)),
       `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
       8000,
@@ -201,5 +202,27 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
   } catch (e) {
     await run.fail(e);
     throw e;
+  }
+}
+
+/** Fix a plan the reviewer rejected: same video idea, changed so every problem is gone. */
+export async function revise(channel: Channel, post: Post, idea: Idea, spec: SimSpec, verdict: { issues: { problem: string; rule: string; severity: string }[]; fix: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+  const run = await Run.start('ideator', channel.id, post.id, 'Fixing the plan using the reviewer\'s notes');
+  try {
+    const def = getFormat(spec.template) ?? FORMATS[0];
+    const lessons = await lessonsFor(channel, def.id);
+    const { brand, ...plain } = spec as any;
+    const out = await askJSON<{ title: string; caption: string; spec: Omit<SimSpec, 'seed'>; changes: string }>(
+      `This video was rendered and REJECTED by the reviewer.\n\nFORMAT: ${def.id} - ${def.label}. ${def.guide}\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nALL LESSONS (must respect):\n${lessonsText(lessons)}\n\n${RULES}\n\nReturn a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
+      { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: specSchema([def.id]) } },
+      'You are the creative director fixing a video after QA. Be precise.', 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
+    );
+    const fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
+    await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });
+    return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
+  } catch (e) {
+    await run.fail(e);
+    // fall back to a fresh seed of the same plan, which changes the physics outcome
+    return { idea, spec: { ...spec, seed: Math.floor(Math.random() * 1e9) } };
   }
 }
