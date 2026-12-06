@@ -41,9 +41,11 @@ export const ENDING_VERSION = 'leaderboard-1';
 /**
  * Per-format render version (starts with ENDING_VERSION). Bump a format's entry when its look changes and
  * its queued videos should be re-rendered from their saved spec; other formats are left alone.
+ * Bumping it also brings the format back if the Reviewer paused it for renderer problems (engine-recover.ts).
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
+ * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
-const RENDER_VERSIONS: Record<string, string> = { stat_arena: `${ENDING_VERSION}+cues-1` };
+const RENDER_VERSIONS: Record<string, string> = { stat_arena: `${ENDING_VERSION}+cues-1+cam-2` };
 export const renderVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
 
 export const FORMATS: FormatDef[] = [
