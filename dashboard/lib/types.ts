@@ -76,7 +76,7 @@ export interface ChannelFormat {
 }
 
 export interface Iteration { id: string; post_id: string; attempt: number; video_url: string | null; thumbnail_url: string | null; score: number | null; issues: { problem: string; severity: 'blocker' | 'minor'; rule: string }[]; created_at: string }
-export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; active: boolean; created_at: string; last_seen_at: string }
+export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; active: boolean; created_at: string; last_seen_at: string; kind?: 'rule' | 'engine' }
 
 export interface PlanUsage {
   plan: SystemCheck | null; planInfo: { status?: string; kind?: string; resets_at?: string | null; pct?: number | null; at?: string } | null;

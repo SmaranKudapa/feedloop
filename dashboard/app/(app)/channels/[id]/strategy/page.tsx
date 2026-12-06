@@ -13,6 +13,8 @@ const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [channel, posts, formats, cfs, lessons] = await Promise.all([getChannel(id), getPosts(id, 300), getFormats(), getChannelFormats(id), getLessons(id)]);
+  const rules = lessons.filter((l) => (l.kind ?? 'rule') === 'rule');
+  const engine = lessons.filter((l) => l.kind === 'engine');
   if (!channel) return null;
   const s = strategyOf(channel);
   const published = posts.filter((p) => p.status === 'published');
@@ -37,9 +39,9 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
       <section className="panel" aria-labelledby="les-h">
         <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
         <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here so the same mistake isn’t made again. Your own rules count most.</p>
-        {lessons.length ? (
+        {rules.length ? (
           <ul className="lessons">
-            {lessons.map((l) => (
+            {rules.map((l) => (
               <li key={l.id}>
                 <div>
                   <p>{l.rule}</p>
@@ -53,6 +55,23 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
           </ul>
         ) : <p className="muted">No lessons yet.</p>}
         <LessonAdd channelId={id} />
+        {engine.length > 0 && (
+          <div style={{ marginTop: 20 }}>
+            <h3 style={{ fontSize: 15, marginBottom: 4 }}>Renderer problems</h3>
+            <p className="muted" style={{ fontSize: 13, marginBottom: 10, maxWidth: '75ch' }}>Problems in how a format is drawn. A better plan can’t fix these, so they need a code change. A format that keeps hitting them is paused automatically.</p>
+            <ul className="lessons">
+              {engine.map((l) => (
+                <li key={l.id}>
+                  <div>
+                    <p>{l.rule}</p>
+                    <p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>{l.format_id ? formatLabel(l.format_id, formats) : 'all formats'} · seen {l.hits}×</p>
+                  </div>
+                  <LessonRemove channelId={id} lessonId={l.id} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <div>

@@ -10,7 +10,7 @@ import { FORMATS, loadRegistry } from './formats/index.js';
 import { inventFormat } from './agents/inventor.js';
 import { report } from './health.js';
 import { reviewVideo } from './agents/reviewer.js';
-import { recordLessons } from './lessons.js';
+import { consolidate, recordLessons } from './lessons.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,10 +88,20 @@ async function tick(): Promise<boolean> {
     if (ch) { busy = true; await publish(ch, p); }
   }
 
+  // circuit breaker: if a channel's videos keep failing review, stop burning plan usage on it this hour
+  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+  const { data: recentFails } = await db.from('posts').select('channel_id').eq('status', 'failed').gte('created_at', since);
+  const failing = new Set<string>();
+  for (const ch of chans) if ((recentFails ?? []).filter((r: any) => r.channel_id === ch.id).length >= 3) {
+    failing.add(ch.id);
+    void report(`breaker:${ch.id}`, 'Video quality', 'warn', `${ch.name}: 3+ videos failed review in the last 3 hours, so making new ones is paused for this hour to save your Claude plan.`, 'Open the Activity tab (Failures only) to see why. Usually a format needs fixing; it resumes automatically next hour.', ch.id);
+  } else void report(`breaker:${ch.id}`, 'Video quality', 'ok', `${ch.name}: videos are passing review.`, undefined, ch.id);
+
   // make one video per tick (user prompts first, thanks to priority)
-  const { data: claimed } = await db.rpc('claim_next_post', { worker: config.workerId });
+  const { data: claimed } = failing.size === chans.length && chans.length ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
-  if (post) {
+  if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
+  else if (post) {
     busy = true;
     const ch = byId.get(post.channel_id);
     if (ch) {
@@ -132,7 +142,7 @@ async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
     const duration = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString()) || 30;
     const spec = p.spec as any;
     const v = await reviewVideo(ch, { videoPath: file, dir, duration, winner: null, spec, title: p.title ?? '', caption: p.caption ?? '', postId: p.id });
-    const added = await recordLessons(ch, spec.template, v.violated, v.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem })));
+    const added = await recordLessons(ch, spec.template, v.violated, v.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
     const detail = { score: v.score, summary: v.summary, issues: v.issues, broke_lessons: v.violated.map((l) => l.rule), new_lessons: added };
     if (v.pass) {
       await db.from('posts').update({ reviewed_at: new Date().toISOString(), review: { score: v.score, summary: v.summary, attempts: 1 } }).eq('id', p.id);
@@ -178,6 +188,8 @@ async function main() {
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
+  // merge the reviewer's rules if they've piled up (keeps the ideator's instructions short and sane)
+  for (const ch of await channels()) await consolidate(ch).catch((e) => console.error('lesson merge failed', e));
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
   if (process.argv.includes('--once')) {
     const started = Date.now();

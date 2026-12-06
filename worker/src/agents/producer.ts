@@ -93,7 +93,7 @@ export async function produce(channel: Channel, post: Post) {
         await rv.fail(e);
         throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
       }
-      const added = await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem })));
+      const added = await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
       const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
 
       if (verdict.pass) {
@@ -109,10 +109,21 @@ export async function produce(channel: Channel, post: Post) {
       const ivid = await upload(res.videoPath, `iterations/${post.id}/${attempt}.mp4`, 'video/mp4', meta);
       const ithumb = await upload(res.thumbPath, `iterations/${post.id}/${attempt}.png`, 'image/png', meta);
       await db.from('post_iterations').insert({ post_id: post.id, attempt, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
-      problems.push(...verdict.issues.filter((i) => i.severity === 'blocker').map((i) => i.problem));
+      const blockers = verdict.issues.filter((i) => i.severity === 'blocker');
+      problems.push(...blockers.map((i) => i.problem));
+      // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
+      // and push this format out of rotation until its renderer is fixed.
+      const engineOnly = blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
+      if (engineOnly && tries >= 1) {
+        await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
+        await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `Reviewer: renderer problems (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
+        void report(`engine:${spec.template}`, 'Video engines', 'warn', `${format.label}: the reviewer keeps rejecting it for renderer problems (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). It's paused until the renderer is fixed.`, 'The issues are listed in your vault (Lessons learned.md → Engine problems). Ask Claude to fix that format\'s renderer.');
+        break;
+      }
       await rv.log(`Rejected (${verdict.score}/10): ${verdict.summary}${added ? ` Learned ${added} new lesson${added > 1 ? 's' : ''}.` : ''}`, 'warn', { ...detail, video: ivid });
       if (tries === MAX_ATTEMPTS - 1) { await rv.fail(new Error(`Still not good enough after ${MAX_ATTEMPTS} tries; dropped this video. Lessons saved so the next one avoids these problems.`)); break; }
       await rv.ok(`Rejected (${verdict.score}/10). Fixing: ${verdict.fix || verdict.issues.map((i) => i.problem).join('; ')}`);
+      if (engineOnly) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
       const revised = await revise(channel, post, idea, spec, verdict);
       idea = revised.idea;
       spec = await withStats({ ...revised.spec, brand: brandFor(channel) });

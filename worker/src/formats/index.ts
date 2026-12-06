@@ -21,6 +21,7 @@ export interface FormatDef {
   pitch: string; // one line for humans
   tags: string[]; // 'v1' = in the default strategy, 'countries', 'music', 'data', 'legacy'...
   guide: string; // instructions for the ideator
+  design?: string; // what is intentional in this format, so the reviewer doesn't flag it
   minCompetitors: number;
   maxCompetitors: number;
   countries?: boolean; // competitors must carry ISO codes
@@ -36,21 +37,25 @@ export const FORMATS: FormatDef[] = [
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',
+    design: 'The round platform shrinks steadily from the start: that IS the core mechanic (not a random event). Countries dash at each other and fall off the edge; the camera zooms in as the platform shrinks. "N LEFT" counter at the bottom.',
     guide: `4-30 countries as flag balls on a shrinking platform; each one's SIZE (and mass) is a real stat; everyone dashes at rivals (small = quick, big = heavy); fall off = out; last one on wins. Competitors need "code" (ISO 3166 alpha-2) and stat.key in: ${Object.keys(STATS).join(', ')} (values are fetched for you - never invent numbers). ~20-35s. Upsets happen; lean into that in the hook.`,
   }),
   sim({
     id: 'elimination_race', label: 'Elimination race', tags: ['v1', 'countries'], minCompetitors: 3, maxCompetitors: 16, countries: true,
     pitch: 'Flag marbles race down an obstacle track; podium at the end.',
+    design: 'The track scrolls; the camera follows the leading marble. A small top-3 leaderboard sits at the bottom and a progress rail on the left. Obstacles (pegs, spinners, funnels) are part of the fixed track, not events.',
     guide: '6-16 flag marbles race down a long obstacle track (pegs, spinners, funnels, bumpers); first to the bottom wins, podium on the end card. Optional stat makes marble size real. ~20-30s.',
   }),
   sim({
     id: 'note_staircase', label: 'Name that tune', tags: ['v1', 'music'], minCompetitors: 0, maxCompetitors: 0,
     pitch: 'A marble plays a famous public-domain melody, note by note, in rhythm.',
+    design: 'One white marble bounces down coloured steps; each step is one note. There are no competitors and no winner; the end card shows the song title. A thin progress bar at the bottom.',
     guide: `A marble bounces down glowing steps; each step is the next note, in the song's real rhythm. Set melody to one of: ${Object.keys(MELODIES).map((k) => `${k} (${MELODIES[k].title}${MELODIES[k].season ? ', ' + MELODIES[k].season : ''})`).join('; ')}. Title/caption/hook must NOT reveal the song. competitors: []. Length = the song.`,
   }),
   sim({
     id: 'fit_outline', label: 'Will it fit?', tags: ['v1', 'countries', 'puzzle'], minCompetitors: 1, maxCompetitors: 1, countries: true,
     pitch: 'Wooden pieces fill a country-shaped hole; the last piece decides it.',
+    design: 'Pieces fly in one by one from the edges into a country-shaped hole on a wood background; dots at the bottom count the pieces. The end card names the country with its flag above the finished shape.',
     guide: 'Wooden pieces slide into a hole shaped like a country; last piece decides it; end card reveals the country + flag. outline.country = ISO alpha-2 of a recognisable shape (it, jp, us, br, in, au, gb, fr, es, mx, ca, cl, ar, gr, eg, za, kr, ph, nz, no...). competitors = [{label, code, color}]. pieces 8-14, params.grid 22-30. The hook asks which country it is; never name it before the end. ~18-24s.',
   }),
   sim({

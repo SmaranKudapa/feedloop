@@ -88,7 +88,7 @@ export class StatArena extends Sim {
   constructor(spec: SimSpec) {
     super(spec);
     const n = this.comps.length;
-    const [rmin, rmax] = n <= 6 ? [30, 78] : n <= 12 ? [22, 62] : n <= 24 ? [15, 44] : [10, 30];
+    const [rmin, rmax] = n <= 6 ? [42, 98] : n <= 12 ? [30, 76] : n <= 24 ? [20, 52] : [13, 36];
     const radii = statRadii(this.comps, rmin, rmax);
     this.placeCounter = n;
     this.shrinkRate = (440 * 0.55) / Math.max(10, spec.durationSec * 0.8);
@@ -117,7 +117,7 @@ export class StatArena extends Sim {
   }
 
   physics(dt: number) {
-    if (this.t > 3) this.platform = Math.max(130, this.platform - this.shrinkRate * dt);
+    if (this.t > 3) this.platform = Math.max(210, this.platform - this.shrinkRate * dt);
     const alive = this.fighters.filter((f) => f.body);
     const avgMass = alive.reduce((m, f) => m + f.body!.getMass(), 0) / Math.max(1, alive.length);
     for (const f of alive) {
@@ -161,7 +161,17 @@ export class StatArena extends Sim {
     this.finish(left[0]?.c ?? null, 'CLOSEST TO THE CENTRE');
   }
 
+  /** Zoom so the shrinking platform keeps filling ~80% of the width. */
+  zoom() { return Math.min(1.9, Math.max(1, 440 / this.platform)); }
+
   drawWorld(ctx: SKRSContext2D) {
+    const z = this.zoom();
+    ctx.save(); ctx.translate(CX, this.cy); ctx.scale(z, z); ctx.translate(-CX, -this.cy);
+    this.drawArena(ctx);
+    ctx.restore();
+  }
+
+  drawArena(ctx: SKRSContext2D) {
     const { accent, fg } = this.spec.palette;
     const R = this.platform;
     const g = ctx.createRadialGradient(CX, this.cy, R * 0.2, CX, this.cy, R);
@@ -511,11 +521,12 @@ export class FitOutline extends Sim {
     this.name = spec.competitors[0]?.label ?? code.toUpperCase();
     const ring = countryOutline(code);
     this.G = Math.round(Math.min(34, Math.max(14, spec.params.grid ?? 24)));
-    const box = 840;
-    this.cell = box / this.G;
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     const wN = Math.max(...xs), hN = Math.max(...ys);
-    this.ox = CX - (wN * box) / 2; this.oy = 1000 - (hN * box) / 2;
+    // fill the play area (960 wide, ~880 tall between the hook and the piece counter)
+    const box = Math.min(1100, 960 / Math.max(0.05, wN), 880 / Math.max(0.05, hN));
+    this.cell = box / this.G;
+    this.ox = CX - (wN * box) / 2; this.oy = 1010 - (hN * box) / 2;
     for (let gy = 0; gy < this.G; gy++) { this.cells.push([]); this.owner.push([]); for (let gx = 0; gx < this.G; gx++) { this.cells[gy].push(pointInRing((gx + 0.5) / this.G, (gy + 0.5) / this.G, ring)); this.owner[gy].push(-1); } }
     this.keepLargestComponent();
     this.cutPieces(Math.max(5, Math.min(16, spec.pieces ?? 10)));
@@ -666,13 +677,16 @@ export class FitOutline extends Sim {
   }
 
   drawEndCard(ctx: SKRSContext2D) {
-    const k = Math.min(1, (this.t - this.finishT - 0.5) / 0.4);
+    // hold on the finished shape first, then reveal the answer ABOVE it so the shape stays visible
+    const k = Math.min(1, (this.t - this.finishT - 0.9) / 0.4);
     if (k <= 0) return;
-    ctx.fillStyle = `rgba(0,0,0,${0.62 * k})`; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, 600);
+    g.addColorStop(0, `rgba(0,0,0,${0.92 * k})`); g.addColorStop(0.8, `rgba(0,0,0,${0.85 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 600);
     ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (this.comps[0]) flagBall(ctx, CX, 880, 105 * easeBack(k), this.comps[0], 1, false);
-    const size = textFit(ctx, this.name.toUpperCase(), 900, 104, 960);
-    ctx.font = `900 ${size}px Inter`; ctx.fillStyle = this.spec.palette.accent; ctx.fillText(this.name.toUpperCase(), CX, 1060);
+    if (this.comps[0]) flagBall(ctx, CX, 250, 90 * easeBack(k), this.comps[0], 1, false);
+    const size = textFit(ctx, this.name.toUpperCase(), 900, 100, 960);
+    ctx.font = `900 ${size}px Inter`; ctx.fillStyle = this.spec.palette.accent; ctx.fillText(this.name.toUpperCase(), CX, 420);
     ctx.globalAlpha = 1;
   }
 }

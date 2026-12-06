@@ -14,7 +14,7 @@ import { lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 
-export interface Issue { problem: string; severity: 'blocker' | 'minor'; rule: string; applies_to: 'this_format' | 'all' }
+export interface Issue { problem: string; severity: 'blocker' | 'minor'; rule: string; applies_to: 'this_format' | 'all'; fix_in: 'plan' | 'engine' }
 export interface Verdict { pass: boolean; score: number; summary: string; issues: Issue[]; violated: Lesson[]; fix: string }
 
 function contactSheet(videoPath: string, duration: number, dir: string) {
@@ -32,13 +32,14 @@ const schema = {
     pass: { type: 'boolean', description: 'true only if this is good enough to post as-is' },
     score: { type: 'number', description: '0-10 overall quality as a short-form video' },
     summary: { type: 'string', description: 'One sentence verdict' },
-    issues: { type: 'array', items: { type: 'object', required: ['problem', 'severity', 'rule', 'applies_to'], properties: {
+    issues: { type: 'array', items: { type: 'object', required: ['problem', 'severity', 'rule', 'applies_to', 'fix_in'], properties: {
+      fix_in: { type: 'string', enum: ['plan', 'engine'], description: 'plan = fixable by choosing different competitors/data/hook/length/caption; engine = a drawing/physics/camera/layout problem in the renderer itself that no plan change can fix' },
       problem: { type: 'string', description: 'What is wrong in THIS video, concretely (which frame, what)' },
       severity: { type: 'string', enum: ['blocker', 'minor'] },
-      rule: { type: 'string', description: 'A general rule that would prevent this in future videos (one sentence, imperative)' },
+      rule: { type: 'string', description: 'For plan issues: a general rule for future plans (one sentence). For engine issues: a short description of the code fix needed.' },
       applies_to: { type: 'string', enum: ['this_format', 'all'] },
     } } },
-    violated_lessons: { type: 'array', items: { type: 'number' }, description: 'Numbers of existing lessons this video breaks' },
+    violated_lessons: { type: 'array', items: { type: 'number' }, description: 'Numbers of existing lessons this video breaks (re-use these instead of writing a new rule that says the same thing)' },
     fix: { type: 'string', description: 'Concrete changes to the plan/spec that would fix the blockers (or "" if it passes)' },
   },
 };
@@ -55,6 +56,7 @@ Image 1: 12 frames in order (left to right, top to bottom) spread across the who
 
 THE PLAN
 - Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
+- BY DESIGN (never flag these): ${fmt?.design ?? 'the mechanic described above'} The small host mascot in the bottom-left corner is the channel's signature and always stays. Text is intentionally minimal (hook, 1-2 word banner, answer) by the owner's choice.
 - Hook on screen: "${spec.hook.replace(/\*/g, '')}"
 - Competitors: ${comps || '(none)'}
 - ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
@@ -73,7 +75,7 @@ CHECK EVERYTHING
 LESSONS LEARNED SO FAR (numbered):
 ${lessonsText(lessons)}
 
-Be strict: a viewer should never be confused. Mark something a blocker if it would make a viewer scroll away or feel cheated. For every problem, also write the general rule that would prevent it next time.`,
+Be strict but fair: a viewer should never be confused. Mark something a blocker only if it would make a viewer scroll away or feel cheated. Say for each problem whether a different PLAN (competitors, data, hook, length, caption) would fix it, or whether it's in the ENGINE (drawing, camera, physics, layout). Re-use existing lesson numbers instead of restating them.`,
     schema,
     'You are a strict QA reviewer and short-form video editor. You look carefully at every frame.',
     2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images },
