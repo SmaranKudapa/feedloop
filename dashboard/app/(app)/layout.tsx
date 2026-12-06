@@ -15,7 +15,7 @@ async function TopbarLive() {
       <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
       <span className="worker" title={worker.seenAt ? `Last heartbeat ${new Date(worker.seenAt).toLocaleString()}` : 'No heartbeat yet'}>
         <span className={`dot ${worker.demo ? '' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
-        {worker.demo ? 'Demo data' : worker.online ? `Worker online · ${ago(worker.seenAt)}` : worker.seenAt ? `Worker offline · ${ago(worker.seenAt)}` : 'Worker not started'}
+        {worker.demo ? 'Demo data' : worker.scheduled && worker.online ? `Agents run hourly · last ${ago(worker.seenAt)} ago` : worker.online ? `Worker online · ${ago(worker.seenAt)}` : worker.seenAt ? `Worker hasn’t run for ${ago(worker.seenAt)}` : 'Worker not started'}
       </span>
       {authMode() === 'password' && <form action={logout}><button className="btn ghost sm">Sign out</button></form>}
     </>

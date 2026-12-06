@@ -141,12 +141,16 @@ export async function getChannelFormats(channelId: string): Promise<ChannelForma
 }
 
 /** Online if any worker checked in within the last 2 minutes. */
-export async function workerStatus(): Promise<{ online: boolean; seenAt: string | null; demo: boolean }> {
+export async function workerStatus(): Promise<{ online: boolean; seenAt: string | null; demo: boolean; scheduled: boolean }> {
   await connection();
-  if (isDemo) return { online: true, seenAt: new Date().toISOString(), demo: true };
-  const { data } = await db().from('worker_heartbeats').select('seen_at').order('seen_at', { ascending: false }).limit(1).maybeSingle();
-  const seenAt = (data as { seen_at: string } | null)?.seen_at ?? null;
-  return { online: !!seenAt && Date.now() - new Date(seenAt).getTime() < 120_000, seenAt, demo: false };
+  if (isDemo) return { online: true, seenAt: new Date().toISOString(), demo: true, scheduled: false };
+  const { data } = await db().from('worker_heartbeats').select('worker_id,seen_at').order('seen_at', { ascending: false }).limit(1).maybeSingle();
+  const row = data as { worker_id: string; seen_at: string } | null;
+  const seenAt = row?.seen_at ?? null;
+  // the free GitHub runner checks in once an hour, so "online" means it ran within the last ~70 minutes
+  const scheduled = !!row?.worker_id?.startsWith('github');
+  const window = scheduled ? 70 * 60_000 : 120_000;
+  return { online: !!seenAt && Date.now() - new Date(seenAt).getTime() < window, seenAt, demo: false, scheduled };
 }
 
 export type { Platform };

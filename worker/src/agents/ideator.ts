@@ -16,7 +16,7 @@ const RULES = `Rendering rules:
 - palette: dark bg (#0a-#1a range), light fg, one bright accent.
 - twist.atSec should land at ~35-45% of the expected length so viewers who stay get a payoff; banner max 2 words (or kind none).
 - endCard: short comment-bait question - it goes in the CAPTION, not on screen. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
-- Never spoil the answer (song name, country, winner) in hook, title or caption.
+- Never spoil or hint the answer (song name, country, winner) in hook, title or caption - no clues like "boot" for Italy.
 - caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 including #simulation and #satisfying.`;
 
 const specSchema = (ids: string[]) => ({
@@ -155,7 +155,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
     melody: template === 'note_staircase' ? (MELODIES[spec.melody] ? spec.melody : 'ode_to_joy') : undefined,
     outline: template === 'fit_outline' ? { country: comps[0].code! } : undefined,
     pieces: template === 'fit_outline' ? Math.round(clamp(spec.pieces, 6, 16, 11)) : undefined,
-    endCard: String(spec.endCard ?? 'Who did you pick? Comment below').slice(0, 44),
+    endCard: (() => { const e = String(spec.endCard ?? 'Who did you pick? Comment below'); return e.length <= 120 ? e : e.slice(0, 120).replace(/\s+\S*$/, '') + '?'; })(),
     sound: { scale: ['major', 'minor', 'pentatonic', 'blues'].includes(spec.sound?.scale) ? spec.sound.scale : 'pentatonic', root: Math.round(clamp(spec.sound?.root, 50, 76, 62)) },
   };
 }
