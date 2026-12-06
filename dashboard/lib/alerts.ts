@@ -3,8 +3,8 @@ import { db as client } from './db';
 const db = { from: (t: string) => client().from(t) };
 
 /**
- * Phone / email alerts for System health, sent through ntfy (free, no account or key).
- * The owner sets an ntfy topic and/or an email address on the dashboard (Home → Alerts).
+ * Phone alerts for System health, sent by the owner's own Telegram bot (and/or ntfy).
+ * The owner connects them on the dashboard (Home → System health → Alerts); settings live in worker_state 'alerts'.
  * One alert when a check goes bad (or gets worse), one when it recovers. Never every run.
  *
  * Copy of worker/src/alerts.ts; keep the two in step. The hourly /api/tick sends from here,
@@ -12,7 +12,7 @@ const db = { from: (t: string) => client().from(t) };
  */
 export type Check = { key: string; area: string; status: 'ok' | 'warn' | 'error'; message: string; fix?: string | null };
 type Seen = Record<string, { status: Check['status']; at: string; quiet?: boolean }>;
-export type AlertSettings = { ntfy_topic?: string | null; email?: string | null };
+export type AlertSettings = { ntfy_topic?: string | null; email?: string | null; telegram_token?: string | null; telegram_chat_id?: string | number | null };
 
 const QUIET_MS = 3 * 3600_000; // the same problem coming back within 3 hours doesn't ping again
 const RANK = { ok: 0, warn: 1, error: 2 } as const;
@@ -27,7 +27,7 @@ export async function sendAlerts(extra: Check[] = []): Promise<{ sent: number }>
       db.from('system_checks').select('key,area,status,message,fix'),
     ]);
     const settings = ((s as any)?.value ?? {}) as AlertSettings;
-    if (!settings.ntfy_topic && !settings.email) return { sent: 0 }; // not set up: remember nothing, so current problems alert once it is
+    if (!settings.ntfy_topic && !settings.email && !(settings.telegram_token && settings.telegram_chat_id)) return { sent: 0 }; // not set up: remember nothing, so current problems alert once it is
     const seen = { ...(((st as any)?.value ?? {}) as Seen) };
     const checks = [...((rows ?? []) as Check[]), ...extra];
     const now = Date.now();
@@ -84,5 +84,17 @@ export async function push(s: AlertSettings, m: { title: string; message: string
   const base = { title: m.title, message: m.message.slice(0, 3500), priority: m.priority, tags: m.tags, click: `${dashboard()}/#health` };
   const pushed = s.ntfy_topic ? await send({ topic: s.ntfy_topic, ...base }) : false;
   const mailed = s.email && !m.noEmail ? await send({ topic: `feedloop-mail-${Math.random().toString(36).slice(2, 12)}`, ...base, email: s.email }) : false;
-  return pushed || mailed;
+  const tg = s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, `${m.title}\n\n${m.message}\n\n${dashboard()}/#health`, m.priority <= 2) : false;
+  return pushed || mailed || tg;
+}
+
+/** One Telegram message from the owner's bot to their chat. */
+export async function telegram(token: string, chatId: string | number, text: string, silent = false): Promise<boolean> {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), disable_notification: silent, link_preview_options: { is_disabled: true } }),
+    });
+    return r.ok;
+  } catch { return false; }
 }
