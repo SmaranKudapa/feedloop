@@ -9,8 +9,8 @@
 #   Alternatively OPENAI_API_KEY or ANTHROPIC_API_KEY (pay per use).
 name: worker
 on:
-  schedule:
-    - cron: '7 * * * *'   # every hour (posts go out within ~1h of their slot)
+  # started at the top of every hour by Supabase pg_cron -> dashboard /api/tick -> workflow_dispatch
+  # (GitHub's own schedule never fired reliably, so it's not used)
   workflow_dispatch: {}
 concurrency: { group: feedloop-worker, cancel-in-progress: false }
 permissions:

@@ -259,18 +259,20 @@ export async function workerStatus(): Promise<{ online: boolean; seenAt: string 
 export type { Platform };
 
 /**
- * When the agents run next. The worker is started hourly at :17 (Supabase pings /api/tick, which only
- * starts it if the last run was 50+ min ago), right away by "Run agents now" / saving a schedule /
+ * When the agents run next. The worker is started at the top of every hour (Supabase pings /api/tick, which only
+ * starts it if the last run started 45+ min ago), right away by "Run agents now" / saving a schedule /
  * resuming, and AI work waits out a Claude plan limit.
  */
 export async function getRunPlan(): Promise<{ running: boolean; next: string | null; aiPausedUntil: string | null; lastSeen: string | null }> {
   await connection();
   if (isDemo) return { running: false, next: new Date(Date.now() + 40 * 60_000).toISOString(), aiPausedUntil: null, lastSeen: new Date().toISOString() };
-  const [hb, ev, st] = await Promise.all([
+  const [hb, ev, st, rs] = await Promise.all([
     db().from('worker_heartbeats').select('seen_at').order('seen_at', { ascending: false }).limit(1).maybeSingle(),
     db().from('agent_events').select('created_at').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db().from('worker_state').select('value').eq('key', 'llm_paused_until').maybeSingle(),
+    db().from('worker_state').select('value').eq('key', 'run_started').maybeSingle(),
   ]);
+  const lastStart = (rs.data as { value?: { at?: string } } | null)?.value?.at ?? null;
   const lastSeen = (hb.data as { seen_at: string } | null)?.seen_at ?? null;
   const lastEvent = (ev.data as { created_at: string } | null)?.created_at ?? null;
   const now = Date.now();
@@ -278,11 +280,10 @@ export async function getRunPlan(): Promise<{ running: boolean; next: string | n
   const running = !!lastEvent && now - new Date(lastEvent).getTime() < 4 * 60_000 && !!lastSeen && now - new Date(lastSeen).getTime() < 50 * 60_000;
   const until = (st.data as { value?: { until?: string } } | null)?.value?.until ?? null;
   const aiPausedUntil = until && new Date(until).getTime() > now ? until : null;
-  // next :17 that's at least 50 min after the last run
-  const earliest = Math.max(now, lastSeen ? new Date(lastSeen).getTime() + 50 * 60_000 : now);
-  const d = new Date(earliest); d.setUTCSeconds(0, 0);
-  if (d.getUTCMinutes() > 17) d.setUTCHours(d.getUTCHours() + 1);
-  d.setUTCMinutes(17);
+  // next top of the hour that's at least 45 min after the last run started
+  const last = lastStart ?? lastSeen;
+  const earliest = Math.max(now, last ? new Date(last).getTime() + 45 * 60_000 : now);
+  const d = new Date(earliest); d.setUTCMinutes(0, 0, 0);
   if (d.getTime() < earliest) d.setUTCHours(d.getUTCHours() + 1);
   return { running, next: d.toISOString(), aiPausedUntil, lastSeen };
 }
