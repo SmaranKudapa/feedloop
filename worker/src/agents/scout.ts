@@ -3,16 +3,14 @@ import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { diagnose, report } from '../health.js';
 import { referenceNote, vaultNiche, writeNote } from '../vault.js';
-import { MonidError, monidRun } from '../monid.js';
+import { monidTrends, type Found } from './trends.js';
 
 /**
  * Trend scout. YouTube Data API gives public Shorts with view counts (free).
- * With MONID_API_KEY set, TikTok keyword search also runs through Monid's paid data
- * wallet (TikHub, ~$0.001 per search). That data comes from Monid's provider, never from
- * our posting accounts, so it can't get them flagged.
+ * With MONID_API_KEY set, TikTok, Reddit and Instagram trends also come in through
+ * Monid's pay-per-use data wallet (see trends.ts for endpoints and prices).
  * To add a source, push more rows into `found` in the same shape.
  */
-interface Found { platform: string; url: string; title: string; views: number; likes: number; comments: number; published_at: string }
 
 async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
   const saved = (channel.style as any)?.search_queries as string[] | undefined;
@@ -44,33 +42,6 @@ async function youtubeStats(ids: string[]) {
   return out;
 }
 
-/** TikTok videos from the last 7 days for each query, most liked first. ~$0.001 per query. */
-async function tiktokSearch(queries: string[], run: Run): Promise<Found[]> {
-  const out: Found[] = [];
-  let spent = 0;
-  for (const q of queries) {
-    const r = await monidRun<any>('tikhub', '/api/v1/tiktok/app/v3/fetch_video_search_result',
-      { queryParams: { keyword: q, count: 20, sort_type: 1, publish_time: 7, region: 'US' } },
-      { maxCost: 0.01, tag: 'feedloop-scout' });
-    spent += r.cost?.value ?? 0;
-    const items: any[] = r.output?.data?.search_item_list ?? r.output?.search_item_list ?? [];
-    for (const it of items) {
-      const a = it.aweme_info;
-      if (!a?.aweme_id || a.is_ads) continue;
-      const st = a.statistics ?? {};
-      out.push({
-        platform: 'tiktok', url: `https://www.tiktok.com/@${a.author?.unique_id ?? '_'}/video/${a.aweme_id}`,
-        title: String(a.desc || q).slice(0, 200),
-        views: +(st.play_count ?? 0), likes: +(st.digg_count ?? 0), comments: +(st.comment_count ?? 0),
-        // create_time is unix seconds; if it's missing, assume mid-window (search is limited to 7 days)
-        published_at: new Date(a.create_time ? a.create_time * 1000 : Date.now() - 3.5 * 86400_000).toISOString(),
-      });
-    }
-  }
-  await run.log(`TikTok via Monid: ${out.length} videos from ${queries.length} searches ($${spent.toFixed(4)})`);
-  return out;
-}
-
 export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
   try {
@@ -95,21 +66,8 @@ export async function scout(channel: Channel) {
         published_at: v.snippet.publishedAt,
       })));
     }
-    // TikTok is a bonus source: if Monid fails, keep the YouTube results and flag it in System health
-    if (config.monidApiKey) {
-      try {
-        const tt = await tiktokSearch(queries, run);
-        found.push(...tt);
-        void report('monid', 'TikTok trends (Monid)', 'ok', `Monid working: ${tt.length} TikTok videos found.`);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        const status = e instanceof MonidError && e.status === 401 ? 'error' : 'warn';
-        const fix = e instanceof MonidError && e.status === 402 ? 'Top up your Monid wallet at app.monid.ai.'
-          : status === 'error' ? 'Check the MONID_API_KEY GitHub secret (app.monid.ai → Access → API keys).' : undefined;
-        void report('monid', 'TikTok trends (Monid)', status, msg.slice(0, 300), fix);
-        await run.log(`TikTok via Monid failed: ${msg.slice(0, 200)}`, 'warn');
-      }
-    }
+    // TikTok / Reddit / Instagram via the Monid wallet: bonus sources that never break the YouTube scan
+    if (config.monidApiKey) found.push(...await monidTrends(channel, queries, run));
 
     // Viral-potential score: momentum (views/hour, log-scaled) + engagement + freshness
     const scored = found.map((f) => {
@@ -118,13 +76,17 @@ export async function scout(channel: Channel) {
       const engagement = f.views ? (f.likes + 2 * f.comments) / f.views : 0;
       return { ...f, velocity, engagement, fresh: Math.max(0, 1 - hours / 240) };
     });
-    const maxV = Math.max(1, ...scored.map((s) => Math.log10(1 + s.velocity)));
-    const maxE = Math.max(0.0001, ...scored.map((s) => s.engagement));
+    // normalise within each platform: TikTok plays, Reddit upvotes and YouTube views aren't comparable
+    const maxV: Record<string, number> = {}, maxE: Record<string, number> = {};
+    for (const x of scored) {
+      maxV[x.platform] = Math.max(maxV[x.platform] ?? 1, Math.log10(1 + x.velocity));
+      maxE[x.platform] = Math.max(maxE[x.platform] ?? 0.0001, x.engagement);
+    }
     const rows = scored.map((s) => ({
       channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: s.title,
       views: s.views, likes: s.likes, comments: s.comments, published_at: s.published_at,
       velocity: Math.round(s.velocity),
-      score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV + 0.25 * s.engagement / maxE + 0.15 * s.fresh)),
+      score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV[s.platform] + 0.25 * Math.min(1, s.engagement / maxE[s.platform]) + 0.15 * s.fresh)),
       active: true,
     })).sort((a, b) => b.score - a.score).slice(0, 40);
 
