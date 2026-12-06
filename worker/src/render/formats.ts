@@ -232,7 +232,9 @@ export class EliminationRace extends Sim {
     super(spec);
     const n = this.comps.length;
     this.L = 7600 + Math.min(8, n) * 120;
-    const radii = this.spec.stat ? statRadii(this.comps, 16, 30) : this.comps.map(() => (n > 16 ? 17 : n > 10 ? 21 : 25));
+    // big enough that flags and names read on a phone (reviewer: ~4% of the width was unreadable)
+    const radii = this.spec.stat ? statRadii(this.comps, n > 10 ? 26 : 30, n > 10 ? 40 : 48) : this.comps.map(() => (n > 16 ? 28 : n > 10 ? 34 : 42));
+    const maxR = Math.max(...radii);
     const ground = this.world.createBody();
     const seg = (x1: number, y1: number, x2: number, y2: number) => { ground.createFixture({ shape: new Edge(new Vec2(x1 / S, y1 / S), new Vec2(x2 / S, y2 / S)), friction: 0.05, restitution: 0.4 }); this.segments.push([x1, y1, x2, y2]); };
     seg(this.x0, -400, this.x0, this.L + 400); seg(this.x1, -400, this.x1, this.L + 400);
@@ -251,10 +253,10 @@ export class EliminationRace extends Sim {
       const kind = kinds[(s + Math.floor(rng.range(0, 3))) % kinds.length];
       const h = 700 + rng.range(0, 300);
       if (kind === 'pegs') {
-        const gap = 92 + rng.range(0, 25);
+        const gap = 2 * maxR + 46 + rng.range(0, 20); // always wide enough for the biggest marble
         for (let row = 0; row * gap < h - 80; row++) for (let x = this.x0 + 40 + (row % 2) * gap / 2; x < this.x1 - 30; x += gap) peg(x + rng.range(-6, 6), y + 40 + row * gap, 8);
       } else if (kind === 'funnel') {
-        const mid = CX + rng.range(-180, 180), open = 120;
+        const open = Math.max(140, 2 * maxR + 50), mid = CX + rng.range(-160, 160);
         seg(this.x0, y + 20, mid - open / 2, y + h - 140); seg(this.x1, y + 20, mid + open / 2, y + h - 140);
       } else if (kind === 'spinners') {
         for (let row = 0; row < 2; row++) for (let k = 0; k < 3; k++) {
@@ -267,7 +269,8 @@ export class EliminationRace extends Sim {
       } else if (kind === 'zigzag') {
         for (let k = 0; k < 3; k++) {
           const yy = y + 80 + k * (h / 3), fromLeft = k % 2 === 0;
-          if (fromLeft) seg(this.x0, yy, this.x1 - 130, yy + 230); else seg(this.x1, yy, this.x0 + 130, yy + 230);
+          const gapZ = Math.max(130, 2 * maxR + 50);
+          if (fromLeft) seg(this.x0, yy, this.x1 - gapZ, yy + 230); else seg(this.x1, yy, this.x0 + gapZ, yy + 230);
         }
       } else if (kind === 'bumpers') {
         for (let k = 0; k < 7; k++) peg(this.x0 + 80 + rng.range(0, this.x1 - this.x0 - 160), y + 80 + rng.range(0, h - 160), 30 + rng.range(0, 14), 'bumper');
@@ -275,14 +278,15 @@ export class EliminationRace extends Sim {
       y += h;
     }
     // final funnel into the finish line
-    seg(this.x0, this.L - 700, CX - 70, this.L - 120); seg(this.x1, this.L - 700, CX + 70, this.L - 120);
+    const fin = Math.max(70, maxR + 30);
+    seg(this.x0, this.L - 700, CX - fin, this.L - 120); seg(this.x1, this.L - 700, CX + fin, this.L - 120);
     // racers in a grid at the top, shuffled
     const order = [...this.comps.keys()].sort(() => this.rng.next() - 0.5);
-    const cols = Math.min(8, n);
+    const cols = Math.max(1, Math.min(n, Math.floor((this.x1 - this.x0 - 140) / (2 * maxR + 12))));
     order.forEach((idx, k) => {
       const col = k % cols, row = Math.floor(k / cols);
       const x = this.x0 + 70 + (col + 0.5) * ((this.x1 - this.x0 - 140) / cols) + this.rng.range(-4, 4);
-      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(x / S, (380 - row * 46) / S), bullet: true });
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(x / S, (380 - maxR - row * (2 * maxR + 8)) / S), bullet: true });
       body.createFixture({ shape: new Circle(radii[idx] / S), density: 1, restitution: 0.45, friction: 0.05 });
       this.racers.push({ c: this.comps[idx], body, r: radii[idx], finished: -1, still: 0 });
     });
