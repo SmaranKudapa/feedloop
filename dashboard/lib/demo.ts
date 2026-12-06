@@ -95,14 +95,16 @@ function build(): DemoState {
     const made = new Date(p.created_at).getTime();
     const inTok = 9000 + Math.round(rnd() * 5000), outTok = 1800 + Math.round(rnd() * 900);
     costs.push(
-      { channel_id: ch.id, post_id: p.id, kind: 'llm', provider: 'claude-sonnet-5-5', units: inTok + outTok, unit_label: 'tokens', usd: (inTok * 2 + outTok * 10) / 1e6, created_at: new Date(made).toISOString() },
-      { channel_id: ch.id, post_id: p.id, kind: 'render', provider: 'worker', units: 25 + rnd() * 20, unit_label: 'seconds', usd: ((25 + rnd() * 20) / 3600) * 0.041, created_at: new Date(made + 60_000).toISOString() },
-      { channel_id: ch.id, post_id: p.id, kind: 'storage', provider: 'supabase', units: 6.5, unit_label: 'MB', usd: (6.5 / 1024) * 0.021, created_at: new Date(made + 90_000).toISOString() },
+      { channel_id: ch.id, post_id: p.id, kind: 'llm', provider: 'claude-code', units: inTok + outTok, unit_label: 'tokens', usd: 0, created_at: new Date(made).toISOString(), meta: { agent: 'ideator' } },
+      { channel_id: ch.id, post_id: p.id, kind: 'llm', provider: 'claude-code', units: 6000 + Math.round(rnd() * 2500), unit_label: 'tokens', usd: 0, created_at: new Date(made + 70_000).toISOString(), meta: { agent: 'reviewer' } },
+      { channel_id: ch.id, post_id: p.id, kind: 'render', provider: 'worker', units: 25 + rnd() * 20, unit_label: 'seconds', usd: 0, created_at: new Date(made + 60_000).toISOString() },
+      { channel_id: ch.id, post_id: p.id, kind: 'storage', provider: 'supabase', units: 6.5e6, unit_label: 'bytes', usd: 0, created_at: new Date(made + 90_000).toISOString() },
     );
   }
   for (let d = 0; d < 16; d++) {
-    costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-sonnet-5-5', units: 22000, unit_label: 'tokens', usd: 0.024 + rnd() * 0.01, created_at: iso(d * D + 3 * H) }); // scout
-    if (d % 1 === 0) costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-sonnet-5-5', units: 9000, unit_label: 'tokens', usd: 0.03, created_at: iso(d * D + 5 * H) }); // strategist
+    costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-code', units: 18000 + Math.round(rnd() * 6000), unit_label: 'tokens', usd: 0, created_at: iso(d * D + 3 * H), meta: { agent: 'scout' } });
+    costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-code', units: 9000, unit_label: 'tokens', usd: 0, created_at: iso(d * D + 5 * H), meta: { agent: 'strategist' } });
+    if (d % 7 === 1) costs.push({ channel_id: ch.id, post_id: null, kind: 'llm', provider: 'claude-code', units: 85000, unit_label: 'tokens', usd: 0, created_at: iso(d * D + 6 * H), meta: { agent: 'inventor' } });
   }
   posts.push(mk({ status: 'failed', title: 'Snacks battle royale', error: 'Sample error: TikTok token expired - reconnect TikTok on the Accounts tab', spec: { template: 'battle_royale' }, created_at: iso(80 * H) }));
 

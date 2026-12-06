@@ -91,7 +91,7 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
       const paths = images.map((u, i) => { const p = join(dir, `frame-${i}.png`); writeFileSync(p, Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')); return p; });
       text = `Look at these image files first (use the Read tool on each):\n${paths.join('\n')}\n\n${prompt}`;
     }
-    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(schema), '--model', model,
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), '--model', model,
       '--tools', images?.length ? 'Read' : '', ...(images?.length ? ['--allowedTools', 'Read'] : []), '--max-turns', images?.length ? '10' : '4'];
     if (system) args.push('--system-prompt', `${system}\nAnswer only through the structured output. Do not ask questions.`);
     const env = { ...process.env };
@@ -108,11 +108,15 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
         p.on('close', (c) => { clearTimeout(timer); c === 0 || o.trim().startsWith('{') ? res(o) : rej(new Error(`Claude Code exited ${c}: ${(e || o).slice(-800)}`)); });
         p.stdin.end(text);
       });
-      let j: any;
-      try { j = JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? out); } catch { lastErr = `unparseable output: ${out.slice(0, 300)}`; continue; }
+      // stream-json: one event per line. Keep the final result and any plan rate-limit events.
+      const events = out.split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      for (const ev of events) if (/rate_limit/.test(String(ev.type))) void notePlan(ev.rate_limit_info ?? ev);
+      let j: any = events.filter((ev) => ev.type === 'result').pop() ?? events.at(-1);
+      if (!j) { lastErr = `unparseable output: ${out.slice(0, 300)}`; continue; }
       const u = j.usage ?? {};
       void recordLlm('claude-code', (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, meta);
-      if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) break; continue; }
+      if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) { void notePlan({ status: 'rejected', message: lastErr }); break; } if (/sign|auth|401|bearer/i.test(lastErr)) break; continue; }
+      void notePlan({ status: 'allowed', quiet: true });
       if (j.structured_output && typeof j.structured_output === 'object') return j.structured_output as T;
       try { return JSON.parse(String(j.result).replace(/^```(json)?|```$/g, '').trim()) as T; } catch { lastErr = 'no structured output'; }
     }
@@ -120,4 +124,29 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * Your Claude plan's status, as seen from Feedloop's calls. Claude Code doesn't give headless runs a
+ * usage percentage, only a status (allowed / nearing the limit / limited) and when the window resets.
+ */
+let lastPlan = '';
+async function notePlan(info: any) {
+  const status = String(info.status ?? info.rate_limit_status ?? '').toLowerCase();
+  const kind = String(info.rateLimitType ?? info.rate_limit_type ?? info.type ?? '').replace(/_/g, ' ').replace('five hour', '5-hour').replace('seven day', 'weekly');
+  const resetsRaw = info.resetsAt ?? info.resets_at ?? info.resetAt;
+  const resets = resetsRaw ? new Date(typeof resetsRaw === 'number' && resetsRaw < 1e12 ? resetsRaw * 1000 : resetsRaw) : null;
+  const pctRaw = info.utilization ?? info.used_percentage ?? info.usedPercentage;
+  const pct = typeof pctRaw === 'number' ? Math.round(pctRaw <= 1 ? pctRaw * 100 : pctRaw) : null;
+  const when = resets && !isNaN(+resets) ? resets.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+  let health: 'ok' | 'warn' | 'error' = 'ok', msg = 'Your Claude plan has room: Feedloop\'s last request went through.';
+  if (/reject|exceed|limited/.test(status)) { health = 'warn'; msg = `Your Claude plan's ${kind || 'usage'} limit is reached${when ? ` until ${when}` : ''}. Feedloop pauses its thinking until then and catches up after.`; }
+  else if (/warn/.test(status)) { health = 'warn'; msg = `Your Claude plan is close to its ${kind || 'usage'} limit${pct != null ? ` (${pct}% used)` : ''}${when ? `; resets ${when}` : ''}.`; }
+  else if (pct != null) msg = `Your Claude plan: ${pct}% of the ${kind || 'current'} limit used${when ? `; resets ${when}` : ''}.`;
+  const key = `${health}|${msg}`;
+  if (info.quiet && lastPlan) return; // don't overwrite a more specific status with a generic "ok"
+  if (key === lastPlan) return;
+  lastPlan = key;
+  await report('claude_plan', 'Claude plan', health, msg, health === 'warn' && /reached/.test(msg) ? 'Nothing to do; it resumes automatically. To use Claude less, lower videos per day or check claude.ai/settings/usage.' : undefined);
+  try { const { db } = await import('./db.js'); await db.from('worker_heartbeats').update({ info: { plan: { status: status || 'allowed', kind, resets_at: resets?.toISOString() ?? null, pct, at: new Date().toISOString() } } }).eq('worker_id', config.workerId); } catch { /* best effort */ }
 }

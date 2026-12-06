@@ -4,7 +4,7 @@ import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
 import { ago } from './format';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -108,10 +108,25 @@ export async function getCosts(channelId: string | null, days = 30): Promise<Cos
   await connection();
   const since = Date.now() - days * DAY;
   if (isDemo) return demo().costs.filter((c) => (!channelId || c.channel_id === channelId) && new Date(c.created_at).getTime() >= since);
-  let q = db().from('costs').select('channel_id,post_id,kind,provider,units,unit_label,usd,created_at').gte('created_at', new Date(since).toISOString()).order('created_at').limit(20000);
+  let q = db().from('costs').select('channel_id,post_id,kind,provider,units,unit_label,usd,created_at,meta').gte('created_at', new Date(since).toISOString()).order('created_at').limit(20000);
   if (channelId) q = q.eq('channel_id', channelId);
   const { data, error } = await q;
   return error ? [] : (data as Cost[]);
+}
+
+/** How much of each free/included plan Feedloop is using: Claude plan status, GitHub Actions minutes, Supabase storage. */
+export async function getPlanUsage(): Promise<PlanUsage> {
+  await connection();
+  if (isDemo) return { plan: { key: 'claude_plan', area: 'Claude plan', status: 'ok', message: 'Your Claude plan has room: Feedloop’s last request went through.', fix: null, channel_id: null, updated_at: new Date().toISOString() }, planInfo: { status: 'allowed', kind: '5-hour', resets_at: new Date(Date.now() + 3 * 3600_000).toISOString(), pct: null }, minutesMonth: 412, storageBytes: 142 * 1024 * 1024 };
+  const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const [plan, beat, mins, storage] = await Promise.all([
+    db().from('system_checks').select('*').eq('key', 'claude_plan').maybeSingle(),
+    db().from('worker_heartbeats').select('info').order('seen_at', { ascending: false }).limit(1).maybeSingle(),
+    db().from('costs').select('units').eq('kind', 'hosting').eq('provider', 'github-actions').gte('created_at', monthStart.toISOString()),
+    db().from('costs').select('units').eq('kind', 'storage'),
+  ]);
+  const sum = (r: { data: { units: number }[] | null }) => (r.data ?? []).reduce((s, x) => s + Number(x.units || 0), 0);
+  return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: sum(mins as any), storageBytes: sum(storage as any) };
 }
 
 /** Format catalog the worker publishes on boot; falls back to the built-in list. */

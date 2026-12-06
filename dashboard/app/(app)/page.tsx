@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { allPosts, getCosts, getHealth, listChannels } from '@/lib/data';
 import { HealthPanel } from '@/components/health-panel';
-import { summary } from '@/lib/costs';
-import { compact, usd } from '@/lib/format';
+import { compact } from '@/lib/format';
 import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
 import { Mascot } from '@/components/avatars';
@@ -24,13 +23,12 @@ export default async function Overview() {
   const followers = channels.reduce((s, c) => s + c.followers, 0);
   const before = channels.reduce((s, c) => s + c.followers7dAgo, 0);
   const views = channels.reduce((s, c) => s + c.views7d, 0);
-  const spend = summary(costs, posts, channels[0].timezone);
   return (
     <>
       <div className="chead">
         <div>
           <h1>Your channels</h1>
-          <p className="muted" style={{ marginTop: 6 }}>{channels.length} running · {compact(followers)} followers ({followers - before >= 0 ? '+' : ''}{compact(followers - before)} this week) · {compact(views)} views on this week’s posts · <Link href="/costs">{usd(spend.total, 2)} spent in 30 days</Link></p>
+          <p className="muted" style={{ marginTop: 6 }}>{channels.length} running · {compact(followers)} followers ({followers - before >= 0 ? '+' : ''}{compact(followers - before)} this week) · {compact(views)} views on this week’s posts · <Link href="/costs">plan usage</Link></p>
         </div>
         <Link href="/channels/new" className="btn primary">New channel</Link>
       </div>

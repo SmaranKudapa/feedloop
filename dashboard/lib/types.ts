@@ -43,7 +43,7 @@ export interface ChannelSummary extends Channel {
 }
 
 export type CostKind = 'llm' | 'render' | 'tts' | 'storage' | 'api' | 'hosting';
-export interface Cost { channel_id: string | null; post_id: string | null; kind: CostKind; provider: string | null; units: number; unit_label: string | null; usd: number; created_at: string }
+export interface Cost { channel_id: string | null; post_id: string | null; kind: CostKind; provider: string | null; units: number; unit_label: string | null; usd: number; created_at: string; meta?: { agent?: string } }
 
 export interface Brand {
   name: string; handle?: string; catchphrase: string; primary: string; secondary: string; intro: boolean;
@@ -77,3 +77,8 @@ export interface ChannelFormat {
 
 export interface Iteration { id: string; post_id: string; attempt: number; video_url: string | null; thumbnail_url: string | null; score: number | null; issues: { problem: string; severity: 'blocker' | 'minor'; rule: string }[]; created_at: string }
 export interface Lesson { id: string; channel_id: string; format_id: string | null; rule: string; source: 'reviewer' | 'owner'; example: string | null; hits: number; active: boolean; created_at: string; last_seen_at: string }
+
+export interface PlanUsage {
+  plan: SystemCheck | null; planInfo: { status?: string; kind?: string; resets_at?: string | null; pct?: number | null; at?: string } | null;
+  minutesMonth: number; storageBytes: number;
+}

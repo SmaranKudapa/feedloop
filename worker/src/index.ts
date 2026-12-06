@@ -180,12 +180,16 @@ async function main() {
   await bootChecks();
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
   if (process.argv.includes('--once')) {
+    const started = Date.now();
     const deadline = Date.now() + Number(process.env.ONCE_MAX_MINUTES || 40) * 60_000;
     let idle = 0;
     while (Date.now() < deadline && idle < 2) {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
     }
     await recover();
+    // GitHub Actions minutes are the free runner's budget: log what this run used
+    const minutes = Math.ceil((Date.now() - started) / 60_000) + 1; // + ~1 min of setup (checkout, npm ci)
+    await db.from('costs').insert({ kind: 'hosting', provider: 'github-actions', units: minutes, unit_label: 'minutes', usd: 0, meta: {} }).then(() => {}, () => {});
     process.exit(0);
   }
   for (;;) {
