@@ -180,7 +180,11 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
       : '';
     const ctx = `${briefing(vault)}\n\n${playbook}\n\n${await context(channel)}`;
-    const target = post.origin === 'user' ? null : pickFormat(live);
+    // variety: a format used in the last few videos is much less likely to be picked again right away
+    const { data: recentPosts } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).in('status', ['rendering', 'scheduled', 'publishing', 'published']).order('updated_at', { ascending: false }).limit(3);
+    const recent = (recentPosts ?? []).map((r: any) => r.spec?.template).filter(Boolean) as string[];
+    const varied = live.map((x) => ({ ...x, weight: x.weight * 0.25 ** recent.filter((t) => t === x.def.id).length }));
+    const target = post.origin === 'user' ? null : pickFormat(varied.some((x) => x.weight > 0) ? varied : live);
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
