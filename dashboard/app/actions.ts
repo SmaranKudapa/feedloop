@@ -378,8 +378,12 @@ export async function saveAlerts(_: unknown, f: FormData): Promise<{ error: stri
   let tested = false;
   if (f.get('test') && (topic || email)) {
     const { push } = await import('@/lib/alerts');
-    tested = await push(settings, { title: 'Feedloop alerts are on', message: 'You’ll get a message here when something in System health breaks, and another when it’s fixed.', priority: 3, tags: ['bell'] });
-    if (!tested) return { error: 'Saved, but the test message didn’t go through. Try again in a minute.', ok: false };
+    const msg = { title: 'Feedloop alerts are on', message: 'You’ll get a message here when something in System health breaks, and another when it’s fixed.', priority: 3, tags: ['bell'] };
+    const pushed = topic ? await push({ ntfy_topic: topic }, msg) : false;
+    const mailed = email ? await push({ email }, msg) : false;
+    tested = pushed || mailed;
+    if (topic && !pushed) return { error: 'Saved, but the test push didn’t go through. Try again in a minute.', ok: false };
+    if (email && !mailed) return { error: `Saved${pushed ? ' and the phone test was sent' : ''}, but ntfy.sh refused the email: it only emails addresses verified on an ntfy account. Phone alerts still work.`, ok: false };
   }
   refresh();
   return { error: null, ok: true, tested };

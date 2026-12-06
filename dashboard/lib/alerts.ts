@@ -70,20 +70,19 @@ export async function sendAlerts(extra: Check[] = []): Promise<{ sent: number }>
 
 const dashboard = () => process.env.APP_URL || 'https://feedloop-lyart.vercel.app';
 
-/** One ntfy message: phone push to the topic, plus a copy by email if one is set (ntfy sends it, no key needed). */
+/**
+ * One ntfy phone push. Email goes in a separate request so a refused email can never block the push
+ * (ntfy.sh only emails addresses verified on an ntfy account, so a plain address is usually refused).
+ */
 export async function push(s: AlertSettings, m: { title: string; message: string; priority: number; tags: string[]; noEmail?: boolean }): Promise<boolean> {
-  // without a topic, ntfy still emails; a random throwaway topic carries it
-  const topic = s.ntfy_topic || `feedloop-mail-${Math.random().toString(36).slice(2, 12)}`;
-  const email = s.email && !m.noEmail ? s.email : undefined;
-  if (!s.ntfy_topic && !email) return false;
-  try {
-    const r = await fetch('https://ntfy.sh/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic, title: m.title, message: m.message.slice(0, 3500), priority: m.priority, tags: m.tags, click: `${dashboard()}/#health`, ...(email ? { email } : {}) }),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
+  const send = async (body: Record<string, unknown>) => {
+    try {
+      const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return r.ok;
+    } catch { return false; }
+  };
+  const base = { title: m.title, message: m.message.slice(0, 3500), priority: m.priority, tags: m.tags, click: `${dashboard()}/#health` };
+  const pushed = s.ntfy_topic ? await send({ topic: s.ntfy_topic, ...base }) : false;
+  const mailed = s.email && !m.noEmail ? await send({ topic: `feedloop-mail-${Math.random().toString(36).slice(2, 12)}`, ...base, email: s.email }) : false;
+  return pushed || mailed;
 }
