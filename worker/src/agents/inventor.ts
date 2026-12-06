@@ -20,7 +20,7 @@ import { channelFormats } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
 import { STATS } from '../data/countries.js';
-import { briefing, loadVault, vaultNiche, writeNote } from '../vault.js';
+import { briefing, channelDir, loadVault, writeNote } from '../vault.js';
 import { sanitize } from './ideator.js';
 import { engineLessonsText, lessonsFor, lessonsText } from '../lessons.js';
 import { brandFor } from '../brand.js';
@@ -149,7 +149,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     await loadRegistry(true);
     const rows = await channelFormats(channel);
     const { data: refs } = await db.from('refs').select('title,views,velocity,notes,source').eq('channel_id', channel.id).eq('active', true).order('score', { ascending: false, nullsFirst: false }).limit(25);
-    const vault = await loadVault(vaultNiche(channel)).catch(() => []);
+    const vault = await loadVault(channel).catch(() => []);
     const status = rows.map((r) => { const f = allFormats().find((x) => x.id === r.format_id); return `- ${r.format_id} (${f?.label ?? '?'}, ${f?.kind ?? 'builtin'}): ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}${r.reason ? ` - ${r.reason}` : ''}\n    ${f?.pitch ?? ''}`; }).join('\n');
     const engines = FORMATS.map((f) => `${f.id}: ${f.guide}`).join('\n');
     const variants = allFormats().filter((f) => f.kind === 'variant').length, generated = allFormats().filter((f) => f.kind === 'generated').length;
@@ -199,8 +199,8 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     await db.from('formats').upsert({ ...row, sample_url: sampleUrl, notes: p.why, created_by_channel: channel.id, updated_at: new Date().toISOString() });
     await db.from('channel_formats').upsert({ channel_id: channel.id, format_id: id, status: 'experimental', weight: 0.12, reason: `New experiment: ${p.why}`.slice(0, 400), status_since: new Date().toISOString() }, { onConflict: 'channel_id,format_id' });
     await loadRegistry(true);
-    await writeNote(`Niches/${vaultNiche(channel)}/Formats/${String(p.label).replace(/[\\/:*?"<>|#^[\]]/g, '')} (invented).md`,
-      `---\ntype: "format"\nstatus: "experimental"\norigin: "${row.origin}"\nformat_id: "${id}"\nniche: ${JSON.stringify(vaultNiche(channel))}\ntags: ["format", "invented"]\n---\n# ${p.label}\n\n**State:** experimental since ${new Date().toISOString().slice(0, 10)}\n\n${p.pitch}\n\n## Why\n${p.why}\n\n## Design\n${p.design}\n\n${sampleUrl ? `[Test render](${sampleUrl})\n` : ''}`,
+    await writeNote(`${channelDir(channel)}/Formats/${String(p.label).replace(/[\\/:*?"<>|#^[\]]/g, '')} (invented).md`,
+      `---\ntype: "format"\nstatus: "experimental"\norigin: "${row.origin}"\nformat_id: "${id}"\nchannel: ${JSON.stringify(channel.name)}\nniche: ${JSON.stringify(channel.niche)}\ntags: ["format", "invented"]\n---\n# ${p.label}\n\n**State:** experimental since ${new Date().toISOString().slice(0, 10)}\n\n${p.pitch}\n\n## Why\n${p.why}\n\n## Design\n${p.design}\n\n${sampleUrl ? `[Test render](${sampleUrl})\n` : ''}`,
       `format lab: ${p.label}`).catch(() => false);
     await run.ok(`New format "${p.label}" passed testing and is now an experiment (~12% of videos). The strategist keeps it if it beats the channel average after ${4} videos.`);
     return true;

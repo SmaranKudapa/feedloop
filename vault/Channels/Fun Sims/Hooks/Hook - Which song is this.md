@@ -1,6 +1,6 @@
 ---
 type: "hook"
-scope: "shared"
+scope: "channel"
 tags: ["hook"]
 ---
 # Hook: Which song is this

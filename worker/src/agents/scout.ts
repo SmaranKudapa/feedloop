@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { diagnose, report } from '../health.js';
-import { referenceNote, vaultNiche, writeNote } from '../vault.js';
+import { channelDir, referenceNote, writeNote } from '../vault.js';
 import { monidTrends, type Found } from './trends.js';
 
 /**
@@ -108,7 +108,7 @@ export async function scout(channel: Channel) {
     // the best new finds also become notes in the Obsidian vault
     let saved = 0;
     for (const r of rows.slice(0, 6)) {
-      const note = referenceNote({ title: r.title, url: r.url, niche: vaultNiche(channel), views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
+      const note = referenceNote({ title: r.title, url: r.url, dir: channelDir(channel), niche: channel.niche, views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
       if (await writeNote(note.path, note.content, `scout: ${r.title}`.slice(0, 72)).catch(() => false)) saved++;
     }
     if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });

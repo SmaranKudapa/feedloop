@@ -1,6 +1,6 @@
 import { db, Run, type Channel, type Post } from '../db.js';
 import { askJSON } from '../llm.js';
-import { briefing, loadVault, syncRefs, vaultNiche } from '../vault.js';
+import { briefing, loadVault, syncRefs } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
@@ -174,7 +174,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const live = await liveFormats(channel);
     const formats = live.map((x) => x.def);
     const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
-    const vault = await loadVault(vaultNiche(channel)).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });
+    const vault = await loadVault(channel).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });
     if (vault.length) { await run.log(`Read ${vault.length} vault notes`); void syncRefs(channel, vault).catch(() => {}); }
     const playbook = strategy?.playbook
       ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`

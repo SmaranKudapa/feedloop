@@ -1,0 +1,30 @@
+---
+type: channel-home
+channel: "{{channel}}"
+niche: "{{niche}}"
+draft: true
+tags: [channel]
+---
+# {{channel}}
+
+## About this channel
+Remove `draft: true` above once this is filled in; until then the agents skip it.
+
+What the channel is, who it's for, and the look and feel in two or three sentences. The agents read this section before every idea, so put the channel's house rules here too (for example: narration or not, on-screen text, mascot, things to never do).
+
+- Niche: {{niche}}
+- House rules:
+  - 
+
+**Current decision:** [[Strategy v1]]
+**Research:** [[Niche research]]
+**Lessons from reviews:** [[Lessons learned]] (the worker writes it)
+
+## What's in this folder
+- `Decisions/`: the current strategy. The newest decision note (by `date`) is what the agents follow.
+- `Research/`: what performs in this niche.
+- `Formats/`: video types for this channel, one note each.
+- `Hooks/`: hooks that only fit this channel (shared hooks live in `Shared/Hooks`).
+- `Benchmarks/`: channels worth learning from, one note each.
+- `References/`: example videos. Yours are pinned; the scout adds trending finds to `References/Trending/`.
+- `Strategy/`: the strategist's dated reports (written automatically).

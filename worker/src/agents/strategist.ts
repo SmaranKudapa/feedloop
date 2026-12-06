@@ -2,7 +2,7 @@ import { db, Run, type Channel } from '../db.js';
 import { allFormats, getFormat } from '../formats/index.js';
 import { channelFormats, evolve, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
 import { askJSON } from '../llm.js';
-import { vaultNiche, writeNote } from '../vault.js';
+import { channelDir, writeNote } from '../vault.js';
 import { inventFormat } from './inventor.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 
@@ -102,8 +102,8 @@ export async function strategize(channel: Channel) {
       playbook = { insights: out.insights, do: out.do, dont: out.dont, next_ideas: out.next_ideas };
       confidence = out.confidence;
       const date = new Date().toISOString().slice(0, 10);
-      const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(vaultNiche(channel))}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${mature.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
-      await writeNote(`Niches/${vaultNiche(channel)}/Strategy/${date} ${channel.name.replace(/[\\/:*?"<>|#^[\]]/g, '')}.md`, note, `strategist: ${channel.name} ${date}`).catch(() => false);
+      const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(channel.niche)}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${mature.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
+      await writeNote(`${channelDir(channel)}/Strategy/${date} ${channel.name.replace(/[\\/:*?"<>|#^[\]]/g, '')}.md`, note, `strategist: ${channel.name} ${date}`).catch(() => false);
     }
     const strategy = { ...prev, weights, updated_at: new Date().toISOString(), sample: mature.length, confidence, playbook, lifts: lifts.slice(0, 12), top: [...mature].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format })) };
     await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy } }).eq('id', channel.id);

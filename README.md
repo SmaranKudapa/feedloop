@@ -1,6 +1,6 @@
 # Feedloop
 
-Agentic content engine: agents scout what's working in a niche, learn from which of your own videos did best, read your Obsidian reference vault, make short videos, post them to YouTube Shorts, TikTok and Instagram Reels, and learn from the results. A dashboard shows what every agent is doing and lets you step in. Supports any number of channels; each channel has a niche, and each niche has its own group of references in the vault (plus a Shared group for all niches). The first niche is 2D simulations, but nothing is tied to it.
+Agentic content engine: agents scout what's working in a niche, learn from which of your own videos did best, read your Obsidian reference vault, make short videos, post them to YouTube Shorts, TikTok and Instagram Reels, and learn from the results. A dashboard shows what every agent is doing and lets you step in. Supports any number of channels; each channel has a niche and its own folder in the vault (plus a Shared folder for all channels). The first niche is 2D simulations, but nothing is tied to it.
 
 ```
              ┌──────────────── Supabase (Postgres + Storage) ───────────────┐
@@ -27,7 +27,7 @@ Agentic content engine: agents scout what's working in a niche, learn from which
 | **Scheduler** | Gives the video the channel's next free posting slot, in the channel's time zone. |
 | **Publisher** | Posts the same video to every connected platform through their official APIs (YouTube Data API, TikTok Content Posting API, Instagram API). |
 | **Analyst** (every 3h) | Pulls follower counts and per-video stats. These feed the growth charts and the strategist. |
-| **Strategist** (daily, or "Run strategist") | Scores every published video (views adjusted for age, plus likes, comments and shares), promotes, fades or retires formats from their results, measures which features go with higher scores (hook style, stat, number of competitors, length, song, posting hour), then has the LLM explain *why* the winners won. The playbook (do / don't / next ideas) goes into every new idea; a dated report goes to `vault/Niches/<niche>/Strategy/`. |
+| **Strategist** (daily, or "Run strategist") | Scores every published video (views adjusted for age, plus likes, comments and shares), promotes, fades or retires formats from their results, measures which features go with higher scores (hook style, stat, number of competitors, length, song, posting hour), then has the LLM explain *why* the winners won. The playbook (do / don't / next ideas) goes into every new idea; a dated report goes to `vault/Channels/<channel>/Strategy/`. |
 | **Format Lab** (when needed, or "Invent a format") | Invents new formats so the channel never gets stuck: either a remix of an existing engine or a brand-new renderer written as code. New code is tested in a sandbox (must finish in 15-45s, move, make sound, render fast, and pass a visual review of sample frames; up to 3 attempts with the errors fed back), then enters the rotation as an experiment. |
 
 Videos keep text to the hook, a 1-2 word twist banner and the answer. The question and the data source go in the caption. The channel's signature is the host mascot (Pip) reacting in the corner plus a jingle; no logos or slogans on screen.
@@ -43,7 +43,7 @@ Each channel has its own lifecycle per format (`channel_formats`), shown on the 
 
 Where formats come from: built-ins in `worker/src/formats/index.ts`, remixes and AI-written engines in the `formats` table. AI-written engines run in a child process with no secrets in its environment, Node's permission model (it can't read the worker's files, `.git` or anything outside its job folder, and can't start programs), and a time limit.
 
-A new **niche** is just a new channel with a different niche name plus a `vault/Niches/<niche>/` folder (copy `Templates/Niche.md`). Current formats (all in the `physics-sim` family): Data showdown, Name that tune, Will it fit?, Elimination race (plus 4 older ones). Preview any of them with `cd worker && npm run render:sample stat_arena`.
+A new **niche** is just a new channel with a different niche name. Its vault folder `vault/Channels/<channel>/` is created from `vault/Templates/New channel/` on its first run. Current formats (all in the `physics-sim` family): Data showdown, Name that tune, Will it fit?, Elimination race (plus 4 older ones). Preview any of them with `cd worker && npm run render:sample stat_arena`.
 
 ## Stepping in
 
@@ -56,8 +56,9 @@ A new **niche** is just a new channel with a different niche name plus a `vault/
 
 ## The vault (Obsidian)
 `vault/` is a normal Obsidian vault inside this repo. Open that folder in Obsidian (Open folder as vault). The Obsidian Git plugin is preconfigured: it pulls when Obsidian opens and commits/pushes your edits every 5 minutes.
-- `Shared/`: hooks, principles and platform notes that apply to every niche.
-- `Niches/<niche>/`: research, formats, benchmark channels, references and decisions for one niche. A channel uses the vault niche named in its settings (its niche name by default).
+- `Shared/`: hooks, principles and platform notes that apply to every channel.
+- `Channels/<channel>/`: everything for one channel: a home note ("About this channel" and house rules), decisions, research, formats, channel-only hooks, benchmark channels, references, strategy reports and lessons. The folder is the channel's name at creation (stored as `style.vault_folder`, so renaming keeps it).
+- `Templates/New channel/`: the folder a new channel starts from. The worker copies it into `Channels/<channel>/` the first time it reads the vault for a channel with no home note. Template notes marked `draft: true` are ignored until you fill them in.
 - **The agents read it** before every idea (the latest Decision note is treated as the strategy). **They write to it** too: the scout saves fast-rising finds to `References/Trending/`, and references you add on the dashboard become pinned notes.
 - The worker and dashboard reach the vault through the GitHub API, so set `GITHUB_TOKEN`: a fine-grained token with Contents read/write on this repo only.
 
@@ -106,7 +107,7 @@ worker/src/index.ts                 main loop: commands, scout/analyst cadence, 
 worker/src/agents/                  scout, ideator, producer (render + upload), schedule, publisher, analyst
 worker/src/render/                  first format: 2D sims (physics + drawing, synth audio, ffmpeg)
 worker/src/vault.ts                 reads/writes the Obsidian vault through the GitHub API
-vault/                              the Obsidian vault: Shared/, Niches/<niche>/, Templates/
+vault/                              the Obsidian vault: Shared/, Channels/<channel>/, Templates/New channel/
 scripts/build_vault.py              regenerates the research notes in the vault
 worker/src/platforms/               youtube, tiktok, instagram (publish + stats)
 dashboard/app/(app)/                overview, channel tabs: live, queue, references, growth, accounts, settings

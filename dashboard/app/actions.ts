@@ -50,7 +50,8 @@ export async function createChannel(_: unknown, f: FormData) {
     id = newId();
     demo().channels.push({ id, ...fields, style: {}, autopilot: true, status: 'active', created_at: now() } as Channel);
   } else {
-    id = (must(await db().from('channels').insert({ ...fields, timezone: await getTimezone() }).select('id').single()) as { id: string }).id;
+    // the channel's notes live in vault/Channels/<name>/; pin the folder so a later rename keeps it
+    id = (must(await db().from('channels').insert({ ...fields, style: { vault_folder: vaultFolderName(fields.name) }, timezone: await getTimezone() }).select('id').single()) as { id: string }).id;
   }
   redirect(`/channels/${id}/accounts?new=1`);
 }
@@ -60,7 +61,14 @@ export async function updateChannel(id: string, _: unknown, f: FormData) {
   const fields = channelFields(f);
   if (!fields.name || !fields.niche) return { error: 'Name and niche can’t be empty.', ok: false };
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
-  else must(await db().from('channels').update(fields).eq('id', id));
+  else {
+    // renaming a channel keeps its vault folder: pin the old name if no folder was set yet
+    const { data: cur } = await db().from('channels').select('name,style').eq('id', id).single();
+    const style = ((cur as any)?.style ?? {}) as Record<string, unknown>;
+    const patch = cur && !style.vault_folder && (cur as any).name !== fields.name
+      ? { ...fields, style: { ...style, vault_folder: vaultFolderName((cur as any).name) } } : fields;
+    must(await db().from('channels').update(patch).eq('id', id));
+  }
   refresh();
   return { error: null, ok: true };
 }
@@ -149,19 +157,24 @@ export async function addRef(channelId: string, _: unknown, f: FormData) {
     const { error } = await db().from('refs').upsert(row, { onConflict: 'channel_id,url' });
     if (error) return { error: error.message, ok: false };
     // also save it as a note in the Obsidian vault so it lives with the rest of the references
-    const { data: ch } = await db().from('channels').select('niche,style').eq('id', channelId).single();
-    if (ch) await saveVaultNote(String((ch as any).style?.vault_niche || (ch as any).niche), url, notes).catch(() => {});
+    const { data: ch } = await db().from('channels').select('name,niche,style').eq('id', channelId).single();
+    if (ch) await saveVaultNote(vaultFolderName(String((ch as any).style?.vault_folder || (ch as any).name)), String((ch as any).niche), url, notes).catch(() => {});
   }
   refresh();
   return { error: null, ok: true };
 }
 
-async function saveVaultNote(niche: string, url: string, notes: string | null) {
+/** Folder name under vault/Channels/ (same rule as the worker's vaultFolder). */
+function vaultFolderName(name: string) {
+  return name.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled channel';
+}
+
+async function saveVaultNote(folder: string, niche: string, url: string, notes: string | null) {
   const token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPO || 'SmaranKudapa/feedloop';
   if (!token) return;
   const branch = process.env.GITHUB_BRANCH || 'main', dir = process.env.VAULT_DIR || 'vault';
   const title = (notes?.split('\n')[0] || url || 'Reference').replace(/[\\/:*?"<>|#^[\]]/g, '').slice(0, 70).trim();
-  const path = `${dir}/Niches/${niche}/References/${new Date().toISOString().slice(0, 10)} ${title}.md`;
+  const path = `${dir}/Channels/${folder}/References/${new Date().toISOString().slice(0, 10)} ${title}.md`;
   const body = `---\ntype: "reference"\nniche: ${JSON.stringify(niche)}\nsource: "you"\nurl: ${JSON.stringify(url)}\npinned: true\ntags: ["reference", "owner"]\n---\n# ${title}\n\n- **Link:** ${url || '(none)'}\n\n## Why it works / what to take from it\n${notes ?? ''}\n`;
   await fetch(`https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
     method: 'PUT',

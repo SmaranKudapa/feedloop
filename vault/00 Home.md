@@ -4,18 +4,40 @@ tags: [home]
 ---
 # Feedloop vault
 
-This is the reference library the agents read before making anything. Every channel has a **niche group**, and **Shared** holds what applies to every niche.
+This is the reference library the agents read before making anything. Every channel has **its own folder** under `Channels/`, and **Shared** holds what applies to every channel.
 
-## Shared (all niches)
-- Hooks: [[Hook - Question in the first second]] · [[Hook - Pick your side]] · [[Hook - Which song is this]] · [[Hook - Will it fit]] · [[Hook - Surprise ending]] · [[Hook - Requested by you]] · [[Hook - Progress counter]] · [[Hook - Real stakes from real data]]
-- Principles: [[Retention first]] · [[Loop endings]] · [[Mid-video twist]] · [[Audio is half the video]] · [[Relatability beats abstraction]] · [[Compilations for long-form]] · [[Comment request loop]] · [[Seeded fairness]]
+## Shared (all channels)
+- Hooks: [[Hook - Question in the first second]] · [[Hook - Pick your side]] · [[Hook - Surprise ending]] · [[Hook - Requested by you]] · [[Hook - Real stakes from real data]]
+- Principles: [[Retention first]] · [[Loop endings]] · [[Mid-video twist]] · [[Audio is half the video]] · [[Relatability beats abstraction]] · [[Compilations for long-form]] · [[Comment request loop]]
 - Platforms: [[YouTube Shorts signals (2026)]] · [[TikTok signals (2026)]] · [[Instagram Reels notes]]
 
-## Niches
-- [[2D Simulations]]: research, formats, channels, references, decisions
+## Channels
+- [[Fun Sims]]: 2D physics sims (research, formats, hooks, benchmarks, references, decisions, lessons)
+
+## Folder layout
+```
+Shared/                     hooks, principles, platform notes for every channel
+Channels/<Channel name>/
+  <Channel name>.md         home note: "About this channel" + house rules (the agents read it)
+  Decisions/                current strategy (newest decision note wins)
+  Research/                 what performs in the niche
+  Formats/                  video types
+  Hooks/                    hooks that only fit this channel
+  Benchmarks/               channels worth learning from
+  References/               example videos; the scout adds to References/Trending/
+  Strategy/                 strategist reports (automatic)
+  Lessons learned.md        rules from reviews (automatic)
+Templates/New channel/      the folder a new channel starts from
+```
 
 ## How the agents use this
-- **Read:** before each idea, the ideator loads the niche's overview, decisions, formats and pinned references, plus everything in Shared.
-- **Write:** the scout saves trending finds to `Niches/<niche>/References/Trending/`. References you add on the dashboard land in `Niches/<niche>/References/` with `source: you`.
+- **Read:** before each idea, the agents load the channel's folder plus everything in Shared. Notes with `draft: true` are skipped.
+- **Write:** the scout saves trending finds to `Channels/<channel>/References/Trending/`. References you add on the dashboard land in `Channels/<channel>/References/` with `source: you`. Strategy reports and lessons go into the same folder.
 - **You:** add or edit any note here. Set `pinned: true` in a reference's properties to make sure the ideator always sees it.
-- New niche: copy `Templates/Niche.md` into `Niches/<Name>/<Name>.md` and set the channel's vault niche to `<Name>`.
+
+## Adding a channel (for example, Hindu stories)
+1. Create the channel on the dashboard (for example "Hindu Stories", niche "2D visual Hindu stories").
+2. On its first run the worker copies `Templates/New channel/` into `Channels/Hindu Stories/` and fills in the name.
+3. Open `Channels/Hindu Stories/Hindu Stories.md` and write the "About this channel" section and house rules. Fill in `Decisions/Strategy v1` and `Research/Niche research` too. Remove `draft: true` from each note once it is filled in; the agents skip drafts.
+
+You can also copy the template folder by hand in Obsidian before creating the channel; the worker keeps whatever is already there. The folder name is the channel's name when it was created; renaming the channel later keeps the same folder.

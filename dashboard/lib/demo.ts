@@ -154,7 +154,7 @@ function build(): DemoState {
   ];
   const checks: SystemCheck[] = [
     { key: 'llm', area: 'AI model', status: 'ok', message: 'Claude (your subscription, via Claude Code) is working (sonnet).', fix: null, channel_id: null, updated_at: iso(0.25 * H) },
-    { key: 'vault', area: 'Obsidian vault', status: 'ok', message: 'Reading 119 notes (Shared + Niches/2D Simulations).', fix: null, channel_id: null, updated_at: iso(0.25 * H) },
+    { key: 'vault', area: 'Obsidian vault', status: 'ok', message: 'Reading 119 notes (Shared + Channels/Fun Sims).', fix: null, channel_id: null, updated_at: iso(0.25 * H) },
     { key: 'youtube_api', area: 'Trend scouting', status: 'ok', message: 'YouTube API working: 40 trending videos found.', fix: null, channel_id: null, updated_at: iso(1.2 * H) },
     { key: `platform:${ch.id}:tiktok`, area: 'Platforms', status: 'error', message: 'Fun Sims (sample) · tiktok: posting failed. Login or key rejected (expired or wrong). Sample: access_token_invalid', fix: 'Reconnect tiktok on Fun Sims (sample)’s Accounts tab (tokens expire or get revoked).', channel_id: ch.id, updated_at: iso(80 * H) },
     { key: 'render', area: 'Rendering', status: 'ok', message: 'Last video rendered and uploaded fine (Name that tune).', fix: null, channel_id: null, updated_at: iso(2 * H) },
