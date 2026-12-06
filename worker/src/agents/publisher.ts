@@ -45,7 +45,7 @@ export async function publish(channel: Channel, post: Post) {
         await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: acct.platform, external_id: r.externalId, url: r.url, status: 'published', error: null, published_at: new Date().toISOString() }, { onConflict: 'post_id,platform' });
         await run.log(`${acct.platform}: live${r.url ? ` at ${r.url}` : ''}${r.note ? ` (${r.note})` : ''}`, 'info', { url: r.url, external_id: r.externalId, note: r.note });
         void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', 'ok', `${channel.name} · ${acct.platform}: last post went out fine.`, undefined, channel.id);
-        links.push(`${acct.platform}: ${r.url ?? 'posted'}${r.note ? ` (${r.note})` : ''}`);
+        links.push(`${({ youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' } as Record<string, string>)[acct.platform] ?? acct.platform}: ${r.url ?? 'posted'}${r.note ? ` (${r.note})` : ''}`);
         ok++;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -59,7 +59,7 @@ export async function publish(channel: Channel, post: Post) {
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
     // Telegram ping per published video
-    if (links.length) await notify(`📺 ${channel.name} posted: ${post.title ?? post.hook ?? 'new video'}\n\n${links.join('\n')}`);
+    if (links.length) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" is live.\n\n${links.join('\n')}`);
   } catch (e) {
     await db.from('posts').update({ status: 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
     await run.fail(e);

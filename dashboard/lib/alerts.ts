@@ -44,21 +44,17 @@ export async function sendAlerts(extra: Check[] = []): Promise<{ sent: number }>
         seen[c.key] = { status: 'ok', at: prev!.at };
       } else if (prev && c.status !== was) seen[c.key] = { ...prev, status: c.status }; // got milder: no ping
     }
+    // one message per problem, severity first, so each one reads on its own
     let sent = 0;
-    if (bad.length) {
-      const err = bad.some((c) => c.status === 'error');
+    for (const c of bad) {
       sent += +(await push(settings, {
-        title: bad.length === 1 ? `Feedloop: ${bad[0].area}` : `Feedloop: ${bad.length} new problems`,
-        message: bad.map((c) => `${bad.length > 1 ? `• ${c.area}: ` : ''}${c.message}${c.fix ? `\nFix: ${c.fix}` : ''}`).join('\n\n'),
-        priority: err ? 5 : 4,
+        title: `${c.status === 'error' ? '🔴 ERROR' : '🟠 WARNING'}: ${c.area}`,
+        message: `What happened: ${c.message}${c.fix ? `\n\nWhat to do: ${c.fix}` : ''}`,
+        priority: c.status === 'error' ? 5 : 4,
       }));
     }
-    if (fixed.length) {
-      sent += +(await push(settings, {
-        title: fixed.length === 1 ? `Feedloop: ${fixed[0].area} is OK again` : `Feedloop: ${fixed.length} problems cleared`,
-        message: fixed.map((c) => `${fixed.length > 1 ? `• ${c.area}: ` : ''}${c.message}`).join('\n'),
-        priority: 2,
-      }));
+    for (const c of fixed) {
+      sent += +(await push(settings, { title: `✅ RESOLVED: ${c.area}`, message: `Now: ${c.message}`, priority: 2 }));
     }
     await db.from('worker_state').upsert({ key: 'alert_state', value: seen, updated_at: new Date().toISOString() });
     return { sent };
@@ -73,7 +69,7 @@ const dashboard = () => process.env.APP_URL || 'https://feedloop-lyart.vercel.ap
 /** One alert to the owner's Telegram bot chat. Always with sound (the owner uses Do Not Disturb to silence). */
 export async function push(s: AlertSettings, m: { title: string; message: string; priority: number }): Promise<boolean> {
   if (!s.telegram_token || !s.telegram_chat_id) return false;
-  return telegram(s.telegram_token, s.telegram_chat_id, `${m.title}\n\n${m.message}\n\n${dashboard()}/#health`);
+  return telegram(s.telegram_token, s.telegram_chat_id, `${m.title}\n\n${m.message}\n\nDashboard: ${dashboard()}/#health`);
 }
 
 /** One Telegram message from the owner's bot to their chat. */
