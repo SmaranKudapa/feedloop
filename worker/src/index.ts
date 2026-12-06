@@ -9,6 +9,7 @@ import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
 import { recoverFixedEngines } from './formats/engine-recover.js';
+import { repairEngines } from './formats/engine-repair.js';
 import { inventFormat } from './agents/inventor.js';
 import { diagnose, flushAlerts, report } from './health.js';
 import { sendAlerts } from './alerts.js';
@@ -66,6 +67,8 @@ async function handleCommands() {
     }
   }
 }
+
+let runDeadline = Infinity; // --once: when this run must stop
 
 async function tick(): Promise<boolean> {
   let busy = false;
@@ -144,6 +147,12 @@ async function tick(): Promise<boolean> {
   }
   // videos queued before the reviewer existed (or while it was unavailable) get reviewed too
   if (!post && await aiOk()) busy = (await reviewBacklog(byId)) || busy;
+
+  // formats paused for renderer problems: Claude patches that format's engine (sandboxed), tests it, and
+  // brings it back only if the test videos pass (at most one attempt per run, 2 a day per format)
+  if (await aiOk()) {
+    try { busy = (await repairEngines((runDeadline - Date.now()) / 60_000)) || busy; } catch (e) { if (!isPlanLimit(e)) console.error('engine repair failed', e); }
+  }
 
   // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
   await cleanupStorage();
@@ -260,6 +269,7 @@ async function main() {
   if (process.argv.includes('--once')) {
     const started = Date.now();
     const deadline = Date.now() + Number(process.env.ONCE_MAX_MINUTES || 40) * 60_000;
+    runDeadline = deadline;
     let idle = 0;
     while (Date.now() < deadline && idle < 2) {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }

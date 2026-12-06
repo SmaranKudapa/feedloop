@@ -27,7 +27,7 @@ import { brandFor } from '../brand.js';
 
 const EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/drain.ts'), 'utf8');
 
-const CONTRACT = `HOW A FORMAT ENGINE IS WRITTEN (TypeScript, one file, no imports):
+export const CONTRACT = `HOW A FORMAT ENGINE IS WRITTEN (TypeScript, one file, no imports):
 
 export default function create(api) { return class extends api.Sim { ... } }
 

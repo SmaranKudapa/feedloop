@@ -78,11 +78,18 @@ export async function renderGenerated(code: string, spec: SimSpec, dir: string, 
   const FRAME = 1080 * 1920 * 4;
   // re-chunk the child's stdout into whole frames for the encoder
   const queue: Buffer[] = [];
-  let pending: Buffer = Buffer.alloc(0), ended = false, failed: Error | null = null, wake: (() => void) | null = null;
+  // chunks are gathered in a list and copied once per frame (re-concatenating a growing 8 MB buffer on
+  // every 64 KB chunk made sandboxed renders ~6x slower than the built-in renderer)
+  let parts: Buffer[] = [], have = 0, ended = false, failed: Error | null = null, wake: (() => void) | null = null;
   let proc: import('node:child_process').ChildProcess | null = null;
   const run = child('frames', job, 15 * 60_000, (b) => {
-    pending = pending.length ? Buffer.concat([pending, b]) : b;
-    while (pending.length >= FRAME) { queue.push(Buffer.from(pending.subarray(0, FRAME))); pending = Buffer.from(pending.subarray(FRAME)); }
+    parts.push(b); have += b.length;
+    while (have >= FRAME) {
+      const all = parts.length === 1 ? parts[0] : Buffer.concat(parts, have);
+      queue.push(Buffer.from(all.subarray(0, FRAME)));
+      const rest = all.subarray(FRAME);
+      parts = rest.length ? [Buffer.from(rest)] : []; have = rest.length;
+    }
     if (queue.length > 24) proc?.stdout?.pause(); // backpressure: don't hold more than ~200 MB of frames
     wake?.();
   }, (p) => { proc = p; }).then(() => { ended = true; wake?.(); }, (e) => { failed = e; ended = true; wake?.(); });
