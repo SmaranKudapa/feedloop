@@ -9,9 +9,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 10×)_
+- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 11×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it). Make competitors large, taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 75×)_
+- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it). Make competitors large, taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 76×)_
   - e.g. merged from earlier reviews
 - Make the stat-to-size mapping obvious. Show the stat value on every competitor and scale sizes strongly in proportion to the data. Choose a stat and setup where the winner visibly follows from the data, and the result never contradicts the displayed data or the title/hook framing. If the result could contradict the hook, reframe it as a question (e.g. 'Does the biggest population win?') or pick co _(caught 71×)_
   - e.g. merged from earlier reviews
