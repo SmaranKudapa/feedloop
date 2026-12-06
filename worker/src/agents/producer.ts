@@ -98,8 +98,10 @@ export async function produce(channel: Channel, post: Post) {
       const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
 
       if (verdict.pass) {
-        const video_url = await upload(res.videoPath, `${channel.id}/${post.id}.mp4`, 'video/mp4', meta);
-        const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}.png`, 'image/png', meta);
+        // a fresh file name per render: re-made posts never overwrite (or show a cached copy of) an older video
+        const stamp = Date.now().toString(36);
+        const video_url = await upload(res.videoPath, `${channel.id}/${post.id}-${stamp}.mp4`, 'video/mp4', meta);
+        const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
         const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
@@ -107,9 +109,11 @@ export async function produce(channel: Channel, post: Post) {
       }
 
       // ---- rejected: keep it as an iteration, learn, fix the plan, try again
-      const ivid = await upload(res.videoPath, `iterations/${post.id}/${attempt}.mp4`, 'video/mp4', meta);
-      const ithumb = await upload(res.thumbPath, `iterations/${post.id}/${attempt}.png`, 'image/png', meta);
-      await db.from('post_iterations').insert({ post_id: post.id, attempt, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
+      const istamp = Date.now().toString(36);
+      const ivid = await upload(res.videoPath, `iterations/${post.id}/${istamp}.mp4`, 'video/mp4', meta);
+      const ithumb = await upload(res.thumbPath, `iterations/${post.id}/${istamp}.png`, 'image/png', meta);
+      const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
+      await db.from('post_iterations').insert({ post_id: post.id, attempt: (prior ?? 0) + 1, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
       const blockers = verdict.issues.filter((i) => i.severity === 'blocker');
       problems.push(...blockers.map((i) => i.problem));
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
