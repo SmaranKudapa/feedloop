@@ -1,4 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { config } from './config.js';
 import { recordLlm, type CostMeta } from './costs.js';
 
@@ -11,6 +15,7 @@ export interface AskOpts { model?: string; images?: string[] /* data: URLs */ }
  */
 export async function askJSON<T>(prompt: string, schema: Record<string, unknown>, system?: string, maxTokens = 4000, meta?: CostMeta, opts: AskOpts = {}): Promise<T> {
   const model = opts.model ?? config.model;
+  if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images);
   if (config.llmProvider === 'openai') return askOpenAI<T>(prompt, schema, system, maxTokens, meta, model, opts.images);
   if (!config.anthropicKey) throw new Error('No LLM key: set OPENAI_API_KEY (or ANTHROPIC_API_KEY)');
   anthropic ??= new Anthropic({ apiKey: config.anthropicKey });
@@ -52,4 +57,48 @@ async function askOpenAI<T>(prompt: string, schema: Record<string, unknown>, sys
     try { return JSON.parse(call.function.arguments) as T; } catch { lastErr = 'invalid JSON in tool call'; }
   }
   throw new Error(`OpenAI failed: ${lastErr}`);
+}
+
+/**
+ * Claude Code in print mode, signed in with your Claude subscription (CLAUDE_CODE_OAUTH_TOKEN).
+ * Uses your plan's usage limits instead of API credits. Runs with no tools (or only Read, to look
+ * at QA frames) in an empty folder, and returns the schema-validated structured output.
+ */
+async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, meta: CostMeta | undefined, model: string, images?: string[]): Promise<T> {
+  const dir = mkdtempSync(join(tmpdir(), 'feedloop-cc-'));
+  try {
+    let text = prompt;
+    if (images?.length) {
+      const paths = images.map((u, i) => { const p = join(dir, `frame-${i}.png`); writeFileSync(p, Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')); return p; });
+      text = `Look at these image files first (use the Read tool on each):\n${paths.join('\n')}\n\n${prompt}`;
+    }
+    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(schema), '--model', model,
+      '--tools', images?.length ? 'Read' : '', ...(images?.length ? ['--allowedTools', 'Read'] : []), '--max-turns', images?.length ? '10' : '4'];
+    if (system) args.push('--system-prompt', `${system}\nAnswer only through the structured output. Do not ask questions.`);
+    const env = { ...process.env };
+    delete env.ANTHROPIC_API_KEY; // never let the CLI fall back to paid API billing
+    let lastErr = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const out = await new Promise<string>((res, rej) => {
+        const p = spawn('claude', args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
+        let o = '', e = '';
+        p.stdout.on('data', (d) => { o += d; });
+        p.stderr.on('data', (d) => { e = (e + d).slice(-3000); });
+        const timer = setTimeout(() => { p.kill('SIGKILL'); rej(new Error('Claude Code timed out after 15 min')); }, 15 * 60_000);
+        p.on('error', (err) => { clearTimeout(timer); rej(new Error(`Could not start Claude Code (is it installed? npm i -g @anthropic-ai/claude-code): ${err.message}`)); });
+        p.on('close', (c) => { clearTimeout(timer); c === 0 || o.trim().startsWith('{') ? res(o) : rej(new Error(`Claude Code exited ${c}: ${(e || o).slice(-800)}`)); });
+        p.stdin.end(text);
+      });
+      let j: any;
+      try { j = JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? out); } catch { lastErr = `unparseable output: ${out.slice(0, 300)}`; continue; }
+      const u = j.usage ?? {};
+      void recordLlm('claude-code', (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, meta);
+      if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) break; continue; }
+      if (j.structured_output && typeof j.structured_output === 'object') return j.structured_output as T;
+      try { return JSON.parse(String(j.result).replace(/^```(json)?|```$/g, '').trim()) as T; } catch { lastErr = 'no structured output'; }
+    }
+    throw new Error(`Claude Code failed: ${lastErr.slice(0, 500)}${/limit|usage/i.test(lastErr) ? ' (your Claude plan\'s usage limit was hit; the worker retries on its next run)' : ''}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

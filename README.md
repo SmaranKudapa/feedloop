@@ -73,6 +73,8 @@ A new **niche** is just a new channel with a different niche name plus a `vault/
 3. If you open the dashboard with no Supabase env set, it runs in **demo mode** with clearly labeled sample data. Locally: `cd dashboard && npm i && npm run dev`.
 
 ### 3. Worker
+The agents' thinking (ideas, strategy, inventing formats) runs on **your Claude subscription** through Claude Code: run `claude setup-token` on your computer and save the token as `CLAUDE_CODE_OAUTH_TOKEN`. It uses your plan's usage limits, not API credits. (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY` also work, billed per use.) Rendering is plain CPU work and never uses an LLM.
+
 Rendering needs ffmpeg and a few minutes of CPU, so the worker runs outside Vercel. Two options:
 - **Free: GitHub Actions.** `.github/workflows/worker.yml` runs the worker every hour with `--once` (it does everything that's due, then exits). In the repo's Settings → Secrets and variables → Actions, add the secrets listed at the top of that file and a variable `FEEDLOOP_ENABLED` = `true`. Commands from the dashboard (Scout now, Post now…) then wait until the next run; use "Run workflow" on the Actions tab to go immediately.
 - **Always on (~$5/month):** any Docker host (Railway Hobby, Render, Fly.io, a VPS) pointed at `worker/Dockerfile`. A small instance with about 1 GB of RAM is enough for one worker. Set the env vars from `worker/.env.example`. To run it locally: `cd worker && npm i && npm run dev` (needs ffmpeg and the Inter font).

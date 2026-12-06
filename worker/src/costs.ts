@@ -9,6 +9,7 @@ export interface CostMeta { channelId?: string | null; postId?: string | null; a
 
 // $ per million tokens [input, output] - list prices, Dec 2026 (openai.com/api/pricing, claude.com/pricing)
 const LLM_PRICES: Record<string, [number, number]> = {
+  'claude-code': [0, 0], // your Claude subscription: no per-token charge (counts toward plan limits)
   'gpt-6.2-astra': [8, 40], 'gpt-6.2-sol': [2, 10], 'gpt-6.1-terra': [1, 5], 'gpt-6-luna': [0.1, 0.5],
   'gpt-5.5': [5, 30], 'gpt-5.4': [2.5, 15], 'gpt-5.4-mini': [0.75, 4.5],
   'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-opus-5-5': [4, 20],
@@ -16,6 +17,7 @@ const LLM_PRICES: Record<string, [number, number]> = {
 
 export const PRICES = {
   llm: (model: string) => {
+    if (model === 'claude-code') return [0, 0] as [number, number];
     const env = process.env.LLM_PRICE_PER_MTOK; // "in,out", overrides the table
     if (env) { const [i, o] = env.split(',').map(Number); return [i, o] as [number, number]; }
     return LLM_PRICES[model] ?? [2, 10];
