@@ -8,7 +8,7 @@ export default async function Videos({ params, searchParams }: { params: Promise
   const { sort } = await searchParams;
   const [posts, costs, cal] = await Promise.all([getPosts(id, 300), getCosts(id, 3650), getPlanCalibration()]);
   const cap = capacityOf(cal);
-  const { byVideo } = videoWeights(costs);
+  const { byVideo, tokens } = videoWeights(costs);
   const published = posts.filter((p) => p.status === 'published');
   const rankOf = new Map([...published].sort((a, b) => views(b) - views(a)).map((p, i) => [p.id, i]));
   const list = sort === 'top' ? [...published].sort((a, b) => views(b) - views(a)) : [...published].sort((a, b) => +new Date(b.published_at!) - +new Date(a.published_at!));
@@ -22,7 +22,7 @@ export default async function Videos({ params, searchParams }: { params: Promise
         </nav>
       </div>
       {list.length ? (
-        <div className="vgrid">{list.map((p) => <VideoCard key={p.id} p={p} plan={byVideo.has(p.id) ? pctOf(byVideo.get(p.id)!, cap) : null} rank={rankOf.get(p.id)} />)}</div>
+        <div className="vgrid">{list.map((p) => <VideoCard key={p.id} p={p} plan={byVideo.has(p.id) ? pctOf(byVideo.get(p.id)!, cap) : null} tokens={tokens.get(p.id)} rank={rankOf.get(p.id)} />)}</div>
       ) : <div className="panel empty"><h2>No videos yet</h2><p>Once the first video posts, it shows up here with links to every platform it went to.</p></div>}
     </section>
   );

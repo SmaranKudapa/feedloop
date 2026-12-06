@@ -40,6 +40,7 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
   const pct = (w: number) => pctOf(w, cap);
   const weightSince = (ms: number) => llm.filter((c) => now - +new Date(c.created_at) < ms).reduce((s, c) => s + weightOf(c), 0);
   const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+  const tToday = llm.filter((c) => new Date(c.created_at).toLocaleDateString('en-CA', { timeZone: tz }) === todayKey).reduce((s, c) => s + Number(c.units), 0);
   const wToday = llm.filter((c) => new Date(c.created_at).toLocaleDateString('en-CA', { timeZone: tz }) === todayKey).reduce((s, c) => s + weightOf(c), 0);
   const w7d = weightSince(7 * 86400_000), w30 = weightSince(30 * 86400_000);
   // measure everything by plan weight; before calibration the bars show tokens instead
@@ -47,7 +48,8 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
 
   // agents ranked by usage -> top 4 get their own colour, the rest is "Other"
   const byAgent = new Map<string, number>();
-  for (const c of llm) byAgent.set(agentOf(c), (byAgent.get(agentOf(c)) ?? 0) + weightOf(c));
+  const tokByAgent = new Map<string, number>();
+  for (const c of llm) { byAgent.set(agentOf(c), (byAgent.get(agentOf(c)) ?? 0) + weightOf(c)); tokByAgent.set(agentOf(c), (tokByAgent.get(agentOf(c)) ?? 0) + Number(c.units)); }
   const ranked = [...byAgent.entries()].sort((a, b) => b[1] - a[1]);
   const top = ranked.slice(0, 4).map(([k]) => k);
   const seriesKey = (c: Cost) => (top.includes(agentOf(c)) ? agentOf(c) : 'other');
@@ -55,6 +57,7 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
   const colors: Record<string, string> = Object.fromEntries(keys.map((k, i) => [k, SERIES[k === 'other' ? 4 : i]]));
   const labels = Object.fromEntries(keys.map((k) => [k, agentName(k)]));
   const days = byDay(llm, tz, 30, measure, seriesKey);
+  const dayTokens = Object.fromEntries(byDay(llm, tz, 30, 'units').map((d) => [d.day, `${tok(d.total)} tokens`]));
   const colorOf = (k: string) => colors[top.includes(k) ? k : 'other'] ?? SERIES[4];
 
   // per video: its own requests (ideator, reviewer, revisions); everything else is overhead shared by all videos
@@ -82,8 +85,8 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
           value={pi?.pct != null ? `${pi.pct}% used` : planTone === 'warn' ? (/reached/.test(usage.plan?.message ?? '') ? 'Limit reached' : 'Near limit') : usage.plan ? 'Has room' : 'No data yet'}
           note={<>{usage.plan ? usage.plan.message.replace(/^Your Claude plan( has room)?:?\s*/, '') : 'Shows up after the next AI request.'}{resets && !isNaN(+resets) ? ` Window resets ${resets.toLocaleString('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''} <a href="https://claude.ai/settings/usage" target="_blank" rel="noreferrer">Exact % ↗</a></>} />
         {cap ? <>
-          <Meter label="Feedloop today" pct={null} value={`≈${fmtPct(pct(wToday))}`} note={<>of your weekly limit · {fmtPct(pct(w7d))} over the last 7 days</>} />
-          <Meter label="Per video" pct={null} value={`≈${fmtPct(pct(avgDirect + overheadShare))}`} note={<>of your weekly limit: {fmtPct(pct(avgDirect))} making it + {fmtPct(pct(overheadShare))} shared overhead · {madeThisWeek} made this week</>} />
+          <Meter label="Feedloop today" pct={null} value={`≈${fmtPct(pct(wToday))}`} note={<>of your weekly limit · {tok(tToday)} tokens today · {fmtPct(pct(w7d))} ({tok(t7d)} tokens) over the last 7 days</>} />
+          <Meter label="Per video" pct={null} value={`≈${fmtPct(pct(avgDirect + overheadShare))}`} note={<>of your weekly limit · ~{tok(avgTok)} tokens: {fmtPct(pct(avgDirect))} making it + {fmtPct(pct(overheadShare))} shared overhead · {madeThisWeek} made this week</>} />
         </> : <Meter label="Feedloop’s Claude use" pct={null} value={`${tok(t5h)} tokens`} note={<>last 5 hours · {tok(t7d)} this week · ~{tok(avgTok)} per video. <a href="#calibrate">Turn this into plan %</a></>} />}
         <Meter label="GitHub Actions (free runner)" pct={minPct} value={`${Math.round(minPct)}%`} note={<>{Math.round(usage.minutesMonth)} of {ACTIONS_FREE_MIN.toLocaleString()} free minutes this month</>} />
         <Meter label="Supabase storage" pct={stPct} value={`${Math.round(stPct)}%`} note={<>{(usage.storageBytes / 1024 ** 2).toFixed(0)} MB of 1 GB free (videos + thumbnails; old files are cleaned up automatically)</>} />
@@ -107,8 +110,8 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
       )}
 
       <section className="panel" aria-labelledby="tk-h">
-        <div className="panel-head"><h2 id="tk-h">{cap ? 'Weekly limit used per day' : 'Claude tokens per day'}</h2><span className="muted" style={{ fontSize: 13 }}>{cap ? `≈${fmtPct(pct(w30))}` : tok(t30)} in the last 30 days · hover a day for the breakdown</span></div>
-        {llm.length ? <CostChart days={days} kinds={keys} unit={cap ? 'pct' : 'tokens'} labels={labels} colors={colors} /> : <p className="muted">No AI usage recorded yet.</p>}
+        <div className="panel-head"><h2 id="tk-h">{cap ? 'Weekly limit used per day' : 'Claude tokens per day'}</h2><span className="muted" style={{ fontSize: 13 }}>{cap ? `≈${fmtPct(pct(w30))} (${tok(t30)} tokens)` : tok(t30)} in the last 30 days · hover a day for the breakdown</span></div>
+        {llm.length ? <CostChart days={days} kinds={keys} unit={cap ? 'pct' : 'tokens'} labels={labels} colors={colors} secondary={cap ? dayTokens : undefined} /> : <p className="muted">No AI usage recorded yet.</p>}
         {cap && <p className="hint" style={{ marginTop: 8 }}>Each bar is the share of your weekly limit Feedloop used that day. Seven days of bars add up to its share of a week.</p>}
       </section>
 
@@ -120,7 +123,7 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
               <li key={k}>
                 <span className="row" style={{ gap: 8 }}><i className="pdot" style={{ background: colorOf(k) }} />{agentName(k)}</span>
                 <span className="kb"><i style={{ width: `${w30 ? (v / w30) * 100 : 0}%`, background: colorOf(k) }} /></span>
-                <span className="num r">{cap ? fmtPct(pct(v)) : `${Math.round(w30 ? (v / w30) * 100 : 0)}%`}</span>
+                <span className="num r">{cap ? <>{fmtPct(pct(v))} <span className="faint">· {tok(tokByAgent.get(k) ?? 0)}</span></> : `${Math.round(w30 ? (v / w30) * 100 : 0)}% · ${tok(tokByAgent.get(k) ?? 0)}`}</span>
               </li>
             ))}
           </ul> : <p className="muted">Nothing yet.</p>}
@@ -131,13 +134,13 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
           <section className="panel" aria-labelledby="cc-h">
             <div className="panel-head"><h2 id="cc-h">By channel</h2></div>
             <div className="table-scroll"><table>
-              <thead><tr><th>Channel</th><th className="r">Videos made</th><th className="r">{cap ? 'Plan, 30 days' : 'Tokens, 30 days'}</th><th className="r">Per video</th></tr></thead>
+              <thead><tr><th>Channel</th><th className="r">Videos made</th><th className="r">{cap ? 'Plan · tokens, 30 days' : 'Tokens, 30 days'}</th><th className="r">Per video</th></tr></thead>
               <tbody>{channels.map((c) => {
                 const mine = llm.filter((x) => x.channel_id === c.id);
-                const total = mine.reduce((a, x) => a + (cap ? weightOf(x) : Number(x.units)), 0);
-                const show = (v: number) => (cap ? fmtPct(pct(v)) : tok(v));
+                const w = mine.reduce((a, x) => a + weightOf(x), 0), t = mine.reduce((a, x) => a + Number(x.units), 0);
+                const show = (wt: number, tk: number) => (cap ? `${fmtPct(pct(wt))} · ${tok(tk)}` : tok(tk));
                 const vids = new Set(mine.filter((x) => x.post_id).map((x) => x.post_id)).size;
-                return <tr key={c.id}><td><Link href={`/channels/${c.id}/costs`}>{c.name}</Link></td><td className="r">{vids}</td><td className="r">{show(total)}</td><td className="r">{vids ? show(total / vids) : '-'}</td></tr>;
+                return <tr key={c.id}><td><Link href={`/channels/${c.id}/costs`}>{c.name}</Link></td><td className="r">{vids}</td><td className="r">{show(w, t)}</td><td className="r">{vids ? show(w / vids, t / vids) : '-'}</td></tr>;
               })}</tbody>
             </table></div>
           </section>
@@ -145,11 +148,11 @@ export function CostsView({ costs, posts, tz, channels, usage, cal }: { costs: C
           <section className="panel" aria-labelledby="pv-h">
             <div className="panel-head"><h2 id="pv-h">Per video</h2></div>
             {videos.length ? <div className="table-scroll"><table>
-              <thead><tr><th>Video</th><th>Format</th><th className="r">Tries</th><th className="r">{cap ? 'Plan used' : 'Tokens'}</th></tr></thead>
+              <thead><tr><th>Video</th><th>Format</th><th className="r">Tries</th>{cap && <th className="r">Plan used</th>}<th className="r">Tokens</th></tr></thead>
               <tbody>{videos.map((p) => (
-                <tr key={p.id}><td style={{ minWidth: 200 }}>{p.title ?? p.prompt ?? 'Untitled'}</td><td className="muted">{templateName(p.spec?.template)}</td><td className="r">{(p.iterations?.length ?? 0) + (p.video_url || p.status === 'published' ? 1 : 0) || '-'}</td><td className="r">{cap ? fmtPct(pct(byVideo.get(p.id) ?? 0)) : tok(perVideoTok.get(p.id) ?? 0)}</td></tr>
+                <tr key={p.id}><td style={{ minWidth: 200 }}>{p.title ?? p.prompt ?? 'Untitled'}</td><td className="muted">{templateName(p.spec?.template)}</td><td className="r">{(p.iterations?.length ?? 0) + (p.video_url || p.status === 'published' ? 1 : 0) || '-'}</td>{cap && <td className="r">{fmtPct(pct(byVideo.get(p.id) ?? 0))}</td>}<td className="r">{tok(perVideoTok.get(p.id) ?? 0)}</td></tr>
               ))}
-              <tr><td className="muted" colSpan={3}>Not tied to one video (scout, Format Lab, strategist, rules)</td><td className="r muted">{cap ? fmtPct(pct(overhead)) : tok(llm.filter((c) => !c.post_id).reduce((a, c) => a + Number(c.units), 0))}</td></tr>
+              <tr><td className="muted" colSpan={3}>Not tied to one video (scout, Format Lab, strategist, rules)</td>{cap && <td className="r muted">{fmtPct(pct(overhead))}</td>}<td className="r muted">{tok(llm.filter((c) => !c.post_id).reduce((a, c) => a + Number(c.units), 0))}</td></tr>
               </tbody>
             </table></div> : <p className="muted">No videos made yet.</p>}
             {cap && videos.length > 0 && <p className="hint" style={{ marginTop: 8 }}>% of your weekly limit, last 30 days. Re-reviews of a waiting video count toward that video. Add ≈{fmtPct(pct(overheadShare))} per video for shared overhead.</p>}

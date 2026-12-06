@@ -30,6 +30,11 @@ export const capacityOf = (cal: PlanCalibration | null) => (cal && cal.pct > 0 &
 /** % of the weekly limit that `weight` represents. */
 export const pctOf = (weight: number, cap: number | null) => (cap ? (weight / cap) * 100 : null);
 
+export const fmtTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
+
+/** "≈0.42% of weekly plan · 52K tokens", or just the tokens before calibration. */
+export const usageLabel = (pct: number | null, tokens: number, planWord = 'weekly plan') => (pct != null ? `≈${fmtPct(pct)} of ${planWord} · ${fmtTok(tokens)} tokens` : `${fmtTok(tokens)} Claude tokens`);
+
 export function fmtPct(p: number | null | undefined): string {
   if (p == null || !isFinite(p)) return '-';
   if (p === 0) return '0%';
@@ -41,13 +46,13 @@ export function fmtPct(p: number | null | undefined): string {
 
 /** Each video's direct plan weight (ideator, reviewer, revisions), plus requests tied to no video (overhead). */
 export function videoWeights(costs: Cost[]) {
-  const byVideo = new Map<string, number>();
+  const byVideo = new Map<string, number>(), tokens = new Map<string, number>();
   let overhead = 0;
   for (const c of costs) {
     if (c.kind !== 'llm') continue;
     const w = weightOf(c);
-    if (c.post_id) byVideo.set(c.post_id, (byVideo.get(c.post_id) ?? 0) + w);
+    if (c.post_id) { byVideo.set(c.post_id, (byVideo.get(c.post_id) ?? 0) + w); tokens.set(c.post_id, (tokens.get(c.post_id) ?? 0) + Number(c.units)); }
     else overhead += w;
   }
-  return { byVideo, overhead };
+  return { byVideo, tokens, overhead };
 }

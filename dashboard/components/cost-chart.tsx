@@ -9,7 +9,7 @@ const pctFmt = (n: number) => (n === 0 ? '0%' : n < 1 ? `${n.toFixed(2)}%` : n <
 const tokFmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
 
 /** Daily spend as stacked bars (one per day, segments by cost type), with a hover tooltip. */
-export function CostChart({ days, kinds, unit = 'usd', labels, colors }: { days: DayCost[]; kinds: string[]; unit?: 'usd' | 'tokens' | 'pct'; labels?: Record<string, string>; colors?: Record<string, string> }) {
+export function CostChart({ days, kinds, unit = 'usd', labels, colors, secondary }: { days: DayCost[]; kinds: string[]; unit?: 'usd' | 'tokens' | 'pct'; labels?: Record<string, string>; colors?: Record<string, string>; secondary?: Record<string, string> }) {
   const color = (k: string) => colors?.[k] ?? KIND_COLOR[k] ?? '#8a8f80';
   const money = unit === 'tokens' ? tokFmt : unit === 'pct' ? pctFmt : usdFmt;
   const label = (k: string) => labels?.[k] ?? KIND_LABEL[k] ?? k;
@@ -62,6 +62,7 @@ export function CostChart({ days, kinds, unit = 'usd', labels, colors }: { days:
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{h.label}</div>
           {kinds.filter((k) => h.byKind[k]).map((k) => <div className="r" key={k}><span><i className="pdot" style={{ background: color(k), marginRight: 6 }} />{label(k)}</span><span className="num">{money(h.byKind[k])}</span></div>)}
           <div className="r" style={{ borderTop: '1px solid var(--rule)', marginTop: 4, paddingTop: 4 }}><span>Total · {h.videos} video{h.videos === 1 ? '' : 's'}</span><span className="num">{money(h.total)}</span></div>
+          {secondary?.[h.day] && <div className="r faint"><span /><span className="num">{secondary[h.day]}</span></div>}
         </div>
       )}
     </div>
