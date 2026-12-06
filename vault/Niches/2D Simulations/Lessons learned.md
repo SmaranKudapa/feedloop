@@ -11,7 +11,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 8×)_
   - e.g. Owner feedback on the first videos
-- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it), with large competitors taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 67×)_
+- Plan a tight, narrow arena or track that fills the vertical frame (arena at least 70% of it), with large competitors taking a big share of the arena width. Leave no big empty areas or empty stretches of track. Flags and labels must be readable on a phone. _(caught 68×)_
   - e.g. merged from earlier reviews
 - Make the stat-to-size mapping obvious. Show the stat value on each competitor, and scale sizes clearly and in proportion to the data. The winner must visibly follow from the stat, and the result must never contradict the displayed data. _(caught 47×)_
   - e.g. merged from earlier reviews
@@ -19,14 +19,14 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 28×)_
   - e.g. merged from earlier reviews
-- Make the hook large and readable on a phone. Fade or replace it when the answer appears. _(caught 6×)_
+- Make the hook large and readable on a phone. Fade or replace it when the answer appears. _(caught 7×)_
   - e.g. merged from earlier reviews
 - Show the stat value on each marble and scale size strongly in proportion to the data. Pick a stat and title framing the result does not contradict. _(caught 5×)_
   - e.g. The population mapping isn't visible. Marbles look nearly the same size, Brazil (212.8M) is only slightly bigger, and no stat values are shown on the marbles during the race. The winner is the smallest population (45.9M) while the title asks 'Biggest Population Wins?', so the result seems to contrad
+- Never put the song name or a strong hint in the title or caption. Keep the answer for the end card. _(caught 2×)_
+  - e.g. The title says "(Tetris?)", which spoils the answer before the viewer guesses. The end card then says "Korobeiniki (the Tetris theme)".
 - Show the stat value on each competitor, and make the winner follow clearly from the stat or setup. _(caught 2×)_
   - e.g. No population values appear on the competitors during the fight, and the value only shows at the end. The sizes are mapped to population, but Indonesia, USA and Brazil look similar. Brazil winning against the data (India is biggest, 1.46B) is unexplained, and there is no clear reason for the result.
-- Never put the song name or a strong hint in the title or caption. Keep the answer for the end card. _(caught 1×)_
-  - e.g. The title says "(Tetris?)", which spoils the answer before the viewer guesses. The end card then says "Korobeiniki (the Tetris theme)".
 
 ## Elimination race
 - The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 5×)_
@@ -58,6 +58,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Elimination race] Show each elimination as a large, clear fall or exit. Never let a competitor vanish or reappear unexplained. _(seen 1×)_
 - [Data showdown] Show the stat value on each competitor and scale sizes strongly in proportion to the data. _(seen 1×)_
 - [Data showdown] Show the final elimination in full and clearly, then cut cleanly to the end card without overlapping the arena. _(seen 1×)_
+- [Name that tune] Use a bigger marble and bigger, brighter steps in a tight track that fills the vertical frame, with no empty stretches. _(seen 1×)_
 - [Elimination race] Make marbles a large share of a narrow arena, with obvious size differences that follow the data. _(seen 1×)_
 - [Elimination race] Show every elimination as a large, clear physical fall or exit, with leaderboard order matching the screen. _(seen 1×)_
 - [Elimination race] Use a narrow track with large marbles that fill a big share of the track width, and leave no empty stretches. _(seen 1×)_
