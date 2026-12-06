@@ -68,28 +68,28 @@ export async function sendAlerts(extra: Check[] = []): Promise<{ sent: number }>
 
 const dashboard = () => process.env.APP_URL || 'https://feedloop-lyart.vercel.app';
 
-/** One alert to the owner's Telegram bot chat. Low priority (recoveries) arrives silently. */
+/** One alert to the owner's Telegram bot chat. Always with sound (the owner uses Do Not Disturb to silence). */
 export async function push(s: AlertSettings, m: { title: string; message: string; priority: number }): Promise<boolean> {
   if (!s.telegram_token || !s.telegram_chat_id) return false;
-  return telegram(s.telegram_token, s.telegram_chat_id, `${m.title}\n\n${m.message}\n\n${dashboard()}/#health`, m.priority <= 2);
+  return telegram(s.telegram_token, s.telegram_chat_id, `${m.title}\n\n${m.message}\n\n${dashboard()}/#health`);
 }
 
 /** One Telegram message from the owner's bot to their chat. */
-export async function telegram(token: string, chatId: string | number, text: string, silent = false): Promise<boolean> {
+export async function telegram(token: string, chatId: string | number, text: string): Promise<boolean> {
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), disable_notification: silent, link_preview_options: { is_disabled: true } }),
+      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), link_preview_options: { is_disabled: true } }),
     });
     return r.ok;
   } catch { return false; }
 }
 
 /** A plain Telegram message (e.g. "video published"), if Telegram is connected. Never throws. */
-export async function notify(text: string, silent = false): Promise<boolean> {
+export async function notify(text: string): Promise<boolean> {
   try {
     const { data } = await db.from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
     const s = ((data as any)?.value ?? {}) as AlertSettings;
-    return s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, text, silent) : false;
+    return s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, text) : false;
   } catch { return false; }
 }
