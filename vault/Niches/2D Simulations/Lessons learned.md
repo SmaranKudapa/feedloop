@@ -19,7 +19,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Where competitors are eliminated, show each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight, with no dead stretches. _(caught 28×)_
   - e.g. merged from earlier reviews
-- Make the hook large and readable on a phone. Fade or replace it when the answer appears. _(caught 7×)_
+- Make the hook large and readable on a phone. Fade or replace it when the answer appears. _(caught 8×)_
   - e.g. merged from earlier reviews
 - Show the stat value on each marble and scale size strongly in proportion to the data. Pick a stat and title framing the result does not contradict. _(caught 5×)_
   - e.g. The population mapping isn't visible. Marbles look nearly the same size, Brazil (212.8M) is only slightly bigger, and no stat values are shown on the marbles during the race. The winner is the smallest population (45.9M) while the title asks 'Biggest Population Wins?', so the result seems to contrad
@@ -35,19 +35,18 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Will it fit?
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, and hold for a beat before the end card. _(caught 20×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, and hold for a beat before the end card. _(caught 21×)_
   - e.g. merged from earlier reviews
-- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas with no dead bars, and keep the silhouette recognisable at a glance. _(caught 19×)_
+- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas with no dead bars, and keep the silhouette recognisable at a glance. _(caught 20×)_
   - e.g. merged from earlier reviews
 - On the end card, keep the completed shape bright and visible. Place the country label and flag so they don't cover it, and replace the hook with the answer. _(caught 16×)_
   - e.g. merged from earlier reviews
-- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 12×)_
+- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 13×)_
   - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Make the arena fill at least 70% of the vertical frame, with large competitors and readable labels. _(seen 2×)_
-- [Elimination race] Show each elimination as a large, clear exit and the winner crossing a clear finish line before the end card. _(seen 1×)_
-- [Will it fit?] Zoom the camera on the final piece, show it completing the shape, and hold for a beat before the end card. _(seen 1×)_
+- [Will it fit?] Zoom the camera on the final piece, show it completing the shape, and hold for a beat before the end card. _(seen 2×)_
 - [Will it fit?] On the end card, keep the finished shape bright. Put the flag and label where they don't cover it, and replace the hook with the answer. _(seen 1×)_
 - [Data showdown] Show the final elimination in full, and make sure the winner's victory is visible before the end card. _(seen 1×)_
 - [Data showdown] Make the arena fill the vertical frame, and make competitors and labels large enough to read on a phone. _(seen 1×)_
@@ -59,7 +58,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Data showdown] Show the stat value on each competitor and scale sizes strongly in proportion to the data. _(seen 1×)_
 - [Data showdown] Show the final elimination in full and clearly, then cut cleanly to the end card without overlapping the arena. _(seen 1×)_
 - [Name that tune] Use a bigger marble and bigger, brighter steps in a tight track that fills the vertical frame, with no empty stretches. _(seen 1×)_
+- [Will it fit?] Give the hole and pieces strong, distinct contrast against the wood background and against each other. _(seen 1×)_
 - [Elimination race] Make marbles a large share of a narrow arena, with obvious size differences that follow the data. _(seen 1×)_
 - [Elimination race] Show every elimination as a large, clear physical fall or exit, with leaderboard order matching the screen. _(seen 1×)_
 - [Elimination race] Use a narrow track with large marbles that fill a big share of the track width, and leave no empty stretches. _(seen 1×)_
 - [Elimination race] Show the winner crossing a clear finish line, with the camera on the leader, before the end card. _(seen 1×)_
+- [Elimination race] Show each elimination as a large, clear exit and the winner crossing a clear finish line before the end card. _(seen 1×)_
