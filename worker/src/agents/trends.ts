@@ -23,9 +23,10 @@ const ts = (v: unknown, fallbackDaysAgo: number) => {
   const n = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : v ? Date.parse(String(v)) : NaN;
   return new Date(Number.isFinite(n) ? n : Date.now() - fallbackDaysAgo * DAY).toISOString();
 };
+type Result = { found: Found[]; cost: number; raw?: unknown };
 const list = (out: any): any[] => (Array.isArray(out) ? out : out?.items ?? out?.data ?? []);
 
-async function tiktok(queries: string[]): Promise<{ found: Found[]; cost: number }> {
+async function tiktok(queries: string[]): Promise<Result> {
   const found: Found[] = [];
   let cost = 0;
   for (const q of queries) {
@@ -49,12 +50,13 @@ async function tiktok(queries: string[]): Promise<{ found: Found[]; cost: number
   return { found, cost };
 }
 
-async function reddit(queries: string[]): Promise<{ found: Found[]; cost: number }> {
+async function reddit(queries: string[]): Promise<Result> {
   const r = await monidRun<any>('apify', '/trudax/reddit-scraper-lite', {
     body: {
-      searches: queries, sort: 'top', time: 'week', maxItems: 30, maxPostCount: 5,
-      searchPosts: true, searchComments: false, searchCommunities: false, searchUsers: false,
-      skipComments: true, includeMediaLinks: true, includeNSFW: false,
+      // search-result URLs as start URLs (the `searches` field returned nothing on the first live run)
+      startUrls: queries.map((q) => ({ url: `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=link&sort=top&t=week` })),
+      sort: 'top', time: 'week', maxItems: 30, maxPostCount: 5,
+      skipComments: true, skipUserPosts: true, skipCommunity: true, includeMediaLinks: true, includeNSFW: false,
     },
   }, { maxCost: 0.15, tag: 'feedloop-scout-reddit' });
   const found = list(r.output).filter((p) => p?.url && p.dataType !== 'comment' && p.dataType !== 'community').map((p) => ({
@@ -63,7 +65,7 @@ async function reddit(queries: string[]): Promise<{ found: Found[]; cost: number
     views: +(p.upVotes ?? p.score ?? 0), likes: +(p.upVotes ?? p.score ?? 0), comments: +(p.numberOfComments ?? p.numComments ?? 0),
     published_at: ts(p.createdAt, 3.5),
   }));
-  return { found, cost: r.cost?.value ?? 0 };
+  return { found, cost: r.cost?.value ?? 0, raw: r.output };
 }
 
 async function hashtags(channel: Channel): Promise<string[]> {
@@ -80,7 +82,7 @@ async function hashtags(channel: Channel): Promise<string[]> {
   return tags;
 }
 
-async function instagram(channel: Channel): Promise<{ found: Found[]; cost: number }> {
+async function instagram(channel: Channel): Promise<Result> {
   const tags = await hashtags(channel);
   const r = await monidRun<any>('apify', '/apify/instagram-hashtag-scraper',
     { body: { hashtags: tags, resultsType: 'reels', resultsLimit: 8 } },
@@ -90,7 +92,7 @@ async function instagram(channel: Channel): Promise<{ found: Found[]; cost: numb
     views: +(p.videoPlayCount ?? p.videoViewCount ?? p.likesCount ?? 0), likes: +(p.likesCount ?? 0), comments: +(p.commentsCount ?? 0),
     published_at: ts(p.timestamp, 3.5),
   }));
-  return { found, cost: r.cost?.value ?? 0 };
+  return { found, cost: r.cost?.value ?? 0, raw: r.output };
 }
 
 const SOURCES = {
@@ -110,9 +112,15 @@ export async function monidTrends(channel: Channel, queries: string[], run: Run)
     const meta = SOURCES[src];
     if (meta.daily && !dailyDue) continue;
     try {
-      const { found, cost } = src === 'tiktok' ? await tiktok(queries) : src === 'reddit' ? await reddit(queries) : await instagram(channel);
+      const { found, cost, raw } = src === 'tiktok' ? await tiktok(queries) : src === 'reddit' ? await reddit(queries) : await instagram(channel);
       all.push(...found);
       spent += cost;
+      if (!found.length) {
+        // nothing readable came back: keep a sample of the raw output so the parser can be fixed
+        await run.log(`${meta.label}: 0 posts ($${cost.toFixed(4)}). Raw output sample in details.`, 'warn', { sample: JSON.stringify(raw ?? null).slice(0, 2000) });
+        void report(`monid_${src}`, meta.label, 'warn', `The call worked but returned no posts we could read ($${cost.toFixed(4)}).`, 'Claude can fix the parser from the raw sample in Activity.');
+        continue;
+      }
       await run.log(`${meta.label}: ${found.length} posts ($${cost.toFixed(4)})`);
       void report(`monid_${src}`, meta.label, 'ok', `Working: ${found.length} trending posts found.`);
     } catch (e) {
