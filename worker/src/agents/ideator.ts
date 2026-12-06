@@ -9,7 +9,7 @@ import { liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 
 const RULES = `Rendering rules:
-- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end.
+- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end. (Data showdown and Elimination race end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice.)
 - hook: max 8 words, the question viewers must stay to see answered; wrap 1-2 words in *asterisks* to color them. No subtitles or explanations anywhere.
 - For country formats use real country names (short form, max 12 chars) and correct ISO codes; never logos or brands.
 - competitor labels: max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant

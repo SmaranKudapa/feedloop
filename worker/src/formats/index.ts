@@ -33,18 +33,24 @@ export interface FormatDef {
 
 const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, kind: 'builtin', family: 'physics-sim', render: (spec, dir, opts) => renderSim(spec, dir, opts) });
 
+/** Formats whose video ends on a full leaderboard (every competitor's place + its fact value). */
+export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race'];
+export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
+/** Saved on each spec; bump it when that ending changes and videos already in the queue get re-rendered with it (agents/refresh.ts). */
+export const ENDING_VERSION = 'leaderboard-1';
+
 export const FORMATS: FormatDef[] = [
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',
-    design: 'The round platform shrinks steadily from the start: that IS the core mechanic (not a random event). Countries dash at each other and fall off the edge; the camera zooms in as the platform shrinks. A round platform spans the full width, which is as tall as a circle can be in a 9:16 frame; the hook sits above and the "N LEFT" counter below. Sizes are area-proportional to the stat; the values are deliberately not printed on each fighter (owner wants minimal text) and the winner\'s value shows on the end card.',
-    guide: `4-30 countries as flag balls on a shrinking platform; each one's SIZE (and mass) is a real stat; everyone dashes at rivals (small = quick, big = heavy); fall off = out; last one on wins. Competitors need "code" (ISO 3166 alpha-2) and stat.key in: ${Object.keys(STATS).join(', ')} (values are fetched for you - never invent numbers). ~20-35s. Upsets happen; lean into that in the hook.`,
+    design: 'The round platform shrinks steadily from the start: that IS the core mechanic (not a random event). Countries dash at each other and fall off the edge; the camera zooms in as the platform shrinks. A round platform spans the full width, which is as tall as a circle can be in a 9:16 frame; the hook sits above and the "N LEFT" counter below. Sizes are area-proportional to the stat; the values are deliberately not printed on each fighter (owner wants minimal text). The ending is the winner for a moment, then a full leaderboard of every country\'s final place and real value, held for several seconds (owner\'s choice: it is the answer, not extra text).',
+    guide: `4-30 countries as flag balls on a shrinking platform; each one's SIZE (and mass) is a real stat; everyone dashes at rivals (small = quick, big = heavy); fall off = out; last one on wins; the end shows a full leaderboard of every country\'s place and stat value. Competitors need "code" (ISO 3166 alpha-2) and stat.key in: ${Object.keys(STATS).join(', ')} (values are fetched for you - never invent numbers). ~20-35s. Upsets happen; lean into that in the hook.`,
   }),
   sim({
     id: 'elimination_race', label: 'Elimination race', tags: ['v1', 'countries'], minCompetitors: 3, maxCompetitors: 16, countries: true,
     pitch: 'Flag marbles race down an obstacle track; podium at the end.',
-    design: 'The track scrolls; the camera follows the leading marble. A small top-3 leaderboard sits at the bottom and a progress rail on the left. Obstacles (pegs, spinners, funnels) are part of the fixed track, not events.',
-    guide: '6-16 flag marbles race down a long obstacle track (pegs, spinners, funnels, bumpers); first to the bottom wins, podium on the end card. Optional stat makes marble size real. ~20-30s.',
+    design: 'The track scrolls; the camera follows the leading marble. A small top-3 leaderboard sits at the bottom and a progress rail on the left. Obstacles (pegs, spinners, funnels) are part of the fixed track, not events. The ending is the winner for a moment, then a full leaderboard of every marble\'s final place (and its real value when a stat is used), held for several seconds (owner\'s choice: it is the answer, not extra text).',
+    guide: '6-16 flag marbles race down a long obstacle track (pegs, spinners, funnels, bumpers); first to the bottom wins; the end shows a full leaderboard of every country\'s place (and stat value, if used). Optional stat makes marble size real. ~20-30s.',
   }),
   sim({
     id: 'note_staircase', label: 'Name that tune', tags: ['v1', 'music'], minCompetitors: 0, maxCompetitors: 0,

@@ -5,7 +5,7 @@ import { db, must, Run, type Channel, type Post } from '../db.js';
 import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
-import { FORMATS, getFormat } from '../formats/index.js';
+import { ENDING_VERSION, FORMATS, getFormat, hasLeaderboard } from '../formats/index.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
@@ -26,7 +26,7 @@ async function voiceover(line: string, dir: string): Promise<string | undefined>
   return p;
 }
 
-async function upload(path: string, key: string, type: string, meta: { channelId: string; postId: string }) {
+export async function upload(path: string, key: string, type: string, meta: { channelId: string; postId: string }) {
   const bytes = readFileSync(path);
   must(await db.storage.from('videos').upload(key, bytes, { contentType: type, upsert: true }));
   void recordStorage(bytes.length, meta);
@@ -64,7 +64,7 @@ export async function produce(channel: Channel, post: Post) {
     attempt++;
     must(await db.from('posts').update({
       status: 'rendering', title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
-      idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template }, spec, predicted_score: idea.predicted_score,
+      idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template }, spec: hasLeaderboard(spec.template) ? { ...spec, ending: ENDING_VERSION } : spec, predicted_score: idea.predicted_score,
     }).eq('id', post.id));
 
     const format = getFormat(spec.template) ?? FORMATS[0];

@@ -59,6 +59,7 @@ export interface SimSpec {
   brand?: Brand;
   mascotLines?: { start?: string; twist?: string; end?: string };
   endCard: string; // e.g. "Who did you pick? Comment below"
+  ending?: string; // which version of the format's ending this was rendered with (see ENDING_VERSION)
   sound: { scale: 'major' | 'minor' | 'pentatonic' | 'blues'; root: number }; // root = MIDI note
 }
 

@@ -44,24 +44,119 @@ export function textFit(ctx: SKRSContext2D, text: string, weight: number, size: 
   return size;
 }
 
-/** End card for data formats: winner flag, the real stat that decided it, and its source. */
-function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, podium: Competitor[], delay = 0) {
-  const k = Math.min(1, (sim.t - sim.finishT - delay) / 0.4);
+// ---------------------------------------------------------------- data-format ending: winner, then the full leaderboard
+// Owner's choice (Dec 2026): fact videos end with every country's final place and its real value,
+// held long enough to read, instead of only the winner.
+const WINNER_HOLD = 1.8; // winner card alone before the leaderboard slides in
+const ROW_STAGGER = 0.12; // rows appear one after another, last place first
+const boardHold = (n: number) => Math.min(9, Math.max(6, 4.5 + 0.15 * n)); // full board on screen, readable
+const boardStart = (delay: number) => delay + WINNER_HOLD;
+/** Seconds after the result that a data format keeps running: winner card, row reveal, then the hold. */
+export const leaderboardOutro = (n: number, delay = 0) => boardStart(delay) + 0.35 + n * ROW_STAGGER + boardHold(n);
+
+/** Soft tick for each leaderboard row as it appears (call every step once finished). */
+export function leaderboardTicks(sim: Sim, n: number, delay = 0) {
+  if (!sim.finished) return;
+  const s = sim as Sim & { lbTicks?: number };
+  const due = Math.floor((sim.t - sim.finishT - boardStart(delay) - 0.35) / ROW_STAGGER) + 1;
+  const next = Math.min(n, due);
+  while ((s.lbTicks ?? 0) < next) { s.lbTicks = (s.lbTicks ?? 0) + 1; sim.emit('thunk', 0.22); }
+}
+
+const compactNum = (n: number) => {
+  const a = Math.abs(n);
+  const short = (v: number, suf: string) => `${Number(v.toPrecision(3))}${suf}`;
+  if (a >= 1e12) return short(n / 1e12, 'T');
+  if (a >= 1e9) return short(n / 1e9, 'B');
+  if (a >= 1e6) return short(n / 1e6, 'M');
+  if (a >= 1e4) return short(n / 1e3, 'K');
+  return Number.isInteger(n) ? n.toLocaleString('en-US') : String(Number(n.toPrecision(2)));
+};
+/**
+ * The value shown on a leaderboard row. Word units are dropped ("3 languages" -> "3") because the
+ * header already names the stat; in the two-column layout big numbers are shortened ("9.98M km²").
+ */
+function boardValue(c: Competitor, unit: string | undefined, compact: boolean) {
+  if (!c.statText) return '';
+  const wordUnit = !!unit && /^[a-z]+$/i.test(unit);
+  if (compact && typeof c.stat === 'number') {
+    if (unit === 'USD') return `$${compactNum(c.stat)}`;
+    return wordUnit || !unit ? compactNum(c.stat) : `${compactNum(c.stat)} ${unit}`;
+  }
+  return wordUnit ? c.statText.replace(new RegExp(`\\s*${unit}$`, 'i'), '') : c.statText;
+}
+
+/** End card for data formats: the winner for a beat, then every competitor's final place and real value. */
+function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, ranking: Competitor[], delay = 0) {
+  const since = sim.t - sim.finishT - delay;
+  const k = Math.min(1, since / 0.4);
   if (k <= 0) return;
   ctx.fillStyle = hexA(sim.spec.palette.bg, k); ctx.fillRect(0, 0, W, H);
   if (!winner) return;
-  ctx.globalAlpha = k;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const r = 120 * easeBack(k);
-  flagBall(ctx, CX, 820, Math.max(1, r), winner, 1, false);
-  textFit(ctx, winner.label.toUpperCase(), 900, 96, 960); ctx.fillStyle = '#fff'; ctx.fillText(winner.label.toUpperCase(), CX, 1010);
-  const st = sim.spec.stat;
-  if (st && winner.statText) {
-    ctx.font = '700 40px Inter'; ctx.fillStyle = sim.spec.palette.accent;
-    ctx.fillText(winner.statText, CX, 1090);
+  const b = Math.min(1, Math.max(0, (since - WINNER_HOLD) / 0.35)); // 0 = winner card, 1 = leaderboard
+  ctx.save();
+  if (b < 1) {
+    ctx.globalAlpha = k * (1 - b);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const r = 120 * easeBack(k);
+    flagBall(ctx, CX, 820 - 120 * b, Math.max(1, r), winner, 1, false);
+    textFit(ctx, winner.label.toUpperCase(), 900, 96, 960); ctx.fillStyle = '#fff'; ctx.fillText(winner.label.toUpperCase(), CX, 1010 - 120 * b);
+    if (sim.spec.stat && winner.statText) {
+      ctx.font = '700 40px Inter'; ctx.fillStyle = sim.spec.palette.accent;
+      ctx.fillText(winner.statText, CX, 1090 - 120 * b);
+    }
   }
-  void podium;
-  ctx.globalAlpha = 1;
+  if (b > 0) { ctx.globalAlpha = b; drawLeaderboard(sim, ctx, ranking, since - WINNER_HOLD - 0.35); }
+  ctx.restore();
+}
+
+function drawLeaderboard(sim: Sim, ctx: SKRSContext2D, ranking: Competitor[], tr: number) {
+  const { accent, fg } = sim.spec.palette;
+  const st = sim.spec.stat;
+  const n = ranking.length;
+  if (!n) return;
+  // layout: header, then rows; kept clear of the hook band, the mascot (bottom-left) and the
+  // platform buttons on the right edge of Shorts/TikTok/Reels
+  const top = 300, bottom = 1330;
+  const cols = n > 15 ? 2 : 1, rows = Math.ceil(n / cols);
+  const rowH = Math.min(92, (bottom - top) / rows);
+  const y0 = top + ((bottom - top) - rowH * rows) / 2;
+  const colW = cols === 1 ? 860 : 470, gap = 20;
+  const x0 = (W - (colW * cols + gap * (cols - 1))) / 2;
+  const header = (st?.label || 'Final standings').toUpperCase();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = accent; textFit(ctx, header, 900, 64, 900);
+  ctx.fillText(header, CX, y0 - 70);
+  const medal = ['#ffd166', '#d9dde3', '#e0a96d'];
+  const fs = Math.min(42, rowH * 0.44);
+  // one name size and one value size for the whole board (uneven rows look messy): the widest decides
+  const rankW = fs * 1.5, fr = Math.min(30, rowH * 0.34);
+  const nameOff = 14 + rankW + 18 + fr * 2 + 16, inner = colW - 18 - nameOff;
+  const vals = ranking.map((c) => (st ? boardValue(c, st.unit, cols > 1) : ''));
+  let valFs = fs; for (const v of vals) if (v) valFs = Math.min(valFs, textFit(ctx, v, 800, fs, inner * 0.55));
+  ctx.font = `800 ${valFs}px Inter`;
+  const vws = vals.map((v) => (v ? ctx.measureText(v).width : 0));
+  const valW = Math.max(0, ...vws);
+  let nameFs = fs; for (const c of ranking) nameFs = Math.min(nameFs, textFit(ctx, c.label, 800, fs, inner - (valW ? valW + 20 : 0)));
+  ranking.forEach((c, i) => {
+    const place = i + 1;
+    const appear = (n - place) * ROW_STAGGER; // last place first, the winner lands last
+    const a = Math.min(1, Math.max(0, (tr - appear) / 0.25));
+    if (a <= 0) return;
+    const col = Math.floor(i / rows), row = i % rows;
+    const x = x0 + col * (colW + gap) + (1 - ease(a)) * 120, y = y0 + row * rowH + rowH / 2;
+    ctx.save(); ctx.globalAlpha *= a;
+    ctx.fillStyle = place === 1 ? hexA(medal[0], 0.22) : hexA(fg, row % 2 ? 0.04 : 0.08);
+    ctx.beginPath(); ctx.roundRect(x, y - rowH / 2 + 3, colW, rowH - 6, Math.min(18, rowH / 3)); ctx.fill();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right'; ctx.font = `900 ${fs}px Inter`; ctx.fillStyle = medal[i] ?? hexA(fg, 0.75);
+    ctx.fillText(`${place}`, x + 14 + rankW, y);
+    flagBall(ctx, x + 14 + rankW + 18 + fr, y, fr, c, 1, false);
+    if (vals[i]) { ctx.font = `800 ${valFs}px Inter`; ctx.fillStyle = place === 1 ? medal[0] : accent; ctx.fillText(vals[i], x + colW - 18, y); }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `800 ${nameFs}px Inter`;
+    ctx.fillText(c.label, x + nameOff, y);
+    ctx.restore();
+  });
 }
 
 /** Map a stat to radii (area-proportional) inside [rmin, rmax]. */
@@ -215,7 +310,18 @@ export class StatArena extends Sim {
     ctx.fillText(`${left} LEFT`, CX, 1530);
   }
 
-  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.podium, 1.0); } // let the last fall play out
+  /** Final placement of everyone: winner, anyone still standing (by distance from centre), then the fallen, last out first. */
+  ranking(): Competitor[] {
+    const w = this.fighters.find((f) => f.c === this.winner);
+    const dist = (f: Fighter) => { const p = f.body!.getPosition(); return Math.hypot(p.x * S - CX, p.y * S - this.cy); };
+    const standing = this.fighters.filter((f) => f !== w && f.body).sort((a, b) => dist(a) - dist(b));
+    const fallen = this.fighters.filter((f) => f !== w && !f.body).sort((a, b) => b.out - a.out);
+    return [...(w ? [w] : []), ...standing, ...fallen].map((f) => f.c);
+  }
+
+  outroSec() { return leaderboardOutro(this.comps.length, 1.0); }
+  step(dt: number) { super.step(dt); leaderboardTicks(this, this.comps.length, 1.0); }
+  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.ranking(), 1.0); } // let the last fall play out
 }
 
 // ================================================================ 2. Elimination race (obstacle track)
@@ -415,7 +521,15 @@ export class EliminationRace extends Sim {
     ctx.fillStyle = this.spec.palette.accent; ctx.fillRect(40, 600, 10, 800 * prog);
   }
 
-  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.order.map((r) => r.c)); }
+  /** Final placement of everyone: finishers in order, then the rest by how far down the track they got. */
+  ranking(): Competitor[] {
+    const rest = this.racers.filter((r) => r.finished < 0).sort((a, b) => b.body.getPosition().y - a.body.getPosition().y);
+    return [...this.order, ...rest].map((r) => r.c);
+  }
+
+  outroSec() { return leaderboardOutro(this.comps.length); }
+  step(dt: number) { super.step(dt); leaderboardTicks(this, this.comps.length); }
+  drawEndCard(ctx: SKRSContext2D) { dataEndCard(this, ctx, this.winner, this.ranking()); }
 }
 
 // ================================================================ 3. Note staircase ("which song is this?")

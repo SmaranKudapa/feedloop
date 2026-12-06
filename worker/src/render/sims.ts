@@ -132,6 +132,9 @@ export abstract class Sim {
     if (!this.finished && this.t >= this.spec.durationSec) this.timeUp();
   }
 
+  /** Seconds the video keeps running after the result (end card time). Data formats hold a leaderboard longer. */
+  outroSec(): number { return 2.2; }
+
   /** Called when durationSec is hit before the sim resolves itself. */
   timeUp() {
     const board = this.scoreboard();
