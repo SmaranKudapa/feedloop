@@ -8,6 +8,7 @@ import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
 import { inventFormat } from './agents/inventor.js';
+import { report } from './health.js';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -103,6 +104,16 @@ async function tick(): Promise<boolean> {
   return busy;
 }
 
+/** Problems we can see before doing any work: missing keys/logins. */
+async function bootChecks() {
+  const hasLlm = config.llmProvider === 'claude-code' ? !!process.env.CLAUDE_CODE_OAUTH_TOKEN || config.workerId !== 'github-actions' : config.llmProvider === 'openai' ? !!config.openaiKey : !!config.anthropicKey;
+  if (!hasLlm) await report('llm', 'AI model', 'error', 'No AI login is set, so the agents cannot write ideas or learn.', 'Run `claude setup-token` on your computer and add it as the GitHub secret CLAUDE_CODE_OAUTH_TOKEN.');
+  const { data: accts } = await db.from('platform_accounts').select('platform').eq('enabled', true);
+  const need = new Set((accts ?? []).map((a: any) => a.platform));
+  const missing = [need.has('youtube') && !config.google.clientId && 'GOOGLE_CLIENT_ID/SECRET', need.has('tiktok') && !config.tiktok.clientKey && 'TIKTOK_CLIENT_KEY/SECRET', need.has('instagram') && !config.instagram.appId && 'INSTAGRAM_APP_ID/SECRET'].filter(Boolean);
+  await report('platform_keys', 'Platforms', missing.length ? 'error' : 'ok', missing.length ? `Connected accounts need app keys the worker doesn't have: ${missing.join(', ')}.` : 'Worker has the app keys for every connected platform.', missing.length ? 'Add those as GitHub secrets (same values as in Vercel).' : undefined);
+}
+
 /** Publish the format catalog so the dashboard can offer it per channel. */
 async function syncFormats() {
   await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, origin: 'builtin', guide: f.guide, min_competitors: f.minCompetitors, max_competitors: f.maxCompetitors, countries: !!f.countries, updated_at: new Date().toISOString() })));
@@ -119,6 +130,7 @@ async function main() {
   console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
+  await bootChecks();
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
   if (process.argv.includes('--once')) {
     const deadline = Date.now() + Number(process.env.ONCE_MAX_MINUTES || 40) * 60_000;

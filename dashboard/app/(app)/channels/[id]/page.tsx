@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { getActivity, getChannel, getPosts } from '@/lib/data';
-import { AgentParty, BattleLog } from '@/components/game';
+import { getActivity, getChannel, getPosts, getRuns } from '@/lib/data';
+import { RunLog } from '@/components/run-log';
+import { AgentParty } from '@/components/game';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ago, templateName, when } from '@/lib/format';
 import type { AgentName, Post, PostStatus } from '@/lib/types';
@@ -27,7 +28,7 @@ function Chip({ p, tz, base }: { p: Post; tz: string; base: string }) {
 
 export default async function Live({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, { runs, events }] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id)]);
+  const [channel, posts, { runs }, detailed] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id), getRuns(id, { limit: 25 })]);
   if (!channel) return null;
   const base = `/channels/${id}`;
   const running = new Set(runs.filter((r) => r.status === 'running').map((r) => r.agent));
@@ -82,7 +83,10 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
             <AgentButton channelId={id} type="analyze_now">Pull stats</AgentButton>
           </div>
         </AgentParty>
-        <BattleLog events={events} />
+        <section className="panel" aria-labelledby="log-h">
+          <div className="panel-head"><h2 id="log-h">Activity log</h2><span className="muted" style={{ fontSize: 13 }}>Open a row for every step</span></div>
+          <RunLog runs={detailed} compact channelId={id} />
+        </section>
       </div>
     </div>
   );

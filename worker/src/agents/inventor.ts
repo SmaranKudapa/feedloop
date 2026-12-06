@@ -158,7 +158,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
       3000, { channelId: channel.id, agent: 'inventor' },
     );
     const id = await uniqueId(p.id || p.label);
-    await run.log(`Idea: ${p.label} (${p.kind === 'variant' ? `remix of ${p.base}` : 'new engine'}): ${p.pitch}`);
+    await run.log(`Idea: ${p.label} (${p.kind === 'variant' ? `remix of ${p.base}` : 'new engine'}): ${p.pitch}`, 'info', { why: p.why, design: p.design, kind: p.kind, base: p.base, fixed: p.fixed });
 
     let row: Partial<FormatRow> & Record<string, unknown>;
     let sampleUrl: string | null = null;
@@ -180,7 +180,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
         const spec = { ...sanitize({ ...meta.sample_spec, template: id }, 11, undefined, def), brand: brandFor(channel) };
         rmSync(dir, { recursive: true, force: true });
         qa = await qaGenerated(code, spec, dir, channel);
-        await run.log(qa.ok ? `Attempt ${attempt} passed testing (visual score ${qa.score}/10)` : `Attempt ${attempt} failed: ${qa.problems.join('; ').slice(0, 400)}`, qa.ok ? 'info' : 'warn');
+        await run.log(qa.ok ? `Attempt ${attempt} passed testing (visual score ${qa.score}/10)` : `Attempt ${attempt} failed: ${qa.problems.join('; ').slice(0, 400)}`, qa.ok ? 'info' : 'warn', { problems: qa.problems, visual_score: qa.score, guide: meta.guide, sample_spec: meta.sample_spec, code });
         if (qa.ok) {
           const res = await renderGenerated(code, spec, dir);
           sampleUrl = await uploadSample(res.videoPath, id);

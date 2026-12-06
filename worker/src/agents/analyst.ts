@@ -1,3 +1,4 @@
+import { diagnose, report } from '../health.js';
 import { db, Run, type Channel, type PlatformAccount } from '../db.js';
 import { platforms } from '../platforms/index.js';
 
@@ -21,7 +22,10 @@ export async function analyze(channel: Channel) {
         }
         lines.push(`${acct.platform}: ${s.followers.toLocaleString()} followers`);
       } catch (e) {
-        await run.log(`${acct.platform}: ${e instanceof Error ? e.message : e}`, 'warn');
+        const msg = e instanceof Error ? e.message : String(e);
+        await run.log(`${acct.platform}: ${msg}`, 'warn');
+        const d = diagnose(msg);
+        void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', d.status, `${channel.name} · ${acct.platform}: couldn't read stats. ${d.why}. ${msg.slice(0, 200)}`, d.status === 'error' ? `Reconnect ${acct.platform} on ${channel.name}'s Accounts tab.` : undefined, channel.id);
       }
     }
     await run.ok(lines.join(' · ') || 'No stats available yet');

@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { report } from './health.js';
 import { db, type Channel } from './db.js';
 
 /**
@@ -35,7 +36,18 @@ export function parseNote(path: string, text: string): Note {
 
 /** Every note in Shared/ plus the channel's niche folder. */
 export async function loadVault(niche: string): Promise<Note[]> {
-  if (!enabled()) return [];
+  if (!enabled()) { void report('vault', 'Obsidian vault', 'warn', 'Vault not connected: the agents are working without your references and research.', 'Set GITHUB_TOKEN for the worker (on GitHub Actions it is automatic).'); return []; }
+  try {
+    const notes = await loadVaultInner(niche);
+    void report('vault', 'Obsidian vault', notes.length ? 'ok' : 'warn', notes.length ? `Reading ${notes.length} notes (Shared + Niches/${niche}).` : `No notes found in vault/Niches/${niche} or vault/Shared.`, notes.length ? undefined : `Create the folder vault/Niches/${niche} in Obsidian, or set the channel's vault niche to an existing folder.`);
+    return notes;
+  } catch (e) {
+    void report('vault', 'Obsidian vault', 'error', `Could not read the vault: ${e instanceof Error ? e.message : e}`, 'Check that GITHUB_TOKEN can read this repo (Contents: read).');
+    throw e;
+  }
+}
+
+async function loadVaultInner(niche: string): Promise<Note[]> {
   const res = await api(`/git/trees/${config.github.branch}?recursive=1`);
   if (!res.ok) throw new Error(`Vault tree: ${res.status}`);
   const tree: { path: string; type: string; sha: string }[] = (await res.json()).tree;

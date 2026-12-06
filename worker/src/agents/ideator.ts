@@ -195,8 +195,8 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (!out.ideas?.length) throw new Error('No ideas returned');
     const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
     const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
-    if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`);
-    await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`);
+    if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
+    await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
   } catch (e) {
     await run.fail(e);

@@ -8,6 +8,7 @@ import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { FORMATS, getFormat } from '../formats/index.js';
 import { ideate } from './ideator.js';
 import type { SimSpec } from '../render/types.js';
+import { report } from '../health.js';
 import { nextSlot } from './schedule.js';
 
 async function voiceover(line: string, dir: string): Promise<string | undefined> {
@@ -68,8 +69,12 @@ export async function produce(channel: Channel, post: Post) {
 
     const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
     must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null }).eq('id', post.id));
-    await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (winner: ${res.winner ?? 'n/a'}). Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`);
+    void report('render', 'Rendering', 'ok', `Last video rendered and uploaded fine (${format.label}).`);
+    await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (winner: ${res.winner ?? 'n/a'}). Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: video_url, thumbnail: thumbnail_url, seconds: Math.round(res.durationSec), format: format.label, caption: captionFor(idea.caption, spec), spec });
   } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const storage = /storage|bucket|upload|413|payload/i.test(msg);
+    void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
     await run.fail(e);
     throw e;
   } finally {

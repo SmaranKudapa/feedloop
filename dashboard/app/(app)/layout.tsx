@@ -2,14 +2,15 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { logout } from '@/app/actions';
 import { authMode } from '@/lib/auth';
-import { listChannels, workerStatus } from '@/lib/data';
+import { getHealth, listChannels, workerStatus } from '@/lib/data';
 import { ago } from '@/lib/format';
 import { Logo } from '@/components/bits';
 import { ChannelSwitcher } from '@/components/nav';
 
 // Everything here is live data, so the static shell is just the frame; content streams in.
 async function TopbarLive() {
-  const [channels, worker] = await Promise.all([listChannels(), workerStatus()]);
+  const [channels, worker, health] = await Promise.all([listChannels(), workerStatus(), getHealth()]);
+  const issues = health.checks.filter((c) => c.status !== 'ok');
   return (
     <>
       <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
@@ -17,6 +18,7 @@ async function TopbarLive() {
         <span className={`dot ${worker.demo ? '' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
         {worker.demo ? 'Demo data' : worker.scheduled && worker.online ? `Agents run hourly · last ${ago(worker.seenAt)} ago` : worker.online ? `Worker online · ${ago(worker.seenAt)}` : worker.seenAt ? `Worker hasn’t run for ${ago(worker.seenAt)}` : 'Worker not started'}
       </span>
+      {issues.length > 0 && <Link href="/#health" className={`issues ${issues.some((c) => c.status === 'error') ? 'error' : 'warn'}`}>{issues.length} issue{issues.length > 1 ? 's' : ''}</Link>}
       {authMode() === 'password' && <form action={logout}><button className="btn ghost sm">Sign out</button></form>}
     </>
   );

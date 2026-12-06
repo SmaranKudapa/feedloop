@@ -1,0 +1,22 @@
+import { db } from './db.js';
+
+/**
+ * System health: anything that can break outside the code (expired logins, bad API keys, quota,
+ * vault access, platform tokens, storage) reports here. The dashboard's landing page shows it.
+ * Reports never throw.
+ */
+export type Health = 'ok' | 'warn' | 'error';
+export async function report(key: string, area: string, status: Health, message: string, fix?: string, channelId?: string | null) {
+  try {
+    await db.from('system_checks').upsert({ key, area, status, message: message.slice(0, 600), fix: fix ?? null, channel_id: channelId ?? null, updated_at: new Date().toISOString() });
+  } catch { /* health reporting must never break the pipeline */ }
+}
+
+/** Turn an error into a plain-language diagnosis. */
+export function diagnose(msg: string): { status: Health; why: string; fix?: string } {
+  const m = msg.toLowerCase();
+  if (/not signed in|invalid bearer|401|unauthori[sz]ed|invalid api key|incorrect api key|authentication/.test(m)) return { status: 'error', why: 'Login or key rejected (expired or wrong)' };
+  if (/usage limit|rate limit|429|quota/.test(m)) return { status: 'warn', why: 'Hit a usage limit or quota; retrying on the next run' };
+  if (/timed out|timeout|econnreset|enotfound|fetch failed|503|502/.test(m)) return { status: 'warn', why: 'Temporary network problem; retrying on the next run' };
+  return { status: 'error', why: 'Unexpected error' };
+}

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { config } from '../config.js';
 import { db, must, Run, type Channel, type PlatformAccount, type Post } from '../db.js';
 import { platforms } from '../platforms/index.js';
+import { diagnose, report } from '../health.js';
 
 const warned = new Map<string, number>();
 
@@ -11,6 +12,7 @@ export async function publish(channel: Channel, post: Post) {
   const { data: accts } = await db.from('platform_accounts').select('*').eq('channel_id', channel.id).eq('enabled', true);
   const accounts = (accts ?? []) as PlatformAccount[];
   if (!accounts.length) {
+    void report(`connect:${channel.id}`, 'Platforms', 'warn', `${channel.name} has no platforms connected, so finished videos are waiting to post.`, `Open ${channel.name} → Accounts and connect YouTube, TikTok or Instagram.`, channel.id);
     if (Date.now() - (warned.get(channel.id) ?? 0) > 3600_000) {
       warned.set(channel.id, Date.now());
       const run = await Run.start('publisher', channel.id, post.id);
@@ -18,6 +20,7 @@ export async function publish(channel: Channel, post: Post) {
     }
     return;
   }
+  void report(`connect:${channel.id}`, 'Platforms', 'ok', `${channel.name}: posting to ${accounts.map((a) => a.platform).join(', ')}.`, undefined, channel.id);
   const claimed = must(await db.from('posts').update({ status: 'publishing', locked_by: config.workerId }).eq('id', post.id).eq('status', 'scheduled').select('id'));
   if (!(claimed as any[]).length) return; // another worker took it
 
@@ -38,12 +41,15 @@ export async function publish(channel: Channel, post: Post) {
       try {
         const r = await platforms[acct.platform].publish(acct, post, file);
         await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: acct.platform, external_id: r.externalId, url: r.url, status: 'published', error: null, published_at: new Date().toISOString() }, { onConflict: 'post_id,platform' });
-        await run.log(`${acct.platform}: live${r.url ? ` at ${r.url}` : ''}${r.note ? ` (${r.note})` : ''}`);
+        await run.log(`${acct.platform}: live${r.url ? ` at ${r.url}` : ''}${r.note ? ` (${r.note})` : ''}`, 'info', { url: r.url, external_id: r.externalId, note: r.note });
+        void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', 'ok', `${channel.name} · ${acct.platform}: last post went out fine.`, undefined, channel.id);
         ok++;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: acct.platform, status: 'failed', error: msg }, { onConflict: 'post_id,platform' });
         await run.log(`${acct.platform}: ${msg}`, 'error');
+        const d = diagnose(msg);
+        void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', d.status, `${channel.name} · ${acct.platform}: posting failed. ${d.why}. ${msg.slice(0, 250)}`, d.status === 'error' ? `Reconnect ${acct.platform} on ${channel.name}'s Accounts tab (tokens expire or get revoked). If it keeps failing, check the app's status in the ${acct.platform} developer portal.` : undefined, channel.id);
       }
     }
     const status = ok > 0 ? 'published' : 'failed';

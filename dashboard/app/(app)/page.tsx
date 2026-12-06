@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { allPosts, getCosts, listChannels } from '@/lib/data';
+import { allPosts, getCosts, getHealth, listChannels } from '@/lib/data';
+import { HealthPanel } from '@/components/health-panel';
 import { summary } from '@/lib/costs';
 import { compact, usd } from '@/lib/format';
 import { streaks } from '@/lib/game';
@@ -10,7 +11,7 @@ import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 
 export default async function Overview() {
-  const [channels, posts, costs] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30)]);
+  const [channels, posts, costs, health] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth()]);
   if (!channels.length) {
     return (
       <div className="panel empty">
@@ -33,6 +34,7 @@ export default async function Overview() {
         </div>
         <Link href="/channels/new" className="btn primary">New channel</Link>
       </div>
+      <HealthPanel checks={health.checks} failed24h={health.failed24h} channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
       <div className="roster">
         {channels.map((c) => {
           const mine = posts.filter((p) => p.channel_id === c.id);

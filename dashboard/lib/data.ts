@@ -3,7 +3,8 @@ import { connection } from 'next/server';
 import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import { ago } from './format';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -138,6 +139,48 @@ export async function getChannelFormats(channelId: string): Promise<ChannelForma
   if (error) return [];
   const order = { experimental: 1, active: 0, faded: 2, retired: 3 } as Record<string, number>;
   return (data as unknown as ChannelFormat[]).sort((a, b) => order[a.status] - order[b.status] || b.weight - a.weight);
+}
+
+/** Agent runs with every step they logged (newest first). */
+export async function getRuns(channelId: string, opts: { limit?: number; agent?: string; failed?: boolean } = {}): Promise<RunWithEvents[]> {
+  await connection();
+  const limit = opts.limit ?? 30;
+  if (isDemo) {
+    const s = demo();
+    return s.runs.filter((r) => r.channel_id === channelId && (!opts.agent || r.agent === opts.agent) && (!opts.failed || r.status === 'failed'))
+      .sort((a, b) => +new Date(b.started_at) - +new Date(a.started_at)).slice(0, limit)
+      .map((r) => ({ ...r, events: s.events.filter((e) => e.run_id === r.id).sort((a, b) => a.id - b.id) }));
+  }
+  let q = db().from('agent_runs').select('*').eq('channel_id', channelId).order('started_at', { ascending: false }).limit(limit);
+  if (opts.agent) q = q.eq('agent', opts.agent);
+  if (opts.failed) q = q.eq('status', 'failed');
+  const runs = must(await q) as AgentRun[];
+  if (!runs.length) return [];
+  const { data } = await db().from('agent_events').select('id,run_id,channel_id,agent,level,message,detail,created_at').in('run_id', runs.map((r) => r.id)).order('id');
+  const byRun = new Map<string, AgentEvent[]>();
+  for (const e of (data ?? []) as AgentEvent[]) byRun.set(e.run_id!, [...(byRun.get(e.run_id!) ?? []), e]);
+  return runs.map((r) => ({ ...r, events: byRun.get(r.id) ?? [] }));
+}
+
+/** Everything that can break outside the code, worst first. Includes whether the worker is running at all. */
+export async function getHealth(): Promise<{ checks: SystemCheck[]; failed24h: { agent: string; summary: string | null; started_at: string; channel_id: string | null }[] }> {
+  await connection();
+  const worker = await workerStatus();
+  const rank = { error: 0, warn: 1, ok: 2 } as const;
+  const workerCheck: SystemCheck = worker.demo ? { key: 'worker', area: 'Worker', status: 'ok', message: 'Sample data.', fix: null, channel_id: null, updated_at: new Date().toISOString() }
+    : !worker.seenAt ? { key: 'worker', area: 'Worker', status: 'error', message: 'The worker has never run, so no videos are being made.', fix: 'In GitHub: repo Settings → Secrets and variables → Actions → Variables, set FEEDLOOP_ENABLED = true, then Actions → worker → Run workflow.', channel_id: null, updated_at: new Date().toISOString() }
+    : worker.online ? { key: 'worker', area: 'Worker', status: 'ok', message: worker.scheduled ? `Running hourly on GitHub Actions (last run ${ago(worker.seenAt)} ago).` : `Online (last heartbeat ${ago(worker.seenAt)} ago).`, fix: null, channel_id: null, updated_at: worker.seenAt }
+    : { key: 'worker', area: 'Worker', status: 'error', message: `The worker hasn't run for ${ago(worker.seenAt)}. Nothing is being made or posted.`, fix: worker.scheduled ? 'Open GitHub → Actions → worker and look at the latest run. Check that FEEDLOOP_ENABLED is still true and you have Actions minutes left (Settings → Billing).' : 'Restart the worker on your host.', channel_id: null, updated_at: worker.seenAt };
+  if (isDemo) {
+    const s = demo();
+    return { checks: [workerCheck, ...s.checks].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: s.runs.filter((r) => r.status === 'failed').map((r) => ({ agent: r.agent, summary: r.summary, started_at: r.started_at, channel_id: r.channel_id })) };
+  }
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const [checks, failed] = await Promise.all([
+    db().from('system_checks').select('*').order('updated_at', { ascending: false }),
+    db().from('agent_runs').select('agent,summary,started_at,channel_id').eq('status', 'failed').gte('started_at', since).order('started_at', { ascending: false }).limit(20),
+  ]);
+  return { checks: [workerCheck, ...((checks.data ?? []) as SystemCheck[])].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: (failed.data ?? []) as any };
 }
 
 /** Online if any worker checked in within the last 2 minutes. */

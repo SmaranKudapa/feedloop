@@ -1,10 +1,10 @@
 // Sample data for DEMO mode (no Supabase env set). Clearly labelled as a sample; lets you click
 // through the dashboard before connecting anything. Lives in server memory only.
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, SystemCheck, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
 
 export interface DemoState {
   channels: Channel[]; accounts: PlatformAccount[]; refs: Ref[]; posts: Post[]; publications: Publication[];
-  runs: AgentRun[]; events: AgentEvent[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
+  runs: AgentRun[]; events: AgentEvent[]; checks: SystemCheck[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
 }
 
 const H = 3600_000, D = 24 * H;
@@ -115,9 +115,11 @@ function build(): DemoState {
 
   const runs: AgentRun[] = [];
   const events: AgentEvent[] = [];
-  const log = (agent: AgentRun['agent'], status: AgentRun['status'], summary: string, ago: number, postId: string | null = null) => {
-    runs.push({ id: id(), channel_id: ch.id, post_id: postId, agent, status, summary, started_at: iso(ago), finished_at: status === 'running' ? null : iso(ago - 60_000) });
-    events.push({ id: events.length + 1, channel_id: ch.id, agent, level: status === 'failed' ? 'error' : 'info', message: summary, created_at: iso(ago - 60_000) });
+  const log = (agent: AgentRun['agent'], status: AgentRun['status'], summary: string, ago: number, postId: string | null = null, steps: [string, unknown?, AgentEvent['level']?][] = []) => {
+    const runId = id();
+    runs.push({ id: runId, channel_id: ch.id, post_id: postId, agent, status, summary, started_at: iso(ago), finished_at: status === 'running' ? null : iso(ago - 60_000) });
+    steps.forEach(([message, detail, level], i) => events.push({ id: events.length + 1, run_id: runId, channel_id: ch.id, agent, level: level ?? 'info', message, detail, created_at: iso(ago - (i + 1) * 8000) }));
+    events.push({ id: events.length + 1, run_id: runId, channel_id: ch.id, agent, level: status === 'failed' ? 'error' : 'info', message: summary, created_at: iso(ago - 60_000) });
   };
   log('inventor', 'succeeded', 'New format “Gravity plinko” passed testing and is now an experiment (~12% of videos). The strategist keeps it if it beats the channel average after 4 videos.', 26 * H);
   log('publisher', 'succeeded', 'Posted “Every country sized by population. Last one on wins” to YouTube Shorts and TikTok', 7 * H, posts[11].id);
@@ -125,7 +127,16 @@ function build(): DemoState {
   log('analyst', 'succeeded', 'youtube: 2,430 followers · tiktok: 4,110 followers', 1.5 * H);
   log('scout', 'succeeded', 'Found 38 trending references. Hottest: “Sample trend: every country sized by population” (21,000 views/hr)', 1.2 * H);
   log('planner', 'succeeded', 'Queued 1 new post to keep 2/day going', 0.3 * H);
-  log('ideator', 'succeeded', 'Picked “Every country sized by population. Who stays on?” (Data showdown, predicted 81/100)', 0.25 * H, posts[0].id);
+  log('ideator', 'succeeded', 'Picked “Every country sized by population. Who stays on?” (Data showdown, predicted 81/100)', 0.25 * H, posts[0].id, [
+    ['Brainstorming the next video from trends and past results'],
+    ['Read 119 vault notes'],
+    ['Format for this slot: Data showdown (50% share)'],
+    ['Considered: “Every country sized by population…” (81), “Tiny countries vs giants” (64), “Richest vs most populated” (58)', { ideas: [
+      { title: 'Every country sized by population. Who stays on?', predicted: 81, concept: '12 countries sized by real population on a shrinking platform', why_viral: 'Population showdowns are the top format; US, India and Brazil give most viewers a side.' },
+      { title: 'Tiny countries vs giants', predicted: 64, concept: 'Monaco, Vatican, Malta vs Russia, Canada, China by land area', why_viral: 'David vs Goliath upset potential.' },
+      { title: 'Richest vs most populated', predicted: 58, concept: 'GDP vs population teams', why_viral: 'Debate bait, but GDP needs explaining (strategist says avoid).' },
+    ] }],
+  ]);
   log('renderer', 'running', 'Rendering Data showdown… 50%', 0.05 * H, posts[0].id);
   const cf = (format_id: string, status: ChannelFormat['status'], weight: number, videos: number, avg: number | null, lift: number | null, reason: string, sinceDays: number, format: ChannelFormat['format']): ChannelFormat =>
     ({ format_id, status, weight, videos, avg_views: avg, lift, reason, locked: false, status_since: iso(sinceDays * D), format });
@@ -139,7 +150,14 @@ function build(): DemoState {
     cf('pop_or_drop', 'retired', 0, 4, 4100, -0.38, 'Failed its trial: 4 videos, -38% vs channel average', 5, { label: 'Pop or drop', pitch: 'Balloons with country flags rise; spikes pop the slowest each round.', origin: 'generated', base: null, sample_url: null, created_at: iso(12 * D) }),
     cf('battle_royale', 'retired', 0, 0, null, null, 'Older format, not in use', 16, builtin('Battle royale', 'Labelled balls lose HP on every hit; last one standing wins.')),
   ];
-  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, commands: [] };
+  const checks: SystemCheck[] = [
+    { key: 'llm', area: 'AI model', status: 'ok', message: 'Claude (your subscription, via Claude Code) is working (sonnet).', fix: null, channel_id: null, updated_at: iso(0.25 * H) },
+    { key: 'vault', area: 'Obsidian vault', status: 'ok', message: 'Reading 119 notes (Shared + Niches/2D Simulations).', fix: null, channel_id: null, updated_at: iso(0.25 * H) },
+    { key: 'youtube_api', area: 'Trend scouting', status: 'ok', message: 'YouTube API working: 40 trending videos found.', fix: null, channel_id: null, updated_at: iso(1.2 * H) },
+    { key: `platform:${ch.id}:tiktok`, area: 'Platforms', status: 'error', message: 'Fun Sims (sample) · tiktok: posting failed. Login or key rejected (expired or wrong). Sample: access_token_invalid', fix: 'Reconnect tiktok on Fun Sims (sample)’s Accounts tab (tokens expire or get revoked).', channel_id: ch.id, updated_at: iso(80 * H) },
+    { key: 'render', area: 'Rendering', status: 'ok', message: 'Last video rendered and uploaded fine (Name that tune).', fix: null, channel_id: null, updated_at: iso(2 * H) },
+  ];
+  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, commands: [] };
 }
 
 const g = globalThis as unknown as { __feedloopDemo?: DemoState };

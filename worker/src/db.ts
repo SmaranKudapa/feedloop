@@ -38,19 +38,20 @@ export class Run {
     return run;
   }
 
-  async log(message: string, level: 'info' | 'warn' | 'error' = 'info') {
+  /** detail: anything worth seeing in full on the dashboard (ideas considered, specs, code, errors...) */
+  async log(message: string, level: 'info' | 'warn' | 'error' = 'info', detail?: unknown) {
     console.log(`[${this.agent}] ${level === 'info' ? '' : level.toUpperCase() + ' '}${message}`);
-    await db.from('agent_events').insert({ run_id: this.id, channel_id: this.channelId, agent: this.agent, level, message });
+    await db.from('agent_events').insert({ run_id: this.id, channel_id: this.channelId, agent: this.agent, level, message, detail: detail === undefined ? null : clip(detail) });
   }
 
-  async ok(summary: string) {
-    await this.log(summary);
+  async ok(summary: string, detail?: unknown) {
+    await this.log(summary, 'info', detail);
     await db.from('agent_runs').update({ status: 'succeeded', summary, finished_at: new Date().toISOString() }).eq('id', this.id);
   }
 
   async fail(err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    await this.log(msg, 'error');
+    await this.log(msg, 'error', err instanceof Error && err.stack ? { stack: err.stack.split('\n').slice(0, 8).join('\n') } : undefined);
     await db.from('agent_runs').update({ status: 'failed', summary: msg.slice(0, 500), finished_at: new Date().toISOString() }).eq('id', this.id);
   }
 }
@@ -59,4 +60,16 @@ export async function lastRunAt(agent: Agent, channelId: string): Promise<number
   const { data } = await db.from('agent_runs').select('started_at').eq('agent', agent).eq('channel_id', channelId)
     .order('started_at', { ascending: false }).limit(1).maybeSingle();
   return data ? new Date((data as any).started_at).getTime() : 0;
+}
+
+/** Keep event details reasonably small (long strings trimmed, ~60 KB max). */
+function clip(v: unknown): unknown {
+  const walk = (x: any, depth: number): any => {
+    if (typeof x === 'string') return x.length > 20000 ? x.slice(0, 20000) + '…' : x;
+    if (Array.isArray(x)) return depth > 6 ? '[…]' : x.slice(0, 60).map((y) => walk(y, depth + 1));
+    if (x && typeof x === 'object') return depth > 6 ? '{…}' : Object.fromEntries(Object.entries(x).slice(0, 80).map(([k, y]) => [k, walk(y, depth + 1)]));
+    return x;
+  };
+  const out = walk(v, 0);
+  return JSON.stringify(out).length > 60000 ? { note: 'detail too large, trimmed', preview: JSON.stringify(out).slice(0, 60000) } : out;
 }

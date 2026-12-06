@@ -64,7 +64,7 @@ export async function strategize(channel: Channel) {
     const current = await channelFormats(channel);
     const { next, changes } = evolve(current, fstats);
     await saveRows(next);
-    for (const c of changes) await run.log(`Format ${c}`);
+    for (const c of changes) await run.log(`Format ${c}`, 'info', next.find((r) => c.startsWith(r.format_id + ':')));
 
     // ---- features
     const lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[] = [];
@@ -109,7 +109,8 @@ export async function strategize(channel: Channel) {
     const best = next.filter((r) => r.weight > 0).sort((a, b) => b.weight - a.weight)[0];
     await run.ok(mature.length
       ? `Learned from ${mature.length} videos. Biggest share: ${getFormat(best?.format_id ?? '')?.label ?? '-'} (${Math.round((best?.weight ?? 0) * 100)}%).${changes.length ? ` Changes: ${changes.join('; ')}.` : ''}`
-      : `No videos old enough to judge yet. ${next.filter((r) => r.status !== 'retired').length} formats in rotation.`);
+      : `No videos old enough to judge yet. ${next.filter((r) => r.status !== 'retired').length} formats in rotation.`,
+      { formats: next.filter((r) => r.status !== 'retired').map((r) => ({ format: getFormat(r.format_id)?.label ?? r.format_id, status: r.status, share: `${Math.round(r.weight * 100)}%`, videos: r.videos, vs_average: r.lift == null ? 'n/a' : `${Math.round(r.lift * 100)}%`, reason: r.reason })), playbook, feature_lifts: lifts.slice(0, 12), trend: { last_week: recent, week_before: before } });
 
     // ---- keep the rotation fresh
     const lastInv = Number(prev.last_invention_at ?? 0);

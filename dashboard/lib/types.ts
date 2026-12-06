@@ -32,7 +32,9 @@ export interface AgentRun {
   id: string; channel_id: string | null; post_id: string | null; agent: AgentName; status: 'running' | 'succeeded' | 'failed';
   summary: string | null; started_at: string; finished_at: string | null;
 }
-export interface AgentEvent { id: number; channel_id: string | null; agent: AgentName | null; level: 'info' | 'warn' | 'error'; message: string; created_at: string }
+export interface AgentEvent { id: number; run_id?: string | null; channel_id: string | null; agent: AgentName | null; level: 'info' | 'warn' | 'error'; message: string; detail?: unknown; created_at: string }
+export interface RunWithEvents extends AgentRun { events: AgentEvent[] }
+export interface SystemCheck { key: string; area: string; status: 'ok' | 'warn' | 'error'; message: string; fix: string | null; channel_id: string | null; updated_at: string }
 export interface Metric { channel_id: string; platform: Platform; followers: number | null; total_views: number | null; captured_at: string }
 
 export interface ChannelSummary extends Channel {

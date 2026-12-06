@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
+import { diagnose, report } from '../health.js';
 import { referenceNote, vaultNiche, writeNote } from '../vault.js';
 
 /**
@@ -45,6 +46,7 @@ export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
   try {
     if (!config.youtubeApiKey) {
+      void report('youtube_api', 'Trend scouting', 'warn', 'No YouTube API key, so the scout is off.', 'Add YOUTUBE_API_KEY as a GitHub secret (Google Cloud console → YouTube Data API v3 → Credentials).');
       await run.ok('Skipped: set YOUTUBE_API_KEY to enable trend scouting. Your own references are still used.');
       return;
     }
@@ -100,10 +102,16 @@ export async function scout(channel: Channel) {
       const note = referenceNote({ title: r.title, url: r.url, niche: vaultNiche(channel), views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
       if (await writeNote(note.path, note.content, `scout: ${r.title}`.slice(0, 72)).catch(() => false)) saved++;
     }
-    if (saved) await run.log(`Saved ${saved} new references to the vault`);
+    if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });
     const top = rows[0];
-    await run.ok(`Found ${rows.length} trending references${top ? `. Hottest: "${top.title}" (${top.velocity.toLocaleString()} views/hr)` : ''}`);
+    void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${rows.length} trending videos found.`);
+    await run.ok(`Found ${rows.length} trending references${top ? `. Hottest: "${top.title}" (${top.velocity.toLocaleString()} views/hr)` : ''}`, { queries, top: rows.slice(0, 15).map((r) => ({ title: r.title, url: r.url, views: r.views, per_hour: r.velocity, score: r.score })) });
   } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.startsWith('YouTube API')) {
+      const d = /quota/i.test(msg) ? { status: 'warn' as const, why: 'Daily YouTube quota used up; resets at midnight Pacific' } : diagnose(msg);
+      void report('youtube_api', 'Trend scouting', d.status, `${d.why}. ${msg.slice(0, 200)}`, d.status === 'error' ? 'Check the YOUTUBE_API_KEY secret: the key may be deleted, restricted to the wrong API, or the YouTube Data API v3 may be disabled in your Google Cloud project.' : undefined);
+    }
     await run.fail(e);
   }
 }

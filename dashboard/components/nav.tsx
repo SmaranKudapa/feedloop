@@ -19,7 +19,7 @@ export function ChannelSwitcher({ channels }: { channels: { id: string; name: st
 
 export function Tabs({ base }: { base: string }) {
   const path = usePathname();
-  const tabs: [string, string][] = [['', 'HQ'], ['/videos', 'Videos'], ['/queue', 'Queue'], ['/strategy', 'Strategy'], ['/growth', 'Growth'], ['/costs', 'Costs'], ['/references', 'References'], ['/accounts', 'Accounts'], ['/settings', 'Settings']];
+  const tabs: [string, string][] = [['', 'HQ'], ['/videos', 'Videos'], ['/queue', 'Queue'], ['/strategy', 'Strategy'], ['/growth', 'Growth'], ['/costs', 'Costs'], ['/activity', 'Activity'], ['/references', 'References'], ['/accounts', 'Accounts'], ['/settings', 'Settings']];
   return (
     <nav className="tabs" aria-label="Channel sections">
       {tabs.map(([href, label]) => (

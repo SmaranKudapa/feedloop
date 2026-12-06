@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from './config.js';
 import { recordLlm, type CostMeta } from './costs.js';
+import { diagnose, report } from './health.js';
 
 let anthropic: Anthropic | null = null;
 export interface AskOpts { model?: string; images?: string[] /* data: URLs */ }
@@ -15,6 +16,24 @@ export interface AskOpts { model?: string; images?: string[] /* data: URLs */ }
  */
 export async function askJSON<T>(prompt: string, schema: Record<string, unknown>, system?: string, maxTokens = 4000, meta?: CostMeta, opts: AskOpts = {}): Promise<T> {
   const model = opts.model ?? config.model;
+  const name = { 'claude-code': 'Claude (your subscription, via Claude Code)', openai: 'OpenAI API', anthropic: 'Anthropic API' }[config.llmProvider];
+  try {
+    const out = await ask<T>(prompt, schema, system, maxTokens, meta, opts, model);
+    void report('llm', 'AI model', 'ok', `${name} is working (${model}).`);
+    return out;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const d = diagnose(msg);
+    const fix = d.status === 'warn' ? undefined : config.llmProvider === 'claude-code'
+      ? 'On your computer run `claude setup-token`, then replace the GitHub secret CLAUDE_CODE_OAUTH_TOKEN with the new token (repo Settings → Secrets and variables → Actions).'
+      : config.llmProvider === 'openai' ? 'Create a new key at platform.openai.com/api-keys (and check billing), then update the GitHub secret OPENAI_API_KEY.'
+      : 'Create a new key in the Claude Console, then update the GitHub secret ANTHROPIC_API_KEY.';
+    void report('llm', 'AI model', d.status, `${name}: ${d.why}. ${msg.slice(0, 300)}`, fix);
+    throw e;
+  }
+}
+
+async function ask<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, maxTokens: number, meta: CostMeta | undefined, opts: AskOpts, model: string): Promise<T> {
   if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images);
   if (config.llmProvider === 'openai') return askOpenAI<T>(prompt, schema, system, maxTokens, meta, model, opts.images);
   if (!config.anthropicKey) throw new Error('No LLM key: set OPENAI_API_KEY (or ANTHROPIC_API_KEY)');
