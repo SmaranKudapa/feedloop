@@ -261,7 +261,7 @@ export class EliminationRace extends Sim {
         const gap = 2 * maxR + 46 + rng.range(0, 20); // always wide enough for the biggest marble
         for (let row = 0; row * gap < h - 80; row++) for (let x = this.x0 + 40 + (row % 2) * gap / 2; x < this.x1 - 30; x += gap) peg(x + rng.range(-6, 6), y + 40 + row * gap, 8);
       } else if (kind === 'funnel') {
-        const open = Math.max(140, 2 * maxR + 50), mid = CX + rng.range(-160, 160);
+        const open = Math.max(140, 4 * maxR + 20), mid = CX + rng.range(-150, 150); // wider than two marbles: no jams
         seg(this.x0, y + 20, mid - open / 2, y + h - 140); seg(this.x1, y + 20, mid + open / 2, y + h - 140);
       } else if (kind === 'spinners') {
         for (let row = 0; row < 2; row++) for (let k = 0; k < 3; k++) {
@@ -272,9 +272,11 @@ export class EliminationRace extends Sim {
           this.spinners.push({ body: b, len });
         }
       } else if (kind === 'zigzag') {
-        for (let k = 0; k < 3; k++) {
-          const yy = y + 80 + k * (h / 3), fromLeft = k % 2 === 0;
-          const gapZ = Math.max(130, 2 * maxR + 50);
+        // each ramp drops 230 px; the next one must start low enough that the biggest marble fits under
+        const stepZ = Math.max(h / 3, 230 + 2 * maxR + 70), zigs = Math.max(1, Math.min(3, Math.floor((h - 80) / stepZ)));
+        for (let k = 0; k < zigs; k++) {
+          const yy = y + 80 + k * stepZ, fromLeft = k % 2 === 0;
+          const gapZ = Math.max(130, 2 * maxR + 60);
           if (fromLeft) seg(this.x0, yy, this.x1 - gapZ, yy + 230); else seg(this.x1, yy, this.x0 + gapZ, yy + 230);
         }
       } else if (kind === 'bumpers') {
@@ -283,7 +285,7 @@ export class EliminationRace extends Sim {
       y += h;
     }
     // final funnel into the finish line
-    const fin = Math.max(70, maxR + 30);
+    const fin = Math.max(70, 2 * maxR + 10);
     seg(this.x0, this.L - 700, CX - fin, this.L - 120); seg(this.x1, this.L - 700, CX + fin, this.L - 120);
     // racers in a grid at the top, shuffled
     const order = [...this.comps.keys()].sort(() => this.rng.next() - 0.5);
