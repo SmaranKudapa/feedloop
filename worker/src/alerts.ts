@@ -84,3 +84,12 @@ export async function telegram(token: string, chatId: string | number, text: str
     return r.ok;
   } catch { return false; }
 }
+
+/** A plain Telegram message (e.g. "video published"), if Telegram is connected. Never throws. */
+export async function notify(text: string, silent = false): Promise<boolean> {
+  try {
+    const { data } = await db.from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
+    const s = ((data as any)?.value ?? {}) as AlertSettings;
+    return s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, text, silent) : false;
+  } catch { return false; }
+}
