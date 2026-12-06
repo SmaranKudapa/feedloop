@@ -169,7 +169,39 @@ export function statRadii(comps: Competitor[], rmin: number, rmax: number) {
 }
 
 // ================================================================ 1. Stat arena (sumo)
-interface Fighter { c: Competitor; idx: number; body: Body | null; r: number; out: number; nextDash: number; place: number }
+interface Fighter {
+  c: Competitor; idx: number; body: Body | null; r: number; out: number; nextDash: number; place: number;
+  // viewer cues only (never feed back into the physics, so a spec renders the same fight as before)
+  power: number; // 0..1 from the stat: bigger stat = heavier = harder to push
+  lastDash: number; dashT: number; dashDir: [number, number]; dashLen: number; // dashLen: gap to the target's edge
+  trail: [number, number][]; trailT: number;
+}
+
+// ---- Data showdown viewer cues (owner, Dec 2026: "arrows and indications for where the balls are going and how much power they have")
+const AIM_SEC = 0.4; // aim arrow shows this long before a dash
+const LAUNCH_SEC = 0.55; // solid arrow fades out over this after a dash
+const TRAIL_PTS = 14, TRAIL_DT = 1 / 30;
+/** Power colour: cool blue (weak) -> yellow -> hot red (strong). */
+function powerColor(p: number) {
+  const stops: [number, number, number][] = [[76, 201, 240], [255, 209, 102], [255, 77, 77]];
+  const x = Math.min(1, Math.max(0, p)) * 2, i = Math.min(1, Math.floor(x)), k = x - i;
+  const [a, b] = [stops[i], stops[i + 1]];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`;
+}
+function arrow(ctx: SKRSContext2D, x: number, y: number, dx: number, dy: number, len: number, w: number, color: string, alpha: number, solid: boolean) {
+  if (len < w * 2 || alpha <= 0.01) return;
+  const head = Math.min(len * 0.5, w * 2.4 + 8), ex = x + dx * len, ey = y + dy * len, bx = ex - dx * head, by = ey - dy * head;
+  const nx = -dy, ny = dx;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const shape = () => {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(bx + nx * head * 0.75, by + ny * head * 0.75); ctx.lineTo(bx - nx * head * 0.75, by - ny * head * 0.75); ctx.closePath();
+  };
+  if (!solid) ctx.setLineDash([w * 1.4, w * 1.1]);
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = w + 5; shape(); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = w; shape(); ctx.setLineDash([]); ctx.fillStyle = color; ctx.fill();
+  ctx.restore();
+}
 
 export class StatArena extends Sim {
   world = new World({ gravity: new Vec2(0, 0) });
@@ -181,6 +213,7 @@ export class StatArena extends Sim {
   placeCounter: number;
   podium: Competitor[] = [];
   cy = 980;
+  impacts: { x: number; y: number; t: number; k: number }[] = [];
 
   constructor(spec: SimSpec) {
     super(spec);
@@ -196,12 +229,20 @@ export class StatArena extends Sim {
       const r = radii[idx];
       const body = this.world.createBody({ type: 'dynamic', position: new Vec2((CX + Math.cos(a) * d) / S, (this.cy + Math.sin(a) * d) / S), linearDamping: 1.4, bullet: true });
       body.createFixture({ shape: new Circle(r / S), density: 1, restitution: 0.75, friction: 0 });
-      this.fighters.push({ c: this.comps[idx], idx, body, r, out: -1, nextDash: 0.8 + this.rng.range(0, 0.8), place: 0 });
+      const power = rmax > rmin ? (r - rmin) / (rmax - rmin) : 0.5;
+      this.fighters.push({ c: this.comps[idx], idx, body, r, out: -1, nextDash: 0.8 + this.rng.range(0, 0.8), place: 0, power, lastDash: 0, dashT: -9, dashDir: [0, 0], dashLen: 0, trail: [], trailT: 0 });
     });
     this.world.on('begin-contact', (ct) => {
-      const a = ct.getFixtureA().getBody(), b = ct.getFixtureB().getBody();
+      const fa = ct.getFixtureA(), fb = ct.getFixtureB();
+      const a = fa.getBody(), b = fb.getBody();
       const rel = Vec2.sub(a.getLinearVelocity(), b.getLinearVelocity()).length() * S;
       if (rel > 80) this.emit('bounce', Math.min(1, rel / 900));
+      if (rel > 220) {
+        // hit flash where the two touch, bigger for harder hits
+        const pa = a.getPosition(), pb = b.getPosition(), ra = fa.getShape().getRadius(), rb = fb.getShape().getRadius();
+        const k = ra / Math.max(1e-6, ra + rb);
+        this.impacts.push({ x: (pa.x + (pb.x - pa.x) * k) * S, y: (pa.y + (pb.y - pa.y) * k) * S, t: this.t, k: Math.min(1, rel / 900) });
+      }
     });
   }
 
@@ -237,11 +278,14 @@ export class StatArena extends Sim {
         for (const o of alive) if (o !== f) { const q = o.body!.getPosition(); const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; best = o; } }
         let dx = CX / S - p.x, dy = this.cy / S - p.y;
         if (best) { const q = best.body!.getPosition(); dx = q.x - p.x; dy = q.y - p.y; }
+        const gap = Math.hypot(dx, dy) * S - f.r - (best?.r ?? 0);
         const len = Math.hypot(dx, dy) || 1;
         const J = avgMass * 5.2 * this.dashPower;
         f.body!.applyLinearImpulse(new Vec2((dx / len) * J, (dy / len) * J), f.body!.getWorldCenter(), true);
+        f.dashT = f.lastDash = this.t; f.dashDir = [dx / len, dy / len]; f.dashLen = gap;
         f.nextDash = this.t + this.rng.range(0.8, 1.6);
       }
+      if (this.t - f.trailT >= TRAIL_DT) { f.trailT = this.t; f.trail.push([x, y]); if (f.trail.length > TRAIL_PTS) f.trail.shift(); }
       if (Math.hypot(x - CX, y - this.cy) > this.platform + f.r * 0.15) {
         f.out = this.t; f.place = this.placeCounter--;
         this.world.destroyBody(f.body!); f.body = null;
@@ -298,7 +342,80 @@ export class StatArena extends Sim {
       if (k < 1) flagBall(ctx, (f as any).ox, (f as any).oy, f.r * (1 - k), f.c, 1 - k, false);
     }
     const alive = this.fighters.filter((f) => f.body).sort((a, b) => a.r - b.r);
+    this.drawCues(ctx, alive, 'under');
     for (const f of alive) { const p = f.body!.getPosition(); flagBall(ctx, p.x * S, p.y * S, f.r, f.c); }
+    this.drawCues(ctx, alive, 'over');
+  }
+
+  /**
+   * What the fight is doing, without text: a motion trail (where it came from), a power ring (colour and
+   * thickness = its stat; the arc fills up until its next dash), an aim arrow just before it dashes and a
+   * solid arrow as it launches at the rival it picked, and a flash where two fighters hit.
+   */
+  drawCues(ctx: SKRSContext2D, alive: Fighter[], layer: 'under' | 'over') {
+    if (this.finished && this.t - this.finishT > 1.0) return;
+    const pos = (f: Fighter) => { const p = f.body!.getPosition(); return [p.x * S, p.y * S] as const; };
+    if (layer === 'under') {
+      for (const f of alive) {
+        const [x, y] = pos(f);
+        const pts = [...f.trail, [x, y] as [number, number]];
+        for (let i = 1; i < pts.length; i++) {
+          const k = i / (pts.length - 1);
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+          if (Math.hypot(bx - ax, by - ay) < 1.5) continue;
+          ctx.strokeStyle = hexA('#ffffff', 0.22 * k);
+          ctx.lineWidth = f.r * 1.7 * k; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+      }
+      // power ring: faint full track, bright arc = charge until the next dash, white flash on launch
+      for (const f of alive) {
+        const [x, y] = pos(f);
+        const thick = Math.max(4.5, f.r * 0.13) * (0.7 + 0.9 * f.power), rr = f.r + 2 + thick / 2;
+        const col = powerColor(f.power);
+        const charge = Math.min(1, Math.max(0, (this.t - f.lastDash) / Math.max(0.05, f.nextDash - f.lastDash)));
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = thick + 3;
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = hexA('#ffffff', 0.18); ctx.lineWidth = thick;
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = thick;
+        ctx.beginPath(); ctx.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.02, charge)); ctx.stroke();
+        const fl = 1 - (this.t - f.dashT) / 0.25;
+        if (fl > 0) { ctx.strokeStyle = hexA('#ffffff', fl); ctx.lineWidth = thick + 2; ctx.beginPath(); ctx.arc(x, y, rr + (1 - fl) * f.r * 0.35, 0, TAU); ctx.stroke(); }
+      }
+      return;
+    }
+    // arrows over the balls: aim (dashed) while winding up, then a solid launch arrow
+    for (const f of alive) {
+      const [x, y] = pos(f);
+      const w = Math.max(8, f.r * 0.2) * (0.75 + 0.75 * f.power), col = powerColor(f.power);
+      const since = this.t - f.dashT;
+      if (since < LAUNCH_SEC) {
+        const grow = ease(since / 0.12), a = 1 - Math.max(0, (since - 0.15) / (LAUNCH_SEC - 0.15));
+        const len = Math.min(260, Math.max(45, f.dashLen - 8)) * grow;
+        arrow(ctx, x + f.dashDir[0] * (f.r + 4), y + f.dashDir[1] * (f.r + 4), f.dashDir[0], f.dashDir[1], len, w, col, a, true);
+        continue;
+      }
+      const toGo = f.nextDash - this.t;
+      if (toGo > AIM_SEC || this.t < 1 - AIM_SEC) continue;
+      // the same choice the dash makes: the nearest rival
+      let tx = CX, ty = this.cy, bd = Infinity, tr = 0;
+      for (const o of alive) if (o !== f) { const [ox, oy] = pos(o); const d = (ox - x) ** 2 + (oy - y) ** 2; if (d < bd) { bd = d; tx = ox; ty = oy; tr = o.r; } }
+      const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1;
+      const k = 1 - toGo / AIM_SEC;
+      const len = Math.min(260, Math.max(45, d - f.r - tr - 8)) * ease(k * 1.4);
+      arrow(ctx, x + (dx / d) * (f.r + 4), y + (dy / d) * (f.r + 4), dx / d, dy / d, len, w * 0.8, col, 0.35 + 0.5 * k, false);
+    }
+    // hit flashes
+    this.impacts = this.impacts.filter((m) => this.t - m.t < 0.35);
+    for (const m of this.impacts) {
+      const k = (this.t - m.t) / 0.35, R0 = 14 + 46 * m.k;
+      ctx.save(); ctx.globalAlpha = (1 - k) * (0.5 + 0.5 * m.k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 + 5 * m.k * (1 - k);
+      ctx.beginPath(); ctx.arc(m.x, m.y, R0 * (0.4 + k), 0, TAU); ctx.stroke();
+      for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; const r1 = R0 * (0.5 + k * 0.9), r2 = r1 + R0 * 0.45; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * r1, m.y + Math.sin(a) * r1); ctx.lineTo(m.x + Math.cos(a) * r2, m.y + Math.sin(a) * r2); ctx.stroke(); }
+      ctx.restore();
+    }
   }
 
   scoreboard() { return this.comps.map(() => ({ value: '', rank: 0 })); }
