@@ -7,7 +7,7 @@ import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
 import type { Channel, Post, Ref } from '@/lib/types';
-import { fillTimes, kickWorker } from '@/lib/kick';
+import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 
 // Server Actions are public endpoints: every one re-checks the session.
 async function guard() {
@@ -212,17 +212,38 @@ export async function updateBrand(id: string, _: unknown, f: FormData) {
 
 
 /** How often and when a channel posts. */
-type ScheduleResult = { error: string | null; ok: boolean; started?: boolean; times?: string[] };
+type ScheduleResult = { error: string | null; ok: boolean; started?: boolean; times?: string[]; moved?: number };
 export async function updateSchedule(id: string, _: unknown, f: FormData): Promise<ScheduleResult> {
   await guard();
   const fields = scheduleFields(f);
   if (fields.posts_per_day > 0 && fields.post_times.length < Math.min(fields.posts_per_day, 1)) return { error: 'Add at least one posting time.', ok: false };
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, fields);
   else must(await db().from('channels').update(fields).eq('id', id));
+  // move videos that are already waiting onto the new times (fewer per day = they spread over more days)
+  const moved = await reslot(id, fields.post_times, fields.timezone);
   // start the worker now so new videos get made immediately, not at the next hourly run
   const started = isDemo ? false : await kickWorker();
   refresh();
-  return { error: null, ok: true, started, times: fields.post_times };
+  return { error: null, ok: true, started, times: fields.post_times, moved };
+}
+
+/** Re-time every scheduled (not yet publishing) post onto the channel's current schedule, in order. */
+async function reslot(channelId: string, times: string[], tz: string): Promise<number> {
+  const nowIso = new Date().toISOString();
+  const posts = isDemo
+    ? demo().posts.filter((p) => p.channel_id === channelId && p.status === 'scheduled' && p.scheduled_for && p.scheduled_for > nowIso)
+    : ((await db().from('posts').select('id,scheduled_for').eq('channel_id', channelId).eq('status', 'scheduled').gt('scheduled_for', nowIso).order('scheduled_for')).data ?? []);
+  const sorted = [...posts].sort((a: any, b: any) => String(a.scheduled_for).localeCompare(String(b.scheduled_for)));
+  const slots = upcomingSlots(times, tz, sorted.length);
+  let moved = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const p: any = sorted[i];
+    if (!slots[i] || new Date(p.scheduled_for).getTime() === new Date(slots[i]).getTime()) continue;
+    if (isDemo) p.scheduled_for = slots[i];
+    else await db().from('posts').update({ scheduled_for: slots[i] }).eq('id', p.id).eq('status', 'scheduled');
+    moved++;
+  }
+  return moved;
 }
 
 /** "Run now": start the worker immediately. */

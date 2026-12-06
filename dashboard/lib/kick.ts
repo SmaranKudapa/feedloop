@@ -34,5 +34,27 @@ export function fillTimes(times: string[], perDay: number): string[] {
     if (mins.includes(at)) at += 15;
     mins.push(at); mins.sort((a, b) => a - b);
   }
-  return mins.map(fmt);
+  return mins.slice(0, Math.max(1, perDay)).map(fmt);
+}
+
+/** Offset (ms) of a time zone from UTC at an instant. */
+function tzOffset(at: number, tz: string) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - at;
+}
+
+/** The next `count` posting times (UTC ISO strings) for a schedule, starting a few minutes from now. */
+export function upcomingSlots(times: string[], tz: string, count: number, from = Date.now() + 5 * 60_000): string[] {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(from)).split('-').map(Number);
+  const out: string[] = [];
+  for (let day = 0; out.length < count && day < 400; day++) {
+    for (const t of [...times].sort()) {
+      const [hh, mm] = t.split(':').map(Number);
+      const guess = Date.UTC(today[0], today[1] - 1, today[2] + day, hh, mm);
+      const at = guess - tzOffset(guess - tzOffset(guess, tz), tz);
+      if (at >= from && out.length < count) out.push(new Date(at).toISOString());
+    }
+  }
+  return out;
 }

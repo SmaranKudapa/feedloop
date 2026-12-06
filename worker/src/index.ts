@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadVault, syncRefs, vaultNiche } from './vault.js';
+import { isPlanLimit, pausedUntil } from './limits.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
@@ -54,6 +55,7 @@ async function handleCommands() {
       }
       await db.from('commands').update({ status: 'done', done_at: new Date().toISOString() }).eq('id', cmd.id);
     } catch (e) {
+      if (isPlanLimit(e)) continue; // try again once the Claude plan resets
       console.error('command failed', cmd.type, e);
       await db.from('commands').update({ status: 'failed', done_at: new Date().toISOString() }).eq('id', cmd.id);
     }
@@ -68,8 +70,10 @@ async function tick(): Promise<boolean> {
   const chans = await channels();
   const byId = new Map(chans.map((c) => [c.id, c]));
 
+  // Claude plan limit hit earlier? Skip every AI step until it resets (publishing still runs).
+  const aiOk = async () => !(await pausedUntil());
   for (const ch of chans) {
-    if (Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    if (await aiOk() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
   }
@@ -85,7 +89,10 @@ async function tick(): Promise<boolean> {
   const { data: due } = await db.from('posts').select('*').eq('status', 'scheduled').lte('scheduled_for', new Date().toISOString()).order('scheduled_for');
   for (const p of (due ?? []) as Post[]) {
     const ch = byId.get(p.channel_id);
-    if (ch) { busy = true; await publish(ch, p); }
+    if (!ch) continue;
+    // missed its slot by hours (worker or channel was paused)? give it the next slot instead of a burst
+    if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
+    busy = true; await publish(ch, p);
   }
 
   // circuit breaker: if a channel's videos keep failing review, stop burning plan usage on it this hour
@@ -98,7 +105,7 @@ async function tick(): Promise<boolean> {
   } else void report(`breaker:${ch.id}`, 'Video quality', 'ok', `${ch.name}: videos are passing review.`, undefined, ch.id);
 
   // make one video per tick (user prompts first, thanks to priority)
-  const { data: claimed } = failing.size === chans.length && chans.length ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
+  const { data: claimed } = (failing.size === chans.length && chans.length) || !(await aiOk()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
   if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
   else if (post) {
@@ -110,17 +117,17 @@ async function tick(): Promise<boolean> {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         // no reviewer available (e.g. AI usage limit): never post unreviewed; try again next run
-        if (msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
+        if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
         else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
     }
   }
   // videos queued before the reviewer existed (or while it was unavailable) get reviewed too
-  if (!post) busy = (await reviewBacklog(byId)) || busy;
+  if (!post && await aiOk()) busy = (await reviewBacklog(byId)) || busy;
 
   // slow, thoughtful work last, so it never holds up a due post or the next video
   for (const ch of chans) {
-    if (Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) { busy = true; await strategize(ch); }
+    if (await aiOk() && Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) { busy = true; await strategize(ch); }
   }
   return busy;
 }
@@ -155,6 +162,7 @@ async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
     }
   } catch (e) {
     await run.fail(e);
+    return false; // don't spin on the same video; it's tried again next run
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -189,7 +197,7 @@ async function main() {
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
   // merge the reviewer's rules if they've piled up (keeps the ideator's instructions short and sane)
-  for (const ch of await channels()) await consolidate(ch).catch((e) => console.error('lesson merge failed', e));
+  if (!(await pausedUntil())) for (const ch of await channels()) await consolidate(ch).catch((e) => console.error('lesson merge failed', e));
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
   if (process.argv.includes('--once')) {
     const started = Date.now();

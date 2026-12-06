@@ -8,7 +8,7 @@ const ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Chicago', 'Amer
 
 /** Posts per day + the times they go out. One time per post; extra times are spare slots. */
 export function ScheduleForm({ channel }: { channel: Channel }) {
-  const [state, action, pending] = useActionState(updateSchedule.bind(null, channel.id), { error: null, ok: false } as { error: string | null; ok: boolean; started?: boolean; times?: string[] });
+  const [state, action, pending] = useActionState(updateSchedule.bind(null, channel.id), { error: null, ok: false } as { error: string | null; ok: boolean; started?: boolean; times?: string[]; moved?: number });
   const [n, setN] = useState(channel.posts_per_day);
   const [times, setTimes] = useState<string[]>(channel.post_times.length ? channel.post_times : ['09:00']);
   useEffect(() => { if (state.ok && state.times) setTimes(state.times); }, [state]);
@@ -55,7 +55,7 @@ export function ScheduleForm({ channel }: { channel: Channel }) {
         <button className="btn primary sm" disabled={pending}>{pending ? 'Saving…' : 'Save schedule'}</button>
       </div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      {state.ok && <p className="form-ok" role="status">{state.started ? 'Saved. The worker just started and is making the new videos now (a few minutes each).' : 'Saved. The worker makes any new videos at its next hourly run.'}</p>}
+      {state.ok && <p className="form-ok" role="status">{state.moved ? `Saved. Moved ${state.moved} waiting video${state.moved > 1 ? 's' : ''} onto the new times. ` : 'Saved. '}{state.started ? 'The worker just started and is making any new videos now (a few minutes each).' : 'The worker makes any new videos at its next hourly run.'}</p>}
     </form>
   );
 }

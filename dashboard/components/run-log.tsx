@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { agentColor, AGENTS } from '@/lib/game';
-import { ago } from '@/lib/format';
+import { ago, DISPLAY_TZ } from '@/lib/format';
 import type { RunWithEvents } from '@/lib/types';
 
 const isPlain = (v: unknown) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
@@ -57,7 +57,7 @@ export function RunLog({ runs, compact = false, channelId }: { runs: RunWithEven
               <ol className="steps">
                 {r.events.map((e) => (
                   <li key={e.id} className={e.level}>
-                    <time className="mono faint">{new Date(e.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>
+                    <time className="mono faint">{new Date(e.created_at).toLocaleTimeString('en-US', { timeZone: DISPLAY_TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>
                     <div>
                       <p className="smsg">{e.message}</p>
                       {e.detail != null && <div className="sdetail"><Detail value={e.detail} /></div>}

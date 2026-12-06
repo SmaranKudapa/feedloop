@@ -50,6 +50,15 @@ export class Run {
   }
 
   async fail(err: unknown) {
+    // Claude plan limit: the run that hit it leaves one quiet note; runs skipped because of an earlier
+    // hit vanish (they did nothing). The real notice lives in System health → Claude plan.
+    if ((err as any)?.name === 'PlanLimitError') {
+      if (!(err as any).fresh) { await db.from('agent_runs').delete().eq('id', this.id); return; }
+      const msg = (err as Error).message.replace(/ \(.*\)$/, '');
+      await this.log(`Paused: ${msg}`, 'warn');
+      await db.from('agent_runs').update({ status: 'failed', summary: `Paused: ${msg}`.slice(0, 500), finished_at: new Date().toISOString() }).eq('id', this.id);
+      return;
+    }
     const msg = err instanceof Error ? err.message : String(err);
     await this.log(msg, 'error', err instanceof Error && err.stack ? { stack: err.stack.split('\n').slice(0, 8).join('\n') } : undefined);
     await db.from('agent_runs').update({ status: 'failed', summary: msg.slice(0, 500), finished_at: new Date().toISOString() }).eq('id', this.id);

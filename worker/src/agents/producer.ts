@@ -91,6 +91,7 @@ export async function produce(channel: Channel, post: Post) {
       } catch (e) {
         // reviewer unavailable (e.g. AI limit): don't post unreviewed videos; retry the whole post later
         await rv.fail(e);
+        if ((e as any)?.name === 'PlanLimitError') throw e;
         throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
       }
       const added = await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
@@ -129,7 +130,8 @@ export async function produce(channel: Channel, post: Post) {
       spec = await withStats({ ...revised.spec, brand: brandFor(channel) });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (!/^Review unavailable/.test(msg)) {
+      if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
+      else if (!/^Review unavailable/.test(msg)) {
         const storage = /storage|bucket|upload|413|payload/i.test(msg);
         void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
         await run.fail(e).catch(() => {});

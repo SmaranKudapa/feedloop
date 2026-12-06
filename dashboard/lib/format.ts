@@ -13,6 +13,13 @@ function inFuture(s: number) {
   return `in ${Math.round(s / 86400)}d`;
 }
 
+/** Times are shown in your time zone, not the server's (Vercel runs in UTC). */
+export const DISPLAY_TZ = process.env.NEXT_PUBLIC_DISPLAY_TZ || 'America/Los_Angeles';
+
+export function clock(iso: string | Date, withDay = false): string {
+  return new Date(iso).toLocaleString('en-US', { timeZone: DISPLAY_TZ, ...(withDay ? { weekday: 'short' } : {}), hour: 'numeric', minute: '2-digit' } as Intl.DateTimeFormatOptions);
+}
+
 export function when(iso: string | null | undefined, tz: string): string {
   if (!iso) return 'Next free slot';
   return new Date(iso).toLocaleString('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' });

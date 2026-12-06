@@ -1,3 +1,4 @@
+import { assertNotPaused, isPlanLimit, pause, PlanLimitError, resetTime } from './limits.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,11 +18,13 @@ export interface AskOpts { model?: string; images?: string[] /* data: URLs */ }
 export async function askJSON<T>(prompt: string, schema: Record<string, unknown>, system?: string, maxTokens = 4000, meta?: CostMeta, opts: AskOpts = {}): Promise<T> {
   const model = opts.model ?? config.model;
   const name = { 'claude-code': 'Claude (your subscription, via Claude Code)', openai: 'OpenAI API', anthropic: 'Anthropic API' }[config.llmProvider];
+  await assertNotPaused(); // inside a plan-limit window: don't call Claude at all
   try {
     const out = await ask<T>(prompt, schema, system, maxTokens, meta, opts, model);
     void report('llm', 'AI model', 'ok', `${name} is working (${model}).`);
     return out;
   } catch (e) {
+    if (isPlanLimit(e)) throw e; // shown once, in System health (Claude plan), not as an AI-model error
     const msg = e instanceof Error ? e.message : String(e);
     const d = diagnose(msg);
     const fix = d.status === 'warn' ? undefined : config.llmProvider === 'claude-code'
@@ -96,7 +99,7 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
     if (system) args.push('--system-prompt', `${system}\nAnswer only through the structured output. Do not ask questions.`);
     const env = { ...process.env };
     delete env.ANTHROPIC_API_KEY; // never let the CLI fall back to paid API billing
-    let lastErr = '';
+    let lastErr = '', resetsAt: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       const out = await new Promise<string>((res, rej) => {
         const p = spawn('claude', args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -107,15 +110,29 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
         p.on('error', (err) => { clearTimeout(timer); rej(new Error(`Could not start Claude Code (is it installed? npm i -g @anthropic-ai/claude-code): ${err.message}`)); });
         p.on('close', (c) => { clearTimeout(timer); c === 0 || o.trim().startsWith('{') ? res(o) : rej(new Error(`Claude Code exited ${c}: ${(e || o).slice(-800)}`)); });
         p.stdin.end(text);
+      }).catch(async (err: Error) => {
+        // the CLI can also exit non-zero with the limit message on stderr
+        if (/hit your .*limit|usage limit|rate limit/i.test(err.message)) {
+          const until = resetTime(err.message, resetsAt);
+          await pause(until);
+          await notePlan({ status: 'rejected', message: err.message, resetsAt: until.getTime() });
+          throw new PlanLimitError(until, true, err.message.slice(-200));
+        }
+        throw err;
       });
       // stream-json: one event per line. Keep the final result and any plan rate-limit events.
       const events = out.split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-      for (const ev of events) if (/rate_limit/.test(String(ev.type))) void notePlan(ev.rate_limit_info ?? ev);
+      for (const ev of events) if (/rate_limit/.test(String(ev.type))) { const info = ev.rate_limit_info ?? ev; resetsAt = info.resetsAt ?? info.resets_at ?? resetsAt; void notePlan(info); }
       let j: any = events.filter((ev) => ev.type === 'result').pop() ?? events.at(-1);
       if (!j) { lastErr = `unparseable output: ${out.slice(0, 300)}`; continue; }
       const u = j.usage ?? {};
       void recordLlm('claude-code', (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), u.output_tokens ?? 0, meta);
-      if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) { void notePlan({ status: 'rejected', message: lastErr }); break; } if (/sign|auth|401|bearer/i.test(lastErr)) break; continue; }
+      if (j.is_error) { lastErr = String(j.result ?? j.subtype ?? 'error'); if (/limit|usage/i.test(lastErr)) {
+        const until = resetTime(lastErr, resetsAt);
+        await pause(until);
+        await notePlan({ status: 'rejected', message: lastErr, resetsAt: until.getTime() });
+        throw new PlanLimitError(until, true, lastErr.slice(0, 200));
+      } if (/sign|auth|401|bearer/i.test(lastErr)) break; continue; }
       void notePlan({ status: 'allowed', quiet: true });
       if (j.structured_output && typeof j.structured_output === 'object') return j.structured_output as T;
       try { return JSON.parse(String(j.result).replace(/^```(json)?|```$/g, '').trim()) as T; } catch { lastErr = 'no structured output'; }
