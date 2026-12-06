@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { logout } from '@/app/actions';
 import { authMode } from '@/lib/auth';
-import { getHealth, listChannels, workerStatus } from '@/lib/data';
+import { getHealth, getRunPlan, listChannels, workerStatus } from '@/lib/data';
 import { getTimezone } from '@/lib/settings';
 import { ago, clock } from '@/lib/format';
 import { Logo } from '@/components/bits';
@@ -10,14 +10,18 @@ import { ChannelSwitcher } from '@/components/nav';
 
 // Everything here is live data, so the static shell is just the frame; content streams in.
 async function TopbarLive() {
-  const [channels, worker, health, tz] = await Promise.all([listChannels(), workerStatus(), getHealth(), getTimezone()]);
+  const [channels, worker, health, tz, plan] = await Promise.all([listChannels(), workerStatus(), getHealth(), getTimezone(), getRunPlan()]);
   const issues = health.checks.filter((c) => c.status !== 'ok');
   return (
     <>
       <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
       <span className="worker" title={worker.seenAt ? `Last heartbeat ${clock(worker.seenAt, tz, true)}` : 'No heartbeat yet'}>
-        <span className={`dot ${worker.demo ? '' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
-        {worker.demo ? 'Demo data' : worker.scheduled && worker.online ? `Agents run hourly · last ${ago(worker.seenAt)} ago` : worker.online ? `Worker online · ${ago(worker.seenAt)}` : worker.seenAt ? `Worker hasn’t run for ${ago(worker.seenAt)}` : 'Worker not started'}
+        <span className={`dot ${worker.demo ? '' : plan.running ? 'on pulse' : plan.aiPausedUntil ? 'wait' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
+        {worker.demo ? 'Demo data'
+          : plan.running ? 'Agents running now'
+          : plan.aiPausedUntil ? `Claude limit · AI resumes ${clock(plan.aiPausedUntil, tz, true)}`
+          : worker.seenAt ? `Next run ${clock(plan.next!, tz)} · last ${ago(worker.seenAt)} ago`
+          : 'Worker not started'}
       </span>
       {issues.length > 0 && <Link href="/#health" className={`issues ${issues.some((c) => c.status === 'error') ? 'error' : 'warn'}`}>{issues.length} issue{issues.length > 1 ? 's' : ''}</Link>}
       {authMode() === 'password' && <form action={logout}><button className="btn ghost sm">Sign out</button></form>}
