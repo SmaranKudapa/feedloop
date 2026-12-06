@@ -8,7 +8,7 @@ import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
 import { inventFormat } from './agents/inventor.js';
-import { diagnose, report } from './health.js';
+import { diagnose, flushAlerts, report } from './health.js';
 import { sendAlerts } from './alerts.js';
 import { checkToken } from './platforms/index.js';
 import { reviewVideo } from './agents/reviewer.js';
@@ -240,6 +240,8 @@ async function noteCodeVersion() {
 
 async function main() {
   console.log(`Feedloop worker ${config.workerId} starting (model ${config.model})`);
+  // when this run started: the hourly clock (/api/tick) uses it so a long run doesn't make it skip the next hour
+  await db.from('worker_state').upsert({ key: 'run_started', value: { at: new Date().toISOString() }, updated_at: new Date().toISOString() }).then(() => {}, () => {});
   await loadSettings().catch(() => {});
   await noteCodeVersion().catch((e) => console.error('version check failed', e));
   await recover();
@@ -256,6 +258,7 @@ async function main() {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
     }
     await recover();
+    await flushAlerts();
     await sendAlerts();
     // GitHub Actions minutes are the free runner's budget: log what this run used
     const minutes = Math.ceil((Date.now() - started) / 60_000) + 1; // + ~1 min of setup (checkout, npm ci)

@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { sendAlerts } from './alerts.js';
 
 /**
  * System health: anything that can break outside the code (expired logins, bad API keys, quota,
@@ -9,7 +10,22 @@ export type Health = 'ok' | 'warn' | 'error';
 export async function report(key: string, area: string, status: Health, message: string, fix?: string, channelId?: string | null) {
   try {
     await db.from('system_checks').upsert({ key, area, status, message: message.slice(0, 600), fix: fix ?? null, channel_id: channelId ?? null, updated_at: new Date().toISOString() });
+    alertSoon();
   } catch { /* health reporting must never break the pipeline */ }
+}
+
+// Telegram alerts go out within seconds of a check changing, not at the end of the run.
+// Reports often come in bursts, so wait 3 s and send one message for the batch; never two checks at once.
+let timer: NodeJS.Timeout | null = null;
+let chain: Promise<unknown> = Promise.resolve();
+function alertSoon() {
+  if (timer) return;
+  timer = setTimeout(() => { timer = null; chain = chain.then(() => sendAlerts()); }, 3000);
+}
+/** Wait for any alert that's about to go out (call before the process exits). */
+export async function flushAlerts() {
+  if (timer) { clearTimeout(timer); timer = null; chain = chain.then(() => sendAlerts()); }
+  await chain;
 }
 
 /** Turn an error into a plain-language diagnosis. */
