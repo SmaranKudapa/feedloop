@@ -71,7 +71,8 @@ export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?:
 
 export type FormatStatus = 'experimental' | 'active' | 'faded' | 'retired';
 export interface ChannelFormat {
-  format_id: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null;
+  /** videos: published 24h+ ago, counted by the strategist (what the lifecycle judges). posted: every published video, counted live. */
+  format_id: string; status: FormatStatus; weight: number; videos: number; posted: number; avg_views: number | null; lift: number | null;
   reason: string | null; locked: boolean; status_since: string;
   format: { label: string; pitch: string; origin: 'builtin' | 'variant' | 'generated'; base: string | null; sample_url: string | null; created_at: string | null };
 }

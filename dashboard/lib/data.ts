@@ -185,12 +185,18 @@ export async function allPosts(): Promise<Post[]> {
 export async function getChannelFormats(channelId: string): Promise<ChannelFormat[]> {
   await connection();
   if (isDemo) return demo().channelFormats;
-  const { data, error } = await db().from('channel_formats')
-    .select('format_id,status,weight,videos,avg_views,lift,reason,locked,status_since,format:formats(label,pitch,origin,base,sample_url,created_at)')
-    .eq('channel_id', channelId);
+  const [{ data, error }, { data: pub }] = await Promise.all([
+    db().from('channel_formats')
+      .select('format_id,status,weight,videos,avg_views,lift,reason,locked,status_since,format:formats(label,pitch,origin,base,sample_url,created_at)')
+      .eq('channel_id', channelId),
+    // live count: channel_formats.videos only covers videos 24h+ old and is refreshed when the strategist runs (daily)
+    db().from('posts').select('spec').eq('channel_id', channelId).eq('status', 'published').limit(5000),
+  ]);
   if (error) return [];
+  const posted = new Map<string, number>();
+  for (const p of (pub ?? []) as { spec: { template?: string } | null }[]) { const t = p.spec?.template; if (t) posted.set(t, (posted.get(t) ?? 0) + 1); }
   const order = { experimental: 1, active: 0, faded: 2, retired: 3 } as Record<string, number>;
-  return (data as unknown as ChannelFormat[]).sort((a, b) => order[a.status] - order[b.status] || b.weight - a.weight);
+  return (data as unknown as ChannelFormat[]).map((r) => ({ ...r, posted: Math.max(posted.get(r.format_id) ?? 0, r.videos) })).sort((a, b) => order[a.status] - order[b.status] || b.weight - a.weight);
 }
 
 /** Agent runs with every step they logged (newest first). */

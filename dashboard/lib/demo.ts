@@ -141,7 +141,7 @@ function build(): DemoState {
   ]);
   log('renderer', 'running', 'Rendering Data showdown… 50%', 0.05 * H, posts[0].id);
   const cf = (format_id: string, status: ChannelFormat['status'], weight: number, videos: number, avg: number | null, lift: number | null, reason: string, sinceDays: number, format: ChannelFormat['format']): ChannelFormat =>
-    ({ format_id, status, weight, videos, avg_views: avg, lift, reason, locked: false, status_since: iso(sinceDays * D), format });
+    ({ format_id, status, weight, videos, posted: videos, avg_views: avg, lift, reason, locked: false, status_since: iso(sinceDays * D), format });
   const builtin = (label: string, pitch: string) => ({ label, pitch, origin: 'builtin' as const, base: null, sample_url: null, created_at: null });
   const channelFormats: ChannelFormat[] = [
     cf('stat_arena', 'active', 0.5, 9, 61200, 0.42, 'Starting format', 16, builtin('Data showdown', 'Countries sized by a real stat fight to stay on a shrinking platform.')),

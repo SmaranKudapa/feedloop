@@ -10,7 +10,7 @@ const ORIGIN = { builtin: 'Built in', variant: 'Remix', generated: 'AI-invented'
 /** Every format this channel has tried: what it is, how it's doing, and what the strategist decided. */
 export function FormatsPanel({ channelId, rows }: { channelId: string; rows: ChannelFormat[] }) {
   const live = rows.filter((r) => r.status !== 'retired');
-  const retired = rows.filter((r) => r.status === 'retired' && (r.videos > 0 || r.format.origin !== 'builtin'));
+  const retired = rows.filter((r) => r.status === 'retired' && (r.posted > 0 || r.format.origin !== 'builtin'));
   const Row = ({ r }: { r: ChannelFormat }) => {
     const s = STATUS[r.status];
     return (
@@ -30,9 +30,9 @@ export function FormatsPanel({ channelId, rows }: { channelId: string; rows: Cha
           <span className="num">{Math.round(r.weight * 100)}%</span>
         </div>
         <div className="fmt-stats num">
-          <span><b>{r.videos}</b> videos</span>
+          <span title={r.posted > r.videos ? `${r.videos} of ${r.posted} are a day old and count toward its results; the rest are judged once they’re a day old.` : undefined}><b>{r.posted}</b> posted</span>
           <span>{r.avg_views != null ? <><b>{compact(r.avg_views)}</b> avg</> : '–'}</span>
-          <span className={r.lift == null ? 'faint' : r.lift >= 0 ? 'up' : 'down'}>{r.lift == null ? 'no verdict yet' : `${r.lift >= 0 ? '+' : ''}${Math.round(r.lift * 100)}% vs avg`}</span>
+          <span className={r.lift == null ? 'faint' : r.lift >= 0 ? 'up' : 'down'}>{r.lift == null ? (r.posted ? 'judged after 24h' : 'no verdict yet') : `${r.lift >= 0 ? '+' : ''}${Math.round(r.lift * 100)}% vs avg`}</span>
         </div>
         <div className="fmt-actions">
           {r.format.sample_url && /\.mp4/.test(r.format.sample_url) && <a className="btn ghost sm" href={r.format.sample_url} target="_blank" rel="noreferrer">Test video</a>}
