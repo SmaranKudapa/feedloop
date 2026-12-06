@@ -258,6 +258,7 @@ export class StatArena extends Sim {
     // overtime (time's up with 2+ left): the platform keeps closing until only one is standing
     if (this.t > 3) this.platform = Math.max(this.overtime ? 0 : 230, this.platform - this.shrinkRate * (this.overtime ? 3 : 1) * dt);
     const alive = this.fighters.filter((f) => f.body);
+    this.updateCam(dt);
     if (this.t > 1 && alive.length) {
       const z = this.zoom();
       for (const f of alive) {
@@ -270,12 +271,13 @@ export class StatArena extends Sim {
     }
     const avgMass = alive.reduce((m, f) => m + f.body!.getMass(), 0) / Math.max(1, alive.length);
     for (const f of alive) {
-      const p = f.body!.getPosition();
+      if (!f.body) continue; // fell off earlier in this same step
+      const p = f.body.getPosition();
       const x = p.x * S, y = p.y * S;
       if (this.t >= f.nextDash && this.t > 1) {
         // dash at the nearest rival: same push for everyone, so light fighters are quick and heavy ones hit hard
         let best: Fighter | null = null, bd = Infinity;
-        for (const o of alive) if (o !== f) { const q = o.body!.getPosition(); const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; best = o; } }
+        for (const o of alive) if (o !== f && o.body) { const q = o.body.getPosition(); const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; best = o; } }
         let dx = CX / S - p.x, dy = this.cy / S - p.y;
         if (best) { const q = best.body!.getPosition(); dx = q.x - p.x; dy = q.y - p.y; }
         const gap = Math.hypot(dx, dy) * S - f.r - (best?.r ?? 0);
@@ -315,8 +317,28 @@ export class StatArena extends Sim {
     this.finish(left[0]?.c ?? null, 'CLOSEST TO THE CENTRE');
   }
 
-  /** Zoom so the shrinking platform keeps filling ~80% of the width. */
-  zoom() { return Math.min(2.1, Math.max(1, 520 / Math.max(1, this.platform))); }
+  /**
+   * Camera zoom. Aims to keep the shrinking platform filling the width, but never so close that a fighter
+   * standing on the rim (a big one overhangs it by up to its radius) leaves the frame: it fits the fighters'
+   * real extent too. Zooms out at once when someone reaches the edge, and back in gently.
+   */
+  cam = 0;
+  zoom() { return this.cam || this.camTarget(); }
+  camTarget() {
+    let extent = 0;
+    for (const f of this.fighters) {
+      if (!f.body) continue;
+      const p = f.body.getPosition();
+      extent = Math.max(extent, Math.hypot(p.x * S - CX, p.y * S - this.cy) + f.r);
+    }
+    const fitW = (W / 2 - 14) / Math.max(1, extent); // 14 px side margin
+    return Math.min(2.1, Math.max(1, 520 / Math.max(1, this.platform)), fitW);
+  }
+  updateCam(dt: number) {
+    const target = this.camTarget();
+    if (!this.cam) this.cam = target;
+    else this.cam = target < this.cam ? target : this.cam + (target - this.cam) * Math.min(1, 1.6 * dt);
+  }
 
   drawWorld(ctx: SKRSContext2D) {
     const z = this.zoom();

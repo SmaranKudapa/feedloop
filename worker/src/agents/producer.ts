@@ -5,6 +5,7 @@ import { db, must, Run, type Channel, type Post } from '../db.js';
 import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
+import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
 import { FORMATS, getFormat, hasLeaderboard, renderVersion } from '../formats/index.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
@@ -121,7 +122,7 @@ export async function produce(channel: Channel, post: Post) {
       const engineOnly = blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
       if (engineOnly && tries >= 1) {
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
-        await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `Reviewer: renderer problems (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
+        await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
         void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. The reviewer keeps rejecting them because of a bug in how this format is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Other formats keep posting.`, `Ask Claude to fix the ${format.label} renderer. The details are in your vault (Lessons learned.md → Engine problems).`);
         break;
       }

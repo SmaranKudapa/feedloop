@@ -8,6 +8,7 @@ import { nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { FORMATS, loadRegistry } from './formats/index.js';
+import { recoverFixedEngines } from './formats/engine-recover.js';
 import { inventFormat } from './agents/inventor.js';
 import { diagnose, flushAlerts, report } from './health.js';
 import { sendAlerts } from './alerts.js';
@@ -99,6 +100,8 @@ async function tick(): Promise<boolean> {
     busy = true; await publish(ch, p);
   }
 
+  // formats paused for renderer problems come back once their renderer version changes
+  try { await recoverFixedEngines(); } catch (e) { console.error('engine recovery failed', e); }
   // videos already waiting get the current ending of their format (no AI: a re-render of the same spec)
   try { busy = (await refreshEndings()) || busy; } catch (e) { console.error('ending refresh failed', e); }
 
