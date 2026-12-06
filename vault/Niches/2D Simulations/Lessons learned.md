@@ -31,13 +31,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. Owner feedback on the first race videos
 
 ## Will it fit?
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, and hold for a beat before the end card. _(caught 22×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, and hold for a beat before the end card. _(caught 23×)_
   - e.g. merged from earlier reviews
-- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas with no dead bars, and keep the silhouette recognisable at a glance. _(caught 21×)_
+- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas with no dead bars, and keep the silhouette recognisable at a glance. _(caught 22×)_
   - e.g. merged from earlier reviews
 - On the end card, keep the completed shape bright and visible. Place the country label and flag so they don't cover it. _(caught 17×)_
   - e.g. merged from earlier reviews
-- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 14×)_
+- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 15×)_
   - e.g. merged from earlier reviews
 
 ## Name that tune
