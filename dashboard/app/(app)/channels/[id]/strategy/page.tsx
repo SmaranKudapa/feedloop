@@ -3,12 +3,13 @@ import { getChannel, getChannelFormats, getFormats, getLessons, getPosts } from 
 import { LessonAdd, LessonAllow, LessonRemove, Strictness } from '@/components/client';
 import { FormatsPanel } from '@/components/formats-panel';
 import { formatLabel } from '@/lib/formats';
+import { ThemesPanel } from '@/components/themes-panel';
 import { ago, compact } from '@/lib/format';
 import { views } from '@/lib/game';
-import { strategyOf } from '@/lib/types';
+import { ideasOf, singleFormatOf, strategyOf } from '@/lib/types';
 import { AgentButton } from '@/components/client';
 
-const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_hour_utc: 'Posted (UTC)' };
+const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_hour_utc: 'Posted (UTC)', theme: 'Idea theme' };
 
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,6 +20,10 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const strict = ((channel?.style as any)?.reviewer?.strictness ?? 'normal') as 'relaxed' | 'normal' | 'strict';
   if (!channel) return null;
   const s = strategyOf(channel);
+  const single = singleFormatOf(channel);
+  const ideas = ideasOf(channel);
+  const featureName = (k: string) => FEATURE[k] ?? (k.startsWith('tag:') ? ideas.dims.find((d) => `tag:${d.key}` === k)?.label ?? k.slice(4) : k);
+  const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : v;
   const published = posts.filter((p) => p.status === 'published');
   const top = [...published].sort((a, b) => views(b) - views(a)).slice(0, 5);
   const maxLift = s ? Math.max(0.01, ...(s.lifts ?? []).map((l) => Math.abs(l.lift))) : 1;
@@ -29,14 +34,14 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
         <div>
           <h2>What the strategist learned</h2>
           <p className="muted" style={{ marginTop: 6, maxWidth: '62ch' }}>
-            {s?.playbook ? <>Based on {s.sample} published videos · {s.confidence} confidence · updated {ago(s.updated_at)} ago. Every new idea is written with this playbook, and the format list below decides what gets made next.</>
+            {s?.playbook ? <>Based on {s.sample} published videos · {s.confidence} confidence · updated {ago(s.updated_at)} ago. Every new idea is written with this playbook, and the {single ? 'idea themes' : 'format list'} below decide{single ? '' : 's'} what gets made next.</>
               : <>Once 3 videos are published, the strategist scores each one (views adjusted for age, plus likes, comments and shares), works out what the winners have in common, and steers the next videos toward them. It runs daily, and adjusts the format list from day one.</>}
           </p>
         </div>
         <AgentButton channelId={id} type="strategize_now">Run strategist now</AgentButton>
       </section>
 
-      <FormatsPanel channelId={id} rows={cfs} />
+      {single ? <ThemesPanel channelId={id} formatLabel={formatLabel(single, formats)} themes={ideas.themes} dims={ideas.dims} /> : <FormatsPanel channelId={id} rows={cfs} />}
 
       <section className="panel" aria-labelledby="les-h">
         <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
@@ -122,7 +127,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
             <thead><tr><th>Feature</th><th>Value</th><th style={{ width: '38%' }}>Effect</th><th className="r">Videos</th><th className="r">Avg views</th></tr></thead>
             <tbody>{(s.lifts ?? []).map((l) => (
               <tr key={l.feature + l.value}>
-                <td className="muted">{FEATURE[l.feature] ?? l.feature}</td><td>{l.feature === 'format' ? formatLabel(l.value, formats) : l.value}</td>
+                <td className="muted">{featureName(l.feature)}</td><td>{featureValue(l.feature, l.value)}</td>
                 <td><span className="lift"><span className="neg">{l.lift < 0 && <i style={{ width: `${(-l.lift / maxLift) * 100}%` }} />}</span><span className="pos">{l.lift > 0 && <i style={{ width: `${(l.lift / maxLift) * 100}%` }} />}</span></span><span className="sr-only">{l.lift > 0 ? 'better' : 'worse'} than average</span></td>
                 <td className="r">{l.n}</td><td className="r">{compact(l.avgViews)}</td>
               </tr>

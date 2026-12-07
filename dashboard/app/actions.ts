@@ -246,6 +246,16 @@ export async function updateSchedule(id: string, _: unknown, f: FormData): Promi
   return { error: null, ok: true, started, times: fields.post_times, moved };
 }
 
+/** One-format mode: every video uses formatId and idea themes are tested instead of formats. null = mix of formats. */
+export async function setSingleFormat(channelId: string, formatId: string | null) {
+  await guard();
+  if (isDemo) { refresh(); return; }
+  const { data } = await db().from('channels').select('style').eq('id', channelId).single();
+  const style = ((data as { style: Record<string, unknown> } | null)?.style ?? {}) as Record<string, any>;
+  must(await db().from('channels').update({ style: { ...style, single_format: formatId } }).eq('id', channelId));
+  refresh();
+}
+
 /** How picky the reviewer is for one channel. */
 export async function setStrictness(channelId: string, level: 'relaxed' | 'normal' | 'strict') {
   await guard();

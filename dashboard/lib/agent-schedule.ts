@@ -57,13 +57,17 @@ export async function getAgentSchedule(channel: Channel): Promise<AgentSchedule>
   out.strategist = at(Math.max(strategistAt + EVERY.strategist, aiFrom), `Once a day${aiNote}`);
 
   // Format Lab: the strategist calls it when the rotation is thin, views slide, or weekly if no experiment is running
-  const statuses = ((fmts.data ?? []) as { status: string }[]).map((r) => r.status);
+  // one-format channel: the Idea Lab adds idea themes on the same rules (worker/src/agents/themes.ts)
+  const ideas = (channel.style as { single_format?: string; ideas?: { themes?: { status: string }[]; last_lab_at?: number } });
+  const single = !!ideas?.single_format;
+  const statuses = single ? (ideas.ideas?.themes ?? []).map((t) => t.status) : ((fmts.data ?? []) as { status: string }[]).map((r) => r.status);
+  const what = single ? 'idea themes' : 'formats';
   const exps = statuses.filter((s) => s === 'experimental').length;
   const live = statuses.filter((s) => s === 'active' || s === 'experimental').length;
   const strat = out.strategist.at ? new Date(out.strategist.at).getTime() : nextTick;
-  const lastInv = Number((channel.style as { strategy?: { last_invention_at?: number } })?.strategy?.last_invention_at ?? 0);
+  const lastInv = single ? Number(ideas.ideas?.last_lab_at ?? 0) : Number((channel.style as { strategy?: { last_invention_at?: number } })?.strategy?.last_invention_at ?? 0);
   if (exps >= MAX_EXPERIMENTS) out.inventor = { at: null, note: `Waits until one of the ${exps} experiments finishes` };
-  else if (live < MIN_LIVE_FORMATS) out.inventor = { ...out.strategist, note: `With the strategist: only ${live} formats in rotation` };
+  else if (live < MIN_LIVE_FORMATS) out.inventor = { ...out.strategist, note: `With the strategist: only ${live} ${what} in rotation` };
   else if (exps > 0) out.inventor = { at: null, note: 'Only if views drop while the current experiment runs' };
   else {
     let t = strat;

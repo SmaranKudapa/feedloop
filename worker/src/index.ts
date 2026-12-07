@@ -7,10 +7,11 @@ import { publish } from './agents/publisher.js';
 import { nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
-import { FORMATS, loadRegistry } from './formats/index.js';
+import { allFormats, FORMATS, loadRegistry } from './formats/index.js';
 import { recoverFixedEngines } from './formats/engine-recover.js';
 import { repairEngines } from './formats/engine-repair.js';
 import { inventFormat } from './agents/inventor.js';
+import { ideaLab, singleFormatId } from './agents/themes.js';
 import { diagnose, flushAlerts, report } from './health.js';
 import { formatChanges, sendAlerts } from './alerts.js';
 import { checkToken } from './platforms/index.js';
@@ -32,6 +33,9 @@ async function channels(): Promise<Channel[]> {
 /** Keep about one day of posts in the pipeline for every autopilot channel. */
 async function plan(channel: Channel) {
   if (!channel.autopilot || channel.posts_per_day < 1) return;
+  // one-format channel whose format isn't built yet: make nothing, rather than failing every video
+  const single = singleFormatId(channel);
+  if (single && !allFormats().some((f) => f.id === single)) return;
   const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   const missing = channel.posts_per_day - (count ?? 0);
   if (missing <= 0) return;
@@ -48,7 +52,8 @@ async function handleCommands() {
       if (cmd.type === 'scout_now' && ch) await scout(ch as Channel);
       if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
       if (cmd.type === 'strategize_now' && ch) await strategize(ch as Channel);
-      if (cmd.type === 'invent_format' && ch) await inventFormat(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook);
+      // one-format channels get a new idea theme instead of a new format
+      if (cmd.type === 'invent_format' && ch) await (singleFormatId(ch as Channel) ? ideaLab(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook) : inventFormat(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook));
       if (cmd.type === 'vault_sync' && ch) {
         const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
         const n = await syncRefs(ch as Channel, await loadVault(ch as Channel));

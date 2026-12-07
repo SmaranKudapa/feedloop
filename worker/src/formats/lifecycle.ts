@@ -33,6 +33,18 @@ export async function channelFormats(channel: Channel): Promise<ChannelFormat[]>
   await loadRegistry();
   const { data } = await db.from('channel_formats').select('*').eq('channel_id', channel.id);
   const rows = (data ?? []) as ChannelFormat[];
+  // one-format channel (channels.style.single_format): only that format, always on, never faded or retired
+  // on results. No other formats are added, and the Format Lab stays off (agents/themes.ts tests ideas instead).
+  const single = (channel.style as any)?.single_format;
+  if (typeof single === 'string' && single) {
+    const mine = rows.find((r) => r.format_id === single);
+    if (!mine || !mine.locked || mine.status === 'retired' || mine.status === 'experimental') {
+      const row = { channel_id: channel.id, format_id: single, status: mine?.status === 'faded' ? 'faded' : 'active', weight: mine?.status === 'faded' ? mine.weight : 1, locked: true, reason: mine?.status === 'faded' ? mine.reason : 'The only format on this channel', status_since: new Date().toISOString() };
+      const { data: up } = await db.from('channel_formats').upsert(row, { onConflict: 'channel_id,format_id' }).select('*');
+      return [...rows.filter((r) => r.format_id !== single), ...((up ?? []) as ChannelFormat[])];
+    }
+    return rows;
+  }
   const missing = FORMATS.filter((f) => !rows.some((r) => r.format_id === f.id));
   if (missing.length) {
     // a new channel starts with every v1 format active; a built-in added later joins a running channel as an
@@ -50,6 +62,12 @@ export async function channelFormats(channel: Channel): Promise<ChannelFormat[]>
 /** Formats the ideator may use right now, with their share of videos. */
 export async function liveFormats(channel: Channel): Promise<{ def: FormatDef; row: ChannelFormat; weight: number }[]> {
   const rows = await channelFormats(channel);
+  const single = (channel.style as any)?.single_format;
+  if (typeof single === 'string' && single) {
+    const row = rows.find((r) => r.format_id === single);
+    const def = allFormats().find((f) => f.id === single);
+    return row && def ? [{ def, row, weight: 1 }] : [];
+  }
   const live = rows.filter((r) => r.status !== 'retired').map((row) => ({ row, def: allFormats().find((f) => f.id === row.format_id) })).filter((x): x is { row: ChannelFormat; def: FormatDef } => !!x.def);
   if (!live.length) return FORMATS.filter((f) => f.tags.includes('v1')).map((def) => ({ def, row: null as unknown as ChannelFormat, weight: 1 }));
   const sum = live.reduce((m, x) => m + (x.row.weight || 0), 0);

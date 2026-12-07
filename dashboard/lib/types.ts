@@ -68,6 +68,11 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
 }
 export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
 export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);
+/** One-format channel: the format every video uses (null = normal mixed-format channel). See worker/src/agents/themes.ts. */
+export const singleFormatOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { single_format?: unknown })?.single_format; return typeof v === 'string' && v ? v : null; };
+export interface Theme { id: string; label: string; brief: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null; reason: string | null; status_since: string; origin: 'lab' | 'owner' }
+export interface IdeaDim { key: string; label: string; values: string[] }
+export const ideasOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { ideas?: { themes?: Theme[]; dims?: IdeaDim[] } })?.ideas ?? {}; return { themes: v.themes ?? [], dims: v.dims ?? [] }; };
 
 export type FormatStatus = 'experimental' | 'active' | 'faded' | 'retired';
 export interface ChannelFormat {

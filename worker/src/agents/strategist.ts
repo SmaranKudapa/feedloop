@@ -5,6 +5,7 @@ import { askJSON } from '../llm.js';
 import { channelDir, writeNote } from '../vault.js';
 import { inventFormat } from './inventor.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
+import { evolveThemes, ideaLab, ideasOf, needsThemes, saveIdeas, singleFormatId, type Dim } from './themes.js';
 
 /**
  * Strategist: studies which of the channel's own videos did best, works out why, and steers the
@@ -15,15 +16,21 @@ import { lessonsFor, lessonsText } from '../lessons.js';
  *  3. Per feature (hook style, stat, length, posting hour...): lift, shrunk for small samples.
  *  4. Claude/GPT explains why the winners won -> playbook fed into every new idea.
  *  5. If the rotation is thin or results are sliding, asks the Format Lab for a new format.
+ *
+ * One-format channels (style.single_format, see agents/themes.ts): steps 2 and 5 work on idea THEMES
+ * instead of formats (the format is fixed), step 3 adds each idea's theme and tags as features, and the
+ * Idea Lab replaces the Format Lab.
  */
 interface Row { id: string; title: string; hook: string | null; spec: any; predicted: number | null; published_at: string; views: number; likes: number; comments: number; shares: number; score: number; features: Record<string, string> }
 
 const bucket = (n: number, edges: number[], labels: string[]) => { const i = edges.findIndex((e) => n < e); return labels[i === -1 ? labels.length - 1 : i]; };
 
-function features(p: any): Record<string, string> {
+function features(p: any, dims: Dim[] = []): Record<string, string> {
   const spec = p.spec ?? {};
   const hook: string = p.hook ?? '';
+  const ideaFeatures: Record<string, string> = dims.length ? { theme: p.idea?.theme ?? 'none', ...Object.fromEntries(dims.map((d) => [`tag:${d.key}`, p.idea?.tags?.[d.key] ?? 'untagged'])) } : {};
   return {
+    ...ideaFeatures,
     format: spec.template ?? 'unknown',
     twist: spec.twist?.kind ?? 'none',
     stat: spec.stat?.key ?? 'none',
@@ -40,7 +47,10 @@ export async function strategize(channel: Channel) {
   const run = await Run.start('strategist', channel.id, null, 'Studying which videos performed best and why');
   try {
     const since = new Date(Date.now() - 90 * 86400_000).toISOString();
-    const { data } = await db.from('posts').select('id,title,hook,spec,predicted_score,published_at,publications(views,likes,comments,shares)')
+    const single = singleFormatId(channel);
+    let ideas = single ? ideasOf(channel) : null;
+    const dims = ideas?.dims ?? [];
+    const { data } = await db.from('posts').select('id,title,hook,idea,spec,predicted_score,published_at,publications(views,likes,comments,shares)')
       .eq('channel_id', channel.id).eq('status', 'published').gte('published_at', since);
     const rows: Row[] = (data ?? []).filter((p: any) => p.published_at).map((p: any) => {
       const pubs = p.publications ?? [];
@@ -49,7 +59,7 @@ export async function strategize(channel: Channel) {
       const ageDays = Math.max(0.5, (Date.now() - new Date(p.published_at).getTime()) / 86400_000);
       const views7 = ageDays >= 7 ? views : views * Math.min(3, 7 / ageDays) ** 0.5; // most views land in week one
       const engagement = views ? (likes + 3 * comments + 5 * shares) / views : 0;
-      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views, likes, comments, shares, score: Math.log10(1 + views7) + Math.min(0.5, engagement * 5), features: features(p) };
+      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views, likes, comments, shares, score: Math.log10(1 + views7) + Math.min(0.5, engagement * 5), features: features(p, dims) };
     });
     // videos younger than a day haven't had a fair chance yet
     const mature = rows.filter((r) => Date.now() - new Date(r.published_at).getTime() > 86400_000);
@@ -63,9 +73,25 @@ export async function strategize(channel: Channel) {
     }
     for (const s of fstats.values()) { s.lift = ((s.lift / s.n) - mean) * (s.n / (s.n + 2)); s.avgViews = Math.round(s.avgViews / s.n); }
     const current = await channelFormats(channel);
-    const { next, changes } = evolve(current, fstats);
+    // one-format channel: the format never changes (channelFormats keeps it on); themes evolve instead
+    const { next, changes: formatChanges } = single ? { next: current.map((r) => { const s = fstats.get(r.format_id); return s ? { ...r, videos: s.n, avg_views: s.avgViews, lift: s.lift } : r; }), changes: [] as string[] } : evolve(current, fstats);
     await saveRows(next);
-    for (const c of changes) await run.log(`Format ${c}`, 'info', next.find((r) => c.startsWith(r.format_id + ':')));
+    for (const c of formatChanges) await run.log(`Format ${c}`, 'info', next.find((r) => c.startsWith(r.format_id + ':')));
+    let changes = formatChanges;
+    if (ideas?.themes.length) {
+      const tstats = new Map<string, FormatStats>();
+      for (const r of mature) {
+        const id = r.features.theme; if (!id || id === 'none') continue;
+        const s = tstats.get(id) ?? { n: 0, lift: 0, avgViews: 0 };
+        s.n++; s.lift += r.score; s.avgViews += r.views; tstats.set(id, s);
+      }
+      for (const s of tstats.values()) { s.lift = ((s.lift / s.n) - mean) * (s.n / (s.n + 2)); s.avgViews = Math.round(s.avgViews / s.n); }
+      const ev = evolveThemes(ideas.themes, tstats);
+      ideas = { ...ideas, themes: ev.themes };
+      await saveIdeas(channel, ideas);
+      changes = ev.changes.map((c) => `theme ${c}`);
+      for (const c of changes) await run.log(`Idea ${c}`);
+    }
 
     // ---- features
     const lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[] = [];
@@ -94,7 +120,7 @@ export async function strategize(channel: Channel) {
       const fmt = (r: Row) => `- "${r.title}" [${getFormat(r.features.format)?.label ?? r.features.format}] ${r.views.toLocaleString()} views, ${r.likes} likes, ${r.comments} comments | hook: "${r.hook}" | ${Object.entries(r.features).map(([k, v]) => `${k}=${v}`).join(', ')}`;
       const reviewed = lessonsText(await lessonsFor(channel));
       const out = await askJSON<{ insights: string[]; do: string[]; dont: string[]; next_ideas: string[]; confidence: 'low' | 'medium' | 'high' }>(
-        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\nFORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.\n\nQUALITY RULES FROM THE REVIEWER (your do/don't and ideas must never contradict these):\n${reviewed}`,
+        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\n${ideas ? `This channel uses ONE format (${getFormat(single!)?.label ?? single}); ideas are what we test. IDEA THEME STATUS:\n${ideas.themes.filter((t) => t.status !== 'retired' || t.videos).map((t) => `${t.label}: ${t.status}, ${t.videos} videos, lift ${t.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\nFeatures named tag:* and theme are the idea's own labels. Focus on what kind of idea (topic, story, angle, hook) wins.` : `FORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}`}\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.\n\nQUALITY RULES FROM THE REVIEWER (your do/don't and ideas must never contradict these):\n${reviewed}`,
         { type: 'object', required: ['insights', 'do', 'dont', 'next_ideas', 'confidence'], properties: { insights: { type: 'array', items: { type: 'string' } }, do: { type: 'array', items: { type: 'string' } }, dont: { type: 'array', items: { type: 'string' } }, next_ideas: { type: 'array', items: { type: 'string' } }, confidence: { type: 'string', enum: ['low', 'medium', 'high'] } } },
         'You are a data-driven short-form video strategist. You never claim a pattern the numbers do not support.',
         3000, { channelId: channel.id, agent: 'strategist' },
@@ -102,7 +128,7 @@ export async function strategize(channel: Channel) {
       playbook = { insights: out.insights, do: out.do, dont: out.dont, next_ideas: out.next_ideas };
       confidence = out.confidence;
       const date = new Date().toISOString().slice(0, 10);
-      const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(channel.niche)}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${mature.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
+      const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(channel.niche)}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${mature.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n${ideas ? `## Idea themes\n${ideas.themes.filter((t) => t.status !== 'retired').map((t) => `- ${t.label}: ${t.status}, ${Math.round(t.weight * 100)}% of videos${t.reason ? ` (${t.reason})` : ''}`).join('\n')}` : `## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}`}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
       await writeNote(`${channelDir(channel)}/Strategy/${date} ${channel.name.replace(/[\\/:*?"<>|#^[\]]/g, '')}.md`, note, `strategist: ${channel.name} ${date}`).catch(() => false);
     }
     const strategy = { ...prev, weights, updated_at: new Date().toISOString(), sample: mature.length, confidence, playbook, lifts: lifts.slice(0, 12), top: [...mature].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format })) };
@@ -115,6 +141,12 @@ export async function strategize(channel: Channel) {
       { formats: next.filter((r) => r.status !== 'retired').map((r) => ({ format: getFormat(r.format_id)?.label ?? r.format_id, status: r.status, share: `${Math.round(r.weight * 100)}%`, videos: r.videos, vs_average: r.lift == null ? 'n/a' : `${Math.round(r.lift * 100)}%`, reason: r.reason })), playbook, feature_lifts: lifts.slice(0, 12), trend: { last_week: recent, week_before: before } });
 
     // ---- keep the rotation fresh
+    if (single) {
+      // one format: the Idea Lab adds idea themes instead of the Format Lab inventing formats
+      const whyT = ideas && needsThemes(ideas, trendDown);
+      if (whyT || !ideas?.themes.length) await ideaLab({ ...channel, style: { ...(channel.style ?? {}), strategy } } as Channel, whyT || 'first themes', playbook);
+      return;
+    }
     const lastInv = Number(prev.last_invention_at ?? 0);
     const why = needsInvention(next, lastInv, trendDown);
     if (why) {

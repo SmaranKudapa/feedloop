@@ -1,13 +1,13 @@
-import { getChannel } from '@/lib/data';
-import { brandOf } from '@/lib/types';
+import { getChannel, getFormats } from '@/lib/data';
+import { brandOf, singleFormatOf } from '@/lib/types';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ChannelForm } from '@/components/channel-form';
-import { DeleteChannel, FlagSwitch } from '@/components/client';
+import { DeleteChannel, FlagSwitch, FormatMode } from '@/components/client';
 
 export default async function Settings({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const channel = await getChannel(id);
+  const [channel, formats] = await Promise.all([getChannel(id), getFormats()]);
   if (!channel) return null;
   return (
     <div style={{ maxWidth: 900 }} className="stack">
@@ -23,6 +23,11 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
       <section className="panel" aria-labelledby="s-h">
         <h2 id="s-h" style={{ marginBottom: 16 }}>Channel settings</h2>
         <ChannelForm channel={channel} />
+      </section>
+      <section className="panel" aria-labelledby="fm-h">
+        <h2 id="fm-h" style={{ marginBottom: 8 }}>Format mode</h2>
+        <p className="muted" style={{ marginBottom: 12, fontSize: 14, maxWidth: '75ch' }}>Pick one format if every video on this channel should look the same. The Format Lab then turns off, and the strategist tests idea themes instead (for example which stories or match-ups do best). You can see them on the Strategy tab.</p>
+        <FormatMode channelId={id} value={singleFormatOf(channel)} formats={formats.filter((f) => !(f.tags ?? []).includes('legacy')).map((f) => ({ id: f.id, label: f.label }))} />
       </section>
       <section className="panel" aria-labelledby="q-h">
         <h2 id="q-h" style={{ marginBottom: 8 }}>Autopilot</h2>
