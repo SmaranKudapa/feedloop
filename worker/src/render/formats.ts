@@ -47,9 +47,10 @@ export function textFit(ctx: SKRSContext2D, text: string, weight: number, size: 
 // ---------------------------------------------------------------- data-format ending: winner, then the full leaderboard
 // Owner's choice (Dec 2026): fact videos end with every country's final place and its real value,
 // held long enough to read, instead of only the winner.
-const WINNER_HOLD = 1.8; // winner card alone before the leaderboard slides in
-const ROW_STAGGER = 0.12; // rows appear one after another, last place first
-const boardHold = (n: number) => Math.min(9, Math.max(6, 4.5 + 0.15 * n)); // full board on screen, readable
+const WINNER_HOLD = 1.2; // winner card alone before the leaderboard slides in
+const ROW_STAGGER = 0.08; // rows appear one after another, last place first
+// full board on screen: long enough to read, short enough not to drag (owner, Dec 2026: the 6-9 s hold felt a couple of seconds too long)
+const boardHold = (n: number) => Math.min(6, Math.max(4, 3.5 + 0.08 * n));
 const boardStart = (delay: number) => delay + WINNER_HOLD;
 /** Seconds after the result that a data format keeps running: winner card, row reveal, then the hold. */
 export const leaderboardOutro = (n: number, delay = 0) => boardStart(delay) + 0.35 + n * ROW_STAGGER + boardHold(n);
