@@ -108,6 +108,20 @@ async function tick(): Promise<boolean> {
     busy = true; await publish(ch, p);
   }
 
+  // a platform that failed on an already-published video (e.g. a setting since fixed) gets retried: one video per run, 3 tries, 2 days
+  try {
+    const { data: retries } = await db.from('publications').select('post_id,channel_id,failed_at,posts!inner(status,published_at)')
+      .eq('status', 'failed').lt('attempts', 3).eq('posts.status', 'published')
+      .gte('posts.published_at', new Date(Date.now() - 48 * 3600_000).toISOString())
+      .lt('failed_at', new Date(Date.now() - 45 * 60_000).toISOString()).limit(1);
+    const r = (retries ?? [])[0] as any;
+    const ch = r && byId.get(r.channel_id);
+    if (ch && ch.status !== 'paused') {
+      const { data: p } = await db.from('posts').select('*').eq('id', r.post_id).single();
+      if (p) { busy = true; await publish(ch, p as Post, true); }
+    }
+  } catch (e) { console.error('platform retry failed', e); }
+
   // formats paused for renderer problems come back once their renderer version changes
   try { await recoverFixedEngines(); } catch (e) { console.error('engine recovery failed', e); }
   // videos already waiting get the current ending of their format (no AI: a re-render of the same spec)

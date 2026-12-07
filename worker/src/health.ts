@@ -31,6 +31,8 @@ export async function flushAlerts() {
 /** Turn an error into a plain-language diagnosis. */
 export function diagnose(msg: string): { status: Health; why: string; fix?: string } {
   const m = msg.toLowerCase();
+  if (/unaudited_client_can_only_post_to_private_accounts/.test(m)) return { status: 'error', why: 'TikTok only lets unapproved apps post to private accounts', fix: 'Set the TikTok account to Private (TikTok → Settings → Privacy → Private account) until TikTok approves the app. Failed posts retry on the next run.' };
+  if (/has not been used in project|it is disabled|accessnotconfigured|service_disabled/.test(m)) return { status: 'error', why: 'A Google API is switched off in the Cloud project', fix: 'Open the link in the message and click Enable in Google Cloud, then it clears on the next run.' };
   if (/invalid_grant|token has been expired or revoked|refresh token/.test(m)) return { status: 'error', why: 'Sign-in expired or was revoked' };
   if (/not signed in|invalid bearer|401|unauthori[sz]ed|invalid api key|incorrect api key|authentication/.test(m)) return { status: 'error', why: 'Login or key rejected (expired or wrong)' };
   if (/usage limit|rate limit|429|quota/.test(m)) return { status: 'warn', why: 'Hit a usage limit or quota; retrying on the next run' };
