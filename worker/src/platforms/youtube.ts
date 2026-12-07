@@ -4,11 +4,12 @@ import { config } from '../config.js';
 import type { PlatformAccount, Post } from '../db.js';
 import type { PublishResult, StatsResult } from './index.js';
 
-function client(acct: PlatformAccount) {
-  const auth = new google.auth.OAuth2(config.google.clientId, config.google.clientSecret);
-  auth.setCredentials({ refresh_token: acct.credentials.refresh_token });
-  return google.youtube({ version: 'v3', auth });
+function auth(acct: PlatformAccount) {
+  const a = new google.auth.OAuth2(config.google.clientId, config.google.clientSecret);
+  a.setCredentials({ refresh_token: acct.credentials.refresh_token });
+  return a;
 }
+const client = (acct: PlatformAccount) => google.youtube({ version: 'v3', auth: auth(acct) });
 
 /** Throws if Google refuses the saved sign-in (expired or revoked). Costs no API quota. */
 export async function checkYouTube(acct: PlatformAccount): Promise<boolean> {
@@ -48,5 +49,38 @@ export async function statsYouTube(acct: PlatformAccount, videoIds: string[]): P
       videos[v.id!] = { views: +(v.statistics?.viewCount ?? 0), likes: +(v.statistics?.likeCount ?? 0), comments: +(v.statistics?.commentCount ?? 0), shares: 0 };
     }
   }
-  return { followers: +(s?.subscriberCount ?? 0), totalViews: +(s?.viewCount ?? 0), videos };
+  let qualityError: string | undefined;
+  try { await addAnalytics(acct, videos); } catch (e) { qualityError = e instanceof Error ? e.message : String(e); }
+  return { followers: +(s?.subscriberCount ?? 0), totalViews: +(s?.viewCount ?? 0), videos, qualityError };
+}
+
+/**
+ * Retention, shares and subscribers gained come from the YouTube Analytics API (needs the
+ * yt-analytics.readonly permission, added 2026-12; older sign-ins must reconnect once).
+ * Its numbers lag a day or two behind the public counters, so brand-new videos may be missing.
+ */
+async function addAnalytics(acct: PlatformAccount, videos: StatsResult['videos']) {
+  const ids = Object.keys(videos);
+  if (!ids.length) return;
+  const ya = google.youtubeAnalytics({ version: 'v2', auth: auth(acct) });
+  const endDate = new Date().toISOString().slice(0, 10);
+  const startDate = new Date(Date.now() - 400 * 86400_000).toISOString().slice(0, 10);
+  for (let i = 0; i < ids.length; i += 200) {
+    const batch = ids.slice(i, i + 200);
+    const r = await ya.reports.query({
+      ids: 'channel==MINE', startDate, endDate, dimensions: 'video', filters: `video==${batch.join(',')}`,
+      metrics: 'engagedViews,averageViewPercentage,averageViewDuration,shares,subscribersGained', maxResults: 200, sort: '-engagedViews',
+    });
+    const cols = (r.data.columnHeaders ?? []).map((c) => c.name!);
+    for (const row of r.data.rows ?? []) {
+      const get = (k: string) => Number(row[cols.indexOf(k)] ?? 0);
+      const v = videos[String(row[cols.indexOf('video')])];
+      if (!v) continue;
+      v.engaged_views = get('engagedViews');
+      v.avg_view_pct = get('averageViewPercentage');
+      v.avg_view_sec = get('averageViewDuration');
+      v.shares = Math.max(v.shares, get('shares'));
+      v.subs_gained = get('subscribersGained');
+    }
+  }
 }

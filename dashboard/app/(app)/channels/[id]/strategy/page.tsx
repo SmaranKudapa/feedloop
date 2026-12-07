@@ -5,7 +5,7 @@ import { FormatsPanel } from '@/components/formats-panel';
 import { formatLabel } from '@/lib/formats';
 import { ThemesPanel } from '@/components/themes-panel';
 import { ago, compact } from '@/lib/format';
-import { views } from '@/lib/game';
+import { best, reaction, views } from '@/lib/game';
 import { ideasOf, singleFormatOf, strategyOf } from '@/lib/types';
 import { AgentButton } from '@/components/client';
 
@@ -25,7 +25,8 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const featureName = (k: string) => FEATURE[k] ?? (k.startsWith('tag:') ? ideas.dims.find((d) => `tag:${d.key}` === k)?.label ?? k.slice(4) : k);
   const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : v;
   const published = posts.filter((p) => p.status === 'published');
-  const top = [...published].sort((a, b) => views(b) - views(a)).slice(0, 5);
+  const top = [...published].sort((a, b) => best(b) - best(a)).slice(0, 5);
+  const gems = published.filter((p) => p.perf?.potential).sort((a, b) => b.perf!.quality - a.perf!.quality).slice(0, 5);
   const maxLift = s ? Math.max(0.01, ...(s.lifts ?? []).map((l) => Math.abs(l.lift))) : 1;
 
   return (
@@ -35,7 +36,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
           <h2>What the strategist learned</h2>
           <p className="muted" style={{ marginTop: 6, maxWidth: '62ch' }}>
             {s?.playbook ? <>Based on {s.sample} published videos · {s.confidence} confidence · updated {ago(s.updated_at)} ago. Every new idea is written with this playbook, and the {single ? 'idea themes' : 'format list'} below decide{single ? '' : 's'} what gets made next.</>
-              : <>Once 3 videos are published, the strategist scores each one (views adjusted for age, plus likes, comments and shares), works out what the winners have in common, and steers the next videos toward them. It runs daily, and adjusts the format list from day one.</>}
+              : <>Once 3 videos are published, the strategist scores each one on views (adjusted for age) and on how viewers reacted: watch %, shares, subs gained and likes per view, compared with the channel's typical video. Then it works out what the winners have in common and steers the next videos toward them. It runs daily, and adjusts the format list from day one.</>}
           </p>
         </div>
         <AgentButton channelId={id} type="strategize_now">Run strategist now</AgentButton>
@@ -107,9 +108,17 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
         <section className="panel" aria-labelledby="top-h">
           <div className="panel-head"><h2 id="top-h">Best videos so far</h2></div>
           {top.length ? <ol className="toplist">{top.map((p, i) => (
-            <li key={p.id}><span className={`rank r${i}`}>#{i + 1}</span>{p.thumbnail_url && <img src={p.thumbnail_url} alt="" />}<div style={{ minWidth: 0 }}><div className="ttl">{p.title}</div><div className="faint num" style={{ fontSize: 13 }}>{compact(views(p))} views · {formatLabel(p.spec?.template, formats)}</div></div></li>
+            <li key={p.id}><span className={`rank r${i}`}>#{i + 1}</span>{p.thumbnail_url && <img src={p.thumbnail_url} alt="" />}<div style={{ minWidth: 0 }}><div className="ttl">{p.title}</div><div className="faint num" style={{ fontSize: 13 }}>{compact(views(p))} views{reaction(p) ? ` · ${reaction(p)!.text}` : ''} · {formatLabel(p.spec?.template, formats)}</div></div></li>
           ))}</ol> : <p className="muted">No published videos yet.</p>}
+          <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>Ranked on views and viewer reaction together, so a video people loved can beat a bigger one.</p>
         </section>
+        {gems.length > 0 && <section className="panel" aria-labelledby="gem-h" style={{ marginTop: 16 }}>
+          <div className="panel-head"><h2 id="gem-h">High potential</h2></div>
+          <p className="muted" style={{ fontSize: 13.5 }}>Fewer views than usual, but viewers reacted much better than typical. The strategist treats these ideas as worth another shot.</p>
+          <ol className="toplist">{gems.map((p) => (
+            <li key={p.id}>{p.thumbnail_url && <img src={p.thumbnail_url} alt="" />}<div style={{ minWidth: 0 }}><div className="ttl">{p.title}</div><div className="faint num" style={{ fontSize: 13 }} title={reaction(p)?.title}>{compact(views(p))} views · <span className="up">{(2 ** p.perf!.quality).toFixed(1)}x typical reaction</span>{reaction(p) ? ` · ${reaction(p)!.text}` : ''}</div></div></li>
+          ))}</ol>
+        </section>}
       </div>
 
       {s?.playbook && <>

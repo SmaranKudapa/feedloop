@@ -20,7 +20,14 @@ export async function analyze(channel: Channel) {
           const v = s.videos[(p as any).external_id];
           if (v) await db.from('publications').update({ ...v, stats_at: new Date().toISOString() }).eq('id', (p as any).id);
         }
-        lines.push(`${acct.platform}: ${s.followers.toLocaleString()} followers`);
+        if (acct.platform === 'youtube') {
+          const scope = /insufficient|scope|permission|forbidden|403/i.test(s.qualityError ?? '');
+          void report(`quality:${channel.id}:${acct.platform}`, 'Platforms', s.qualityError ? 'warn' : 'ok',
+            s.qualityError ? `${channel.name} · YouTube: couldn't read retention, shares and subs gained, so videos are scored on views, likes and comments only. ${s.qualityError.slice(0, 200)}`
+              : `${channel.name} · YouTube: retention, shares and subs gained are coming in.`,
+            s.qualityError ? (scope ? `Reconnect YouTube on ${channel.name}'s Accounts tab to allow the analytics permission.` : 'Usually clears on the next run.') : undefined, channel.id);
+        }
+        lines.push(`${acct.platform}: ${s.followers.toLocaleString()} followers${s.qualityError ? ' (no retention data)' : ''}`);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         await run.log(`${acct.platform}: ${msg}`, 'warn');

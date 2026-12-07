@@ -334,6 +334,7 @@ a.plink:hover { border-color: var(--ball); }
 .vfmt { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(10,11,9,.82); font-size: 11.5px; font-weight: 600; }
 .rank { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 8px; font: 800 13px var(--f-display); color: #1a1206; background: var(--slab-3); }
 .vthumb .rank { position: absolute; top: 8px; left: 8px; }
+.vgem { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--ok); color: #0a0b09; font-size: 11.5px; font-weight: 700; }
 .rank.r0 { background: #f2c94c; } .rank.r1 { background: #c9d1d9; } .rank.r2 { background: #c98a4b; }
 .vbody { padding: 10px 12px 12px; display: grid; gap: 6px; }
 .vtitle { font: 650 14px/1.3 var(--f-display); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
