@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -211,6 +211,22 @@ export function Strictness({ channelId, value }: { channelId: string; value: 're
         <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} disabled={pending} onClick={() => { setV(k); start(() => setStrictness(channelId, k)); }}>{label}</button>
       ))}
     </div>
+  );
+}
+
+/** Settings: mix of formats (Format Lab on) or one fixed format (idea themes tested instead). */
+export function FormatMode({ channelId, value, formats }: { channelId: string; value: string | null; formats: { id: string; label: string }[] }) {
+  const [pending, start] = useTransition();
+  const [v, setV] = useState(value ?? '');
+  return (
+    <label className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 13.5, fontWeight: 600 }}>Formats</span>
+      <select value={v} disabled={pending} onChange={(e) => { const next = e.target.value; setV(next); start(() => setSingleFormat(channelId, next || null)); }}>
+        <option value="">Mix of formats (Format Lab invents new ones)</option>
+        {formats.map((f) => <option key={f.id} value={f.id}>Only {f.label}</option>)}
+      </select>
+      {pending && <span className="faint" style={{ fontSize: 12.5 }}>Saving…</span>}
+    </label>
   );
 }
 

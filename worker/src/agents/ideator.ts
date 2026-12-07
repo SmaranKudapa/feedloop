@@ -7,6 +7,7 @@ import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
 import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
+import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
 
 const RULES = `Rendering rules:
 - 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end. (Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice.)
@@ -41,7 +42,7 @@ const specSchema = (ids: string[]) => ({
   required: ['template', 'durationSec', 'hook', 'competitors', 'palette', 'twist', 'params', 'endCard', 'sound'],
 });
 
-const ideaSchema = (ids: string[]) => ({
+const ideaSchema = (ids: string[], dims: Dim[] = []) => ({
   type: 'object',
   properties: {
     ideas: {
@@ -57,8 +58,9 @@ const ideaSchema = (ids: string[]) => ({
           hashtags: { type: 'array', items: { type: 'string' } },
           voiceover: { type: 'string', description: 'Optional one-line spoken hook, max 12 words' },
           spec: specSchema(ids),
+          ...(dims.length ? { tags: tagsSchema(dims) } : {}),
         },
-        required: ['title', 'concept', 'why_viral', 'predicted_score', 'caption', 'hashtags', 'spec'],
+        required: ['title', 'concept', 'why_viral', 'predicted_score', 'caption', 'hashtags', 'spec', ...(dims.length ? ['tags'] : [])],
       },
     },
   },
@@ -68,6 +70,8 @@ const ideaSchema = (ids: string[]) => ({
 export interface Idea {
   title: string; concept: string; why_viral: string; predicted_score: number;
   caption: string; hashtags: string[]; voiceover?: string; spec: Omit<SimSpec, 'seed'>;
+  /** one-format channels: the idea theme it was made for, and one tag per dimension (agents/themes.ts) */
+  theme?: string; tags?: Record<string, string>;
 }
 
 async function context(channel: Channel) {
@@ -183,30 +187,41 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // variety: balance the line-up. Every waiting video and each of the last few posted ones makes its
     // format much less likely; the format of the video right before this slot is skipped entirely.
     const [{ data: waiting }, { data: posted }] = await Promise.all([
-      db.from('posts').select('spec,scheduled_for').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).in('status', ['ideating', 'rendering', 'scheduled', 'publishing']).order('scheduled_for', { ascending: false, nullsFirst: true }),
-      db.from('posts').select('spec').eq('channel_id', channel.id).eq('status', 'published').order('published_at', { ascending: false }).limit(4),
+      db.from('posts').select('spec,idea,scheduled_for').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).in('status', ['ideating', 'rendering', 'scheduled', 'publishing']).order('scheduled_for', { ascending: false, nullsFirst: true }),
+      db.from('posts').select('spec,idea').eq('channel_id', channel.id).eq('status', 'published').order('published_at', { ascending: false }).limit(4),
     ]);
     const used = [...(waiting ?? []), ...(posted ?? [])].map((r: any) => r.spec?.template).filter(Boolean) as string[];
     const previous = (waiting ?? []).map((r: any) => r.spec?.template).find(Boolean) ?? (posted ?? []).map((r: any) => r.spec?.template).find(Boolean);
     const varied = live.map((x) => ({ ...x, weight: x.def.id === previous && live.length > 1 ? 0 : x.weight * 0.15 ** used.filter((t) => t === x.def.id).length }));
-    const debut = post.origin === 'user' ? null : await debutFormat(channel, live);
+    // one-format channel: the format is fixed, so pick an idea THEME for this slot instead
+    const single = singleFormatId(channel);
+    if (single && !live.length) throw new Error(`${channel.name} is set to one format (${single}), but that format isn't available. Pick another on the channel's Settings tab.`);
+    let ideas = single ? ideasOf(channel) : null;
+    if (ideas && !liveThemes(ideas).length) ideas = await ideaLab(channel, 'first themes', strategy?.playbook);
+    const theme: Theme | null = ideas && post.origin !== 'user' ? pickTheme(ideas, [...(waiting ?? []), ...(posted ?? [])].map((r: any) => r.idea?.theme)) : null;
+    const dims = ideas?.dims ?? [];
+    if (theme) await run.log(`Idea theme for this slot: ${theme.label} (${Math.round((liveThemes(ideas!).find((x) => x.theme.id === theme.id)?.weight ?? 0) * 100)}% share${theme.status === 'experimental' ? ', on trial' : ''})`);
+    const debut = post.origin === 'user' || single ? null : await debutFormat(channel, live);
     const target = post.origin === 'user' ? null : debut ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : live);
     if (debut) await run.log(`${debut.label} is a new format with no videos yet, so it gets this slot for its first video.`);
     if (target && used.length) await run.log(`Line-up so far: ${used.map((t) => live.find((x) => x.def.id === t)?.def.label ?? t).join(', ')}. Picked ${target.label} for variety and results.`);
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
-      : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks. Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+      : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All 3 must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+    const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
     const out = await askJSON<{ ideas: Idea[] }>(
-      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}`,
-      ideaSchema(formats.map((f) => f.id)),
+      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}${tagNote}`,
+      ideaSchema(formats.map((f) => f.id), dims),
       `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
       8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
     if (!out.ideas?.length) throw new Error('No ideas returned');
     const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
+    if (theme) idea.theme = theme.id;
+    if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });

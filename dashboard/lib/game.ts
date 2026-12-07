@@ -24,7 +24,7 @@ export function streaks(posts: Post[], tz: string) {
 
 export const AGENTS: { key: AgentRun['agent']; name: string; role: string; color: string }[] = [
   { key: 'scout', name: 'Scout', role: 'Finds what’s trending', color: '#2fa597' },
-  { key: 'inventor', name: 'Format Lab', role: 'Invents and tests new formats', color: '#e86fb0' },
+  { key: 'inventor', name: 'Format Lab', role: 'Invents new formats (new idea themes on one-format channels)', color: '#e86fb0' },
   { key: 'strategist', name: 'Strategist', role: 'Learns what wins', color: '#a97fe0' },
   { key: 'planner', name: 'Planner', role: 'Keeps the queue full', color: '#8fa0b8' },
   { key: 'ideator', name: 'Ideator', role: 'Writes each idea', color: '#e8b04b' },

@@ -6,6 +6,7 @@ import { AgentParty } from '@/components/game';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ago, templateName, when } from '@/lib/format';
 import type { AgentName, Post, PostStatus } from '@/lib/types';
+import { singleFormatOf } from '@/lib/types';
 import { AgentButton, ComposeNext, RunNowButton } from '@/components/client';
 
 const STATIONS: { name: string; agent: string; agentKey: AgentName | null; statuses: PostStatus[] }[] = [
@@ -81,7 +82,7 @@ export default async function Live({ params }: { params: Promise<{ id: string }>
             <RunNowButton />
             <AgentButton channelId={id} type="scout_now">Scout now</AgentButton>
             <AgentButton channelId={id} type="strategize_now">Run strategist</AgentButton>
-            <AgentButton channelId={id} type="invent_format">Invent a format</AgentButton>
+            <AgentButton channelId={id} type="invent_format">{singleFormatOf(channel) ? 'Suggest an idea theme' : 'Invent a format'}</AgentButton>
             <AgentButton channelId={id} type="analyze_now">Pull stats</AgentButton>
           </div>
         </AgentParty>
