@@ -9,7 +9,7 @@ import { MonidError, monidDiscover, monidRun } from '../monid.js';
  *
  * Source    | Provider endpoint                                          | Price (Dec 2026)     | How often
  * TikTok    | tikhub /api/v1/tiktok/app/v3/fetch_video_search_result     | $0.001 per search    | every scout (6 h)
- * Reddit    | apify /trudax/reddit-scraper-lite                          | ~$0.0034 per post    | once a day
+ * Reddit    | apify /practicaltools/apify-reddit-api                     | ~$0.002 per post     | once a day
  * Instagram | apify /apify/instagram-hashtag-scraper                     | per post (see Monid) | once a day
  *
  * Each source fails on its own: the others still run, and System health shows what broke.
@@ -51,20 +51,23 @@ async function tiktok(queries: string[]): Promise<Result> {
 }
 
 async function reddit(queries: string[]): Promise<Result> {
-  const r = await monidRun<any>('apify', '/trudax/reddit-scraper-lite', {
-    body: {
-      // search-result URLs as start URLs (the `searches` field returned nothing on the first live run)
-      startUrls: queries.map((q) => ({ url: `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=link&sort=top&t=week` })),
-      sort: 'top', time: 'week', maxItems: 30, maxPostCount: 5,
-      skipComments: true, skipUserPosts: true, skipCommunity: true, includeMediaLinks: true, includeNSFW: false,
-    },
-  }, { maxCost: 0.15, tag: 'feedloop-scout-reddit' });
-  const found = list(r.output).filter((p) => p?.url && p.dataType !== 'comment' && p.dataType !== 'community').map((p) => ({
-    platform: 'reddit', url: String(p.url), title: String(p.title ?? '').slice(0, 200),
-    // Reddit has no public view counts; upvotes stand in (scores are ranked within each platform)
-    views: +(p.upVotes ?? p.score ?? 0), likes: +(p.upVotes ?? p.score ?? 0), comments: +(p.numberOfComments ?? p.numComments ?? 0),
-    published_at: ts(p.createdAt, 3.5),
-  }));
+  // Uses Reddit's official API (the trudax scraper returned no output at all on two live runs: Reddit blocks it)
+  const r = await monidRun<any>('apify', '/practicaltools/apify-reddit-api', {
+    body: { searches: queries, sort: 'top', time: 'week', maxItems: 30, searchPosts: true, includeNSFW: false, skipCommunity: true },
+  }, { maxCost: 0.1, tag: 'feedloop-scout-reddit' });
+  const num = (...v: unknown[]) => +(v.find((x) => typeof x === 'number' || (typeof x === 'string' && x !== '' && !isNaN(+x))) ?? 0);
+  const found = list(r.output)
+    .filter((p) => p && (p.url || p.permalink) && p.title && !/comment|community|user/i.test(String(p.dataType ?? p.type ?? 'post')))
+    .map((p) => {
+      const link = String(p.permalink ? (String(p.permalink).startsWith('http') ? p.permalink : `https://www.reddit.com${p.permalink}`) : p.url);
+      // Reddit has no public view counts; upvotes stand in (scores are ranked within each platform)
+      const up = num(p.upVotes, p.upvotes, p.ups, p.score);
+      return {
+        platform: 'reddit', url: link, title: String(p.title).slice(0, 200),
+        views: up, likes: up, comments: num(p.numberOfComments, p.numComments, p.num_comments, p.commentCount, p.commentsCount, p.comments),
+        published_at: ts(p.createdAt ?? p.created_utc ?? p.created, 3.5),
+      };
+    });
   return { found, cost: r.cost?.value ?? 0, raw: r.output };
 }
 
