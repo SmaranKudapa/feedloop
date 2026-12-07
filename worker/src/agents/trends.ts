@@ -53,7 +53,8 @@ async function tiktok(queries: string[]): Promise<Result> {
 async function reddit(queries: string[]): Promise<Result> {
   // Uses Reddit's official API (the trudax scraper returned no output at all on two live runs: Reddit blocks it)
   const r = await monidRun<any>('apify', '/practicaltools/apify-reddit-api', {
-    body: { searches: queries, sort: 'top', time: 'week', maxItems: 30, searchPosts: true, includeNSFW: false, skipCommunity: true },
+    // maxItems is per search: 6 searches x 5 = 30 posts (~$0.06/day). 30 here gave 150 posts ($0.30).
+    body: { searches: queries, sort: 'top', time: 'week', maxItems: 5, searchPosts: true, includeNSFW: false, skipCommunity: true },
   }, { maxCost: 0.1, tag: 'feedloop-scout-reddit' });
   const num = (...v: unknown[]) => +(v.find((x) => typeof x === 'number' || (typeof x === 'string' && x !== '' && !isNaN(+x))) ?? 0);
   const found = list(r.output)
@@ -91,7 +92,7 @@ async function instagram(channel: Channel): Promise<Result> {
     { body: { hashtags: tags, resultsType: 'reels', resultsLimit: 8 } },
     { maxCost: 0.15, tag: 'feedloop-scout-instagram' });
   const found = list(r.output).filter((p) => p?.url).map((p) => ({
-    platform: 'instagram', url: String(p.url), title: String(p.caption ?? '').split('\n')[0].slice(0, 200),
+    platform: 'instagram', url: String(p.url), title: (String(p.caption ?? '').split('\n')[0].trim() || `Instagram Reel by @${p.ownerUsername ?? 'unknown'}`).slice(0, 200),
     views: +(p.videoPlayCount ?? p.videoViewCount ?? p.likesCount ?? 0), likes: +(p.likesCount ?? 0), comments: +(p.commentsCount ?? 0),
     published_at: ts(p.timestamp, 3.5),
   }));
