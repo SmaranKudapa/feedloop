@@ -20,7 +20,7 @@ const CHIP_Y = 1530;
 const CUT_GAP = 0.06;
 
 interface Str { a: number; ax: number; ay: number; born: number } // anchor angle + point on the ring
-interface Snap { ax: number; ay: number; bx: number; by: number; t: number; color: string }
+interface Snap { cx: number; cy: number; t: number } // where a string was cut
 interface Fighter {
   c: Competitor; idx: number; x: number; y: number; vx: number; vy: number; r: number;
   strings: Str[]; out: number; place: number; peak: number; flash: number; cutFlash: number; lastBounce: number; lastCut: number;
@@ -186,7 +186,10 @@ export class StringBattle extends Sim {
       if (!hit) continue;
       const s = hit.o.strings[hit.i];
       hit.o.strings.splice(hit.i, 1); hit.o.cutFlash = 1; f.lastCut = this.t;
-      this.snaps.push({ ax: s.ax, ay: s.ay, bx: hit.o.x, by: hit.o.y, t: this.t, color: hit.o.c.color });
+      // the spark sits where the cutting ball crossed the string
+      const dx = hit.o.x - s.ax, dy = hit.o.y - s.ay, l2 = dx * dx + dy * dy || 1;
+      const u = Math.max(0, Math.min(1, ((f.x - s.ax) * dx + (f.y - s.ay) * dy) / l2));
+      this.snaps.push({ cx: s.ax + dx * u, cy: s.ay + dy * u, t: this.t });
       if (this.snaps.length > 400) this.snaps.shift();
       this.cutSound();
     }
@@ -260,18 +263,12 @@ export class StringBattle extends Sim {
         ctx.beginPath(); ctx.arc(s.ax, s.ay, 4 + 5 * (1 - k), 0, TAU); ctx.fill();
       }
     }
-    // cut strings snap: both halves whip back and fade
-    this.snaps = this.snaps.filter((s) => this.t - s.t < 0.35);
+    // a cut string is gone on the frame it's cut (owner's choice); only a small white spark marks the spot
+    this.snaps = this.snaps.filter((s) => this.t - s.t < 0.15);
     for (const s of this.snaps) {
-      const k = (this.t - s.t) / 0.35;
-      const mx = s.ax + (s.bx - s.ax) * 0.5, my = s.ay + (s.by - s.ay) * 0.5;
-      ctx.strokeStyle = hexA(s.color, 0.8 * (1 - k)); ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.ax + (mx - s.ax) * (1 - k), s.ay + (my - s.ay) * (1 - k));
-      ctx.moveTo(s.bx, s.by); ctx.lineTo(s.bx + (mx - s.bx) * (1 - k), s.by + (my - s.by) * (1 - k));
-      ctx.stroke();
+      const k = (this.t - s.t) / 0.15;
       ctx.fillStyle = hexA('#ffffff', 0.9 * (1 - k));
-      ctx.beginPath(); ctx.arc(mx, my, 6 * (1 - k) + 2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(s.cx, s.cy, 7 * (1 - k) + 2, 0, TAU); ctx.fill();
     }
     // the fallen shrink away
     for (const f of this.fighters) {
