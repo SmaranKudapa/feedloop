@@ -1,5 +1,6 @@
 export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war'
-  | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline' | 'string_battle';
+  | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline' | 'string_battle'
+  | 'cog_crusher' | 'iris_crusher' | 'scoop_crusher' | 'hydraulic_press' | 'beat_blocks' | 'bracket_pistons' | 'hook_trap';
 export type TwistKind = 'none' | 'gravity_flip' | 'speed_up' | 'shrink_arena' | 'split' | 'chaos';
 
 export interface Competitor {
@@ -65,8 +66,8 @@ export interface SimSpec {
 
 export interface SoundEvent {
   t: number; // seconds
-  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle';
+  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle' | 'pop';
   strength: number; // 0..1
-  midi?: number; // 'note': exact pitch to play
+  midi?: number; // 'note' / 'pop': exact pitch to play
   dur?: number; // 'note': seconds
 }

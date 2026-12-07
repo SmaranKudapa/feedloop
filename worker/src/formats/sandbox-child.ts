@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { api } from './api.js';
+import { CrushSim } from '../render/crush-core.js';
 import { preloadAssets } from '../render/assets.js';
 import { frameStream, simulate, toPng, type SimFactory } from '../render/render.js';
 
@@ -18,7 +19,10 @@ const mod = await import(pathToFileURL(join(job, 'format.mjs')).href);
 const make = mod.default ?? mod.create;
 if (typeof make !== 'function') throw new Error('format module must `export default function (api) { return class extends api.Sim {...} }`');
 const Cls = make(api);
-const factory: SimFactory = (s) => new Cls(s);
+// crushers are tuned (seed + machine pace) so they overflow near the planned length, like the built-ins
+const factory: SimFactory = Cls.prototype instanceof CrushSim
+  ? (s) => { CrushSim.tune(s, (t) => new Cls(s, t)); return new Cls(s); }
+  : (s) => new Cls(s);
 await preloadAssets(spec);
 
 if (mode === 'simulate') {

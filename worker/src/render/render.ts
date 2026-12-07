@@ -37,7 +37,10 @@ export async function* frameStream(spec: SimSpec, duration: number, factory: Sim
   for (let f = 0; f < frames; f++) {
     for (let s = 0; s < SUB; s++) sim.step(dt);
     sim.draw(ctx);
-    yield Buffer.from(canvas.data());
+    yield canvas.data(); // already a fresh copy of the pixels
+    // @napi-rs/canvas frees each frame's pixel buffer in a finalizer that only runs when the event loop
+    // turns; without this a long render keeps every frame (~8 MB each) and can run out of memory
+    if (f % 8 === 7) await new Promise<void>((r) => setImmediate(r));
   }
 }
 

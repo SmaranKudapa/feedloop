@@ -16,6 +16,14 @@
 import { db, type Channel } from '../db.js';
 import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
 
+/**
+ * Which family of built-in formats a channel uses (channels.style.format_family). Fun Sims and any channel
+ * without it use 'physics-sim'; Crush Labs uses 'crush-sim'. A channel never gets another family's built-ins.
+ */
+export const channelFamily = (channel: Channel) => ((channel.style as any)?.format_family as string | undefined) || 'physics-sim';
+/** Built-ins of another family are not this channel's (invented formats are per channel, so they always count). */
+const ownFamily = (channel: Channel, def: FormatDef | undefined) => !!def && (def.kind !== 'builtin' || def.family === channelFamily(channel));
+
 export type Status = 'experimental' | 'active' | 'faded' | 'retired';
 export interface ChannelFormat {
   channel_id: string; format_id: string; status: Status; weight: number; videos: number; avg_views: number | null;
@@ -45,7 +53,7 @@ export async function channelFormats(channel: Channel): Promise<ChannelFormat[]>
     }
     return rows;
   }
-  const missing = FORMATS.filter((f) => !rows.some((r) => r.format_id === f.id));
+  const missing = FORMATS.filter((f) => f.family === channelFamily(channel) && !rows.some((r) => r.format_id === f.id));
   if (missing.length) {
     // a new channel starts with every v1 format active; a built-in added later joins a running channel as an
     // experiment (its trial share, and the ideator makes its first video next: see debutFormat)
@@ -68,8 +76,8 @@ export async function liveFormats(channel: Channel): Promise<{ def: FormatDef; r
     const def = allFormats().find((f) => f.id === single);
     return row && def ? [{ def, row, weight: 1 }] : [];
   }
-  const live = rows.filter((r) => r.status !== 'retired').map((row) => ({ row, def: allFormats().find((f) => f.id === row.format_id) })).filter((x): x is { row: ChannelFormat; def: FormatDef } => !!x.def);
-  if (!live.length) return FORMATS.filter((f) => f.tags.includes('v1')).map((def) => ({ def, row: null as unknown as ChannelFormat, weight: 1 }));
+  const live = rows.filter((r) => r.status !== 'retired').map((row) => ({ row, def: allFormats().find((f) => f.id === row.format_id) })).filter((x): x is { row: ChannelFormat; def: FormatDef } => ownFamily(channel, x.def));
+  if (!live.length) return FORMATS.filter((f) => f.tags.includes('v1') && f.family === channelFamily(channel)).map((def) => ({ def, row: null as unknown as ChannelFormat, weight: 1 }));
   const sum = live.reduce((m, x) => m + (x.row.weight || 0), 0);
   return live.map((x) => ({ ...x, weight: sum > 0 ? (x.row.weight || 0) / sum : 1 / live.length }));
 }

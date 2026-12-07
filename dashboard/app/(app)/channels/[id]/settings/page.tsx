@@ -1,14 +1,15 @@
 import { getChannel, getFormats } from '@/lib/data';
-import { brandOf, singleFormatOf } from '@/lib/types';
+import { brandOf, FORMAT_FAMILIES, formatFamilyOf, inFamily, singleFormatOf } from '@/lib/types';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ChannelForm } from '@/components/channel-form';
-import { DeleteChannel, FlagSwitch, FormatMode } from '@/components/client';
+import { DeleteChannel, FlagSwitch, FormatFamily, FormatMode } from '@/components/client';
 
 export default async function Settings({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [channel, formats] = await Promise.all([getChannel(id), getFormats()]);
   if (!channel) return null;
+  const family = formatFamilyOf(channel);
   return (
     <div style={{ maxWidth: 900 }} className="stack">
       <section className="panel" aria-labelledby="sc-h">
@@ -25,9 +26,12 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
         <ChannelForm channel={channel} />
       </section>
       <section className="panel" aria-labelledby="fm-h">
-        <h2 id="fm-h" style={{ marginBottom: 8 }}>Format mode</h2>
+        <h2 id="ff-h" style={{ marginBottom: 8 }}>Format family</h2>
+        <p className="muted" style={{ marginBottom: 12, fontSize: 14, maxWidth: '75ch' }}>Which kind of videos this channel makes. It only uses (and invents) formats of its family.</p>
+        <FormatFamily channelId={id} value={family} families={FORMAT_FAMILIES} />
+        <h2 id="fm-h" style={{ margin: '20px 0 8px' }}>Format mode</h2>
         <p className="muted" style={{ marginBottom: 12, fontSize: 14, maxWidth: '75ch' }}>Mix: several formats, and the Format Lab invents new ones. Solo: every video uses one format. The Format Lab then turns off, and the strategist tests idea themes instead (for example which stories or match-ups do best). You can see them on the Strategy tab.</p>
-        <FormatMode channelId={id} value={singleFormatOf(channel)} formats={formats.filter((f) => !(f.tags ?? []).includes('legacy')).map((f) => ({ id: f.id, label: f.label }))} />
+        <FormatMode channelId={id} value={singleFormatOf(channel)} formats={formats.filter((f) => !(f.tags ?? []).includes('legacy') && inFamily(f, family)).map((f) => ({ id: f.id, label: f.label }))} />
       </section>
       <section className="panel" aria-labelledby="q-h">
         <h2 id="q-h" style={{ marginBottom: 8 }}>Autopilot</h2>

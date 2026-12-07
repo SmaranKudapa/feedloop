@@ -10,8 +10,12 @@ import { EliminationRace, FitOutline, flagBall, leaderboardOutro, leaderboardTic
 import { StringBattle } from '../render/string-battle.js';
 import { countryOutline, flagImage } from '../render/assets.js';
 import { MELODIES, toMidi } from '../render/melodies.js';
+import { AR, AY, CrushSim, gear, HOUSE, rod, steelCap, steelPath } from '../render/crush-core.js';
+import { CRUSH_ENGINES } from '../render/crush-machines.js';
 
-const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, string_battle: StringBattle, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar };
+const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, string_battle: StringBattle, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar, ...CRUSH_ENGINES };
 
-export const api = { Sim, Rng, W, H, CX, CY, R, TAU: Math.PI * 2, hexA, planck, flagBall, flagImage, statRadii, textFit, MELODIES, toMidi, builtins, leaderboardOutro, leaderboardTicks, countryOutline };
+export const api = { Sim, Rng, W, H, CX, CY, R, TAU: Math.PI * 2, hexA, planck, flagBall, flagImage, statRadii, textFit, MELODIES, toMidi, builtins, leaderboardOutro, leaderboardTicks, countryOutline,
+  // Crush Labs: subclass CrushSim and only move steel parts (see CRUSH_CONTRACT in agents/inventor.ts)
+  CrushSim, AR, AY, HOUSE, steelCap, steelPath, rod, gear };
 export type FormatApi = typeof api;

@@ -4,7 +4,7 @@ import { renderSim } from './render.js';
 import type { SimSpec, Template } from './types.js';
 
 const C = (code: string, label: string, color = '#888888') => ({ code, label, color });
-const samples: Record<Template, SimSpec> = {
+const samples = {
   stat_arena: {
     template: 'stat_arena', seed: 5, durationSec: 40,
     hook: 'Biggest country *wins*?',
@@ -85,12 +85,25 @@ const samples: Record<Template, SimSpec> = {
     params: { grid: 24, speed: 900 },
     endCard: 'Team Cats, Dogs or Birds?', sound: { scale: 'pentatonic', root: 67 },
   },
+  // Crush Labs (no competitors; nothing drawn above the arena; the hook is the title idea)
+  ...crushSample('cog_crusher', 'How many balls until the cog *fits*?'),
+  ...crushSample('iris_crusher', 'How many closes until it *explodes*?'),
+  ...crushSample('scoop_crusher', 'Can any ball dodge the *scoops*?'),
+  ...crushSample('hydraulic_press', 'Will one ball survive the *press*?'),
+  ...crushSample('beat_blocks', 'One ball. Turn the *sound* on.'),
+  ...crushSample('bracket_pistons', 'Trapped in the box = *crushed*'),
+  ...crushSample('hook_trap', 'How long can *Prime Messi* dodge?', { hero: 'Prime Messi', heroColor: '#39ff7a', tagline: 'This green ball is Prime Messi' }),
 };
+
+function crushSample(id: Template, hook: string, custom: Record<string, unknown> = {}): Partial<Record<Template, SimSpec>> {
+  return { [id]: { template: id, seed: 5, durationSec: 32, hook, competitors: [], custom, palette: { bg: '#07080d', fg: '#f4f6ff', accent: '#6bceff' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: 'Guess the number before it explodes', sound: { scale: 'pentatonic', root: 60 } } };
+}
 
 const which = (process.argv[2] as Template) || 'ring_escape';
 const t0 = Date.now();
+const CRUSH_BRAND = { name: 'Crush Labs', catchphrase: '', primary: '#3d77ff', secondary: '#6bceff', intro: true, mascot: { enabled: false, name: 'Crusher', color: '#3d77ff' } };
 const BRAND = { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } };
-const spec = { ...samples[which], brand: BRAND };
+const spec = { ...(samples as Record<string, SimSpec>)[which], brand: which.includes('crush') || ['hydraulic_press', 'beat_blocks', 'bracket_pistons', 'hook_trap'].includes(which) ? CRUSH_BRAND : BRAND };
 resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
   ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  qa=${JSON.stringify(r.qa.map((q) => [q.key, +q.value.toFixed(3)]))}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });

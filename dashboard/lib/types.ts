@@ -74,6 +74,14 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
 export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
 export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);
 /** One-format channel: the format every video uses (null = normal mixed-format channel). See worker/src/agents/themes.ts. */
+/** Which family of built-in formats a channel uses (worker/src/formats/lifecycle.ts channelFamily). */
+export const FORMAT_FAMILIES = [
+  { id: 'physics-sim', label: 'Physics sims', hint: 'Races, stat fights, songs, puzzles (Fun Sims)' },
+  { id: 'crush-sim', label: 'Crushers', hint: 'One ball, a crushing machine, multiply until it explodes (Crush Labs)' },
+] as const;
+export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
+/** A format belongs to a channel if it is a built-in of the channel's family, or invented (own family names). */
+export const inFamily = (f: { family: string }, family: string) => f.family === family || !FORMAT_FAMILIES.some((x) => x.id === f.family);
 export const singleFormatOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { single_format?: unknown })?.single_format; return typeof v === 'string' && v ? v : null; };
 export interface Theme { id: string; label: string; brief: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null; reason: string | null; status_since: string; origin: 'lab' | 'owner' }
 export interface IdeaDim { key: string; label: string; values: string[] }

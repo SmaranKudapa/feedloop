@@ -15,8 +15,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
-import { channelFormats } from '../formats/lifecycle.js';
+import { allFormats, CRUSH_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { channelFamily, channelFormats } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
 import { STATS } from '../data/countries.js';
@@ -25,6 +25,7 @@ import { sanitize } from './ideator.js';
 import { engineLessonsText, lessonsFor, lessonsText } from '../lessons.js';
 import { brandFor } from '../brand.js';
 
+const CRUSH_EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/crusher.ts'), 'utf8');
 const EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/drain.ts'), 'utf8');
 
 export const CONTRACT = `HOW A FORMAT ENGINE IS WRITTEN (TypeScript, one file, no imports):
@@ -62,6 +63,34 @@ RULES:
 A COMPLETE, WORKING EXAMPLE ("Drain": balls in a circle with a widening hole in the floor; fall out = eliminated):
 \`\`\`ts
 ${EXAMPLE}
+\`\`\``;
+
+/** Crush Labs: new engines are crushers in the shared house style; the model writes only the machine. */
+export const CRUSH_CONTRACT = `HOW A CRUSHER ENGINE IS WRITTEN (TypeScript, one file, no imports). This channel's look, physics, counter,
+multiplying and explosion are shared by every crusher: you ONLY design the machine (where its steel parts are at time t).
+
+export default function create(api) { return class extends api.CrushSim { ... } }
+
+constructor(spec, tuned) { super(spec, { gravity: true|false, mult: 2-6, speed: 260-360 (zero-g ball speed), counter: 'balls'|'crushed', burstFill: 0.55-0.86 }, tuned); ... this.update(0); }
+  ALWAYS pass \`tuned\` through to super (the engine is auto-timed to spec.durationSec by trying machine paces/seeds).
+update(t) {  // called 120x per second; set this.caps = [...] for time t (same number and order of capsules every call)
+  // a capsule = a thick line segment: { ax, ay, bx, by, rad, body, grind?, nx?, ny?, solid? }
+  // body: capsules of one rigid part share a body id. A ball is CRUSHED when two different bodies (or a body and the ring)
+  //   press it from opposite sides in the same step; grind:true crushes on touch; solid:false = drawn only (balls pass).
+  // nx,ny: one-sided wall (balls always pushed to that side) for walls that pack lots of balls.
+  // Use this.pace (0.35-2.6, chosen by tuning) to scale every speed/period: e.g. period = 2.5 / this.pace.
+}
+crushOn() { return true }   // optional: only allow crushes while the machine is closing (avoids crushes from gentle contact)
+drawMachine(ctx) { for (const c of this.caps) api.steelCap(ctx, c); }  // ALWAYS draw with api.steelCap / api.steelPath / api.rod / api.gear so every format matches
+spawn(x, y, gen, nx, ny) // optional: where the new balls appear (default: fanned out where the ball was crushed)
+
+Arena: centre (api.CX, api.AY), radius api.AR (balls stay inside). this.t, this.n (balls), this.r (ball radius), this.emit('thunk', 1) for a slam sound.
+RULES: the machine moves on a fixed rhythm (no random events); balls must be able to dodge (chance), but every 2-3 s something can crush;
+keep parts inside the ring; don't draw text, backgrounds, rings or balls (the base does all of that); deterministic (no Math.random/Date).
+
+A COMPLETE, WORKING EXAMPLE (the hydraulic press):
+\`\`\`ts
+${CRUSH_EXAMPLE}
 \`\`\``;
 
 const proposalSchema = {
@@ -119,8 +148,9 @@ export async function qaGenerated(code: string, spec: any, dir: string, channel:
   if (moved.length && Math.max(...moved) < 1.2) problems.push('nothing visibly moves between 25%, 50% and 75% of the video');
   if (problems.length) return { ok: false, problems };
   const images = samples.images.map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
+  const crushy = channelFamily(channel) === CRUSH_FAMILY;
   const v = await askJSON<{ score: number; watchable: boolean; text_heavy?: boolean; problems: string[] }>(
-    `These are 5 frames (start, 25%, 50%, 75%, end card) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}. Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, too much text, ugly or amateur visuals.`,
+    `These are 5 frames (start, 25%, 50%, 75%, ${crushy ? 'just after the arena exploded (a nearly empty frame is intended there)' : 'end card'}) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}.${crushy ? ' Crusher videos have no text except a small counter, start with ONE ball and fill up exponentially: early frames with few balls are intended.' : ''} Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, too much text, ugly or amateur visuals.`,
     visionSchema, 'You are a strict QA reviewer for short-form video.', 800, { channelId: channel.id, agent: 'inventor' }, { images },
   );
   if (!v.watchable || v.score < 6 || v.text_heavy) return { ok: false, problems: [`visual review ${v.score}/10${v.text_heavy ? ', too much text' : ''}: ${v.problems.join('; ')}`], score: v.score };
@@ -151,14 +181,17 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     const { data: refs } = await db.from('refs').select('title,views,velocity,notes,source').eq('channel_id', channel.id).eq('active', true).order('score', { ascending: false, nullsFirst: false }).limit(25);
     const vault = await loadVault(channel).catch(() => []);
     const status = rows.map((r) => { const f = allFormats().find((x) => x.id === r.format_id); return `- ${r.format_id} (${f?.label ?? '?'}, ${f?.kind ?? 'builtin'}): ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}${r.reason ? ` - ${r.reason}` : ''}\n    ${f?.pitch ?? ''}`; }).join('\n');
-    const engines = FORMATS.map((f) => `${f.id}: ${f.guide}`).join('\n');
+    const fam = channelFamily(channel), crushy = fam === CRUSH_FAMILY;
+    const own = FORMATS.filter((f) => f.family === fam);
+    const engines = own.map((f) => `${f.id}: ${f.guide}`).join('\n');
+    const contract = crushy ? CRUSH_CONTRACT : CONTRACT;
     const variants = allFormats().filter((f) => f.kind === 'variant').length, generated = allFormats().filter((f) => f.kind === 'generated').length;
 
     // everything the reviewer has taught us, so a new format doesn't repeat old mistakes
     const learned = lessonsText(await lessonsFor(channel));
     const engineMistakes = await engineLessonsText(channel);
     const p = await askJSON<any>(
-      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\nReal data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
+      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${crushy ? 'Every format on this channel is a CRUSHER: one ball in a round arena, a steel machine that squeezes balls on a rhythm, each crushed ball pops into more balls, the arena fills and explodes. A new_engine here means a new crushing MACHINE (new shape/motion: e.g. rotating jaws, a piston ring, a pendulum hammer, a closing spiral, gear teeth, a sliding grid). A variant means an existing crusher with fixed custom knobs. No competitors; optional hero ball + tagline.' : `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.`}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
       proposalSchema,
       'You are the head of format R&D for a faceless short-video channel. You invent formats from evidence, not taste.',
       3000, { channelId: channel.id, agent: 'inventor' },
@@ -168,8 +201,8 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
 
     let row: Partial<FormatRow> & Record<string, unknown>;
     let sampleUrl: string | null = null;
-    if (p.kind === 'variant' && FORMATS.some((f) => f.id === p.base)) {
-      row = { id, family: 'physics-sim', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['variant'], origin: 'variant', base: p.base, recipe: { fixed: p.fixed ?? {} }, guide: p.guide ?? p.design, min_competitors: p.min_competitors ?? null, max_competitors: p.max_competitors ?? null, countries: !!p.countries, broken: false };
+    if (p.kind === 'variant' && own.some((f) => f.id === p.base)) {
+      row = { id, family: fam, label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['variant'], origin: 'variant', base: p.base, recipe: { fixed: p.fixed ?? {} }, guide: p.guide ?? p.design, min_competitors: p.min_competitors ?? null, max_competitors: p.max_competitors ?? null, countries: !!p.countries, broken: false };
       const def = fromRow(row as FormatRow)!;
       const spec = sanitize({ template: id, hook: p.label, competitors: [], durationSec: 30, palette: {}, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, sound: {} }, 7, undefined, def);
       const res = await def.render({ ...spec, brand: brandFor(channel) }, dir);
@@ -178,8 +211,8 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
       let code = '', meta: any = null, qa: QA = { ok: false, problems: [] };
       for (let attempt = 1; attempt <= 3 && !qa.ok; attempt++) {
         const prompt = attempt === 1
-          ? `${CONTRACT}\n\nWRITE THIS FORMAT ENGINE:\nName: ${p.label}\nPitch: ${p.pitch}\nDesign:\n${p.design}\n\nRENDERER MISTAKES THE REVIEWER CAUGHT BEFORE (avoid every one: keep things big and readable on a phone, fill the 9:16 frame, keep the action on screen, show the decisive moment before the end card, no text overlapping):\n${engineMistakes || '- (none yet)'}\n\nReturn the full module, a guide for the ideator, competitor limits, and a sample spec that shows it off.`
-          : `${CONTRACT}\n\nYour engine for "${p.label}" failed testing:\n${qa.problems.map((x) => `- ${x}`).join('\n')}\n\nCURRENT CODE:\n\`\`\`ts\n${code}\n\`\`\`\nFix every problem and return the complete corrected module (plus guide, limits and sample spec).`;
+          ? `${contract}\n\nWRITE THIS FORMAT ENGINE:\nName: ${p.label}\nPitch: ${p.pitch}\nDesign:\n${p.design}\n\nRENDERER MISTAKES THE REVIEWER CAUGHT BEFORE (avoid every one: keep things big and readable on a phone, fill the 9:16 frame, keep the action on screen, show the decisive moment before the end card, no text overlapping):\n${engineMistakes || '- (none yet)'}\n\nReturn the full module, a guide for the ideator, competitor limits, and a sample spec that shows it off.`
+          : `${contract}\n\nYour engine for "${p.label}" failed testing:\n${qa.problems.map((x) => `- ${x}`).join('\n')}\n\nCURRENT CODE:\n\`\`\`ts\n${code}\n\`\`\`\nFix every problem and return the complete corrected module (plus guide, limits and sample spec).`;
         meta = await askJSON<any>(prompt, codeSchema, 'You are a senior creative-coding engineer. You write compact, correct, deterministic canvas + physics code that runs first time.', 12000, { channelId: channel.id, agent: 'inventor' }, { model: config.codeModel });
         code = String(meta.code ?? '').replace(/^```[a-z]*\n?|```\s*$/g, '');
         const def: FormatDef = { id, family: 'generated', label: p.label, pitch: p.pitch, tags: [], kind: 'generated', code, guide: meta.guide, minCompetitors: meta.min_competitors ?? 0, maxCompetitors: meta.max_competitors ?? 16, countries: !!meta.countries, render: async () => { throw new Error('unused'); } };
