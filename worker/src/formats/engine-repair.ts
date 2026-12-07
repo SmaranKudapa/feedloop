@@ -11,7 +11,8 @@
  *    engine-measured numbers (leader on screen, fighters in frame...) and runs the Reviewer on them.
  * 3. All pass: the patch goes live, the format returns to rotation with a clear reason.
  *    Otherwise: the attempt is logged and tried again later (at most 2 a day per format). After 4
- *    failed attempts since the pause, the format is retired with a reason saying why.
+ *    failed attempts since the pause, the format is retired with a reason saying why. A format the owner
+ *    locked in is never retired here: it stays paused (no more attempts) until its renderer is fixed.
  * Every attempt shows in Activity (Format Lab) and in System health (Video engines).
  * Telegram: the format status change itself is announced by the lifecycle alert, so nothing is sent here.
  */
@@ -36,7 +37,7 @@ export const RETIRE_AFTER = 4; // failed attempts since the pause before the for
 const MIN_MINUTES_LEFT = 20; // one attempt is ~2 Claude calls + 2 renders + 2 reviews
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'); // worker/src
 
-interface PausedRow { channel_id: string; format_id: string; reason: string; status_since: string }
+interface PausedRow { channel_id: string; format_id: string; reason: string; status_since: string; locked: boolean }
 
 async function loadState(): Promise<RepairState> {
   const { data } = await db.from('worker_state').select('value').eq('key', REPAIR_KEY).maybeSingle();
@@ -147,7 +148,7 @@ Change only what fixes these renderer problems. Don't change the mechanic, the r
  * minutesLeft: time left in this worker run; repairs need about 20 minutes.
  */
 export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
-  const { data } = await db.from('channel_formats').select('channel_id,format_id,reason,status_since').eq('status', 'faded').like('reason', `${ENGINE_PAUSE}%`);
+  const { data } = await db.from('channel_formats').select('channel_id,format_id,reason,status_since,locked').eq('status', 'faded').like('reason', `${ENGINE_PAUSE}%`);
   const rows = (data ?? []) as PausedRow[];
   if (!rows.length) return false;
   await loadRegistry(true);
@@ -164,11 +165,14 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
     const failed = log.filter((a) => !a.ok && new Date(a.at).getTime() >= since);
     const channelIds = paused.map((r) => r.channel_id);
 
-    // ---- given up: retire it (the lifecycle alert tells the owner, using this reason)
+    // ---- given up: retire it (the lifecycle alert tells the owner, using this reason). Channels that locked
+    // it in keep it paused instead; with no other channel left to retire it on, there's nothing to do.
     if (failed.length >= RETIRE_AFTER || !def) {
+      const unlocked = def ? paused.filter((r) => !r.locked).map((r) => r.channel_id) : channelIds;
+      if (!unlocked.length) continue;
       const why = def ? `Retired: self-repair couldn't fix the renderer in ${failed.length} tries (${failed.at(-1)?.summary ?? 'see Activity'}). Needs a code fix by hand; set it back to active after that.` : 'Retired: its engine no longer exists.';
-      await db.from('channel_formats').update({ status: 'retired', weight: 0, reason: why.slice(0, 400), status_since: new Date().toISOString() }).in('channel_id', channelIds).eq('format_id', formatId).eq('status', 'faded');
-      const run = await Run.start('inventor', channelIds[0], null, `Self-repair: retiring ${label}`);
+      await db.from('channel_formats').update({ status: 'retired', weight: 0, reason: why.slice(0, 400), status_since: new Date().toISOString() }).in('channel_id', unlocked).eq('format_id', formatId).eq('status', 'faded');
+      const run = await Run.start('inventor', unlocked[0], null, `Self-repair: retiring ${label}`);
       await run.ok(why);
       await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are retired: self-repair couldn't fix how this format is drawn after ${failed.length} tries. Other formats keep posting.`, `Ask Claude to fix the ${label} renderer by hand (details in Activity → Format Lab and your vault's Lessons learned.md), then set the format back to active on the Strategy tab.`);
       return true;
@@ -239,8 +243,8 @@ async function attempt(def: FormatDef, channel: Channel, paused: PausedRow[], st
       const why = previous?.problems.join('; ') ?? 'tests failed';
       await record(false, why);
       const left = RETIRE_AFTER - n;
-      await run.fail(new Error(`Self-repair try ${n} of ${RETIRE_AFTER} for ${label} didn't pass: ${why.slice(0, 300)}. ${left > 0 ? `Will try again (at most ${PER_DAY} a day).` : 'Retiring it next run.'}`));
-      await report(`engine:${formatId}`, 'Video engines', 'warn', `${channel.name}: ${label} videos are paused because of a bug in how this format is drawn. Self-repair try ${n} of ${RETIRE_AFTER} didn't fix it. Other formats keep posting.`, left > 0 ? `Nothing to do: it tries again automatically (at most ${PER_DAY} a day) and retires the format after ${RETIRE_AFTER} failed tries.` : `It will be retired next run. To keep it, ask Claude to fix the ${label} renderer by hand.`);
+      await run.fail(new Error(`Self-repair try ${n} of ${RETIRE_AFTER} for ${label} didn't pass: ${why.slice(0, 300)}. ${left > 0 ? `Will try again (at most ${PER_DAY} a day).` : paused.every((r) => r.locked) ? 'Locked in, so it stays paused.' : 'Retiring it next run.'}`));
+      await report(`engine:${formatId}`, 'Video engines', 'warn', `${channel.name}: ${label} videos are paused because of a bug in how this format is drawn. Self-repair try ${n} of ${RETIRE_AFTER} didn't fix it. Other formats keep posting.`, left > 0 ? `Nothing to do: it tries again automatically (at most ${PER_DAY} a day) and retires the format after ${RETIRE_AFTER} failed tries${paused.some((r) => r.locked) ? ' (locked-in channels keep it paused instead)' : ''}.` : paused.every((r) => r.locked) ? `It stays paused because you locked it in. Ask Claude to fix the ${label} renderer by hand.` : `It will be retired next run. To keep it, ask Claude to fix the ${label} renderer by hand.`);
       return;
     }
 

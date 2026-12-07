@@ -161,11 +161,14 @@ export function DeleteChannel({ channelId, name }: { channelId: string; name: st
 /** Owner override on a format; by default the strategist decides from results. */
 export function FormatButtons({ channelId, formatId, status, locked }: { channelId: string; formatId: string; status: string; locked: boolean }) {
   const [pending, start] = useTransition();
-  const act = (a: 'retire' | 'restore' | 'auto') => start(() => formatAction(channelId, formatId, a));
+  const act = (a: 'retire' | 'restore' | 'lock' | 'unlock') => start(() => formatAction(channelId, formatId, a));
   return status === 'retired'
     ? <button className="btn ghost sm" disabled={pending} onClick={() => act('restore')}>Try again</button>
     : <>
-        {locked && <button className="btn ghost sm" disabled={pending} onClick={() => act('auto')}>Let results decide</button>}
+        <button className={`btn sm ${locked ? 'primary' : 'ghost'}`} disabled={pending} aria-pressed={locked} onClick={() => act(locked ? 'unlock' : 'lock')}
+          title={locked ? 'Locked in: results can promote it but never fade or retire it. Click to let results decide again.' : 'Keep this format no matter how its first videos do. Results can still promote it.'}>
+          {locked ? 'Locked in' : 'Lock in'}
+        </button>
         <button className="btn ghost sm" disabled={pending} onClick={() => act('retire')}>Retire</button>
       </>;
 }
