@@ -27,7 +27,7 @@ interface Fighter {
 }
 
 /** One way to play a battle; the constructor tries several and keeps the one that fits the length best. */
-interface Cfg { start: number; perBounce: number; speed: number; seed: number; size?: number; spread?: number }
+interface Cfg { start: number; perBounce: number; speed: number; seed: number; size?: number }
 
 export class StringBattle extends Sim {
   fighters: Fighter[] = [];
@@ -59,10 +59,10 @@ export class StringBattle extends Sim {
     const r = Math.round((n <= 2 ? 50 : n <= 3 ? 44 : n <= 5 ? 36 : n <= 8 ? 30 : 25) * (this.cfg.size ?? 1));
     const off = this.rng.range(0, TAU);
     this.comps.forEach((c, idx) => {
-      // each country starts in its own slice of the arena, tied by strings spread over most of the ring
-      // (a fan from one narrow arc would be wiped by the first rival that crosses it)
-      const mid = off + (idx / n) * TAU, half = Math.PI * (this.cfg.spread ?? 0.75);
-      const d = ARENA_R * (n <= 3 ? 0.42 : 0.55);
+      // owner's look (Dec 7, from "Last Strings Standing"): all balls start together in the middle, each
+      // tied by a dense fan to its OWN slice of the ring, so the arena opens as n coloured regions
+      const mid = off + (idx / n) * TAU, half = (Math.PI / n) * 0.94;
+      const d = n === 1 ? 0 : (r / Math.sin(Math.PI / Math.max(2, n))) * 1.12 + 4;
       const a = this.rng.range(0, TAU);
       const f: Fighter = {
         c, idx, x: CX + Math.cos(mid) * d, y: ARENA_Y + Math.sin(mid) * d, vx: Math.cos(a) * this.speed0, vy: Math.sin(a) * this.speed0, r,
@@ -85,7 +85,7 @@ export class StringBattle extends Sim {
     const n = spec.competitors.length, dur = spec.durationSec;
     const cu = (spec.custom ?? {}) as Record<string, unknown>;
     const num = (v: unknown, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : undefined; };
-    const base = num(cu.startStrings, 6, 120) ?? (n <= 2 ? 40 : n <= 4 ? 30 : n <= 8 ? 22 : 16);
+    const base = num(cu.startStrings, 6, 120) ?? (n <= 4 ? 75 : n <= 8 ? 50 : 35);
     const per = num(cu.perBounce, 1, 10);
     const speed = Math.min(900, Math.max(300, spec.params.speed ?? 520));
     const target = dur * 0.9;
