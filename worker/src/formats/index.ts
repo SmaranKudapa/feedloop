@@ -38,7 +38,7 @@ const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, kin
 export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race', 'string_battle'];
 export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
 /** Saved on each spec; bump it when that ending changes and videos already in the queue get re-rendered with it (agents/refresh.ts). */
-export const ENDING_VERSION = 'leaderboard-1';
+export const ENDING_VERSION = 'leaderboard-2'; // -2: shorter winner card + board hold
 /**
  * Per-format render version (starts with ENDING_VERSION). Bump a format's entry when its look changes and
  * its queued videos should be re-rendered from their saved spec; other formats are left alone.
