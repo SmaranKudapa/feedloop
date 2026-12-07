@@ -38,6 +38,14 @@ const samples: Record<Template, SimSpec> = {
     twist: { kind: 'none', atSec: 0, banner: '' },
     params: { grid: 28 }, endCard: 'Guessed it before the end?', sound: { scale: 'major', root: 55 },
   },
+  string_battle: {
+    template: 'string_battle', seed: 12, durationSec: 32,
+    hook: '1 *underdog* vs 5 giants. Who survives?',
+    competitors: [C('pe', 'Peru', '#ff3b5c'), C('us', 'USA', '#4cc9f0'), C('fr', 'France', '#7b61ff'), C('de', 'Germany', '#ffd166'), C('gb', 'UK', '#06d6a0'), C('it', 'Italy', '#ff9f1c')],
+    palette: { bg: '#090a14', fg: '#f1f2fa', accent: '#ff3bd4' },
+    twist: { kind: 'none', atSec: 0, banner: '' },
+    params: {}, endCard: 'Which country did you pick?', sound: { scale: 'pentatonic', root: 62 },
+  },
   ring_escape: {
     template: 'ring_escape', seed: 7, durationSec: 45,
     hook: 'Which ball breaks the *MOST* rings?',

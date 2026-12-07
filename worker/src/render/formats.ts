@@ -87,7 +87,7 @@ function boardValue(c: Competitor, unit: string | undefined, compact: boolean) {
 }
 
 /** End card for data formats: the winner for a beat, then every competitor's final place and real value. */
-function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, ranking: Competitor[], delay = 0) {
+export function dataEndCard(sim: Sim, ctx: SKRSContext2D, winner: Competitor | null, ranking: Competitor[], delay = 0) {
   const since = sim.t - sim.finishT - delay;
   const k = Math.min(1, since / 0.4);
   if (k <= 0) return;
