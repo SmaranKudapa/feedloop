@@ -2,12 +2,15 @@ import { config } from '../config.js';
 import { db, type PlatformAccount, type Post } from '../db.js';
 import type { PublishResult, StatsResult } from './index.js';
 
-// Instagram API with Instagram Login (Business/Creator account, no Facebook Page needed).
-const base = () => `https://graph.instagram.com/${config.instagram.graphVersion}`;
+// Two ways in: Instagram Login (graph.instagram.com) or, for newer Meta apps, Unified login via
+// Facebook Login for Business (graph.facebook.com, never-expiring system-user token). Same endpoints.
+const viaFacebook = (acct: PlatformAccount) => acct.credentials?.via === 'facebook';
+const base = (acct: PlatformAccount) => `https://graph.${viaFacebook(acct) ? 'facebook' : 'instagram'}.com/${config.instagram.graphVersion}`;
 
 /** Long-lived tokens last 60 days; refresh when fewer than 10 days remain. */
 async function token(acct: PlatformAccount): Promise<string> {
   const c = acct.credentials;
+  if (viaFacebook(acct)) return c.access_token; // system-user token: doesn't expire
   if (c.expires_at && c.expires_at - Date.now() > 10 * 86400_000) return c.access_token;
   const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(c.access_token)}`);
   const j: any = await r.json();
@@ -20,7 +23,7 @@ async function token(acct: PlatformAccount): Promise<string> {
 
 async function ig(acct: PlatformAccount, path: string, params: Record<string, string> = {}, method: 'GET' | 'POST' = 'GET') {
   const qs = new URLSearchParams({ ...params, access_token: await token(acct) });
-  const res = await fetch(`${base()}${path}${method === 'GET' ? `?${qs}` : ''}`, method === 'POST' ? { method, body: qs } : undefined);
+  const res = await fetch(`${base(acct)}${path}${method === 'GET' ? `?${qs}` : ''}`, method === 'POST' ? { method, body: qs } : undefined);
   const j: any = await res.json();
   if (j.error) throw new Error(`Instagram ${path}: ${j.error.message}`);
   return j;
@@ -45,7 +48,7 @@ export async function publishInstagram(acct: PlatformAccount, post: Post): Promi
 }
 
 export async function statsInstagram(acct: PlatformAccount, mediaIds: string[]): Promise<StatsResult> {
-  const me = await ig(acct, '/me', { fields: 'followers_count,media_count' });
+  const me = await ig(acct, viaFacebook(acct) ? `/${acct.external_id}` : '/me', { fields: 'followers_count,media_count' });
   const videos: StatsResult['videos'] = {};
   for (const id of mediaIds) {
     try {
