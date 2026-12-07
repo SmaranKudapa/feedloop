@@ -250,9 +250,11 @@ export async function workerStatus(): Promise<{ online: boolean; seenAt: string 
   const { data } = await db().from('worker_heartbeats').select('worker_id,seen_at').order('seen_at', { ascending: false }).limit(1).maybeSingle();
   const row = data as { worker_id: string; seen_at: string } | null;
   const seenAt = row?.seen_at ?? null;
-  // the free GitHub runner checks in once an hour, so "online" means it ran within the last ~70 minutes
+  // the free GitHub runner checks in once an hour, but a manual "Run agents now" makes the next hourly tick skip
+  // (it waits 45+ min after a run), so gaps of ~1h45m are normal. Flag it only after 2+ missed runs (150 min),
+  // the same rule the Telegram alert in /api/tick uses.
   const scheduled = !!row?.worker_id?.startsWith('github');
-  const window = scheduled ? 70 * 60_000 : 120_000;
+  const window = scheduled ? 150 * 60_000 : 120_000;
   return { online: !!seenAt && Date.now() - new Date(seenAt).getTime() < window, seenAt, demo: false, scheduled };
 }
 
