@@ -1,5 +1,5 @@
 export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war'
-  | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline';
+  | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline' | 'string_battle';
 export type TwistKind = 'none' | 'gravity_flip' | 'speed_up' | 'shrink_arena' | 'split' | 'chaos';
 
 export interface Competitor {

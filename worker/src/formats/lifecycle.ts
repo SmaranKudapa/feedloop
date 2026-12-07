@@ -31,7 +31,12 @@ export async function channelFormats(channel: Channel): Promise<ChannelFormat[]>
   const rows = (data ?? []) as ChannelFormat[];
   const missing = FORMATS.filter((f) => !rows.some((r) => r.format_id === f.id));
   if (missing.length) {
-    const add = missing.map((f) => ({ channel_id: channel.id, format_id: f.id, status: f.tags.includes('v1') ? 'active' : 'retired', weight: 0, reason: f.tags.includes('v1') ? 'Starting format' : 'Older format, not in use' }));
+    // a new channel starts with every v1 format active; a built-in added later joins a running channel as an
+    // experiment (its trial share, and the ideator makes its first video next: see debutFormat)
+    const fresh = rows.length === 0;
+    const add = missing.map((f) => !f.tags.includes('v1') ? { channel_id: channel.id, format_id: f.id, status: 'retired', weight: 0, reason: 'Older format, not in use' }
+      : fresh ? { channel_id: channel.id, format_id: f.id, status: 'active', weight: 0, reason: 'Starting format' }
+      : { channel_id: channel.id, format_id: f.id, status: 'experimental', weight: EXPERIMENT_SHARE, reason: 'New format: on trial (first video comes next)' });
     const { data: ins } = await db.from('channel_formats').upsert(add, { onConflict: 'channel_id,format_id' }).select('*');
     rows.push(...((ins ?? []) as ChannelFormat[]));
   }
@@ -45,6 +50,20 @@ export async function liveFormats(channel: Channel): Promise<{ def: FormatDef; r
   if (!live.length) return FORMATS.filter((f) => f.tags.includes('v1')).map((def) => ({ def, row: null as unknown as ChannelFormat, weight: 1 }));
   const sum = live.reduce((m, x) => m + (x.row.weight || 0), 0);
   return live.map((x) => ({ ...x, weight: sum > 0 ? (x.row.weight || 0) / sum : 1 / live.length }));
+}
+
+/**
+ * A live experimental format this channel has never made a video in (e.g. a built-in just added). The
+ * ideator gives it the next automatic slot so a new format gets its first video within a day, instead of
+ * waiting for a weighted pick. After that first video, normal shares apply.
+ */
+export async function debutFormat(channel: Channel, live: { def: FormatDef; row: ChannelFormat }[]): Promise<FormatDef | null> {
+  for (const x of live) {
+    if (x.row?.status !== 'experimental' || (x.row.videos ?? 0) > 0) continue;
+    const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).eq('spec->>template', x.def.id);
+    if (!count) return x.def;
+  }
+  return null;
 }
 
 /** Apply the rules above. Pure: returns the new status/weight for each row plus what changed. */

@@ -16,6 +16,7 @@ import type { QaFact } from '../render/render.js';
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string }> = {
   leader_on_screen: { min: 0.97, problem: 'The leading marble left the screen during the race', rule: 'Race camera must keep the leading marble between the hook and the leaderboard at all times' },
+  balls_in_arena: { min: 0.99, problem: 'A ball escaped the String battle arena', rule: 'String battle physics must keep every ball inside the round arena' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
 };
 import { askJSON } from '../llm.js';

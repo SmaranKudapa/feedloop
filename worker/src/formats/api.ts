@@ -7,10 +7,11 @@
 import planck from 'planck';
 import { BattleRoyale, CX, CY, GrowthBounce, H, hexA, R, RingEscape, Rng, Sim, TerritoryWar, W } from '../render/sims.js';
 import { EliminationRace, FitOutline, flagBall, leaderboardOutro, leaderboardTicks, NoteStaircase, StatArena, statRadii, textFit } from '../render/formats.js';
+import { StringBattle } from '../render/string-battle.js';
 import { countryOutline, flagImage } from '../render/assets.js';
 import { MELODIES, toMidi } from '../render/melodies.js';
 
-const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar };
+const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, string_battle: StringBattle, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar };
 
 export const api = { Sim, Rng, W, H, CX, CY, R, TAU: Math.PI * 2, hexA, planck, flagBall, flagImage, statRadii, textFit, MELODIES, toMidi, builtins, leaderboardOutro, leaderboardTicks, countryOutline };
 export type FormatApi = typeof api;

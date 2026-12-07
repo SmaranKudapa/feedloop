@@ -5,11 +5,11 @@ import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
-import { liveFormats } from '../formats/lifecycle.js';
+import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 
 const RULES = `Rendering rules:
-- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end. (Data showdown and Elimination race end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice.)
+- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end. (Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice.)
 - hook: max 8 words, the question viewers must stay to see answered; wrap 1-2 words in *asterisks* to color them. No subtitles or explanations anywhere.
 - For country formats use real country names (short form, max 12 chars) and correct ISO codes; never logos or brands.
 - competitor labels: max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
@@ -189,7 +189,9 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const used = [...(waiting ?? []), ...(posted ?? [])].map((r: any) => r.spec?.template).filter(Boolean) as string[];
     const previous = (waiting ?? []).map((r: any) => r.spec?.template).find(Boolean) ?? (posted ?? []).map((r: any) => r.spec?.template).find(Boolean);
     const varied = live.map((x) => ({ ...x, weight: x.def.id === previous && live.length > 1 ? 0 : x.weight * 0.15 ** used.filter((t) => t === x.def.id).length }));
-    const target = post.origin === 'user' ? null : pickFormat(varied.some((x) => x.weight > 0) ? varied : live);
+    const debut = post.origin === 'user' ? null : await debutFormat(channel, live);
+    const target = post.origin === 'user' ? null : debut ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : live);
+    if (debut) await run.log(`${debut.label} is a new format with no videos yet, so it gets this slot for its first video.`);
     if (target && used.length) await run.log(`Line-up so far: ${used.map((t) => live.find((x) => x.def.id === t)?.def.label ?? t).join(', ')}. Picked ${target.label} for variety and results.`);
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'

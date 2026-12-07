@@ -35,7 +35,7 @@ export interface FormatDef {
 const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, kind: 'builtin', family: 'physics-sim', render: (spec, dir, opts) => renderSim(spec, dir, opts) });
 
 /** Formats whose video ends on a full leaderboard (every competitor's place + its fact value). */
-export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race'];
+export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race', 'string_battle'];
 export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
 /** Saved on each spec; bump it when that ending changes and videos already in the queue get re-rendered with it (agents/refresh.ts). */
 export const ENDING_VERSION = 'leaderboard-1';
@@ -114,6 +114,12 @@ export const FORMATS: FormatDef[] = [
     pitch: 'Wooden pieces fill a country-shaped hole; the last piece decides it.',
     design: 'Pieces fly in one by one from the edges into a country-shaped hole on a wood background; dots at the bottom count the pieces. The end card names the country with its flag above the finished shape.',
     guide: 'Wooden pieces slide into a hole shaped like a country; last piece decides it; end card reveals the country + flag. outline.country = ISO alpha-2 of a recognisable shape (it, jp, us, br, in, au, gb, fr, es, mx, ca, cl, ar, gr, eg, za, kr, ph, nz, no...). competitors = [{label, code, color}]. pieces 8-14, params.grid 22-30. The hook asks which country it is; never name it before the end. ~18-24s.',
+  }),
+  sim({
+    id: 'string_battle', label: 'String battle', tags: ['v1', 'countries'], minCompetitors: 2, maxCompetitors: 12, countries: true,
+    pitch: 'Flag balls tied to the arena by strings cut each other loose; last one holding on wins.',
+    design: 'Every country is a flag ball inside a round neon arena, tied to the ring by a fan of thin strings in its own colour (the coloured ring around each ball matches its strings). Each bounce off the ring ties a couple of new strings where it hit (the small knot pops in); a ball touching a rival\'s string cuts it: the string vanishes at once with a small white spark, and its own strings pass through it. A ball whose last string is cut shatters and is out. The balls speed up steadily over the whole video and, after about 60% of it, bounces stop adding strings so the battle resolves: that ramp IS the format, not a random speed-up. A ball on its last 3 strings pulses red. Under the arena, one chip per country shows its flag, name and how many strings it still holds (crossed out when out): that live count is the score, not extra text. The ending is the winner for a moment, then the final standings (elimination order) held for several seconds (owner\'s choice).',
+    guide: '2-12 countries (3-6 reads best; e.g. "1 vs 5 giants", neighbours, rivals, a region) as flag balls tied to a round arena by strings. Bounces tie new strings, touching a rival\'s string cuts it, no strings left = out, last one holding a string wins; ends on the final standings. Competitors need "code" (ISO 3166 alpha-2) and a distinct bright color (it is the colour of its strings). No stat. Optional custom: {startStrings 6-20 (default by count), perBounce 1-3 (default 2)}. ~25-40s. Hooks that pick a side or an underdog work ("1 South American country vs 5 giants. Who survives?").',
   }),
   sim({
     id: 'ring_escape', label: 'Ring escape', tags: ['legacy'], minCompetitors: 1, maxCompetitors: 4,

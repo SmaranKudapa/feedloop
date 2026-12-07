@@ -1,5 +1,6 @@
 import { EliminationRace, FitOutline, NoteStaircase, StatArena } from '../render/formats.js';
 import { BattleRoyale, GrowthBounce, RingEscape, Sim, TerritoryWar } from '../render/sims.js';
+import { StringBattle } from '../render/string-battle.js';
 import type { SimSpec } from '../render/types.js';
 
 export function createSim(spec: SimSpec): Sim {
@@ -8,6 +9,7 @@ export function createSim(spec: SimSpec): Sim {
     case 'elimination_race': return new EliminationRace(spec);
     case 'note_staircase': return new NoteStaircase(spec);
     case 'fit_outline': return new FitOutline(spec);
+    case 'string_battle': return new StringBattle(spec);
     case 'ring_escape': return new RingEscape(spec);
     case 'battle_royale': return new BattleRoyale(spec);
     case 'growth_bounce': return new GrowthBounce(spec);
