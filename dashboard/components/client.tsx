@@ -214,19 +214,25 @@ export function Strictness({ channelId, value }: { channelId: string; value: 're
   );
 }
 
-/** Settings: mix of formats (Format Lab on) or one fixed format (idea themes tested instead). */
+/** Settings: Mix (several formats, Format Lab on) or Solo (one fixed format, idea themes tested instead). */
 export function FormatMode({ channelId, value, formats }: { channelId: string; value: string | null; formats: { id: string; label: string }[] }) {
   const [pending, start] = useTransition();
-  const [v, setV] = useState(value ?? '');
+  const [solo, setSolo] = useState(!!value);
+  const [fmt, setFmt] = useState(value ?? formats[0]?.id ?? '');
+  const save = (next: string | null) => start(() => setSingleFormat(channelId, next));
   return (
-    <label className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 13.5, fontWeight: 600 }}>Formats</span>
-      <select value={v} disabled={pending} onChange={(e) => { const next = e.target.value; setV(next); start(() => setSingleFormat(channelId, next || null)); }}>
-        <option value="">Mix of formats (Format Lab invents new ones)</option>
-        {formats.map((f) => <option key={f.id} value={f.id}>Only {f.label}</option>)}
-      </select>
-      {pending && <span className="faint" style={{ fontSize: 12.5 }}>Saving…</span>}
-    </label>
+    <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+      <div className="seg" role="radiogroup" aria-label="Format mode">
+        <button type="button" role="radio" aria-checked={!solo} className={!solo ? 'on' : ''} disabled={pending} onClick={() => { setSolo(false); save(null); }}>Mix</button>
+        <button type="button" role="radio" aria-checked={solo} className={solo ? 'on' : ''} disabled={pending || !fmt} onClick={() => { setSolo(true); save(fmt); }}>Solo</button>
+      </div>
+      {solo && (
+        <select value={fmt} disabled={pending} aria-label="The one format" onChange={(e) => { setFmt(e.target.value); save(e.target.value); }}>
+          {formats.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+      )}
+      <span className="faint" style={{ fontSize: 12.5 }}>{pending ? 'Saving…' : solo ? 'Every video uses this format; idea themes are tested instead.' : 'Several formats; the Format Lab invents new ones.'}</span>
+    </div>
   );
 }
 
