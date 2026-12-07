@@ -17,24 +17,17 @@ const TAU = Math.PI * 2;
 const ARENA_Y = 1000;
 const ARENA_R = 450;
 const CHIP_Y = 1530;
-const CUT_GAP = 0.06;
+const RING_OUT = 9; // the colour ring drawn around a ball reaches this far past its edge
 
 interface Str { a: number; ax: number; ay: number; born: number } // anchor angle + point on the ring
 interface Snap { cx: number; cy: number; t: number } // where a string was cut
 interface Fighter {
   c: Competitor; idx: number; x: number; y: number; vx: number; vy: number; r: number;
-  strings: Str[]; out: number; place: number; peak: number; flash: number; cutFlash: number; lastBounce: number; lastCut: number;
+  strings: Str[]; out: number; place: number; peak: number; flash: number; cutFlash: number; lastBounce: number;
 }
 
 /** One way to play a battle; the constructor tries several and keeps the one that fits the length best. */
-interface Cfg { start: number; perBounce: number; speed: number; seed: number }
-
-const segDist2 = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
-  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-  const qx = ax + dx * t - px, qy = ay + dy * t - py;
-  return qx * qx + qy * qy;
-};
+interface Cfg { start: number; perBounce: number; speed: number; seed: number; size?: number; spread?: number }
 
 export class StringBattle extends Sim {
   fighters: Fighter[] = [];
@@ -63,19 +56,20 @@ export class StringBattle extends Sim {
     this.drySec = spec.durationSec * 0.65;
     this.speed0 = this.cfg.speed;
     this.placeCounter = n;
-    const r = n <= 2 ? 62 : n <= 3 ? 56 : n <= 5 ? 48 : n <= 8 ? 40 : 32;
+    const r = Math.round((n <= 2 ? 50 : n <= 3 ? 44 : n <= 5 ? 36 : n <= 8 ? 30 : 25) * (this.cfg.size ?? 1));
     const off = this.rng.range(0, TAU);
     this.comps.forEach((c, idx) => {
-      // each country starts in its own slice of the arena, tied to that slice of the ring by a fan
-      const mid = off + (idx / n) * TAU, half = Math.min(0.9, (TAU / n) * 0.32);
+      // each country starts in its own slice of the arena, tied by strings spread over most of the ring
+      // (a fan from one narrow arc would be wiped by the first rival that crosses it)
+      const mid = off + (idx / n) * TAU, half = Math.PI * (this.cfg.spread ?? 0.75);
       const d = ARENA_R * (n <= 3 ? 0.42 : 0.55);
       const a = this.rng.range(0, TAU);
       const f: Fighter = {
         c, idx, x: CX + Math.cos(mid) * d, y: ARENA_Y + Math.sin(mid) * d, vx: Math.cos(a) * this.speed0, vy: Math.sin(a) * this.speed0, r,
-        strings: [], out: -1, place: 0, peak: 0, flash: 0, cutFlash: 0, lastBounce: -9, lastCut: -9,
+        strings: [], out: -1, place: 0, peak: 0, flash: 0, cutFlash: 0, lastBounce: -9,
       };
       for (let k = 0; k < this.startStrings; k++) {
-        const t = this.startStrings === 1 ? 0.5 : k / (this.startStrings - 1);
+        const t = (k + 0.5) / this.startStrings;
         this.tie(f, mid - half + 2 * half * t, 0);
       }
       this.fighters.push(f);
@@ -93,13 +87,15 @@ export class StringBattle extends Sim {
     const num = (v: unknown, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : undefined; };
     const base = num(cu.startStrings, 6, 120) ?? (n <= 2 ? 40 : n <= 4 ? 30 : n <= 8 ? 22 : 16);
     const per = num(cu.perBounce, 1, 10);
-    const speed = Math.min(900, Math.max(380, spec.params.speed ?? 520));
+    const speed = Math.min(900, Math.max(300, spec.params.speed ?? 520));
     const target = dur * 0.9;
     let best: Cfg | null = null, bestScore = Infinity;
-    const starts = [1, 1.6, 2.4, 3.5].map((k) => Math.min(120, Math.round(base * k)));
-    const pers = per ? [per] : [2, 4, 7];
-    for (let k = 0; k < 6; k++) for (const start of starts) for (const perBounce of pers) {
-      const cfg: Cfg = { start, perBounce, speed, seed: ((spec.seed >>> 0) + k * 7919) >>> 0 };
+    // cuts and bounces both scale with speed, so speed sets the battle's pace; strings per bounce set how
+    // well a country can rebuild (comebacks)
+    const speeds = [150, 210, 300, 420].map((v) => v * (speed / 520));
+    const pers = per ? [per] : [3, 8, 20];
+    for (let k = 0; k < 4; k++) for (const sp of speeds) for (const perBounce of pers) {
+      const cfg: Cfg = { start: base, perBounce, speed: sp, seed: ((spec.seed >>> 0) + k * 7919) >>> 0 };
       const sim = new StringBattle(spec, cfg);
       const dt = 1 / 120;
       while (!sim.finished && sim.t < dur + 15) sim.step(dt);
@@ -108,7 +104,8 @@ export class StringBattle extends Sim {
       // even spacing of the outs is ideal: first out after ~1/n of the battle, the last at the end
       let spread = 0;
       outs.forEach((t, i) => { spread += Math.abs(t - (target * (i + 1)) / Math.max(1, n - 1)); });
-      const score = Math.abs(end - target) * 2 + spread / Math.max(1, outs.length) + (end > dur ? 20 : 0);
+      const early = outs.length && outs[0] < dur * 0.12 ? 8 : 0; // nobody should be gone in the first seconds
+      const score = Math.abs(end - target) * 2 + spread / Math.max(1, outs.length) + early + (end > dur ? 20 : 0);
       if (score < bestScore) { bestScore = score; best = cfg; }
       if (bestScore < dur * 0.06) return best!;
     }
@@ -146,7 +143,7 @@ export class StringBattle extends Sim {
           // a tiny deterministic nudge so balls never settle into a repeating loop
           const rot = this.rng.range(-0.12, 0.12), c = Math.cos(rot), s = Math.sin(rot);
           [f.vx, f.vy] = [f.vx * c - f.vy * s, f.vx * s + f.vy * c];
-          if (this.t > 0.3 && this.t - f.lastBounce > 0.08) {
+          if (this.t - f.lastBounce > 0.08) {
             f.lastBounce = this.t; f.flash = 1;
             this.emit('bounce', 0.5);
             if (this.t < this.drySec && !this.overtime) {
@@ -170,28 +167,25 @@ export class StringBattle extends Sim {
       a.vx -= rel * nx; a.vy -= rel * ny; b.vx += rel * nx; b.vy += rel * ny;
       this.emit('bounce', 0.7);
     }
-    // cuts: a ball touching a rival's string cuts it. A fan is lost by being swept through, one string at a
-    // time (a quick run of plucks), not all at once: each ball cuts at most one string every CUT_GAP seconds.
-    if (this.t > 0.5) for (const f of live) {
-      if (this.t - f.lastCut < CUT_GAP) continue;
-      let hit: { o: Fighter; i: number; d: number } | null = null;
+    // cuts: every rival string a ball touches is cut, at once, on that frame (owner: a string the ball
+    // visibly crosses must never survive). Balance comes from string counts, not from skipping cuts.
+    for (const f of live) {
+      const hitR = f.r + RING_OUT; // what the viewer sees: the ball plus its colour ring
       for (const o of live) {
-        if (o === f) continue;
-        for (let i = 0; i < o.strings.length; i++) {
-          const s = o.strings[i];
-          const d = segDist2(f.x, f.y, s.ax, s.ay, o.x, o.y);
-          if (d <= f.r * f.r && (!hit || d < hit.d)) hit = { o, i, d };
+        if (o === f || !o.strings.length) continue;
+        let cut = 0;
+        const keep: Str[] = [];
+        for (const s of o.strings) {
+          const dx = o.x - s.ax, dy = o.y - s.ay, l2 = dx * dx + dy * dy || 1;
+          const u = Math.max(0, Math.min(1, ((f.x - s.ax) * dx + (f.y - s.ay) * dy) / l2));
+          const qx = s.ax + dx * u - f.x, qy = s.ay + dy * u - f.y;
+          if (qx * qx + qy * qy <= hitR * hitR) {
+            cut++;
+            if (this.snaps.length < 300) this.snaps.push({ cx: s.ax + dx * u, cy: s.ay + dy * u, t: this.t });
+          } else keep.push(s);
         }
+        if (cut) { o.strings = keep; o.cutFlash = 1; this.cutSound(); }
       }
-      if (!hit) continue;
-      const s = hit.o.strings[hit.i];
-      hit.o.strings.splice(hit.i, 1); hit.o.cutFlash = 1; f.lastCut = this.t;
-      // the spark sits where the cutting ball crossed the string
-      const dx = hit.o.x - s.ax, dy = hit.o.y - s.ay, l2 = dx * dx + dy * dy || 1;
-      const u = Math.max(0, Math.min(1, ((f.x - s.ax) * dx + (f.y - s.ay) * dy) / l2));
-      this.snaps.push({ cx: s.ax + dx * u, cy: s.ay + dy * u, t: this.t });
-      if (this.snaps.length > 400) this.snaps.shift();
-      this.cutSound();
     }
     for (const f of live) {
       if (f.strings.length || f.out >= 0) continue;

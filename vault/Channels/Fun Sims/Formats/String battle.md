@@ -13,8 +13,9 @@ tags: ["format", "experimental", "countries"]
 
 **How our engine plays it:**
 - One chip per country under the arena: flag, name, live string count (crossed out when out).
-- A fan is swept one string at a time (a quick run of plucks), not all at once.
-- Balls speed up steadily; after ~60% of the length bounces stop adding strings, so it resolves on time.
+- Every rival string a ball touches (its flag plus its colour ring) is cut on that frame and vanishes at once; Smaran checked this (Dec 7): a string the ball visibly crosses must never survive.
+- Starting strings are spread over most of the ring, so one sweep can't wipe a country out at the start.
+- The pace comes from ball speed (cuts and bounces both scale with it). Balls speed up steadily; after ~60% of the length bounces stop adding strings, so it resolves on time.
 - The engine tries several string counts/seeds headlessly and keeps the one that ends near the planned length with the outs spread out.
 - Last 3 strings: ball and chip pulse red.
 
