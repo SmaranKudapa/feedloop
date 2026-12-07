@@ -214,7 +214,7 @@ async function bootChecks() {
   if (!hasLlm) await report('llm', 'AI model', 'error', 'No AI login is set, so the agents cannot write ideas or learn.', 'Run `claude setup-token` on your computer and add it as the GitHub secret CLAUDE_CODE_OAUTH_TOKEN.');
   const { data: accts } = await db.from('platform_accounts').select('platform').eq('enabled', true);
   const need = new Set((accts ?? []).map((a: any) => a.platform));
-  const missing = [need.has('youtube') && !config.google.clientId && 'GOOGLE_CLIENT_ID/SECRET', need.has('tiktok') && !config.tiktok.clientKey && 'TIKTOK_CLIENT_KEY/SECRET', need.has('instagram') && !config.instagram.appId && 'INSTAGRAM_APP_ID/SECRET'].filter(Boolean);
+  const missing = [need.has('youtube') && !config.google.clientId && 'GOOGLE_CLIENT_ID/SECRET', need.has('tiktok') && !config.tiktok.clientKey && 'TIKTOK_CLIENT_KEY/SECRET'].filter(Boolean);
   await report('platform_keys', 'Platforms', missing.length ? 'error' : 'ok', missing.length ? `Connected accounts need app keys the worker doesn't have: ${missing.join(', ')}.` : 'Worker has the app keys for every connected platform.', missing.length ? 'Add those as GitHub secrets (same values as in Vercel).' : undefined);
   // expired or revoked platform sign-ins (e.g. YouTube in Testing mode lapses after 7 days): catch it before a post is due
   const { data: full } = await db.from('platform_accounts').select('*, channels(name)').eq('enabled', true);
