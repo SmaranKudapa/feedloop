@@ -34,7 +34,9 @@ export interface Connected { handle: string | null; external_id: string | null; 
 
 async function json(r: Response) {
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(typeof j.error === 'string' ? `${j.error}: ${j.error_description ?? ''}` : j.error?.message ?? `HTTP ${r.status}`);
+  // TikTok sends error: { code: 'ok' } on success, so only a real error code counts
+  const failed = typeof j.error === 'string' ? !!j.error : !!j.error && j.error.code !== 'ok';
+  if (!r.ok || failed) throw new Error(typeof j.error === 'string' ? `${j.error}: ${j.error_description ?? ''}` : (j.error?.message || j.error?.code) ?? `HTTP ${r.status}`);
   return j;
 }
 
