@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AgentAvatar, Mascot } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
-import { AGENTS, agentColor, views } from '@/lib/game';
+import { AGENTS, agentColor, reaction, views } from '@/lib/game';
 import { ago, clock, compact, full, templateName } from '@/lib/format';
 import type { AgentSchedule, NextRun } from '@/lib/agent-schedule';
 import { usageLabel } from '@/lib/plan';
@@ -137,6 +137,7 @@ const ORDER: Platform[] = ['youtube', 'tiktok', 'instagram'];
 /** `plan` is this video's estimated share of the weekly Claude limit (null before calibration); `tokens` its Claude tokens. */
 export function VideoCard({ p, plan, tokens, rank }: { p: Post; plan?: number | null; tokens?: number; rank?: number }) {
   const v = views(p);
+  const r = reaction(p);
   const pubs = [...(p.publications ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
   const likes = pubs.reduce((s, x) => s + (x.likes ?? 0), 0);
   return (
@@ -145,10 +146,12 @@ export function VideoCard({ p, plan, tokens, rank }: { p: Post; plan?: number | 
         {p.thumbnail_url ? <img src={p.thumbnail_url} alt="" loading="lazy" /> : <span>No preview</span>}
         {rank != null && rank < 3 && <span className={`rank r${rank}`} aria-label={`Rank ${rank + 1}`}>#{rank + 1}</span>}
         <span className="vfmt">{templateName(p.spec?.template)}</span>
+        {p.perf?.potential && <span className="vgem" title="Fewer views than usual, but viewers reacted much better than typical. The idea works; it needs another shot.">High potential</span>}
       </div>
       <div className="vbody">
         <h3 className="vtitle">{p.title ?? 'Untitled'}</h3>
         <div className="vmeta num"><b>{compact(v)}</b> views · {compact(likes)} likes · {ago(p.published_at)} ago</div>
+        {r && <div className="vmeta num" title={r.title}>{r.text}{p.perf && <> · <span className={p.perf.quality >= 0.25 ? 'up' : p.perf.quality <= -0.25 ? 'down' : ''}>{(2 ** p.perf.quality).toFixed(1)}x typical</span></>}</div>}
         <div className="vlinks">
           {pubs.map((x) => x.url
             ? <a key={x.id} href={x.url} target="_blank" rel="noreferrer" className="vlink"><i className="pdot" style={{ background: PLATFORM_COLOR[x.platform] }} />{PLATFORM_LABEL[x.platform].split(' ')[0]} <span className="faint num">{compact(x.views)}</span></a>

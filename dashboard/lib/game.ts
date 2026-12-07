@@ -2,6 +2,26 @@ import type { AgentRun, Post } from './types';
 
 /** Small derived stats for the channel header and agent cards. */
 export const views = (p: Post) => (p.publications ?? []).reduce((s, x) => s + (x.views ?? 0), 0);
+/** Overall score from the strategist (reach + viewer reaction); before it has run, plain views. */
+export const best = (p: Post) => p.perf?.score ?? Math.log10(1 + views(p));
+
+const SIG: Record<string, [string, (v: number) => string]> = {
+  retention: ['watched', (v) => `${Math.round(v * 100)}%`],
+  shares: ['shares', (v) => `${(v * 100).toFixed(1)}%`],
+  subs: ['subs/view', (v) => `${(v * 100).toFixed(2)}%`],
+  likes: ['likes', (v) => `${(v * 100).toFixed(1)}%`],
+  stayed: ['stayed', (v) => `${Math.round(v * 100)}%`],
+  comments: ['comments', (v) => `${(v * 100).toFixed(1)}%`],
+};
+/** e.g. "92% watched · 2.1% shares": the strongest two signals, as rates per view. */
+export function reaction(p: Post): { text: string; title: string } | null {
+  const s = p.perf?.signals;
+  if (!s || !Object.keys(s).length) return null;
+  const order = ['retention', 'shares', 'subs', 'likes', 'stayed', 'comments'].filter((k) => s[k]);
+  const fmt = (k: string) => `${SIG[k][1](s[k].value)} ${SIG[k][0]}`;
+  const title = order.map((k) => `${fmt(k)} (${(2 ** s[k].vs).toFixed(1)}x typical)`).join(' · ');
+  return { text: order.slice(0, 2).map(fmt).join(' · '), title: `Per view, vs this channel's typical video: ${title}` };
+}
 
 const dayKey = (iso: string | Date, tz: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz });
 

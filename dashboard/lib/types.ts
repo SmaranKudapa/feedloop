@@ -20,13 +20,17 @@ export interface Ref {
 export interface Publication {
   id: string; post_id: string; platform: Platform; url: string | null; status: 'pending' | 'published' | 'failed'; error: string | null;
   views: number; likes: number; comments: number; shares: number; published_at: string | null;
+  engaged_views?: number | null; avg_view_pct?: number | null; avg_view_sec?: number | null; subs_gained?: number | null;
 }
+/** The strategist's verdict on a published video (worker/src/scoring.ts). quality: 0 = typical for the channel, +1 = twice as good. */
+export interface Perf { score: number; reach: number; quality: number; potential: boolean; signals: Record<string, { value: number; vs: number }>; at?: string }
 export interface Post {
   id: string; channel_id: string; origin: 'agent' | 'user'; prompt: string | null; post_now: boolean; priority: number;
   status: PostStatus; title: string | null; hook: string | null; caption: string | null; hashtags: string[] | null;
   idea: { concept?: string; why_viral?: string } | null; spec: { template?: string } | null; predicted_score: number | null;
   video_url: string | null; thumbnail_url: string | null; scheduled_for: string | null; published_at: string | null;
   error: string | null; created_at: string; publications?: Publication[];
+  perf?: Perf | null;
   reviewed_at?: string | null; review?: { score: number; summary: string; minor?: string[]; attempts?: number } | null; iterations?: Iteration[];
 }
 export interface AgentRun {
@@ -53,7 +57,8 @@ export interface Brand {
 export interface Strategy {
   weights: Record<string, number>; updated_at: string; sample: number; confidence: 'low' | 'medium' | 'high';
   playbook: { insights: string[]; do: string[]; dont: string[]; next_ideas: string[] };
-  top: { id: string; title: string; views: number; format: string }[];
+  top: { id: string; title: string; views: number; format: string; quality?: number }[];
+  potential?: { id: string; title: string; views: number; format: string; quality: number; why: string }[];
   lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[];
 }
 export interface FormatInfo { id: string; family: string; label: string; pitch: string; tags: string[] }

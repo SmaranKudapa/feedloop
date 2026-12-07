@@ -7,7 +7,14 @@ export interface PublishResult { externalId: string; url: string | null; note?: 
 export interface StatsResult {
   followers: number;
   totalViews: number;
-  videos: Record<string, { views: number; likes: number; comments: number; shares: number }>;
+  videos: Record<string, VideoStats>;
+  /** Set when quality stats (retention, shares, subs) couldn't be read, e.g. the sign-in lacks the analytics permission. */
+  qualityError?: string;
+}
+export interface VideoStats {
+  views: number; likes: number; comments: number; shares: number;
+  // quality signals, where the platform gives them (YouTube Analytics)
+  engaged_views?: number; avg_view_pct?: number; avg_view_sec?: number; subs_gained?: number;
 }
 
 /** Add a new platform by implementing these two functions and listing it here. */
