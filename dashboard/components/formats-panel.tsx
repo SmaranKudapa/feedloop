@@ -20,7 +20,7 @@ export function FormatsPanel({ channelId, rows }: { channelId: string; rows: Cha
             <b>{r.format.label}</b>
             <span className={`tag ${s.cls}`}>{s.label}</span>
             <span className="faint" style={{ fontSize: 12 }}>{ORIGIN[r.format.origin]}{r.format.origin !== 'builtin' && r.format.created_at ? ` · ${ago(r.format.created_at)} ago` : ''}</span>
-            {r.locked && <span className="faint" style={{ fontSize: 12 }}>· your call</span>}
+            {r.locked && r.status !== 'retired' && <span className="tag" title="You locked this in: it can't be faded or retired on results">Locked in</span>}
           </div>
           <p className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>{r.format.pitch}</p>
           {r.reason && <p className="fmt-why">{r.reason}</p>}
@@ -48,7 +48,7 @@ export function FormatsPanel({ channelId, rows }: { channelId: string; rows: Cha
         <AgentButton channelId={channelId} type="invent_format">Invent one now</AgentButton>
       </div>
       <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>
-        Fully automatic. The Format Lab invents a new format whenever fewer than 4 are in rotation, views slide, or a week passes without an experiment. Each new one is tested in a sandbox, then gets ~12% of videos for 4 videos. If it beats the channel average it becomes active; if not it’s retired. Active formats that fall clearly below average fade out and are retired after a week.
+        Fully automatic. The Format Lab invents a new format whenever fewer than 4 are in rotation, views slide, or a week passes without an experiment. Each new one is tested in a sandbox, then gets ~12% of videos for 4 videos. If it beats the channel average it becomes active; if not it’s retired. Active formats that fall clearly below average fade out and are retired after a week. Lock in a format to keep it no matter what (results can still promote it).
       </p>
       <ul className="fmt-list">{live.map((r) => <Row key={r.format_id} r={r} />)}</ul>
       {retired.length > 0 && (

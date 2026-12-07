@@ -11,6 +11,9 @@ import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
 
+/** Same prefix as worker/src/formats/engine-recover.ts: a format the Reviewer paused for a renderer bug. */
+const ENGINE_PAUSE = 'Reviewer: renderer problems';
+
 // Server Actions are public endpoints: every one re-checks the session.
 async function guard() {
   if (!validSession((await cookies()).get(COOKIE)?.value)) throw new Error('Not signed in');
@@ -315,13 +318,25 @@ export async function runWorkerNow() {
   return { started: isDemo ? false : await kickWorker() };
 }
 
-/** Owner override for a format on one channel: retire it now, bring it back, or let results decide again. */
-export async function formatAction(channelId: string, formatId: string, action: 'retire' | 'restore' | 'auto') {
+/**
+ * Owner override for a format on one channel: retire it now, bring it back, lock it in (results can promote
+ * it but never fade or retire it) or unlock it so results decide again. Locking in a format that is fading
+ * on results brings it straight back to active; one paused for a renderer bug stays paused until fixed.
+ */
+export async function formatAction(channelId: string, formatId: string, action: 'retire' | 'restore' | 'lock' | 'unlock') {
   await guard();
-  const patch = action === 'retire' ? { status: 'retired', locked: true, weight: 0, reason: 'Retired by you' }
+  let patch: Record<string, unknown> = action === 'retire' ? { status: 'retired', locked: false, weight: 0, reason: 'Retired by you' }
     : action === 'restore' ? { status: 'experimental', locked: false, weight: 0.12, reason: 'Brought back by you for another trial' }
-    : { locked: false };
-  const stamp = action === 'auto' ? {} : { status_since: new Date().toISOString() };
+    : { locked: action === 'lock' };
+  let stamp: Record<string, unknown> = action === 'retire' || action === 'restore' ? { status_since: new Date().toISOString() } : {};
+  if (action === 'lock') {
+    const row = isDemo ? demo().channelFormats.find((r) => r.format_id === formatId)
+      : (await db().from('channel_formats').select('status,reason').eq('channel_id', channelId).eq('format_id', formatId).maybeSingle()).data as { status: string; reason: string | null } | null;
+    if (row?.status === 'faded' && !row.reason?.startsWith(ENGINE_PAUSE)) {
+      patch = { ...patch, status: 'active', weight: 0.12, reason: 'Locked in by you: back in rotation, results can no longer retire it' };
+      stamp = { status_since: new Date().toISOString() };
+    }
+  }
   if (isDemo) Object.assign(demo().channelFormats.find((r) => r.format_id === formatId)!, patch, stamp);
   else must(await db().from('channel_formats').update({ ...patch, ...stamp, updated_at: new Date().toISOString() }).eq('channel_id', channelId).eq('format_id', formatId));
   refresh();

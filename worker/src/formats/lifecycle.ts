@@ -8,6 +8,10 @@
  *
  * Share of upcoming videos: active formats split ~75% by performance, each experiment gets a fixed
  * 12%, faded formats get a small and shrinking share. The Format Lab adds new experiments.
+ *
+ * Locked in (channel_formats.locked, the owner's "Lock in" button): results can promote it but never
+ * fade or retire it, so a slow starter keeps its share. A renderer bug can still pause it (engine-repair
+ * keeps a locked format paused instead of retiring it).
  */
 import { db, type Channel } from '../db.js';
 import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
@@ -74,14 +78,19 @@ export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, n
     let status = r.status, reason = r.reason;
     const days = (now - new Date(r.status_since).getTime()) / 86400_000;
     const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
-    if (!r.locked) {
+    if (status === 'experimental' && s.n >= TRIAL_VIDEOS && s.lift >= KEEP_LIFT) {
+      status = 'active'; reason = `Passed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`;
+    } else if (status === 'faded' && s.lift > RECOVER_LIFT) {
+      status = 'active'; reason = `Recovered (${pct(s.lift)} vs average)`;
+    } else if (r.locked) {
+      // locked in: never faded or retired on results. A trial that ends below average still graduates to
+      // active (its share then follows its results) so it doesn't hold an experiment slot forever.
+      if (status === 'experimental' && s.n >= TRIAL_VIDEOS) { status = 'active'; reason = `Locked in by you: kept after its trial (${s.n} videos, ${pct(s.lift)} vs channel average)`; }
+    } else {
       if (status === 'experimental' && s.n >= TRIAL_VIDEOS) {
-        if (s.lift >= KEEP_LIFT) { status = 'active'; reason = `Passed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`; }
-        else { status = 'retired'; reason = `Failed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`; }
+        status = 'retired'; reason = `Failed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`;
       } else if (status === 'active' && s.n >= FADE_AFTER && s.lift < FADE_LIFT) {
         status = 'faded'; reason = `Underperforming (${pct(s.lift)} vs average over ${s.n} videos), being phased out`;
-      } else if (status === 'faded' && s.lift > RECOVER_LIFT) {
-        status = 'active'; reason = `Recovered (${pct(s.lift)} vs average)`;
       } else if (status === 'faded' && days >= RETIRE_DAYS && s.lift < KEEP_LIFT) {
         status = 'retired'; reason = `Retired: still ${pct(s.lift)} vs average after ${Math.round(days)} days fading`;
       }
