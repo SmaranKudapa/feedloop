@@ -161,7 +161,7 @@ export class IrisCrusher extends CrushSim {
   arms: number; rho = 0; rhoOpen: number; rhoClosed: number; period: number; phase = 0; lines: { nx: number; ny: number }[] = [];
   queue: number[] = []; slot = 0; openArea: number;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 0.6, fullCoverage: 1.02 }, tuned); // fill() here is relative to the open iris
+    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 0.6 }, tuned); // fill() here is relative to the open iris
     this.arms = Math.round(num(cu(spec).arms, 4, 8, 6));
     this.rhoOpen = AR * Math.cos(Math.PI / this.arms) - 2;
     this.rhoClosed = this.r * 0.45;

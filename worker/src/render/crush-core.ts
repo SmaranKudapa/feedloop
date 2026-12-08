@@ -68,7 +68,7 @@ export interface CrushOpts {
   paces?: number[]; // machine speeds tune() may try (some traps catch less when they move faster)
   machineBounce?: number; // zero-g restitution off machine parts (default 0.35: balls get pushed along and trapped)
   gravityPx?: number; // gravity strength (px/s²) for gravity formats
-  fullCoverage?: number; // floating balls: 'full' = they cover this share of the free area (packed solid, no gaps). Default 0.92 without gravity; gravity piles use 'no free spot left' instead
+  fullCoverage?: number; // explode when the balls' total area is this share of the free area (default 1.25: overstuffed)
   pressure?: boolean; // default true: a moving part shoving a ball into a packed crowd crushes it (cogs crush by tooth mesh only)
 }
 
@@ -385,7 +385,7 @@ export abstract class CrushSim extends Sim {
         }
         contacts.push({ nx, ny, body: -1, grind: false });
       }
-      if (Math.hypot(X[i] - CX, Y[i] - AY) > this.Rc + 2) allIn = false;
+      if (Math.hypot(X[i] - CX, Y[i] - AY) > Rw + r + 2) allIn = false; // inside the (possibly bulging) ring
       if (!crushOk || contacts.length === 0 || this.t - this.BORN[i] < 0.3) continue;
       let crush = false, cx = 0, cy = 0;
       // pressed: a moving machine part shoves it into a crowd that is already squeezed tight
@@ -427,7 +427,7 @@ export abstract class CrushSim extends Sim {
     if (this.strainT < 0 && (this.n >= MAXB - 20 || this.fill() >= full)) this.startStrain();
   }
   /** Coverage of the free area at which it explodes (1 = the balls' total area equals the free area). */
-  burstAt() { return this.o.fullCoverage ?? (this.o.gravity ? 1.0 : 1.04); }
+  burstAt() { return this.o.fullCoverage ?? 1.25; } // owner, Dec 7: overstuff to 125%
 
   /** Can a ball sit at (x, y) without overlapping the machine? Machines with their own colliders override. */
   blocked(x: number, y: number) { return this.caps.some((c) => c.solid !== false && segDist(x, y, c) < c.rad + this.r * 0.9); }
