@@ -110,6 +110,7 @@ export abstract class CrushSim extends Sim {
   private samples: [number, number][] = [];
   private probes: [number, number][] = [];
   rooms = -1; // last count of places a new ball could still fit (diagnostics)
+  bulge = 0; // 0..1: how hard the packed balls push the ring outward (it gives a little, then bursts)
   private freshX: number[] = []; private freshY: number[] = []; // balls added since the grid was last built
   caps: Cap[] = [];
   private prevCaps: Cap[] = [];
@@ -348,7 +349,7 @@ export abstract class CrushSim extends Sim {
     const iters = this.o.gravity ? (this.n > 1500 ? 10 : this.n > 600 ? 6 : 2) : 1; // piles must stack up to the top, not squash
     for (let it = 0; it < iters; it++) this.collidePairs();
     // machine + wall, crush test
-    const r = this.r, Rw = this.Rc - r;
+    const r = this.r, Rw = this.Rc * (1 + (this.o.ringStyle === 'none' ? 0 : 0.04 * this.bulge)) - r; // the ring gives a little when overpacked
     const crushOk = !strain && this.crushOn();
     const dead: number[] = [];
     const normals: [number, number][] = [];
@@ -418,13 +419,15 @@ export abstract class CrushSim extends Sim {
     }
     if (this.mode !== 'multiply') this.countTeams();
     if (this.mode === 'survival') return this.checkSurvivor();
-    // genuinely full (no room anywhere for one more ball): it explodes right now
-    // (moving parts always leave a few tiny gaps in their wake, so "no room" = room at under 1.5% of the probe
-    //  points; or the ball limit is reached, so nothing more could be added anyway)
-    //  Floating balls jam with ball-sized gaps long before they look full, so for them "full" is visual: packed solid.
-    const solid = this.o.fullCoverage ?? (this.o.gravity ? undefined : 0.92);
-    if (this.strainT < 0 && (this.n >= MAXB - 20 || (solid !== undefined ? this.fill() >= solid : this.fill() >= this.o.burstFill && this.ticks % 4 === 0 && this.roomLeft() <= Math.max(1, this.probes.length * 0.015)))) this.startStrain();
+    // Owner, Dec 7: explode only at 100%+ coverage, to the point of overflowing (most satisfying). Past ~90% the
+    // balls squeeze into each other and the ring bulges and reddens under the pressure; when the balls cover the
+    // whole free area (and then some) it explodes that instant. Also at the ball limit (nothing more fits).
+    const full = this.burstAt();
+    this.bulge = Math.max(0, Math.min(1, (this.fill() - 0.9) / (full - 0.9)));
+    if (this.strainT < 0 && (this.n >= MAXB - 20 || this.fill() >= full)) this.startStrain();
   }
+  /** Coverage of the free area at which it explodes (1 = the balls' total area equals the free area). */
+  burstAt() { return this.o.fullCoverage ?? (this.o.gravity ? 1.0 : 1.04); }
 
   /** Can a ball sit at (x, y) without overlapping the machine? Machines with their own colliders override. */
   blocked(x: number, y: number) { return this.caps.some((c) => c.solid !== false && segDist(x, y, c) < c.rad + this.r * 0.9); }
@@ -642,12 +645,12 @@ export abstract class CrushSim extends Sim {
 
   drawRing(ctx: SKRSContext2D) {
     if (this.o.ringStyle === 'none') return;
-    const strain = this.strainT >= 0 ? Math.min(1, (this.t - this.strainT) / STRAIN) : 0;
+    const strain = Math.max(this.bulge, this.strainT >= 0 ? 1 : 0);
     const col = strain > 0 ? mix(HOUSE.ring, '#ff3b3b', strain) : HOUSE.ring;
     ctx.save();
     ctx.shadowColor = strain > 0 ? '#ff3b3b' : this.accent(); ctx.shadowBlur = 26 + 30 * strain;
-    ctx.strokeStyle = col; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(CX, AY, AR + 3, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 6 - 2 * this.bulge; // stretched thinner as it bulges
+    ctx.beginPath(); ctx.arc(CX, AY, (AR + 3) * (1 + 0.04 * this.bulge), 0, TAU); ctx.stroke();
     ctx.restore();
     if (strain > 0.3) { // cracks
       ctx.strokeStyle = `rgba(255,255,255,${strain})`; ctx.lineWidth = 3;

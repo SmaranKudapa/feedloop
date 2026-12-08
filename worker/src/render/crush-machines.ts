@@ -95,18 +95,18 @@ export class CogCrusher extends CrushSim {
       this.hit(i, { ax, ay, bx, by, rad: TR, body: 1 }, vax, vay, vbx, vby, contacts);
     }
   }
-  /** New balls come out of the middle: each takes the free spot nearest the centre. No free spot anywhere means
-   *  the ring is genuinely full, and it explodes right then. */
+  /** New balls come out of the middle: each takes the free spot nearest the centre. */
   spawn(_x: number, _y: number, gen: number) {
     for (let k = 0; k < this.mult; k++) {
-      const p = this.roomNearCentre();
-      if (!p) { this.startStrain(); return; }
+      // the free spot nearest the centre; once there is none the pile is packed to the top, and new balls
+      // squeeze in at the centre until it overflows
+      const p = this.roomNearCentre() ?? [CX + this.rng.range(-this.r, this.r), AY + this.rng.range(-this.r, this.r)];
       this.addRandom(p[0], p[1], gen + 1);
     }
   }
   drawMachine(ctx: SKRSContext2D) {
     const strain = this.strainT >= 0 ? Math.min(1, (this.t - this.strainT) / STRAIN) : 0;
-    ringGear(ctx, strain, this.accent());
+    ringGear(ctx, Math.max(strain, this.bulge), this.accent()); // reddens under the pressure
     // cog: root disc, teeth, hub
     const rc = this.rcShow, rr = rc - DEPTH;
     for (let j = 0; j < this.nc; j++) {
@@ -161,7 +161,7 @@ export class IrisCrusher extends CrushSim {
   arms: number; rho = 0; rhoOpen: number; rhoClosed: number; period: number; phase = 0; lines: { nx: number; ny: number }[] = [];
   queue: number[] = []; slot = 0; openArea: number;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 0.6, fullCoverage: 0.9 }, tuned); // fill() here is relative to the open iris
+    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 0.6, fullCoverage: 1.02 }, tuned); // fill() here is relative to the open iris
     this.arms = Math.round(num(cu(spec).arms, 4, 8, 6));
     this.rhoOpen = AR * Math.cos(Math.PI / this.arms) - 2;
     this.rhoClosed = this.r * 0.45;
@@ -245,8 +245,11 @@ export class IrisCrusher extends CrushSim {
         if (i >= 0) { const k = this.occKey(x, y); const a = this.occ.get(k); if (a) a.push(i); else this.occ.set(k, [i]); }
         made++;
       }
-      // fully open, the next generation is still waiting and there isn't a single gap left: packed, explode now
-      if (this.phase === 0 && this.queue.length && made === 0 && tries >= 1500 && this.strainT < 0) this.startStrain();
+      // fully open, the next generation is still waiting and there isn't a gap left: they squeeze in anyway
+      // (overpacking the iris until it bursts)
+      if (this.phase === 0 && this.queue.length && made === 0 && tries >= 1500) {
+        for (let k = 0; k < 40 && this.queue.length; k++) { const a = this.rng.range(0, TAU), d = Math.sqrt(this.rng.next()) * (this.rho - this.r * 2); this.addRandom(CX + Math.cos(a) * d, AY + Math.sin(a) * d, this.queue.shift()!); }
+      }
       // the bloom sparkles: rising pops while the new generation pours out
       if (made && this.t - this.lastPop > 0.045) { this.lastPop = this.t; this.events.push({ t: this.t, kind: 'pop', midi: this.spec.sound.root + 12 + [0, 2, 4, 7, 9, 12, 14][Math.min(6, Math.floor(this.slot / 40))], strength: 0.4 }); }
     }
