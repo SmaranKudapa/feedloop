@@ -27,10 +27,10 @@ import type { SimSpec } from './types.js';
 export const TAU = Math.PI * 2;
 export const AY = 880; // arena centre y (no text above it: owner wants the arena alone, Dec 7)
 export const AR = 440; // arena radius (inner edge of the ring)
-const MAXB = 3600;
+const MAXB = 5000;
 const PHYS_HZ = 120;
-/** Seconds the packed arena strains (shakes, glows red, cracks) before it explodes: long enough to SEE it full. */
-export const STRAIN = 1.3;
+/** The arena explodes the instant it is full (owner, Dec 7: no warning, no wait). Kept for the ring tint maths. */
+export const STRAIN = 0.0001;
 /** Formats that are a game mode on top of any machine (custom.machine picks the crusher). */
 export const MODE_OF: Partial<Record<string, 'teams' | 'survival'>> = { team_crush: 'teams', last_color_standing: 'survival' };
 
@@ -62,11 +62,14 @@ export interface CrushOpts {
   mult: number; // new balls per crushed ball
   speed: number; // zero-g cruising speed px/s
   counter: 'balls' | 'crushed';
-  burstFill: number; // fraction of the FREE arena area (machine parts excluded) balls must cover before it bursts: ~0.8 = packed solid
+  burstFill: number; // coverage of the free area at which we START checking for room (cheap gate); it bursts only when there is no room left for one more ball
   arenaR?: number; // radius balls are kept inside (cog ring uses its tooth tips)
   ringStyle?: 'neon' | 'none'; // 'none' = the machine draws its own ring (ring gear)
   paces?: number[]; // machine speeds tune() may try (some traps catch less when they move faster)
   machineBounce?: number; // zero-g restitution off machine parts (default 0.35: balls get pushed along and trapped)
+  gravityPx?: number; // gravity strength (px/s²) for gravity formats
+  fullCoverage?: number; // floating balls: 'full' = they cover this share of the free area (packed solid, no gaps). Default 0.92 without gravity; gravity piles use 'no free spot left' instead
+  pressure?: boolean; // default true: a moving part shoving a ball into a packed crowd crushes it (cogs crush by tooth mesh only)
 }
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
@@ -105,6 +108,9 @@ export abstract class CrushSim extends Sim {
   private seeded = false;
   private freeFrac = 1;
   private samples: [number, number][] = [];
+  private probes: [number, number][] = [];
+  rooms = -1; // last count of places a new ball could still fit (diagnostics)
+  private freshX: number[] = []; private freshY: number[] = []; // balls added since the grid was last built
   caps: Cap[] = [];
   private prevCaps: Cap[] = [];
   private capV: { vax: number; vay: number; vbx: number; vby: number }[] = [];
@@ -139,7 +145,7 @@ export abstract class CrushSim extends Sim {
     const t = tuned ?? TUNED.get(CrushSim.key(spec)) ?? { seed: spec.seed, pace: clamp(cu.pace, 0.5, 2.2, 1) };
     this.rng = new Rng(t.seed);
     this.pace = t.pace;
-    this.gy = o.gravity ? 1500 : 0;
+    this.gy = o.gravity ? (o.gravityPx ?? 1500) : 0;
     const start = Math.floor(this.rng.next() * HOUSE.gens.length);
     this.colors = HOUSE.gens.map((_, i) => HOUSE.gens[(start + i) % HOUSE.gens.length]);
     this.tagline = typeof cu.tagline === 'string' ? cu.tagline.trim().slice(0, 48) : '';
@@ -154,6 +160,9 @@ export abstract class CrushSim extends Sim {
     this.head = new Int32Array(this.gw * this.gw);
     // free-area probes (sunflower), to measure how much room the machine leaves
     for (let k = 0; k < 420; k++) { const rr = (this.Rc - this.r) * Math.sqrt((k + 0.5) / 420), a = k * 2.39996323; this.samples.push([CX + Math.cos(a) * rr, AY + Math.sin(a) * rr]); }
+    // room probes ~ every 1.2 ball widths: if none of them has room for a ball, the arena is genuinely full
+    const P = Math.round(((this.Rc - this.r) ** 2 * Math.PI) / (this.r * 2.4) ** 2);
+    for (let k = 0; k < P; k++) { const rr = (this.Rc - this.r) * Math.sqrt((k + 0.5) / P), a = k * 2.39996323; this.probes.push([CX + Math.cos(a) * rr, AY + Math.sin(a) * rr]); }
     if (this.mode === 'multiply') {
       // hero mode: the hero starts with two ordinary balls, so the crowd multiplies around it while it dodges
       const startBalls = Math.round(clamp(cu.startBalls, 1, 3, this.hero ? 3 : 1));
@@ -221,7 +230,7 @@ export abstract class CrushSim extends Sim {
     const probe = make({ seed: spec.seed, pace: paces[0] });
     const survival = probe.mode === 'survival';
     // survival depends on raw crushing speed far more than growth does: try a much wider range
-    if (survival && cu.pace === undefined) paces.splice(0, paces.length, 0.25, 0.4, 0.6, 0.9, 1.3, 1.9);
+    if (survival && cu.pace === undefined) paces.splice(0, paces.length, 0.25, 0.3, 0.35, 0.45, 0.6, 0.9, 1.3, 1.9);
     // phase 1 (cheap: one lone ball): when does the first crush happen? A good video has its first crush
     // early enough to hook (8-25% in) but not instantly, so viewers see the ball dodge for a moment.
     // (Survival starts packed, so every opening is busy: skip straight to full runs.)
@@ -264,6 +273,7 @@ export abstract class CrushSim extends Sim {
   add(x: number, y: number, vx: number, vy: number, gen: number, born = this.t) {
     if (this.n >= MAXB) return -1;
     const i = this.n++;
+    this.freshX.push(x); this.freshY.push(y);
     this.X[i] = x; this.Y[i] = y; this.VX[i] = vx; this.VY[i] = vy; this.GEN[i] = gen; this.BORN[i] = born; this.HERO[i] = 0; this.TEAM[i] = this.curTeam;
     if (gen > this.maxGen) this.maxGen = gen;
     return i;
@@ -335,7 +345,7 @@ export abstract class CrushSim extends Sim {
     }
     // ball-ball (the first pass also measures crowd pressure)
     this.PRESS.fill(0, 0, this.n);
-    const iters = this.o.gravity ? 2 : 1;
+    const iters = this.o.gravity ? (this.n > 1500 ? 10 : this.n > 600 ? 6 : 2) : 1; // piles must stack up to the top, not squash
     for (let it = 0; it < iters; it++) this.collidePairs();
     // machine + wall, crush test
     const r = this.r, Rw = this.Rc - r;
@@ -378,7 +388,7 @@ export abstract class CrushSim extends Sim {
       if (!crushOk || contacts.length === 0 || this.t - this.BORN[i] < 0.3) continue;
       let crush = false, cx = 0, cy = 0;
       // pressed: a moving machine part shoves it into a crowd that is already squeezed tight
-      const squeezed = this.PRESS[i] > this.r * 0.5;
+      const squeezed = this.o.pressure !== false && this.PRESS[i] > this.r * 0.5;
       for (let a = 0; a < contacts.length && !crush; a++) {
         if (squeezed && contacts[a].body >= 0) { crush = true; cx = contacts[a].nx; cy = contacts[a].ny; break; }
         if (contacts[a].grind) { crush = true; cx = contacts[a].nx; cy = contacts[a].ny; break; }
@@ -408,8 +418,53 @@ export abstract class CrushSim extends Sim {
     }
     if (this.mode !== 'multiply') this.countTeams();
     if (this.mode === 'survival') return this.checkSurvivor();
-    if (this.strainT < 0 && this.fill() >= this.o.burstFill) this.startStrain();
-    if (this.strainT >= 0 && this.boomT < 0 && this.t - this.strainT >= STRAIN) this.boom();
+    // genuinely full (no room anywhere for one more ball): it explodes right now
+    // (moving parts always leave a few tiny gaps in their wake, so "no room" = room at under 1.5% of the probe
+    //  points; or the ball limit is reached, so nothing more could be added anyway)
+    //  Floating balls jam with ball-sized gaps long before they look full, so for them "full" is visual: packed solid.
+    const solid = this.o.fullCoverage ?? (this.o.gravity ? undefined : 0.92);
+    if (this.strainT < 0 && (this.n >= MAXB - 20 || (solid !== undefined ? this.fill() >= solid : this.fill() >= this.o.burstFill && this.ticks % 4 === 0 && this.roomLeft() <= Math.max(1, this.probes.length * 0.015)))) this.startStrain();
+  }
+
+  /** Can a ball sit at (x, y) without overlapping the machine? Machines with their own colliders override. */
+  blocked(x: number, y: number) { return this.caps.some((c) => c.solid !== false && segDist(x, y, c) < c.rad + this.r * 0.9); }
+
+  /** Is there room for one more ball at (x, y)? (no ball centre within ~1.9 radii, not in the machine) */
+  roomAt(x: number, y: number) {
+    if (Math.hypot(x - CX, y - AY) > this.Rc - this.r) return false;
+    const { X, Y, head, next, gw, cell, gx0, gy0 } = this, lim = (this.r * 1.9) ** 2;
+    const gx = Math.floor((x - gx0) / cell), gy = Math.floor((y - gy0) / cell);
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const cx = gx + ox, cy = gy + oy;
+      if (cx < 0 || cy < 0 || cx >= gw || cy >= gw) continue;
+      for (let j = head[cy * gw + cx]; j !== -1; j = next[j]) if (j < this.n) { const dx = X[j] - x, dy = Y[j] - y; if (dx * dx + dy * dy < lim) return false; }
+    }
+    for (let k = 0; k < this.freshX.length; k++) { const dx = this.freshX[k] - x, dy = this.freshY[k] - y; if (dx * dx + dy * dy < lim) return false; }
+    return !this.blocked(x, y);
+  }
+
+  /** The free spot nearest the arena centre (probes are ordered centre-out), or null if the arena is full. */
+  roomNearCentre(): [number, number] | null {
+    for (const [x, y] of this.probes) if (this.roomAt(x, y)) return [x, y];
+    return null;
+  }
+
+  /** How many probe points still have room for one more ball (no ball centre within ~1.85 radii, not in the machine). */
+  roomLeft() {
+    const { X, Y, head, next, gw, cell, gx0, gy0 } = this, lim = (this.r * 1.85) ** 2;
+    let rooms = 0;
+    for (const [x, y] of this.probes) {
+      const gx = Math.floor((x - gx0) / cell), gy = Math.floor((y - gy0) / cell);
+      let taken = false;
+      for (let oy = -1; oy <= 1 && !taken; oy++) for (let ox = -1; ox <= 1 && !taken; ox++) {
+        const cx = gx + ox, cy = gy + oy;
+        if (cx < 0 || cy < 0 || cx >= gw || cy >= gw) continue;
+        for (let j = head[cy * gw + cx]; j !== -1; j = next[j]) { const dx = X[j] - x, dy = Y[j] - y; if (dx * dx + dy * dy < lim) { taken = true; break; } }
+      }
+      if (!taken && !this.blocked(x, y)) rooms++;
+    }
+    this.rooms = rooms;
+    return rooms;
   }
 
   private countTeams() {
@@ -468,6 +523,7 @@ export abstract class CrushSim extends Sim {
   private collidePairs() {
     const { X, Y, VX, VY, head, next, gw, cell, gx0, gy0 } = this;
     head.fill(-1);
+    this.freshX.length = 0; this.freshY.length = 0;
     for (let i = 0; i < this.n; i++) {
       let gx = Math.floor((X[i] - gx0) / cell), gy = Math.floor((Y[i] - gy0) / cell);
       gx = gx < 0 ? 0 : gx >= gw ? gw - 1 : gx; gy = gy < 0 ? 0 : gy >= gw ? gw - 1 : gy;
@@ -494,10 +550,11 @@ export abstract class CrushSim extends Sim {
     }
   }
 
+  /** Full: mark it and explode immediately (no warning shake; owner wants it sudden). */
   startStrain() {
     if (this.strainT >= 0) return;
     this.strainT = this.t;
-    this.emit('twist', 0.8);
+    if (this.boomT < 0) this.boom();
   }
 
   boom() {
@@ -538,10 +595,7 @@ export abstract class CrushSim extends Sim {
     // this rare), and only then burst whatever the fill (base calls this every step until finished)
     if (this.strainT >= 0) return;
     if (this.t < this.spec.durationSec + 10) return;
-    if (this.fill() >= this.o.burstFill * 0.6) { this.startStrain(); return; }
-    // ran out of time well before overflowing: end on the count (no explosion; tune() makes this rare)
-    this.countAtEnd = this.count;
-    this.finish(null, 'TIME', this.countAtEnd.toLocaleString('en-US'));
+    this.startStrain(); // last resort: burst as it is
   }
 
   outroSec() { return 1.8; } // after the explosion the balls fly off screen, then it ends (read once, before the run)

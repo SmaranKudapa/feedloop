@@ -15,6 +15,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'beat_blocks', family: 'crush-sim', label: 'Beat blocks', pitch: 'Blocks on spokes slam shut on every beat.', tags: ['v1', 'crush'] },
   { id: 'bracket_pistons', family: 'crush-sim', label: 'Bracket pistons', pitch: 'Two bracket pistons slam into a box in the middle.', tags: ['v1', 'crush'] },
   { id: 'hook_trap', family: 'crush-sim', label: 'Hook trap', pitch: 'Two L-bars close into a box and squeeze it shut.', tags: ['v1', 'crush'] },
+  { id: 'cog_float', family: 'crush-sim', label: 'Floating cog', pitch: 'The cog and ring gear with no gravity.', tags: ['v1', 'crush'] },
   { id: 'team_crush', family: 'crush-sim', label: 'Team crush', pitch: 'Teams multiply in their own colour; most balls when it explodes wins.', tags: ['v1', 'crush'] },
   { id: 'last_color_standing', family: 'crush-sim', label: 'Last color standing', pitch: 'Starts packed with colours; nothing multiplies; last colour left wins.', tags: ['v1', 'crush'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },

@@ -16,6 +16,7 @@ Start every crusher at an equal share; results decide from there. The Format Lab
 | Share | Format | Hook (title idea) | Why |
 |---|---|---|---|
 | equal | [[Cog crusher]] | How many balls until the cog fits? | Guess-the-number; growing cog (ref: Every Crushed Ball Makes the Cog Bigger) |
+| equal | [[Floating cog]] | Can any ball dodge the teeth? | The cog with no gravity |
 | equal | [[Iris crusher]] | How many closes until it explodes? | Clear steps of growth; iris look (ref: 6 Gears Crushing 2,150 Balls) |
 | equal | [[Scoop crusher]] | Can any ball dodge the scoops? | Spinning arms (ref: The Scoop Ball Crusher) |
 | equal | [[Hydraulic press]] | Will one ball survive the press? | Press ASMR (ref: Scoop Ball Crusher part 2) |

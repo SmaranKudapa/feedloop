@@ -1,6 +1,6 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { CX } from './sims.js';
-import { AR, AY, CrushSim, gear, HOUSE, mix, MODE_OF, rod, steelCap, steelPath, STRAIN, TAU, type Cap, type Contact } from './crush-core.js';
+import { AR, AY, CrushSim, gear, HOUSE, mix, MODE_OF, rod, segDist, steelCap, steelPath, STRAIN, TAU, type Cap, type Contact, type CrushOpts } from './crush-core.js';
 import type { SimSpec } from './types.js';
 
 /**
@@ -22,16 +22,17 @@ const PITCH_A = TAU / TEETH;
 /**
  * A cog rolls around inside a ring gear. Both have real teeth: balls settle into the divots between the ring's
  * teeth, and a ball is crushed when a cog tooth meshes into its divot (or pins it on a ring tooth). Every crush
- * grows the cog by whole teeth (so it always meshes) until it fills the ring. New balls appear in the middle of
- * the free space and fly off in random directions.
+ * grows the cog by whole teeth (so it always meshes), up to half the ring's size (owner, Dec 7). New balls appear
+ * in the middle of the free space and fly off in random directions. It explodes when the ring is packed full.
  */
 export class CogCrusher extends CrushSim {
+  static NC_MAX = Math.floor(((AR * 0.5 - DEPTH / 2) * TEETH) / RP); // half the ring, at most
   psi = -Math.PI / 2; dpsi = 0; nc = 9; rc = 0; rcShow = 0; theta = 0; omega = 0; phaseRef = 0; growth: number;
   cx = CX; cy = AY; vcx = 0; vcy = 0; fitDone = false;
-  constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: true, mult: 2, speed: 0, counter: 'crushed', burstFill: 0.8, ringStyle: 'none' }, tuned);
+  constructor(spec: SimSpec, tuned?: Tuned, opts?: Partial<CrushOpts>) {
+    super(spec, { gravity: true, mult: 2, speed: 0, counter: 'crushed', burstFill: 0.7, ringStyle: 'none', pressure: false, gravityPx: 700, ...opts }, tuned);
     const target = num(cu(spec).target, 600, 3000, 1500);
-    this.growth = (TEETH - 2 - 9) / target; // teeth gained per crush
+    this.growth = (CogCrusher.NC_MAX - 9) / target; // teeth gained per crush (reaches its max size after `target` crushes)
     this.phaseRef = this.gapNear(this.psi);
     this.update(0);
   }
@@ -40,12 +41,12 @@ export class CogCrusher extends CrushSim {
   gapNear(a: number) { return (Math.round(a / PITCH_A - 0.5) + 0.5) * PITCH_A; }
   freeFraction() { return Math.max(0.05, 1 - (this.rcShow / AR) ** 2); }
   update(_t: number, dt = 0) {
-    const want = Math.min(TEETH - 2, 9 + Math.floor(this.growth * this.crushed));
+    const want = Math.min(CogCrusher.NC_MAX, 9 + Math.floor(this.growth * this.crushed));
     if (want !== this.nc) { this.nc = want; this.phaseRef = this.gapNear(this.psi); }
     this.rc = this.rcOf(this.nc);
     this.rcShow = this.rcShow ? this.rcShow + (this.rc - this.rcShow) * Math.min(1, 10 * dt) : this.rc;
     const rc = this.rcShow, orbit = Math.max(1, AR - rc), rp = rc - DEPTH / 2;
-    const w = Math.min(3.4, (820 * this.pace) / orbit);
+    const w = Math.min(4.6, (1150 * this.pace) / orbit);
     this.psi += w * dt;
     const nx = CX + Math.cos(this.psi) * orbit, ny = AY + Math.sin(this.psi) * orbit;
     if (dt > 0) { this.vcx = (nx - this.cx) / dt; this.vcy = (ny - this.cy) / dt; }
@@ -55,13 +56,17 @@ export class CogCrusher extends CrushSim {
     this.theta = this.phaseRef + (this.psi - this.phaseRef) * k;
     this.omega = k * w;
     this.caps = []; // teeth are looked up by angle in collideExtra (far cheaper than 100+ capsules)
-    if (!this.fitDone && this.nc >= TEETH - 2 && this.strainT < 0) {
-      // perfect fit: whatever is left has nowhere to go
-      this.fitDone = true;
-      for (let i = this.n - 1; i >= 0; i--) { this.flashes.push({ x: this.X[i], y: this.Y[i], t: this.t, c: this.colorOf(i) }); this.remove(i); this.crushed++; }
-      this.flashes.splice(0, Math.max(0, this.flashes.length - 220));
-      this.startStrain();
+  }
+  blocked(x: number, y: number) {
+    const r = this.r * 0.9, dc = Math.hypot(x - this.cx, y - this.cy);
+    if (dc < this.rcShow - DEPTH + r) return true;
+    if (dc < this.rcShow + r) { // between the cog's teeth there is room; on a tooth there isn't
+      const step = TAU / this.nc, j = Math.round((Math.atan2(y - this.cy, x - this.cx) - this.theta) / step), a = this.theta + j * step;
+      if (segDist(x, y, { ax: this.cx + Math.cos(a) * (this.rcShow - DEPTH), ay: this.cy + Math.sin(a) * (this.rcShow - DEPTH), bx: this.cx + Math.cos(a) * (this.rcShow - TR), by: this.cy + Math.sin(a) * (this.rcShow - TR) }) < TR + r) return true;
     }
+    const d = Math.hypot(x - CX, y - AY);
+    if (d > AR - DEPTH - r) { const a = Math.round(Math.atan2(y - AY, x - CX) / PITCH_A) * PITCH_A; if (segDist(x, y, { ax: CX + Math.cos(a) * (AR - DEPTH + TR), ay: AY + Math.sin(a) * (AR - DEPTH + TR), bx: CX + Math.cos(a) * AR, by: AY + Math.sin(a) * AR }) < TR + r) return true; }
+    return false;
   }
   private velAt(x: number, y: number) { return [this.vcx - this.omega * (y - this.cy), this.vcy + this.omega * (x - this.cx)] as const; }
   collideExtra(i: number, contacts: Contact[]) {
@@ -90,11 +95,14 @@ export class CogCrusher extends CrushSim {
       this.hit(i, { ax, ay, bx, by, rad: TR, body: 1 }, vax, vay, vbx, vby, contacts);
     }
   }
-  /** New balls come out of the middle of the free space (the arena centre until the cog covers it). */
+  /** New balls come out of the middle: each takes the free spot nearest the centre. No free spot anywhere means
+   *  the ring is genuinely full, and it explodes right then. */
   spawn(_x: number, _y: number, gen: number) {
-    const rc = this.rcShow, off = rc < AR * 0.5 - 2 * this.r ? 0 : rc;
-    const px = CX - Math.cos(this.psi) * off, py = AY - Math.sin(this.psi) * off;
-    for (let k = 0; k < this.mult; k++) { const a = this.rng.range(0, TAU); this.addRandom(px + Math.cos(a) * this.r, py + Math.sin(a) * this.r, gen + 1); }
+    for (let k = 0; k < this.mult; k++) {
+      const p = this.roomNearCentre();
+      if (!p) { this.startStrain(); return; }
+      this.addRandom(p[0], p[1], gen + 1);
+    }
   }
   drawMachine(ctx: SKRSContext2D) {
     const strain = this.strainT >= 0 ? Math.min(1, (this.t - this.strainT) / STRAIN) : 0;
@@ -125,6 +133,15 @@ export class CogCrusher extends CrushSim {
   }
 }
 
+/** The same cog and ring gear with no gravity: balls float and bounce off the teeth instead of piling up. */
+export class CogFloat extends CogCrusher {
+  constructor(spec: SimSpec, tuned?: Tuned) { super(spec, tuned, { gravity: false, speed: 300, mult: 3 }); }
+  /** floating: new balls burst out of the centre and push their way out (the crowd packs itself solid) */
+  spawn(_x: number, _y: number, gen: number) {
+    for (let k = 0; k < this.mult; k++) { const a = this.rng.range(0, TAU); this.addRandom(CX + Math.cos(a) * this.r, AY + Math.sin(a) * this.r, gen + 1); }
+  }
+}
+
 /** The ring gear: a steel band with 64 inner teeth, drawn exactly where their colliders are. */
 function ringGear(ctx: SKRSContext2D, hot: number, glow: string) {
   ctx.save();
@@ -141,10 +158,10 @@ function ringGear(ctx: SKRSContext2D, hot: number, glow: string) {
 // ---------------------------------------------------------------- 2. Iris crusher (ref: "6 Gears Crushing 2,150 Balls")
 /** Bars on pivots around the ring close like a camera iris; everything inside is crushed; the next generation blooms from the centre. */
 export class IrisCrusher extends CrushSim {
-  arms: number; rho = 0; rhoOpen: number; rhoClosed: number; period: number; phase = 0;
+  arms: number; rho = 0; rhoOpen: number; rhoClosed: number; period: number; phase = 0; lines: { nx: number; ny: number }[] = [];
   queue: number[] = []; slot = 0; openArea: number;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 2 }, tuned); // full = the bloom runs out of room (see update)
+    super(spec, { gravity: false, mult: 3, speed: 280, counter: 'balls', burstFill: 0.6, fullCoverage: 0.9 }, tuned); // fill() here is relative to the open iris
     this.arms = Math.round(num(cu(spec).arms, 4, 8, 6));
     this.rhoOpen = AR * Math.cos(Math.PI / this.arms) - 2;
     this.rhoClosed = this.r * 0.45;
@@ -153,6 +170,22 @@ export class IrisCrusher extends CrushSim {
     this.update(0);
   }
   get count() { return this.n + this.queue.length; }
+  /** Outside the iris there's no room (the bars keep balls in the middle). */
+  blocked(x: number, y: number) { return this.lines.some((L) => (x - CX) * L.nx + (y - AY) * L.ny > this.rho - this.r * 0.9) || super.blocked(x, y); }
+  private occ = new Map<number, number[]>(); // ball positions by 2r cell, rebuilt each bloom step
+  private occKey(x: number, y: number) { const c = this.r * 2; return Math.floor(x / c) * 4096 + Math.floor(y / c); }
+  private buildOcc() {
+    this.occ.clear();
+    for (let i = 0; i < this.n; i++) { const k = this.occKey(this.X[i], this.Y[i]); const a = this.occ.get(k); if (a) a.push(i); else this.occ.set(k, [i]); }
+  }
+  /** No ball where a new one would go. */
+  freeAt(x: number, y: number) {
+    const lim = (this.r * 1.9) ** 2, c = this.r * 2, gx = Math.floor(x / c), gy = Math.floor(y / c);
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      for (const i of this.occ.get((gx + ox) * 4096 + gy + oy) ?? []) { const dx = this.X[i] - x, dy = this.Y[i] - y; if (dx * dx + dy * dy < lim) return false; }
+    }
+    return true;
+  }
   fill() { return (this.n * Math.PI * this.r * this.r) / this.openArea; }
   /** 0 = open hold, 1 = closing, 2 = closed, 3 = opening */
   rhoAt(t: number) {
@@ -195,20 +228,25 @@ export class IrisCrusher extends CrushSim {
       caps.push({ ax: L.px, ay: L.py, bx: L.px + dx * (reach + 26), by: L.py + dy * (reach + 26), rad: 9, body: k + 1, nx: -L.nx, ny: -L.ny });
     }
     this.caps = caps;
-    // bloom: the crushed generation comes out of the centre as the iris opens
+    this.lines = lines;
+    // bloom: the crushed generation comes out of the centre as the iris opens, into every gap it can find
     if (this.phase === 3 || this.phase === 0) {
-      const room = this.rho - this.r * 1.6;
-      let made = 0;
-      while (this.queue.length && made < 400) {
-        const rr = this.r * 1.2 * Math.sqrt(this.slot + 0.5); // densely packed bloom
-        if (rr > room) break;
-        const a = this.slot * 2.39996323;
-        const g = this.queue.shift()!;
-        this.addRandom(CX + Math.cos(a) * rr, AY + Math.sin(a) * rr, g);
-        this.slot++; made++;
+      const room = this.rho - this.r * 1.2;
+      let made = 0, tries = 0;
+      if (this.queue.length) this.buildOcc();
+      while (this.queue.length && made < 400 && tries < 1500) {
+        tries++;
+        let rr = this.r * 1.15 * Math.sqrt(this.slot + 0.5);
+        if (rr > room) { if (this.phase !== 0) break; this.slot = 0; rr = this.r * 1.15 * Math.sqrt(0.5); } // fully open: sweep again for gaps
+        const a = this.slot * 2.39996323, x = CX + Math.cos(a) * rr, y = AY + Math.sin(a) * rr;
+        this.slot++;
+        if (!this.freeAt(x, y)) continue;
+        const i = this.addRandom(x, y, this.queue.shift()!);
+        if (i >= 0) { const k = this.occKey(x, y); const a = this.occ.get(k); if (a) a.push(i); else this.occ.set(k, [i]); }
+        made++;
       }
-      // fully open and the new generation still doesn't fit: the iris is packed solid, so it bursts
-      if (this.phase === 0 && this.queue.length && this.strainT < 0 && t > 1) this.startStrain();
+      // fully open, the next generation is still waiting and there isn't a single gap left: packed, explode now
+      if (this.phase === 0 && this.queue.length && made === 0 && tries >= 1500 && this.strainT < 0) this.startStrain();
       // the bloom sparkles: rising pops while the new generation pours out
       if (made && this.t - this.lastPop > 0.045) { this.lastPop = this.t; this.events.push({ t: this.t, kind: 'pop', midi: this.spec.sound.root + 12 + [0, 2, 4, 7, 9, 12, 14][Math.min(6, Math.floor(this.slot / 40))], strength: 0.4 }); }
     }
@@ -238,12 +276,12 @@ export class IrisCrusher extends CrushSim {
 export class ScoopCrusher extends CrushSim {
   G = 40; arms: number; seg = 12; rot = 0; paths: [number, number][][] = [];
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 4, speed: 300, counter: 'balls', burstFill: 0.8, paces: [0.35, 0.5, 0.7, 0.9, 1.2] }, tuned);
+    super(spec, { gravity: false, mult: 2, speed: 260, counter: 'balls', burstFill: 0.7, paces: [0.4, 0.5, 0.65, 0.8, 1] }, tuned); // even at 0.4 the arm tips (~400 px/s) outrun the balls (260 px/s)
     this.arms = Math.round(num(cu(spec).arms, 2, 4, 2));
     this.update(0);
   }
   update(t: number) {
-    const w = 1.5 * this.pace;
+    const w = 2.4 * this.pace; // arm tips move faster than the balls (owner, Dec 7)
     this.rot = w * t;
     const caps: Cap[] = [{ ax: CX, ay: AY, bx: CX, by: AY, rad: this.G, body: 1, grind: true }];
     this.paths = [];
@@ -257,14 +295,16 @@ export class ScoopCrusher extends CrushSim {
         if (s > 0) caps.push({ ax: pts[s - 1][0], ay: pts[s - 1][1], bx: pts[s][0], by: pts[s][1], rad: 8, body: 2 + k });
       }
       this.paths.push(pts);
-      // spikes on the arm tip: touching one pops the ball (and makes the pop easy to see)
-      const [tx, ty] = pts[this.seg], [px, py] = pts[this.seg - 1];
-      const dx = tx - px, dy = ty - py, L = Math.hypot(dx, dy) || 1, fx = dx / L, fy = dy / L;
-      for (const turn of [-0.9, 0, 0.9]) {
-        const c = Math.cos(turn), sn = Math.sin(turn), sx = fx * c - fy * sn, sy = fx * sn + fy * c;
-        let len = 34; // keep every spike inside the ring
-        while (len > 8 && Math.hypot(tx + sx * len - CX, ty + sy * len - AY) > AR - 6) len -= 2;
-        caps.push({ ax: tx, ay: ty, bx: tx + sx * len, by: ty + sy * len, rad: 4, body: 2 + k, grind: true });
+      // spikes along the end of the arm, on its LEADING side (the side that hits the balls): touching one pops the ball
+      for (const sIdx of [this.seg, this.seg - 2, this.seg - 4]) {
+        const [px, py] = pts[sIdx], [qx, qy] = pts[sIdx - 1];
+        const tx = px - qx, ty = py - qy, L = Math.hypot(tx, ty) || 1;
+        let nx = -ty / L, ny = tx / L;
+        const mx = -(py - AY), my = px - CX; // direction this point moves as the arms turn
+        if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny; }
+        let len = 30;
+        while (len > 8 && Math.hypot(px + nx * len - CX, py + ny * len - AY) > AR - 6) len -= 2;
+        caps.push({ ax: px, ay: py, bx: px + nx * len, by: py + ny * len, rad: 4, body: 2 + k, grind: true });
       }
     }
     this.caps = caps;
@@ -281,7 +321,7 @@ export class ScoopCrusher extends CrushSim {
 export class PressCrusher extends CrushSim {
   period: number; top = { x: 0, y: 0 }; bot = { x: 0, y: 0 }; pressing = false;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 3, speed: 360, counter: 'balls', burstFill: 0.8 }, tuned);
+    super(spec, { gravity: false, mult: 3, speed: 360, counter: 'balls', burstFill: 0.7 }, tuned);
     this.period = 2.3 / this.pace;
     this.update(0);
   }
@@ -322,7 +362,7 @@ export class PressCrusher extends CrushSim {
 export class BlockSmash extends CrushSim {
   k: number; beat: number; base = 0; rIn: number; rOut: number; rad = 50; slamA: number[] = [];
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 2, speed: 300, counter: 'balls', burstFill: 0.8 }, tuned);
+    super(spec, { gravity: false, mult: 2, speed: 300, counter: 'balls', burstFill: 0.7 }, tuned);
     this.k = Math.round(num(cu(spec).blocks, 2, 4, 3));
     const bpm = num(cu(spec).bpm, 90, 150, 120);
     this.beat = 60 / bpm / this.pace; // one slam per beat
@@ -363,7 +403,7 @@ export class BlockSmash extends CrushSim {
 export class BracketCrusher extends CrushSim {
   period: number; ang = 0; d = 0; hot = 0;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 5, speed: 340, counter: 'balls', burstFill: 0.8, paces: [0.6, 0.75, 0.9, 1.05, 1.2] }, tuned);
+    super(spec, { gravity: false, mult: 5, speed: 340, counter: 'balls', burstFill: 0.7, paces: [0.6, 0.75, 0.9, 1.05, 1.2] }, tuned);
     this.period = 2.4 / this.pace;
     this.update(0);
   }
@@ -407,7 +447,7 @@ export class BracketCrusher extends CrushSim {
 export class HookTrap extends CrushSim {
   period: number; ang = 0; hot = 0;
   constructor(spec: SimSpec, tuned?: Tuned) {
-    super(spec, { gravity: false, mult: 6, speed: 300, counter: 'balls', burstFill: 0.8, paces: [0.6, 0.75, 0.9, 1.05, 1.2] }, tuned);
+    super(spec, { gravity: false, mult: 6, speed: 300, counter: 'balls', burstFill: 0.7, paces: [0.6, 0.75, 0.9, 1.05, 1.2] }, tuned);
     this.period = 3.0 / this.pace;
     this.update(0);
   }
@@ -449,6 +489,7 @@ function spike(ctx: SKRSContext2D, c: Cap) {
 
 export const CRUSH_ENGINES: Record<string, new (spec: SimSpec, tuned?: Tuned) => CrushSim> = {
   cog_crusher: CogCrusher,
+  cog_float: CogFloat,
   iris_crusher: IrisCrusher,
   scoop_crusher: ScoopCrusher,
   hydraulic_press: PressCrusher,
@@ -459,7 +500,7 @@ export const CRUSH_ENGINES: Record<string, new (spec: SimSpec, tuned?: Tuned) =>
 
 /** Machines each game mode can run on (iris crushes everyone every close, so it can't host races or survival). */
 export const MODE_MACHINES: Record<'teams' | 'survival', string[]> = {
-  teams: ['hydraulic_press', 'beat_blocks', 'bracket_pistons', 'hook_trap', 'scoop_crusher', 'cog_crusher'],
+  teams: ['hydraulic_press', 'beat_blocks', 'bracket_pistons', 'hook_trap', 'scoop_crusher', 'cog_crusher', 'cog_float'],
   survival: ['hydraulic_press', 'beat_blocks', 'scoop_crusher'],
 };
 /** For a game-mode format (team_crush, last_color_standing): the machine it runs on (custom.machine, or one picked by seed). */
