@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat, setFormatFamily } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -232,6 +232,22 @@ export function FormatMode({ channelId, value, formats }: { channelId: string; v
         </select>
       )}
       <span className="faint" style={{ fontSize: 12.5 }}>{pending ? 'Saving…' : solo ? 'Every video uses this format; idea themes are tested instead.' : 'Several formats; the Format Lab invents new ones.'}</span>
+    </div>
+  );
+}
+
+export function FormatFamily({ channelId, value, families }: { channelId: string; value: string; families: readonly { id: string; label: string; hint: string }[] }) {
+  const [pending, start] = useTransition();
+  const [fam, setFam] = useState(value);
+  return (
+    <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+      <div className="seg" role="radiogroup" aria-label="Format family">
+        {families.map((f) => (
+          <button key={f.id} type="button" role="radio" aria-checked={fam === f.id} className={fam === f.id ? 'on' : ''} disabled={pending}
+            onClick={() => { if (fam === f.id) return; setFam(f.id); start(() => setFormatFamily(channelId, f.id)); }}>{f.label}</button>
+        ))}
+      </div>
+      <span className="faint" style={{ fontSize: 12.5 }}>{pending ? 'Saving…' : families.find((f) => f.id === fam)?.hint}</span>
     </div>
   );
 }

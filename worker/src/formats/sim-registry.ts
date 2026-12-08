@@ -1,6 +1,8 @@
 import { EliminationRace, FitOutline, NoteStaircase, StatArena } from '../render/formats.js';
 import { BattleRoyale, GrowthBounce, RingEscape, Sim, TerritoryWar } from '../render/sims.js';
 import { StringBattle } from '../render/string-battle.js';
+import { CRUSH_ENGINES, makeCrush } from '../render/crush-machines.js';
+import { MODE_OF } from '../render/crush-core.js';
 import type { SimSpec } from '../render/types.js';
 
 export function createSim(spec: SimSpec): Sim {
@@ -14,6 +16,8 @@ export function createSim(spec: SimSpec): Sim {
     case 'battle_royale': return new BattleRoyale(spec);
     case 'growth_bounce': return new GrowthBounce(spec);
     case 'territory_war': return new TerritoryWar(spec);
-    default: throw new Error(`Unknown template ${(spec as SimSpec).template}`);
+    default:
+      if (CRUSH_ENGINES[spec.template] || MODE_OF[spec.template]) return makeCrush(spec);
+      throw new Error(`Unknown template ${(spec as SimSpec).template}`);
   }
 }

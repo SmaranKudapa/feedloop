@@ -60,6 +60,10 @@ export function synthesize(events: SoundEvent[], durationSec: number, spec: SimS
       const len = Math.min(1.6, Math.max(0.25, (e.dur ?? 0.4) * 1.4));
       tone(e.t, freq(e.midi), len, 0.26, 0.45);
       tone(e.t, freq(e.midi + 12), len * 0.5, 0.05, 0);
+    } else if (e.kind === 'pop' && e.midi != null) {
+      // crusher pop: a short bright blip plus a tiny crunch (Crush Labs)
+      tone(e.t, freq(e.midi), 0.09, 0.1 + 0.08 * e.strength, 0.2);
+      crunch(e.t, 0.05, 0.12 + 0.1 * e.strength);
     } else if (e.kind === 'thunk') {
       tone(e.t, freq(spec.sound.root - 24 + Math.round(e.strength * 7)), 0.25, 0.4, 0.1);
       crunch(e.t, 0.12, 0.35);

@@ -34,6 +34,21 @@ export interface FormatDef {
 
 const sim = (d: Omit<FormatDef, 'family' | 'render'>): FormatDef => ({ ...d, kind: 'builtin', family: 'physics-sim', render: (spec, dir, opts) => renderSim(spec, dir, opts) });
 
+/**
+ * Crush Labs formats (family 'crush-sim', engines in render/crush-core.ts + crush-machines.ts). A channel
+ * only gets the built-ins of its own family (channels.style.format_family, default 'physics-sim').
+ */
+export const CRUSH_FAMILY = 'crush-sim';
+const CRUSH_COMMON = 'No competitors (competitors: []). NOTHING is written above the arena and there is no end card: the hook is used only as the video TITLE idea (write it as a question viewers answer by watching, e.g. "How many balls until it explodes?"). Optional custom knobs: multiply 2-6 (new balls per crushed ball; leave out for the format default), startBalls 1-3, ballSize 6-12 (default 8); HERO mode (zero-gravity crushers only: scoop, press, beat blocks, brackets, hook trap; in the cog and iris everything gets crushed every pass, so no hero there): custom.hero = a relatable name for the first ball (a meme, athlete era, "me on Monday", "my last brain cell") with custom.heroColor (hex) and custom.tagline = one short line shown under the arena, max 40 chars, that names it (e.g. "This green ball is Prime Messi"); the hero glows and starts with two ordinary balls; the crowd multiplies around it while it dodges, until it is crushed or the arena explodes. Use hero mode in about half of the zero-gravity videos and vary the names with trends. Leave custom.pace out (the engine times the run to durationSec). durationSec 25-45 (it explodes at ~86% of it).';
+const CRUSH_TEAM_COMMON = 'NOTHING is written above the arena and there is no end card: the hook is used only as the video TITLE idea (a pick-a-side question). The team names ARE the tagline: make them things people have feelings about and argue over in the comments, and keep them short. Leave custom.pace out (the engine times the run to durationSec). durationSec 25-45.';
+const CRUSH_DESIGN = 'House style shared by every Crush Labs format (owner\'s choice): near-black background, one neon ring, glossy balls whose colour is their generation (every crush makes the next colour), steel machine parts. On purpose there is NO text above the arena and NO end card; the only text is a small live counter under the arena ("N BALLS" or "N CRUSHED") and, in hero videos, one tagline line naming the glowing hero ball. Balls are crushed only when squeezed between two machine parts or a part and the rim, pressed by a moving part into a packed crowd, or touching a grinder/spike; some escape by chance. Each crushed ball pops into new balls that fly off in random directions, growth is exponential, and only when the balls are overstuffed to ~125% of the room (squeezing into each other, the ring bulging and reddening under the pressure) does the ring EXPLODE, instantly: balls and ring pieces fly off screen and the video ends about 1.8 s later. That explosion is the ending, not a glitch: the abrupt end right after it and the nearly empty last frame (everything flew off screen) are intended.';
+const crush = (d: Omit<FormatDef, 'family' | 'render' | 'minCompetitors' | 'maxCompetitors' | 'tags'> & { tags?: string[]; minCompetitors?: number; maxCompetitors?: number }): FormatDef => ({
+  minCompetitors: 0, maxCompetitors: 0,
+  ...d, tags: ['v1', 'crush', ...(d.tags ?? [])], kind: 'builtin', family: CRUSH_FAMILY,
+  guide: `${d.guide} ${d.maxCompetitors ? CRUSH_TEAM_COMMON : CRUSH_COMMON}`, design: `${d.design ?? ''} ${CRUSH_DESIGN}`.trim(),
+  render: (spec, dir, opts) => renderSim(spec, dir, opts),
+});
+
 /** Formats whose video ends on a full leaderboard (every competitor's place + its fact value). */
 export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race', 'string_battle'];
 export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
@@ -120,6 +135,66 @@ export const FORMATS: FormatDef[] = [
     pitch: 'Flag balls tied to the arena by strings cut each other loose; last one holding on wins.',
     design: 'Every country is a flag ball inside a round neon arena, tied to the ring by a fan of thin strings in its own colour (the coloured ring around each ball matches its strings). Each bounce off the ring ties a couple of new strings where it hit (the small knot pops in); a ball touching a rival\'s string cuts it: the string vanishes at once with a small white spark, and its own strings pass through it. A ball whose last string is cut shatters and is out. The balls speed up steadily over the whole video and, after about 60% of it, bounces stop adding strings so the battle resolves: that ramp IS the format, not a random speed-up. A ball on its last 3 strings pulses red. Under the arena, one chip per country shows its flag, name and how many strings it still holds (crossed out when out): that live count is the score, not extra text. The ending is the winner for a moment, then the final standings (elimination order) held for a quick 1.5 s (owner\'s choice; short on purpose).',
     guide: '2-12 countries (3-6 reads best; e.g. "1 vs 5 giants", neighbours, rivals, a region) as flag balls tied to a round arena by strings. Bounces tie new strings, touching a rival\'s string cuts it, no strings left = out, last one holding a string wins; ends on the final standings. Competitors need "code" (ISO 3166 alpha-2) and a distinct bright color (it is the colour of its strings). No stat. Optional custom: {startStrings 6-20 (default by count), perBounce 1-3 (default 2)}. ~25-40s. Hooks that pick a side or an underdog work ("1 South American country vs 5 giants. Who survives?").',
+  }),
+  crush({
+    id: 'cog_crusher', label: 'Cog crusher',
+    pitch: 'A cog rolls inside a ring gear crushing balls; every crush makes the cog bigger until it fills the ring.',
+    design: 'Gravity on: balls settle into the divots between the ring gear\'s teeth. The cog (real teeth, meshing with the ring) rolls around inside; a ball is crushed when a cog tooth meshes into its divot. New balls come out of the middle of the ring and fly off in random directions. Every crush grows the cog by whole teeth, up to half the ring (that growth IS the format), so it starts slow and ends in a rush. The counter counts balls crushed. When the ring is packed full it explodes.',
+    guide: 'A small cog rolls around inside a toothed ring (gravity on); balls in the divots between the teeth are crushed into 2 new balls when a cog tooth meshes in; new balls come out of the middle; each crush grows the cog, up to half the ring; when the ring is packed full it explodes. Counter = balls crushed. Hooks: "How many balls until it explodes?". Optional custom.target 600-3000 (crushes until the cog is at full size, default 1500).',
+  }),
+  crush({
+    id: 'cog_float', label: 'Floating cog',
+    pitch: 'The cog and ring gear with no gravity: balls float and bounce off the teeth until a tooth catches them.',
+    design: 'No gravity: balls float and bounce off the teeth. A toothed cog (meshing with the toothed ring) rolls around the inside of the ring gear; a ball is crushed when a cog tooth meshes into the divot it is in. New balls come out of the middle of the ring and fly off in random directions. Every crush grows the cog by whole teeth, up to half the ring. Counter = balls crushed. When the ring is packed full it explodes.',
+    guide: 'A toothed cog rolls inside a toothed ring with NO gravity; floating balls caught in the teeth are crushed into 3 new balls (they come out of the middle); the cog grows up to half the ring; the ring explodes when packed full. Counter = balls crushed. Hooks: "Can any ball dodge the teeth?". Optional custom.target 600-3000 (crushes until the cog is at full size, default 1500).',
+  }),
+  crush({
+    id: 'iris_crusher', label: 'Iris crusher',
+    pitch: 'Steel bars on pivots close like a camera iris, crush everything inside, and the next generation blooms out.',
+    design: 'No gravity: balls float. Bars hinged on pivots around the ring swing shut like a camera iris on a steady rhythm (pivots and bars glow red while closing); everything inside is crushed at the centre (glow), then the new generation blooms out of the centre in the next colour as it opens. Each cycle multiplies the count, so it grows in clear steps. When the next generation fills the open iris solid, the ring explodes.',
+    guide: 'Bars on pivots close like a camera iris every ~3 s (no gravity); every ball inside is crushed and comes back as 3 new balls (next colour) blooming from the centre; when a generation can\'t fit, the ring explodes. Optional custom.arms 4-8 (default 6). Hooks: "How many closes until it explodes?".',
+  }),
+  crush({
+    id: 'scoop_crusher', label: 'Scoop crusher',
+    pitch: 'Curved scoop arms spin around a gear and fling balls into the rim, where they get crushed.',
+    design: 'No gravity: balls drift and bounce. Curved steel arms with sharp spikes on their tips spin around a centre gear; a ball an arm catches is flung out along the curve into the spikes or the wedge between the tip and the rim and popped (balls touching the gear are ground up too).',
+    guide: 'Curved arms spin around a centre gear; balls they catch are flung into the rim and crushed into 4 new balls; the arena fills and explodes. Optional custom.arms 2-4 (default 2). Hooks: "Can any ball dodge the scoops?".',
+  }),
+  crush({
+    id: 'hydraulic_press', label: 'Hydraulic press',
+    pitch: 'Two press plates slide in from opposite sides and slam together; whatever is caught between them is crushed.',
+    design: 'No gravity. Two steel plates on piston rods slide in from the left and right, then press together (they glow while pressing); balls caught between them are crushed, balls near the open sides often escape.',
+    guide: 'Two hydraulic plates slide in from opposite sides and press together on a rhythm; balls caught between them are crushed into 3 new balls; the rest dodge by luck until the arena fills and explodes. Hooks: "Will one ball survive the press?".',
+  }),
+  crush({
+    id: 'beat_blocks', label: 'Beat blocks',
+    pitch: 'Heavy blocks on spokes drift around the ring and slam shut on every beat; the slams are the beat.',
+    design: 'No gravity. Heavy steel blocks on thin spokes (balls pass through the spokes, not the blocks) drift around the ring; on every beat two neighbouring blocks slam together and anything between them is crushed. Each slam is a kick drum in the audio.',
+    guide: 'Blocks on spokes slam together on every beat (the slams ARE the beat); balls caught between two blocks are crushed into 2 new balls; it fills and explodes. Optional custom.blocks 2-4 (default 3), custom.bpm 90-150 (default 120). Hooks: "One ball. Turn the sound on."',
+  }),
+  crush({
+    id: 'bracket_pistons', label: 'Bracket pistons',
+    pitch: 'Two bracket-shaped pistons ride around the ring and slam into a closed box in the middle.',
+    design: 'No gravity. Two bracket-shaped steel pistons ([ and ]) on rods face each other and turn slowly around the ring; on a rhythm they slam together into a closed box in the middle, crushing whatever got trapped inside.',
+    guide: 'Two bracket pistons turn around the ring and slam into a box in the middle; balls trapped in the box are crushed into 5 new balls; it fills and explodes. Hooks: "Trapped in the box = crushed".',
+  }),
+  crush({
+    id: 'hook_trap', label: 'Hook trap',
+    pitch: 'Two L-shaped bars slide together into a closed box and squeeze it shut; the hero ball tries to dodge.',
+    design: 'No gravity. Two long L-shaped steel bars turn slowly; every few seconds they slide together so their hooks form a closed box, then the box squeezes flat. Balls caught in the box are crushed, the rest dodge. Best with a hero ball (tagline under the arena).',
+    guide: 'Two L-shaped bars slide together into a box and squeeze it shut every ~3 s; balls caught inside are crushed into 6 new balls; it fills and explodes. Made for HERO mode (the reference: "This green ball is Prime Messi" dodging the trap). Hooks: "How long can Prime Messi dodge?".',
+  }),
+  crush({
+    id: 'team_crush', label: 'Team crush', minCompetitors: 2, maxCompetitors: 4,
+    pitch: 'Red vs blue (or up to 4 colours): each team starts with one ball and multiplies in its own colour; whoever has more when it explodes wins.',
+    design: 'A race on any crusher machine: each colour starts with one ball, crushed balls pop into more balls OF THE SAME COLOUR, so the colours race to take over the arena. Under the arena: one live count per team (colour dot, team name, number). When the arena is packed it explodes; the team with the most balls then grows and glows in the counter row (that is the result: no end card). Lead changes along the way are the point.',
+    guide: 'Teams race to fill the arena: competitors = the 2-4 teams (label max 10 chars + a clearly different colour each), e.g. Lakers vs Celtics, Cats vs Dogs, iPhone vs Android, Goku vs Vegeta, two countries, two trending names. Each starts with one ball and multiplies in its own colour; most balls when it explodes wins. custom.machine picks the crusher: hydraulic_press, beat_blocks, bracket_pistons, hook_trap, scoop_crusher, cog_crusher or cog_float (vary it). Hooks: "Red or Blue: who takes over?". Hero mode does not apply.',
+  }),
+  crush({
+    id: 'last_color_standing', label: 'Last color standing', minCompetitors: 3, maxCompetitors: 6,
+    pitch: 'The arena starts packed with 3-6 colours; nothing multiplies; the machine crushes them down until one colour is left.',
+    design: 'Survival on any crusher machine: the arena starts packed with balls in 3-6 colours (each colour starts as a slice of the pie and they mix). Crushed balls just vanish (no multiplying). Under the arena: live counts per colour; a wiped-out colour greys out. When only one colour is left it wins: its count grows and glows. No explosion in this mode, and no end card.',
+    guide: 'Survival: competitors = 3-6 colours/teams (label max 10 chars, clearly different colours), e.g. 5 countries, 4 anime characters, 6 fast-food chains, the trending names of the week. The arena starts packed, nothing multiplies, the machine crushes balls until one colour is left. custom.machine: hydraulic_press, beat_blocks or scoop_crusher (vary it); optional custom.startFill 0.35-0.7 (how packed it starts, default 0.55). Hooks: "Pick a colour: who survives?". Hero mode does not apply.',
   }),
   sim({
     id: 'ring_escape', label: 'Ring escape', tags: ['legacy'], minCompetitors: 1, maxCompetitors: 4,

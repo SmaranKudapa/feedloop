@@ -8,10 +8,20 @@ export const FORMATS: FormatInfo[] = [
   { id: 'fit_outline', family: 'physics-sim', label: 'Will it fit?', pitch: 'Pieces drop into a country outline. Guess the country.', tags: ['v1'] },
   { id: 'elimination_race', family: 'physics-sim', label: 'Elimination race', pitch: 'Named marbles race; the last one out each round is eliminated.', tags: ['v1'] },
   { id: 'string_battle', family: 'physics-sim', label: 'String battle', pitch: 'Flag balls tied to the arena by strings cut each other loose. Last one holding on wins.', tags: ['v1'] },
+  { id: 'cog_crusher', family: 'crush-sim', label: 'Cog crusher', pitch: 'A cog rolls inside a ring gear crushing balls; every crush makes the cog bigger.', tags: ['v1', 'crush'] },
+  { id: 'iris_crusher', family: 'crush-sim', label: 'Iris crusher', pitch: 'Bars close like a camera iris and crush everything inside.', tags: ['v1', 'crush'] },
+  { id: 'scoop_crusher', family: 'crush-sim', label: 'Scoop crusher', pitch: 'Curved arms spin around a gear and fling balls into the rim.', tags: ['v1', 'crush'] },
+  { id: 'hydraulic_press', family: 'crush-sim', label: 'Hydraulic press', pitch: 'Two plates slide in and press together.', tags: ['v1', 'crush'] },
+  { id: 'beat_blocks', family: 'crush-sim', label: 'Beat blocks', pitch: 'Blocks on spokes slam shut on every beat.', tags: ['v1', 'crush'] },
+  { id: 'bracket_pistons', family: 'crush-sim', label: 'Bracket pistons', pitch: 'Two bracket pistons slam into a box in the middle.', tags: ['v1', 'crush'] },
+  { id: 'hook_trap', family: 'crush-sim', label: 'Hook trap', pitch: 'Two L-bars close into a box and squeeze it shut.', tags: ['v1', 'crush'] },
+  { id: 'cog_float', family: 'crush-sim', label: 'Floating cog', pitch: 'The cog and ring gear with no gravity.', tags: ['v1', 'crush'] },
+  { id: 'team_crush', family: 'crush-sim', label: 'Team crush', pitch: 'Teams multiply in their own colour; most balls when it explodes wins.', tags: ['v1', 'crush'] },
+  { id: 'last_color_standing', family: 'crush-sim', label: 'Last color standing', pitch: 'Starts packed with colours; nothing multiplies; last colour left wins.', tags: ['v1', 'crush'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },
   { id: 'ring_escape', family: 'physics-sim', label: 'Ring escape', pitch: 'Balls break out of spinning rings.', tags: ['legacy'] },
   { id: 'growth_bounce', family: 'physics-sim', label: 'Growth bounce', pitch: 'A ball grows every bounce until it fills the arena.', tags: ['legacy'] },
   { id: 'territory_war', family: 'physics-sim', label: 'Territory war', pitch: 'Teams paint the map by bouncing.', tags: ['legacy'] },
 ];
-export const DEFAULT_FORMATS = FORMATS.filter((f) => f.tags.includes('v1')).map((f) => f.id);
+export const DEFAULT_FORMATS = FORMATS.filter((f) => f.tags.includes('v1') && f.family === 'physics-sim').map((f) => f.id);
 export const formatLabel = (id?: string, list: FormatInfo[] = FORMATS) => list.find((f) => f.id === id)?.label ?? (id ? id.replace(/_/g, ' ') : 'Video');
