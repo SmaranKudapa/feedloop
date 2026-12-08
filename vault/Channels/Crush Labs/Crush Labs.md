@@ -16,7 +16,10 @@ Satisfying crusher simulations. Every video starts with ONE ball in a round aren
   - Relatable taglines work (the "This green ball is Messi Prime" reference has 248K likes): hero mode names the first ball with a meme, athlete era or relatable phrase. Still keep it simple.
   - No mascot on this channel. No intro/outro catchphrase. No random mid-video events: the machine moves on a fixed rhythm and chance decides who gets caught.
   - Experiment with as many kinds of crushers as possible (the point of the references is new machines, not copies). The Format Lab invents new crushers in the same house style.
-- The ending is always the explosion; the video ends ~1.8 s later.
+- The ending is always the explosion; the video ends ~1.8 s later. It only explodes when the arena is genuinely packed full, and it strains (shakes red, cracks) for ~1.3 s first so viewers SEE it full.
+- Spawned balls always fly off in random directions (Smaran, Dec 7).
+- Hero ball + trending tagline is a keeper (Smaran: "very smart, keep that up"). Names ride what's trending AND make sense: "The green ball is Goku", "...is Jensen Huang" when he's in the news, "...is Mateo O. Algo" when that meme is everywhere. The scout collects trending names twice a day (Google Trends, Google News, YouTube chart); the ideator picks from them and never repeats a recent one. No politicians, no tragedy victims.
+- Variety: besides the multiply crushers there are game modes on any machine: **Team crush** (red vs blue, colours race to take over) and **Last color standing** (starts packed, nothing multiplies, last colour wins).
 
 **Current decision:** [[Strategy v1]]
 **Research:** [[Niche research]]

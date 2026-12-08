@@ -7,7 +7,7 @@ tags: ["format", "active", "crusher"]
 ---
 # Iris crusher
 
-**What it is:** Steel bars on pivots around the ring close like a camera iris every ~3 s (gravity on). Everything inside is crushed and the next generation (x3) blooms from the centre as it opens. When a generation can't fit, the ring explodes.
+**What it is:** Steel bars on pivots around the ring close like a camera iris every ~3 s (no gravity, since Dec 7). Everything inside is crushed and the next generation (x3) blooms from the centre as it opens. When a generation can't fit, the ring explodes.
 
 **State in Dec 2026:** Built-in engine `iris_crusher` (family `crush-sim`), added Dec 7 2026 from Smaran's references. Starts active on Crush Labs.
 

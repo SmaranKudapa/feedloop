@@ -7,7 +7,7 @@ tags: ["format", "active", "crusher"]
 ---
 # Scoop crusher
 
-**What it is:** Curved steel arms spin around a centre gear (no gravity). A caught ball is flung along the arm into the wedge between the tip and the rim and crushed (x4); the gear grinds too.
+**What it is:** Curved steel arms with spiked tips spin around a centre gear (no gravity). A caught ball is flung along the arm into the spikes or the wedge between the tip and the rim and popped (x4); the gear grinds too. Spikes added Dec 7 so pops are obvious.
 
 **State in Dec 2026:** Built-in engine `scoop_crusher` (family `crush-sim`), added Dec 7 2026 from Smaran's references. Starts active on Crush Labs.
 

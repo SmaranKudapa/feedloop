@@ -7,7 +7,7 @@ tags: ["format", "active", "crusher"]
 ---
 # Cog crusher
 
-**What it is:** A cog rolls around inside a toothed ring gear (gravity on). Balls wedged between cog and ring are crushed into 2; every crush grows the cog until it fills the ring, then the ring explodes. Counter = balls crushed.
+**What it is:** A cog rolls around inside a toothed ring gear (gravity on). Both have real teeth: balls settle into the divots between the ring's teeth and are crushed when a cog tooth meshes into their divot. New balls come out of the centre of the ring (Smaran, Dec 7); every crush grows the cog until it fills the ring, then the ring explodes. Counter = balls crushed.
 
 **State in Dec 2026:** Built-in engine `cog_crusher` (family `crush-sim`), added Dec 7 2026 from Smaran's references. Starts active on Crush Labs.
 

@@ -1,6 +1,7 @@
 export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war'
   | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline' | 'string_battle'
-  | 'cog_crusher' | 'iris_crusher' | 'scoop_crusher' | 'hydraulic_press' | 'beat_blocks' | 'bracket_pistons' | 'hook_trap';
+  | 'cog_crusher' | 'iris_crusher' | 'scoop_crusher' | 'hydraulic_press' | 'beat_blocks' | 'bracket_pistons' | 'hook_trap'
+  | 'team_crush' | 'last_color_standing';
 export type TwistKind = 'none' | 'gravity_flip' | 'speed_up' | 'shrink_arena' | 'split' | 'chaos';
 
 export interface Competitor {

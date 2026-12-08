@@ -22,6 +22,8 @@ Start every crusher at an equal share; results decide from there. The Format Lab
 | equal | [[Beat blocks]] | One ball. Turn the sound on. | Slams are the beat (ref: Physics In Motion) |
 | equal | [[Bracket pistons]] | Trapped in the box = crushed | Box slam (ref: satisfyinglaboratory1) |
 | equal | [[Hook trap]] | How long can Prime Messi dodge? | Hero tagline (ref: This green ball is Messi Prime, 248K likes) |
+| equal | [[Team crush]] | Goku or Vegeta: who takes over? | Pick a side; lead changes; team names from trends |
+| equal | [[Last color standing]] | Pick a colour: who survives? | Survival; starts packed, colours get wiped out one by one |
 
 ## Never do
 - Text above the arena, subtitles, end cards, intro/outro catchphrases.

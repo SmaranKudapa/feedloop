@@ -1,4 +1,8 @@
 import { db, Run, type Channel, type Post } from '../db.js';
+import { heroIdeas } from './taglines.js';
+import { channelFamily } from '../formats/lifecycle.js';
+import { CRUSH_FAMILY } from '../formats/index.js';
+const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
@@ -88,6 +92,10 @@ async function context(channel: Channel) {
     const views = (p.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0);
     return `- [${p.spec?.template ?? '?'}] "${p.title}" -> ${p.status === 'published' ? `${views.toLocaleString()} views` : p.status}`;
   };
+  // Crush Labs: trending names for hero taglines / team names, and the ones we used lately (don't repeat)
+  const hi = heroIdeas(channel);
+  const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
+  const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
   return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes us different from every other sim channel): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
 
 REFERENCES THE OWNER ADDED (highest priority - learn from these):
@@ -97,7 +105,7 @@ TRENDING NOW (found by the scout, ranked by viral-potential score):
 ${agentRefs.map(fmtRef).join('\n') || '(none yet)'}
 
 OUR RECENT POSTS (avoid repeating; double down on what got views):
-${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}`;
+${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}`;
 }
 
 function clamp(n: unknown, lo: number, hi: number, d: number) {

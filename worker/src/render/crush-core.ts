@@ -29,6 +29,10 @@ export const AY = 880; // arena centre y (no text above it: owner wants the aren
 export const AR = 440; // arena radius (inner edge of the ring)
 const MAXB = 3600;
 const PHYS_HZ = 120;
+/** Seconds the packed arena strains (shakes, glows red, cracks) before it explodes: long enough to SEE it full. */
+export const STRAIN = 1.3;
+/** Formats that are a game mode on top of any machine (custom.machine picks the crusher). */
+export const MODE_OF: Partial<Record<string, 'teams' | 'survival'>> = { team_crush: 'teams', last_color_standing: 'survival' };
 
 // ------------------------------------------------------------------ house style
 export const HOUSE = {
@@ -51,14 +55,14 @@ export interface Cap {
   solid?: boolean; // default true; false = drawn but balls pass through (handles, rods)
   nx?: number; ny?: number; // one-sided wall: balls always end up on this side (no tunnelling when packed)
 }
-interface Contact { nx: number; ny: number; body: number; grind: boolean }
+export interface Contact { nx: number; ny: number; body: number; grind: boolean }
 
 export interface CrushOpts {
   gravity: boolean; // balls fall (pile up) or float (zero-g billiards)
   mult: number; // new balls per crushed ball
   speed: number; // zero-g cruising speed px/s
   counter: 'balls' | 'crushed';
-  burstFill: number; // fraction of the arena area the balls may fill before it bursts
+  burstFill: number; // fraction of the FREE arena area (machine parts excluded) balls must cover before it bursts: ~0.8 = packed solid
   arenaR?: number; // radius balls are kept inside (cog ring uses its tooth tips)
   ringStyle?: 'neon' | 'none'; // 'none' = the machine draws its own ring (ring gear)
   paces?: number[]; // machine speeds tune() may try (some traps catch less when they move faster)
@@ -75,6 +79,7 @@ export abstract class CrushSim extends Sim {
   n = 0;
   X = new Float64Array(MAXB); Y = new Float64Array(MAXB); VX = new Float64Array(MAXB); VY = new Float64Array(MAXB);
   GEN = new Int16Array(MAXB); BORN = new Float32Array(MAXB); HERO = new Uint8Array(MAXB);
+  PRESS = new Float32Array(MAXB); // how hard the crowd squeezes each ball this step (sum of overlaps)
   r: number;
   mult: number;
   o: CrushOpts;
@@ -85,6 +90,21 @@ export abstract class CrushSim extends Sim {
   colors: string[];
   hero: { label: string; color: string; alive: boolean; crushT: number } | null = null;
   tagline: string;
+  /** multiply (default): crushed balls pop into more balls until it's full and explodes.
+   *  teams: 2-4 colours each start with one ball and multiply in their own colour; most balls when it explodes wins.
+   *  survival: the arena starts packed with 3-6 colours, nothing multiplies, last colour standing wins. */
+  mode: 'multiply' | 'teams' | 'survival';
+  teams: { label: string; color: string }[] = [];
+  TEAM = new Int8Array(MAXB);
+  teamCount: number[] = [];
+  teamOutT: number[] = []; // when a colour was wiped out (survival)
+  winTeam = -1;
+  leadChanges = 0;
+  private leader = -1;
+  private curTeam = -1;
+  private seeded = false;
+  private freeFrac = 1;
+  private samples: [number, number][] = [];
   caps: Cap[] = [];
   private prevCaps: Cap[] = [];
   private capV: { vax: number; vay: number; vbx: number; vby: number }[] = [];
@@ -106,7 +126,15 @@ export abstract class CrushSim extends Sim {
     const cu = (spec.custom ?? {}) as Record<string, unknown>;
     this.o = o;
     this.r = clamp(cu.ballSize, 6, 12, 8);
-    this.mult = Math.round(clamp(cu.multiply, 2, 4, o.mult));
+    this.mode = MODE_OF[spec.template] ?? 'multiply';
+    this.mult = this.mode === 'survival' ? 0 : Math.round(clamp(cu.multiply, 2, 6, o.mult));
+    if (this.mode !== 'multiply') {
+      const def = ['#ff3b5c', '#3d8bff', '#ffb627', '#2fdc85', '#a35cff', '#ff4fb8'];
+      this.teams = (spec.competitors ?? []).slice(0, this.mode === 'teams' ? 4 : 6).map((c, i) => ({ label: String(c.label || `#${i + 1}`).slice(0, 12), color: c.color || def[i % def.length] }));
+      while (this.teams.length < (this.mode === 'teams' ? 2 : 3)) { const i = this.teams.length; this.teams.push({ label: ['RED', 'BLUE', 'GOLD', 'GREEN'][i], color: def[i] }); }
+      this.teamCount = this.teams.map(() => 0);
+      this.teamOutT = this.teams.map(() => -1);
+    }
     this.Rc = o.arenaR ?? AR;
     const t = tuned ?? TUNED.get(CrushSim.key(spec)) ?? { seed: spec.seed, pace: clamp(cu.pace, 0.5, 2.2, 1) };
     this.rng = new Rng(t.seed);
@@ -115,7 +143,7 @@ export abstract class CrushSim extends Sim {
     const start = Math.floor(this.rng.next() * HOUSE.gens.length);
     this.colors = HOUSE.gens.map((_, i) => HOUSE.gens[(start + i) % HOUSE.gens.length]);
     this.tagline = typeof cu.tagline === 'string' ? cu.tagline.trim().slice(0, 48) : '';
-    if (typeof cu.hero === 'string' && cu.hero.trim()) {
+    if (this.mode === 'multiply' && typeof cu.hero === 'string' && cu.hero.trim()) {
       const hc = typeof cu.heroColor === 'string' && /^#[0-9a-f]{6}$/i.test(cu.heroColor) ? cu.heroColor : '#39ff7a';
       this.hero = { label: cu.hero.trim().slice(0, 20), color: hc, alive: true, crushT: -1 };
       if (!this.tagline) this.tagline = `This ball is ${this.hero.label}`;
@@ -124,15 +152,57 @@ export abstract class CrushSim extends Sim {
     this.gx0 = CX - this.Rc - 4; this.gy0 = AY - this.Rc - 4;
     this.gw = Math.ceil((this.Rc * 2 + 8) / this.cell) + 1;
     this.head = new Int32Array(this.gw * this.gw);
-    // hero mode: the hero starts with two ordinary balls, so the crowd multiplies around it while it dodges
-    const startBalls = Math.round(clamp(cu.startBalls, 1, 3, this.hero ? 3 : 1));
-    for (let i = 0; i < startBalls; i++) {
-      // away from the middle, where most machines close (the hero must get a fair start)
-      const a = this.rng.range(0, TAU), d = this.Rc * this.rng.range(0.5, 0.7);
-      const sa = this.rng.range(0, TAU), sp = o.gravity ? 0 : o.speed;
-      this.add(CX + Math.cos(a) * d, AY + Math.sin(a) * d, Math.cos(sa) * sp, Math.sin(sa) * sp, 0, -9);
-      if (i === 0 && this.hero) this.HERO[0] = 1;
+    // free-area probes (sunflower), to measure how much room the machine leaves
+    for (let k = 0; k < 420; k++) { const rr = (this.Rc - this.r) * Math.sqrt((k + 0.5) / 420), a = k * 2.39996323; this.samples.push([CX + Math.cos(a) * rr, AY + Math.sin(a) * rr]); }
+    if (this.mode === 'multiply') {
+      // hero mode: the hero starts with two ordinary balls, so the crowd multiplies around it while it dodges
+      const startBalls = Math.round(clamp(cu.startBalls, 1, 3, this.hero ? 3 : 1));
+      for (let i = 0; i < startBalls; i++) {
+        // away from the middle, where most machines close (the hero must get a fair start)
+        const a = this.rng.range(0, TAU), d = this.Rc * this.rng.range(0.5, 0.7);
+        this.addRandom(CX + Math.cos(a) * d, AY + Math.sin(a) * d, 0, -9);
+        if (i === 0 && this.hero) this.HERO[0] = 1;
+      }
+    } else if (this.mode === 'teams') {
+      // one ball per colour, evenly around the ring: a fair start
+      const a0 = this.rng.range(0, TAU), per = Math.round(clamp(cu.startBalls, 1, 3, 1));
+      this.teams.forEach((_, tm) => {
+        for (let k = 0; k < per; k++) {
+          const a = a0 + (tm / this.teams.length) * TAU + k * 0.25, d = this.Rc * 0.6;
+          this.curTeam = tm; this.addRandom(CX + Math.cos(a) * d, AY + Math.sin(a) * d, 0, -9);
+        }
+      });
+      this.curTeam = -1;
     }
+  }
+
+  /** A new ball moving in a random direction (owner, Dec 7: spawned balls never all go the same way). */
+  addRandom(x: number, y: number, gen: number, born = this.t) {
+    const a = this.rng.range(0, TAU), sp = this.o.gravity ? this.rng.range(120, 260) : this.o.speed;
+    return this.add(x, y, Math.cos(a) * sp, Math.sin(a) * sp, gen, born);
+  }
+
+  /** Survival starts packed: a hex lattice of balls around the machine, each colour a slice of the pie. */
+  private seed() {
+    this.seeded = true;
+    if (this.mode !== 'survival') return;
+    const s = this.r * 2.25, K = this.teams.length, rot = this.rng.range(0, TAU);
+    const cu = (this.spec.custom ?? {}) as Record<string, unknown>;
+    const fillTo = clamp(cu.startFill, 0.35, 0.7, 0.55);
+    const pts: [number, number, number][] = [];
+    for (let row = -60; row <= 60; row++) for (let col = -60; col <= 60; col++) {
+      const x = CX + col * s + (row % 2 ? s / 2 : 0), y = AY + row * s * 0.866;
+      const d = Math.hypot(x - CX, y - AY);
+      if (d > this.Rc - this.r - 2) continue;
+      if (this.caps.some((c) => c.solid !== false && segDist(x, y, c) < c.rad + this.r + 2)) continue;
+      const a = (Math.atan2(y - AY, x - CX) - rot + TAU * 4) % TAU;
+      pts.push([x, y, Math.min(K - 1, Math.floor((a / TAU) * K))]);
+    }
+    // thin it evenly to the start fill
+    const want = Math.min(MAXB - 10, Math.round((fillTo * (this.Rc - this.r) ** 2 * this.freeFraction()) / (this.r * this.r)));
+    const step = Math.max(1, pts.length / Math.max(1, want));
+    for (let f = 0; f < pts.length && this.n < want; f += step) { const [x, y, tm] = pts[Math.floor(f)]; this.curTeam = tm; this.addRandom(x, y, 0, -9); }
+    this.curTeam = -1;
   }
 
   static key(spec: SimSpec) { return JSON.stringify([spec.template, spec.seed, spec.durationSec, spec.custom ?? null]); }
@@ -148,11 +218,17 @@ export abstract class CrushSim extends Sim {
     const cu = (spec.custom ?? {}) as Record<string, unknown>;
     const paces = cu.pace !== undefined ? [clamp(cu.pace, 0.5, 2.2, 1)] : (make({ seed: spec.seed, pace: 1 }).o.paces ?? [1, 1.3, 0.8, 1.7, 0.6, 2.2]);
     const dt = 1 / 240;
+    const probe = make({ seed: spec.seed, pace: paces[0] });
+    const survival = probe.mode === 'survival';
+    // survival depends on raw crushing speed far more than growth does: try a much wider range
+    if (survival && cu.pace === undefined) paces.splice(0, paces.length, 0.25, 0.4, 0.6, 0.9, 1.3, 1.9);
     // phase 1 (cheap: one lone ball): when does the first crush happen? A good video has its first crush
     // early enough to hook (8-25% in) but not instantly, so viewers see the ball dodge for a moment.
+    // (Survival starts packed, so every opening is busy: skip straight to full runs.)
     const early: { cand: { seed: number; pace: number }; first: number }[] = [];
-    for (const pace of paces) for (let k = 0; k < 10; k++) {
+    for (const pace of paces) for (let k = 0; k < (survival ? 2 : 10); k++) {
       const cand = { seed: ((spec.seed >>> 0) + k * 7919) >>> 0, pace };
+      if (survival) { early.push({ cand, first: 0 }); continue; }
       const sim = make(cand);
       while (sim.crushed === 0 && sim.t < dur * 0.5) sim.step(dt);
       const first = sim.crushed > 0 ? sim.t : Infinity;
@@ -160,19 +236,26 @@ export abstract class CrushSim extends Sim {
       early.push({ cand, first: first === Infinity ? 1e9 : Math.abs(first - ideal) + (first < dur * 0.04 ? 5 : 0) });
     }
     early.sort((a, b) => a.first - b.first);
-    // phase 2: full runs of the three best openings at each pace (pace mostly sets how fast it overflows);
-    // keep the one that overflows closest to ~86% of the length
-    const picks = paces.flatMap((p) => early.filter((e) => e.cand.pace === p).slice(0, 3)).sort((a, b) => a.first - b.first);
+    // phase 2: full runs of the best openings at each pace (pace mostly sets how fast it ends);
+    // keep the one that ends closest to ~86% of the length
+    const picks = paces.flatMap((p) => early.filter((e) => e.cand.pace === p).slice(0, survival ? 2 : 3)).sort((a, b) => a.first - b.first);
     let best = early[0]?.cand ?? { seed: spec.seed, pace: 1 }, bestScore = Infinity;
     for (const { cand } of picks) {
       const sim = make(cand);
-      while (sim.strainT < 0 && sim.t < dur) sim.step(dt);
-      // a run that never overflows scores by how far it got
-      const end = sim.strainT >= 0 ? sim.strainT : dur + 12 * (1 - Math.min(1, sim.fill() / sim.o.burstFill));
+      const ended = () => (survival ? sim.finished : sim.strainT >= 0);
+      while (!ended() && sim.t < dur) sim.step(dt);
+      // a run that never ends in time scores by how far it got
+      const progress = survival ? 1 - Math.max(...sim.teamCount.slice().sort((a, b) => b - a).slice(1, 2), 0) / Math.max(1, sim.n) : Math.min(1, sim.fill() / sim.o.burstFill);
+      const end = ended() ? (survival ? sim.finishT : sim.strainT) : dur + 12 * (1 - progress);
       let score = Math.abs(end - target);
       if (sim.hero) { const h = sim.hero.crushT < 0 ? end : sim.hero.crushT; if (h < dur * 0.25) score += (dur * 0.25 - h) * 8; } // the hero must survive the first quarter
+      if (sim.mode === 'teams') { // a race worth watching: lead changes and a close finish
+        const c = sim.teamCount.slice().sort((a, b) => b - a);
+        score -= Math.min(4, sim.leadChanges) * dur * 0.02;
+        score += (c[0] && c[1] !== undefined ? (c[0] - c[1]) / c[0] : 0) * dur * 0.1;
+      }
       if (score < bestScore) { bestScore = score; best = cand; }
-      if (bestScore < dur * 0.05) break;
+      if (bestScore < dur * 0.03) break;
     }
     TUNED.set(key, best);
   }
@@ -181,18 +264,24 @@ export abstract class CrushSim extends Sim {
   add(x: number, y: number, vx: number, vy: number, gen: number, born = this.t) {
     if (this.n >= MAXB) return -1;
     const i = this.n++;
-    this.X[i] = x; this.Y[i] = y; this.VX[i] = vx; this.VY[i] = vy; this.GEN[i] = gen; this.BORN[i] = born; this.HERO[i] = 0;
+    this.X[i] = x; this.Y[i] = y; this.VX[i] = vx; this.VY[i] = vy; this.GEN[i] = gen; this.BORN[i] = born; this.HERO[i] = 0; this.TEAM[i] = this.curTeam;
     if (gen > this.maxGen) this.maxGen = gen;
     return i;
   }
   remove(i: number) {
     const j = --this.n;
-    if (i !== j) { this.X[i] = this.X[j]; this.Y[i] = this.Y[j]; this.VX[i] = this.VX[j]; this.VY[i] = this.VY[j]; this.GEN[i] = this.GEN[j]; this.BORN[i] = this.BORN[j]; this.HERO[i] = this.HERO[j]; }
+    if (i !== j) { this.X[i] = this.X[j]; this.Y[i] = this.Y[j]; this.VX[i] = this.VX[j]; this.VY[i] = this.VY[j]; this.GEN[i] = this.GEN[j]; this.BORN[i] = this.BORN[j]; this.HERO[i] = this.HERO[j]; this.TEAM[i] = this.TEAM[j]; }
   }
   get count() { return this.o.counter === 'crushed' ? this.crushed : this.n; }
-  fill() { return (this.n * this.r * this.r) / ((this.Rc - this.r) ** 2) + this.extraFill(); }
-  /** Area the machine itself takes up, as a fraction of the arena (the cog grows). */
-  extraFill() { return 0; }
+  /** Share of the room the machine leaves that balls cover. ~0.8 means packed solid: nowhere left to go. */
+  fill() { return (this.n * this.r * this.r) / ((this.Rc - this.r) ** 2 * Math.max(0.15, this.freeFrac)); }
+  /** Fraction of the arena not taken by solid machine parts (sampled; machines without caps override). */
+  freeFraction() {
+    let free = 0;
+    for (const [x, y] of this.samples) if (!this.caps.some((c) => c.solid !== false && segDist(x, y, c) < c.rad)) free++;
+    return free / this.samples.length;
+  }
+  colorOf(i: number) { return this.mode === 'multiply' ? this.colors[this.GEN[i] % this.colors.length] : this.teams[this.TEAM[i]]?.color ?? HOUSE.ring; }
 
   /** Machines set this.caps for time t. Called every physics step before the balls move. */
   abstract update(t: number, dt?: number): void;
@@ -201,17 +290,16 @@ export abstract class CrushSim extends Sim {
   /** Machines may veto crushes (e.g. only while closing). */
   crushOn() { return true; }
 
-  /** Where a crushed ball's children appear (default: right where it was crushed, fanned out toward the
-   * free side (nx, ny) = the direction the squeezing bodies pushed it). */
-  spawn(x: number, y: number, gen: number, nx: number, ny: number) {
-    const m = this.mult, a0 = Math.atan2(ny, nx) - Math.PI / 2;
-    for (let k = 0; k < m; k++) {
-      const a = a0 + (Math.PI * (k + 0.5)) / m; // fan out on the free side
-      const ox = Math.cos(a), oy = Math.sin(a);
-      const sp = this.o.gravity ? 160 : this.o.speed;
-      this.add(x + ox * this.r * 0.9, y + oy * this.r * 0.9, ox * sp, oy * sp - (this.o.gravity ? 120 : 0), gen + 1);
+  /** Where a crushed ball's children appear: right where it was crushed, each flying off in a random
+   * direction. (nx, ny) = the side the squeezing bodies left open, for machines that want it. */
+  spawn(x: number, y: number, gen: number, _nx: number, _ny: number) {
+    for (let k = 0; k < this.mult; k++) {
+      const a = this.rng.range(0, TAU);
+      this.addRandom(x + Math.cos(a) * this.r * 0.6, y + Math.sin(a) * this.r * 0.6, gen + 1);
     }
   }
+  /** Extra colliders a machine handles itself (e.g. gear teeth looked up by angle): call this.hit() for each. */
+  collideExtra(_i: number, _contacts: Contact[]) {}
 
   // ------------------------------------------------------------------ physics
   physics(dt: number) {
@@ -225,6 +313,8 @@ export abstract class CrushSim extends Sim {
     this.ticks++;
     this.prevCaps = this.caps;
     this.update(this.t, dt);
+    if (!this.seeded) this.seed();
+    if (this.ticks % 30 === 1) this.freeFrac = this.freeFraction();
     // capsule velocities from motion since the last step (kinematic bodies)
     this.capV = this.caps.map((c, i) => {
       const p = this.prevCaps[i];
@@ -243,7 +333,8 @@ export abstract class CrushSim extends Sim {
       if (strain) { VX[i] += this.rng.range(-60, 60); VY[i] += this.rng.range(-60, 60); }
       X[i] += VX[i] * dt; Y[i] += VY[i] * dt;
     }
-    // ball-ball
+    // ball-ball (the first pass also measures crowd pressure)
+    this.PRESS.fill(0, 0, this.n);
     const iters = this.o.gravity ? 2 : 1;
     for (let it = 0; it < iters; it++) this.collidePairs();
     // machine + wall, crush test
@@ -258,34 +349,10 @@ export abstract class CrushSim extends Sim {
       for (let c = 0; c < this.caps.length; c++) {
         const cp = this.caps[c];
         if (cp.solid === false) continue;
-        const abx = cp.bx - cp.ax, aby = cp.by - cp.ay, L2 = abx * abx + aby * aby;
-        let u = L2 > 0 ? ((X[i] - cp.ax) * abx + (Y[i] - cp.ay) * aby) / L2 : 0;
-        const min = r + cp.rad;
-        let dx: number, dy: number, pen: number;
-        if (cp.nx !== undefined && cp.ny !== undefined && u >= 0 && u <= 1) {
-          // one-sided wall
-          const sd = (X[i] - cp.ax) * cp.nx + (Y[i] - cp.ay) * cp.ny;
-          if (sd >= min || sd < -min - 60) continue;
-          dx = cp.nx; dy = cp.ny; pen = min - sd;
-        } else {
-          u = u < 0 ? 0 : u > 1 ? 1 : u;
-          const qx = cp.ax + abx * u, qy = cp.ay + aby * u;
-          dx = X[i] - qx; dy = Y[i] - qy;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= min * min) continue;
-          const d = Math.sqrt(d2);
-          if (d < 1e-6) { const v0 = this.capV[c], s = Math.hypot(v0.vax, v0.vay) || 1; dx = v0.vax / s || 1; dy = v0.vay / s; }
-          else { dx /= d; dy /= d; }
-          pen = min - Math.max(d, 1e-6);
-        }
         const v = this.capV[c];
-        const uu = u < 0 ? 0 : u > 1 ? 1 : u;
-        const svx = v.vax + (v.vbx - v.vax) * uu, svy = v.vay + (v.vby - v.vay) * uu;
-        X[i] += dx * pen; Y[i] += dy * pen;
-        const rvx = VX[i] - svx, rvy = VY[i] - svy, vn = rvx * dx + rvy * dy;
-        if (vn < 0) { const e = zeroG ? (this.o.machineBounce ?? 0.35) : 0.2; VX[i] -= (1 + e) * vn * dx; VY[i] -= (1 + e) * vn * dy; } // soft machine contacts: balls get pushed along and trapped instead of bouncing clear
-        contacts.push({ nx: dx, ny: dy, body: cp.body, grind: !!cp.grind });
+        this.hit(i, cp, v.vax, v.vay, v.vbx, v.vby, contacts);
       }
+      this.collideExtra(i, contacts);
       // arena wall
       const ex = X[i] - CX, ey = Y[i] - AY, ed = Math.hypot(ex, ey);
       if (ed > Rw) {
@@ -295,6 +362,14 @@ export abstract class CrushSim extends Sim {
         if (vn < 0) {
           const e = zeroG ? 1 : 0.25;
           VX[i] -= (1 + e) * vn * nx; VY[i] -= (1 + e) * vn * ny;
+          if (zeroG) {
+            // a little scatter, like a real ball: on a perfectly round wall a ball keeps its angle forever and
+            // skims the rim without ever coming back to the middle (where the machines work)
+            const a = this.rng.range(-0.45, 0.45), c = Math.cos(a), sn = Math.sin(a);
+            let vx = VX[i] * c - VY[i] * sn, vy = VX[i] * sn + VY[i] * c;
+            if (vx * nx + vy * ny < 0.2 * Math.hypot(vx, vy)) { vx = VX[i]; vy = VY[i]; }
+            VX[i] = vx; VY[i] = vy;
+          }
           if (this.n <= 12 && -vn > 140) this.emit('bounce', Math.min(1, -vn / 900));
         }
         contacts.push({ nx, ny, body: -1, grind: false });
@@ -302,7 +377,10 @@ export abstract class CrushSim extends Sim {
       if (Math.hypot(X[i] - CX, Y[i] - AY) > this.Rc + 2) allIn = false;
       if (!crushOk || contacts.length === 0 || this.t - this.BORN[i] < 0.3) continue;
       let crush = false, cx = 0, cy = 0;
+      // pressed: a moving machine part shoves it into a crowd that is already squeezed tight
+      const squeezed = this.PRESS[i] > this.r * 0.5;
       for (let a = 0; a < contacts.length && !crush; a++) {
+        if (squeezed && contacts[a].body >= 0) { crush = true; cx = contacts[a].nx; cy = contacts[a].ny; break; }
         if (contacts[a].grind) { crush = true; cx = contacts[a].nx; cy = contacts[a].ny; break; }
         for (let b = a + 1; b < contacts.length; b++) {
           if (contacts[a].body === contacts[b].body) continue;
@@ -314,20 +392,77 @@ export abstract class CrushSim extends Sim {
     if (this.ticks % 4 === 0 && this.strainT < 0) this.measure('crush_contained', 'Balls kept inside the arena until it bursts', allIn);
     // crush (highest index first so swap-removal keeps indices valid)
     for (let k = dead.length - 1; k >= 0; k--) {
-      const i = dead[k], x = X[i], y = Y[i], g = this.GEN[i], wasHero = this.HERO[i] === 1;
+      const i = dead[k], x = X[i], y = Y[i], g = this.GEN[i], wasHero = this.HERO[i] === 1, col = this.colorOf(i);
+      this.curTeam = this.TEAM[i];
       const [nx, ny] = normals[k] ?? [0, -1];
       const nl = Math.hypot(nx, ny);
       this.remove(i);
       this.crushed++;
-      this.flashes.push({ x, y, t: this.t, c: wasHero && this.hero ? this.hero.color : this.colors[g % this.colors.length] });
-      if (this.flashes.length > 160) this.flashes.shift();
+      this.flashes.push({ x, y, t: this.t, c: wasHero && this.hero ? this.hero.color : col });
+      if (this.flashes.length > 220) this.flashes.shift();
       if (wasHero && this.hero) { this.hero.alive = false; this.hero.crushT = this.t; this.emit('death', 1); this.burst(x, y, this.hero.color, 26, 520); }
-      else if (this.n < 300) this.burst(x, y, this.colors[g % this.colors.length], 3, 260);
+      else if (this.n < 900) this.burst(x, y, col, 7, 340); // a clear pop: shards of the ball fly out
       this.spawn(x, y, g, nl > 0.01 ? nx / nl : 0, nl > 0.01 ? ny / nl : -1);
+      this.curTeam = -1;
       if (this.t - this.lastPop > 0.028) { this.lastPop = this.t; this.events.push({ t: this.t, kind: 'pop', midi: this.spec.sound.root + 12 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, g)], strength: Math.min(1, 0.4 + dead.length * 0.1) }); }
     }
+    if (this.mode !== 'multiply') this.countTeams();
+    if (this.mode === 'survival') return this.checkSurvivor();
     if (this.strainT < 0 && this.fill() >= this.o.burstFill) this.startStrain();
-    if (this.strainT >= 0 && this.boomT < 0 && this.t - this.strainT >= 0.6) this.boom();
+    if (this.strainT >= 0 && this.boomT < 0 && this.t - this.strainT >= STRAIN) this.boom();
+  }
+
+  private countTeams() {
+    const c = this.teams.map(() => 0);
+    for (let i = 0; i < this.n; i++) if (this.TEAM[i] >= 0) c[this.TEAM[i]]++;
+    this.teamCount = c;
+    let lead = 0;
+    for (let k = 1; k < c.length; k++) if (c[k] > c[lead]) lead = k;
+    if (c[lead] > 0 && lead !== this.leader && c.filter((x) => x === c[lead]).length === 1) { if (this.leader >= 0) this.leadChanges++; this.leader = lead; }
+    c.forEach((x, k) => { if (x === 0 && this.teamOutT[k] < 0 && this.ticks > 2) { this.teamOutT[k] = this.t; if (this.mode === 'survival') this.emit('death', 0.8); } });
+  }
+
+  /** Survival ends when one colour is left: it wins (no explosion, nothing more to crush). */
+  private checkSurvivor() {
+    const alive = this.teamCount.map((x, k) => (x > 0 ? k : -1)).filter((k) => k >= 0);
+    if (alive.length <= 1 && !this.finished) {
+      this.winTeam = alive[0] ?? this.leader;
+      this.countAtEnd = this.teamCount[this.winTeam] ?? 0;
+      this.emit('win', 1);
+      this.finish(null, '', this.teams[this.winTeam]?.label ?? '');
+    }
+  }
+
+  /** Push ball i out of a (kinematic) capsule whose ends move at va / vb, and record the contact. */
+  hit(i: number, cp: Cap, vax: number, vay: number, vbx: number, vby: number, contacts: Contact[]) {
+    const { X, Y, VX, VY } = this, r = this.r;
+    const abx = cp.bx - cp.ax, aby = cp.by - cp.ay, L2 = abx * abx + aby * aby;
+    let u = L2 > 0 ? ((X[i] - cp.ax) * abx + (Y[i] - cp.ay) * aby) / L2 : 0;
+    const min = r + cp.rad;
+    let dx: number, dy: number, pen: number;
+    if (cp.nx !== undefined && cp.ny !== undefined && u >= 0 && u <= 1) {
+      // one-sided wall
+      const sd = (X[i] - cp.ax) * cp.nx + (Y[i] - cp.ay) * cp.ny;
+      if (sd >= min || sd < -min - 60) return;
+      dx = cp.nx; dy = cp.ny; pen = min - sd;
+    } else {
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const qx = cp.ax + abx * u, qy = cp.ay + aby * u;
+      dx = X[i] - qx; dy = Y[i] - qy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min) return;
+      const d = Math.sqrt(d2);
+      if (d < 1e-6) { const s = Math.hypot(vax, vay) || 1; dx = vax / s || 1; dy = vay / s; }
+      else { dx /= d; dy /= d; }
+      pen = min - Math.max(d, 1e-6);
+    }
+    const uu = u < 0 ? 0 : u > 1 ? 1 : u;
+    const svx = vax + (vbx - vax) * uu, svy = vay + (vby - vay) * uu;
+    X[i] += dx * pen; Y[i] += dy * pen;
+    const rvx = VX[i] - svx, rvy = VY[i] - svy, vn = rvx * dx + rvy * dy;
+    // soft machine contacts in zero-g: balls get pushed along and trapped instead of bouncing clear
+    if (vn < 0) { const e = !this.o.gravity ? (this.o.machineBounce ?? 0.35) : 0.2; VX[i] -= (1 + e) * vn * dx; VY[i] -= (1 + e) * vn * dy; }
+    contacts.push({ nx: dx, ny: dy, body: cp.body, grind: !!cp.grind });
   }
 
   private collidePairs() {
@@ -350,6 +485,7 @@ export abstract class CrushSim extends Sim {
             if (dd >= d02 || dd === 0) continue;
             const d = Math.sqrt(dd), ux = dx / d, uy = dy / d, ov = (d0 - d) * 0.5;
             X[i] -= ux * ov; Y[i] -= uy * ov; X[j] += ux * ov; Y[j] += uy * ov;
+            this.PRESS[i] += ov; this.PRESS[j] += ov;
             const rv = (VX[i] - VX[j]) * ux + (VY[i] - VY[j]) * uy;
             if (rv > 0) { const imp = rv * (1 + e) * 0.5; VX[i] -= imp * ux; VY[i] -= imp * uy; VX[j] += imp * ux; VY[j] += imp * uy; }
           }
@@ -367,6 +503,7 @@ export abstract class CrushSim extends Sim {
   boom() {
     this.boomT = this.t;
     this.countAtEnd = this.count;
+    if (this.mode === 'teams') { this.countTeams(); this.winTeam = this.teamCount.indexOf(Math.max(...this.teamCount)); }
     for (let i = 0; i < this.n; i++) {
       const dx = this.X[i] - CX, dy = this.Y[i] - AY, d = Math.hypot(dx, dy) || 1;
       const s = 500 + 1300 * (d / this.Rc) + this.rng.range(0, 500);
@@ -393,8 +530,15 @@ export abstract class CrushSim extends Sim {
   }
 
   timeUp() {
-    // nearly full at the planned length: it bursts now (base calls this every step until finished)
-    if (this.strainT >= 0 || this.fill() >= this.o.burstFill * 0.5) { this.startStrain(); return; }
+    if (this.mode === 'survival') { // out of time: the colour with the most balls left wins
+      this.winTeam = this.teamCount.indexOf(Math.max(...this.teamCount)); this.countAtEnd = this.teamCount[this.winTeam];
+      this.emit('win', 1); this.finish(null, '', this.teams[this.winTeam]?.label ?? ''); return;
+    }
+    // it only bursts when it's really full: keep going past the planned length (up to 10 s; tune() makes
+    // this rare), and only then burst whatever the fill (base calls this every step until finished)
+    if (this.strainT >= 0) return;
+    if (this.t < this.spec.durationSec + 10) return;
+    if (this.fill() >= this.o.burstFill * 0.6) { this.startStrain(); return; }
     // ran out of time well before overflowing: end on the count (no explosion; tune() makes this rare)
     this.countAtEnd = this.count;
     this.finish(null, 'TIME', this.countAtEnd.toLocaleString('en-US'));
@@ -413,7 +557,8 @@ export abstract class CrushSim extends Sim {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
     let sx = 0, sy = 0;
-    if (this.strainT >= 0 && this.boomT < 0) { const k = (this.t - this.strainT) / 0.6; sx = Math.sin(this.t * 90) * 7 * k; sy = Math.cos(this.t * 77) * 7 * k; }
+    if (!this.seeded) this.seed();
+    if (this.strainT >= 0 && this.boomT < 0) { const k = Math.min(1, (this.t - this.strainT) / STRAIN); sx = Math.sin(this.t * 90) * 8 * k * k; sy = Math.cos(this.t * 77) * 8 * k * k; }
     ctx.save(); ctx.translate(sx, sy);
     if (this.boomT < 0) this.drawRing(ctx);
     // the machine goes with the ring: after the explosion only flying balls and ring pieces are left
@@ -422,14 +567,17 @@ export abstract class CrushSim extends Sim {
     this.drawFlashes(ctx);
     ctx.restore();
     if (this.boomT >= 0) this.drawShards(ctx);
-    // particles (base burst())
+    // pop debris (base burst()) stays inside the ring until it explodes
+    ctx.save();
+    if (this.boomT < 0) { ctx.beginPath(); ctx.arc(CX + sx, AY + sy, AR, 0, TAU); ctx.clip(); }
     for (const p of this.particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.max);
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, TAU); ctx.fill();
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
-    if (this.boomT >= 0) { const k = (this.t - this.boomT) / 0.35; if (k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } }
+    if (this.boomT >= 0) { const k = (this.t - this.boomT) / 0.25; if (k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.28 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } }
     this.drawHook(ctx);
     this.drawHud(ctx);
     if (this.finished) this.drawEndCard(ctx);
@@ -440,7 +588,7 @@ export abstract class CrushSim extends Sim {
 
   drawRing(ctx: SKRSContext2D) {
     if (this.o.ringStyle === 'none') return;
-    const strain = this.strainT >= 0 ? Math.min(1, (this.t - this.strainT) / 0.6) : 0;
+    const strain = this.strainT >= 0 ? Math.min(1, (this.t - this.strainT) / STRAIN) : 0;
     const col = strain > 0 ? mix(HOUSE.ring, '#ff3b3b', strain) : HOUSE.ring;
     ctx.save();
     ctx.shadowColor = strain > 0 ? '#ff3b3b' : this.accent(); ctx.shadowBlur = 26 + 30 * strain;
@@ -471,16 +619,17 @@ export abstract class CrushSim extends Sim {
 
   drawBalls(ctx: SKRSContext2D) {
     const r = this.r, n = this.n;
-    // one path per colour (fast with thousands of balls)
-    const gens = Math.min(this.colors.length, this.maxGen + 1);
-    for (let g = 0; g < Math.max(gens, this.colors.length); g++) {
+    // one path per colour (fast with thousands of balls): generation colours, or team colours in team modes
+    const palette = this.mode === 'multiply' ? this.colors : this.teams.map((t) => t.color);
+    const key = (i: number) => (this.mode === 'multiply' ? this.GEN[i] % this.colors.length : this.TEAM[i]);
+    for (let g = 0; g < palette.length; g++) {
       let any = false;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
-        if (this.HERO[i] || this.GEN[i] % this.colors.length !== g) continue;
+        if (this.HERO[i] || key(i) !== g) continue;
         ctx.moveTo(this.X[i] + r, this.Y[i]); ctx.arc(this.X[i], this.Y[i], r, 0, TAU); any = true;
       }
-      if (any) { ctx.fillStyle = this.colors[g]; ctx.fill(); }
+      if (any) { ctx.fillStyle = palette[g]; ctx.fill(); }
     }
     ctx.fillStyle = 'rgba(255,255,255,0.42)';
     ctx.beginPath();
@@ -495,13 +644,15 @@ export abstract class CrushSim extends Sim {
     }
   }
 
+  /** Pops: a white flash where the ball was plus a ring in its colour, so every crush reads at a glance. */
   drawFlashes(ctx: SKRSContext2D) {
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     for (const f of this.flashes) {
-      const k = (this.t - f.t) / 0.25;
+      const k = (this.t - f.t) / 0.3;
       if (k < 0 || k > 1) continue;
-      ctx.strokeStyle = hexA(f.c, 0.9 * (1 - k));
-      ctx.beginPath(); ctx.arc(f.x, f.y, this.r * (1 + 2.2 * k), 0, TAU); ctx.stroke();
+      if (k < 0.35) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - k / 0.35)})`; ctx.beginPath(); ctx.arc(f.x, f.y, this.r * (1.1 + 0.8 * k), 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = hexA(f.c, 0.95 * (1 - k));
+      ctx.beginPath(); ctx.arc(f.x, f.y, this.r * (1.2 + 3 * k), 0, TAU); ctx.stroke();
     }
   }
 
@@ -510,6 +661,7 @@ export abstract class CrushSim extends Sim {
 
   /** Under the arena: optional tagline, then the live counter. Same place and font in every format. */
   drawHud(ctx: SKRSContext2D) {
+    if (this.mode !== 'multiply') return this.drawTeamsHud(ctx);
     ctx.save();
     let y = AY + AR + 110;
     if (this.tagline) {
@@ -522,6 +674,35 @@ export abstract class CrushSim extends Sim {
     ctx.fillText(this.count.toLocaleString('en-US'), CX, y + (this.tagline ? 0 : 10));
     ctx.fillStyle = HOUSE.dim; ctx.font = '900 26px Inter';
     ctx.fillText(this.o.counter === 'crushed' ? 'CRUSHED' : 'BALLS', CX, y + (this.tagline ? 38 : 50));
+    ctx.restore();
+  }
+
+  /** Team modes: one entry per colour (dot, name, count). At the end the winner grows and glows; that is the
+   *  answer, without an end card. Survival greys out colours that were wiped out. */
+  drawTeamsHud(ctx: SKRSContext2D) {
+    const K = this.teams.length, rows = K > 3 ? 2 : 1, perRow = Math.ceil(K / rows);
+    const done = this.finished && this.winTeam >= 0;
+    const win = done ? Math.min(1, (this.t - this.finishT - (this.boomT >= 0 ? 0.5 : 0)) / 0.4) : 0;
+    ctx.save(); ctx.textBaseline = 'alphabetic';
+    for (let k = 0; k < K; k++) {
+      const row = Math.floor(k / perRow), inRow = Math.min(perRow, K - row * perRow), col = k - row * perRow;
+      const w = 1000 / inRow, cx = CX - 500 + w * (col + 0.5), y = AY + AR + 120 + row * 150;
+      const out = this.teamCount[k] === 0 && this.teamOutT[k] >= 0;
+      const isWin = k === this.winTeam && win > 0;
+      const sc = 1 + (isWin ? 0.3 * win : 0);
+      ctx.save(); ctx.translate(cx, y); ctx.scale(sc, sc);
+      ctx.globalAlpha = out || (win > 0 && !isWin) ? 0.35 : 1;
+      if (isWin) { ctx.shadowColor = this.teams[k].color; ctx.shadowBlur = 30 * win; }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = HOUSE.text; ctx.font = `900 ${K > 3 ? 54 : 70}px Inter`;
+      ctx.fillText(out ? '0' : (this.teamCount[k] ?? 0).toLocaleString('en-US'), 0, 0);
+      ctx.shadowBlur = 0;
+      ctx.font = '900 28px Inter';
+      const label = this.teams[k].label.toUpperCase(), lw = ctx.measureText(label).width;
+      ctx.fillStyle = this.teams[k].color; ctx.beginPath(); ctx.arc(-lw / 2 - 18, 34, 10, 0, TAU); ctx.fill();
+      ctx.fillText(label, 8, 44);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -608,4 +789,12 @@ export function drawWords(ctx: SKRSContext2D, text: string, cx: number, y: numbe
     }
     yy += s * 1.1;
   }
+}
+
+/** Distance from a point to a capsule's centre segment. */
+export function segDist(x: number, y: number, c: { ax: number; ay: number; bx: number; by: number }) {
+  const abx = c.bx - c.ax, aby = c.by - c.ay, L2 = abx * abx + aby * aby;
+  let u = L2 > 0 ? ((x - c.ax) * abx + (y - c.ay) * aby) / L2 : 0;
+  u = u < 0 ? 0 : u > 1 ? 1 : u;
+  return Math.hypot(x - (c.ax + abx * u), y - (c.ay + aby * u));
 }
