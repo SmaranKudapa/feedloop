@@ -6,7 +6,8 @@ import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { FORMATS, getFormat, hasLeaderboard, renderVersion } from '../formats/index.js';
+import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
+import { prepareMath, recordMath, releaseMath } from '../math/store.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
@@ -56,6 +57,7 @@ async function withStats(spec: SimSpec): Promise<SimSpec> {
 export async function produce(channel: Channel, post: Post) {
   let { idea, spec: rawSpec } = await ideate(channel, post);
   let spec: SimSpec = await withStats({ ...rawSpec, brand: brandFor(channel) });
+  spec = await mathReady(channel, spec, post.id);
   const meta = { channelId: channel.id, postId: post.id };
   const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
   let attempt = (prior ?? 0);
@@ -105,6 +107,7 @@ export async function produce(channel: Channel, post: Post) {
         const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
         const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch(() => {});
         await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
         return;
       }
@@ -132,7 +135,7 @@ export async function produce(channel: Channel, post: Post) {
       if (engineOnly) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
       const revised = await revise(channel, post, idea, spec, verdict);
       idea = revised.idea;
-      spec = await withStats({ ...revised.spec, brand: brandFor(channel) });
+      spec = await mathReady(channel, await withStats({ ...revised.spec, brand: brandFor(channel) }), post.id, spec);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
@@ -146,7 +149,14 @@ export async function produce(channel: Channel, post: Post) {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+  if (isMath(spec)) await releaseMath(channel, post.id).catch(() => {});
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${MAX_ATTEMPTS} tries: ${problems.slice(-3).join('; ').slice(0, 400)}` }).eq('id', post.id));
+}
+
+const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMILY;
+/** Math War: turns the plan's fighter keys into saved roster balls (and runs tournaments / no-repeat matchups). */
+async function mathReady(channel: Channel, spec: SimSpec, postId: string, prev?: SimSpec) {
+  return isMath(spec) ? prepareMath(channel, spec, postId, prev) : spec;
 }
 
 /** The words that used to be on screen live in the caption now: the question + where the data came from. */

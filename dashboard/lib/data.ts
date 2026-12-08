@@ -289,3 +289,12 @@ export async function getRunPlan(): Promise<{ running: boolean; next: string | n
   if (d.getTime() < earliest) d.setUTCHours(d.getUTCHours() + 1);
   return { running, next: d.toISOString(), aiPausedUntil, lastSeen };
 }
+
+/** Math War roster (table math_balls, worker/src/math/store.ts). */
+export interface MathBallRow { key: string; wins: number; losses: number; uses: number; created_by: string; created_at: string; ball: { symbol: string; name: string; field: string; color: string; concept: string; stats: { hp: number; speed: number; size: number }; abilities: { type: string; name: string; fn?: string; mode?: string; pattern?: string }[]; passive?: { name: string } | null } }
+export async function getRoster(channelId: string): Promise<MathBallRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('math_balls').select('key,wins,losses,uses,created_by,created_at,ball').eq('channel_id', channelId).eq('active', true).order('uses', { ascending: false });
+  return (data ?? []) as MathBallRow[];
+}

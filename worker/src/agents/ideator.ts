@@ -1,7 +1,8 @@
 import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CRUSH_FAMILY } from '../formats/index.js';
+import { CRUSH_FAMILY, MATH_FAMILY } from '../formats/index.js';
+import { absorbNewBalls, rosterPrompt } from '../math/store.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
@@ -96,6 +97,7 @@ async function context(channel: Channel) {
   const hi = heroIdeas(channel);
   const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
   const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
+  const math = channelFamily(channel) === MATH_FAMILY ? `\n\n${await rosterPrompt(channel)}` : '';
   return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes us different from every other sim channel): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
 
 REFERENCES THE OWNER ADDED (highest priority - learn from these):
@@ -105,7 +107,7 @@ TRENDING NOW (found by the scout, ranked by viral-potential score):
 ${agentRefs.map(fmtRef).join('\n') || '(none yet)'}
 
 OUR RECENT POSTS (avoid repeating; double down on what got views):
-${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}`;
+${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}${math}`;
 }
 
 function clamp(n: unknown, lo: number, hi: number, d: number) {
@@ -230,6 +232,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
     if (theme) idea.theme = theme.id;
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
+    if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
     const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
@@ -247,6 +250,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     const def = getFormat(spec.template) ?? FORMATS[0];
     const lessons = await lessonsFor(channel, def.id);
     const { brand, ...plain } = spec as any;
+    if (plain.custom?.balls) plain.custom = { ...plain.custom, balls: undefined, bracket: undefined }; // math: the roster keys are enough
     const out = await askJSON<{ title: string; caption: string; spec: Omit<SimSpec, 'seed'>; changes: string }>(
       `This video was rendered and REJECTED by the reviewer.\n\nFORMAT: ${def.id} - ${def.label}. ${def.guide}\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nALL LESSONS (must respect):\n${lessonsText(lessons)}\n\n${RULES}\n\nReturn a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
       { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: specSchema([def.id]) } },

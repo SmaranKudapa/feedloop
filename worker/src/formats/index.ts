@@ -105,6 +105,15 @@ export function patchedRender(def: FormatDef, code: string, recipe?: Partial<Sim
   };
 }
 
+/**
+ * Math War (family 'math-duel', engine render/math-duel.ts, roster math/roster.ts + math/store.ts): math balls
+ * fight on a coordinate plane with abilities that follow from what each concept does. A Solo channel: one format.
+ */
+export const MATH_FAMILY = 'math-duel';
+const MATH_COMMON = 'Math balls fight on a dark coordinate plane until one is left; every ball starts at 100 HP. Fighters come from the MATH BALL ROSTER by key in custom.fighters. No competitors needed (they come from the fighters). Never repeat a matchup. The hook is the TITLE idea only (nothing but the header, HP bars, move names and the result is on screen). durationSec 25-40 (the fight is tuned to end by knockout at ~80% of it, close).';
+const MATH_DESIGN = 'House style (owner\'s choice, Dec 2026): near-black screen, the arena is graph paper with x/y axes and tick numbers, balls are dark discs with a neon rim and their math symbol in a math font. Header = the fighters with VS (tournament videos add a stage chip like "QUARTERFINAL · MATCH 3"); under the arena each fighter has an HP bar with "hp/max" (everyone starts at 100; a gold outline means healed above 100) and its move names in [brackets], lit while that move fires. Graph moves draw a real graph on the axes (with its formula in a small label and dashed asymptotes); damage numbers pop in the attacker\'s colour; "FIGHT!" flashes for the first second; the end shows the winner, "WINS" and its win-loss RECORD in big numbers (by the owner\'s choice, instead of HP left); tournament videos then show the bracket with the winner moving on. All of this is intended.';
+const math = (d: Omit<FormatDef, 'family' | 'render' | 'kind'>): FormatDef => ({ ...d, kind: 'builtin', family: MATH_FAMILY, render: (spec, dir, opts) => renderSim(spec, dir, opts) });
+
 export const FORMATS: FormatDef[] = [
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
@@ -210,6 +219,30 @@ export const FORMATS: FormatDef[] = [
     id: 'growth_bounce', label: 'Growth bounce', tags: ['legacy'], minCompetitors: 1, maxCompetitors: 3,
     pitch: 'A ball grows every bounce until it fills the circle.',
     guide: '1-3 balls grow on every wall bounce until the circle is full. params: growth 4-10, speed 700-1000, gravity 900-1600. ~15-30s.',
+  }),
+  math({
+    id: 'math_duel', label: 'Math duel', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
+    pitch: '1v1: two math balls fight with abilities based on what they do in math.',
+    guide: `${MATH_COMMON} custom.fighters = 2 keys. The core of the channel and the ONLY format where a new ball debuts: when the idea needs a ball that isn't in the roster, invent it in custom.newBalls (max 2) and it is saved for future videos. Pick matchups with a math story people get instantly: rivals (sin vs cos, eˣ vs ln x, d/dx vs ∫), a famous clash (π vs e, 0 vs ∞), opposites, an underdog with the right counter (d/dx shrinks powers, |x| reflects negatives), a debut ("a new challenger"). Title e.g. "Can the Derivative beat eˣ?".`,
+    design: MATH_DESIGN,
+  }),
+  math({
+    id: 'math_boss', label: 'Boss fight', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
+    pitch: 'One big boss ball takes on 2-3 challengers at once.',
+    guide: `${MATH_COMMON} custom.fighters = 3-4 keys: fighters[0] is the BOSS (bigger, more HP than the 100 the challengers start with), the rest team up against it. Only balls that already had their 1v1 debut can appear. Pick a boss people see as overpowered (eˣ, n!, ∞, ∫) and challengers with a reason to team up (its inverse, its derivative, things that tame it). Title e.g. "n! vs the 3 things that can stop it".`,
+    design: MATH_DESIGN,
+  }),
+  math({
+    id: 'math_ffa', label: 'Free-for-all', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
+    pitch: '3-4 math balls, everyone for themselves, last one standing wins.',
+    guide: `${MATH_COMMON} custom.fighters = 3-4 keys, everyone for themselves. Only balls that already had their 1v1 debut can appear. Pick a group with a theme viewers argue about: a family (the trig functions, the constants π e φ i, the operators + − × ÷), or a "which is the strongest" question. Title e.g. "Which constant is the strongest?".`,
+    design: MATH_DESIGN,
+  }),
+  math({
+    id: 'math_tournament', label: 'Tournament', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
+    pitch: 'An 8-ball bracket played one 1v1 match per video, ending on the bracket.',
+    guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys (balls that already debuted) in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
+    design: MATH_DESIGN,
   }),
   sim({
     id: 'territory_war', label: 'Territory war', tags: ['legacy'], minCompetitors: 2, maxCompetitors: 4,
