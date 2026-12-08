@@ -78,6 +78,7 @@ export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?:
 export const FORMAT_FAMILIES = [
   { id: 'physics-sim', label: 'Physics sims', hint: 'Races, stat fights, songs, puzzles (Fun Sims)' },
   { id: 'crush-sim', label: 'Crushers', hint: 'One ball, a crushing machine, multiply until it explodes (Crush Labs)' },
+  { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
 ] as const;
 export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
 /** A format belongs to a channel if it is a built-in of the channel's family, or invented (own family names). */

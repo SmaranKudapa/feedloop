@@ -4,6 +4,7 @@ import { StringBattle } from '../render/string-battle.js';
 import { CRUSH_ENGINES, makeCrush } from '../render/crush-machines.js';
 import { MODE_OF } from '../render/crush-core.js';
 import type { SimSpec } from '../render/types.js';
+import { makeMath } from '../render/math-duel.js';
 
 export function createSim(spec: SimSpec): Sim {
   switch (spec.template) {
@@ -16,6 +17,7 @@ export function createSim(spec: SimSpec): Sim {
     case 'battle_royale': return new BattleRoyale(spec);
     case 'growth_bounce': return new GrowthBounce(spec);
     case 'territory_war': return new TerritoryWar(spec);
+    case 'math_duel': case 'math_boss': case 'math_ffa': case 'math_tournament': return makeMath(spec);
     default:
       if (CRUSH_ENGINES[spec.template] || MODE_OF[spec.template]) return makeCrush(spec);
       throw new Error(`Unknown template ${(spec as SimSpec).template}`);
