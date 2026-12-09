@@ -52,7 +52,7 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
           <div className="row" style={{ gap: 10 }}>
             <h1>{name}</h1>
           </div>
-          <p className="muted" style={{ marginTop: 2 }}>{niche} · hosted by {brand.mascot.name}{brand.handle ? ` · ${brand.handle}` : ''}</p>
+          <p className="muted" style={{ marginTop: 2 }}>{niche}{brand.mascot.name ? ` · ${brand.mascot.name}` : ''}</p>
           <PlatformLinks accounts={accounts} />
         </div>
       </div>

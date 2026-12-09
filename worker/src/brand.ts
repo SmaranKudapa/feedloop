@@ -1,17 +1,27 @@
 import type { Channel } from './db.js';
 import type { Brand } from './render/types.js';
 
-/** A channel's identity on every video. Edit it on the dashboard (Settings -> Brand kit).
- *  Defaults are blank on purpose (owner, Dec 8): no mascot, catchphrase or jingle unless the channel sets one. */
+/**
+ * What a channel's VIDEOS carry besides the format itself (owner, Dec 8 2026): an optional host mascot in the
+ * corner and an optional jingle. Stored in channels.style.video, separate from the dashboard look
+ * (style.brand = colours + mascot shown on the dashboard only, edited on Settings). Off unless set.
+ * Changing a channel's video extras is a channel rule: keep its Channel instructions in step.
+ */
+export interface VideoExtras { jingle?: boolean; host?: { name?: string; primary?: string; secondary?: string } | null; accent?: string }
+
+export function videoExtras(channel: Pick<Channel, 'style'>): VideoExtras {
+  return ((channel.style as any)?.video ?? {}) as VideoExtras;
+}
+
 export function brandFor(channel: Pick<Channel, 'name' | 'style'>): Brand {
-  const b = ((channel.style as any)?.brand ?? {}) as Partial<Brand>;
+  const v = videoExtras(channel);
+  const primary = v.host?.primary || '#ffc93c';
   return {
-    name: b.name || channel.name,
-    handle: b.handle || undefined,
-    catchphrase: b.catchphrase ?? '',
-    primary: b.primary || '#ffc93c',
-    secondary: b.secondary || '#ff6b6b',
-    intro: b.intro ?? false,
-    mascot: { enabled: b.mascot?.enabled ?? false, name: b.mascot?.name || '', color: b.mascot?.color || b.primary || '#ffc93c' },
+    name: channel.name,
+    catchphrase: '',
+    primary,
+    secondary: v.host?.secondary || v.accent || '#ff6b6b',
+    intro: v.jingle === true,
+    mascot: { enabled: !!v.host, name: v.host?.name || '', color: primary },
   };
 }

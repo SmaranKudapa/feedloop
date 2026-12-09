@@ -641,7 +641,7 @@ export abstract class CrushSim extends Sim {
     this.drawBrand(ctx);
   }
 
-  accent() { return this.spec.brand?.secondary ?? this.spec.palette.accent ?? '#6bceff'; }
+  accent() { return this.spec.brand?.secondary ?? this.spec.palette.accent ?? '#6bceff'; } // channels.style.video.accent
 
   drawRing(ctx: SKRSContext2D) {
     if (this.o.ringStyle === 'none') return;
