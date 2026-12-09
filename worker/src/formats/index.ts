@@ -233,25 +233,25 @@ export const FORMATS: FormatDef[] = [
   math({
     id: 'math_duel', label: 'Math duel', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
     pitch: '1v1: two math balls fight with abilities based on what they do in math.',
-    guide: `${MATH_COMMON} custom.fighters = 2 keys. The core of the channel and the ONLY format where a new ball debuts: when the idea needs a ball that isn't in the roster, invent it in custom.newBalls (max 2) and it is saved for future videos. Pick matchups with a math story people get instantly: rivals (sin vs cos, eˣ vs ln x, d/dx vs ∫), a famous clash (π vs e, 0 vs ∞), opposites, an underdog with the right counter (d/dx shrinks powers, |x| reflects negatives), a debut ("a new challenger"). Title e.g. "Can the Derivative beat eˣ?".`,
+    guide: `${MATH_COMMON} custom.fighters = 2 keys. The core of the channel and the ONLY format where a ball debuts (its first published video must be a Math duel, not a tournament match): when the idea needs a ball that isn't in the roster, invent it in custom.newBalls (max 2) and it is saved for future videos. Pick matchups with a math story people get instantly: rivals (sin vs cos, eˣ vs ln x, d/dx vs ∫), a famous clash (π vs e, 0 vs ∞), opposites, an underdog with the right counter (d/dx shrinks powers, |x| reflects negatives), a debut ("a new challenger"). Title e.g. "Can the Derivative beat eˣ?".`,
     design: 'Two balls, 1v1. ' + MATH_DESIGN,
   }),
   math({
     id: 'math_boss', label: 'Boss fight', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
     pitch: 'One big boss ball takes on 2-3 challengers at once.',
-    guide: `${MATH_COMMON} custom.fighters = 3-4 keys: fighters[0] is the BOSS (bigger, more HP than the 100 the challengers start with), the rest team up against it. Only balls that already had their 1v1 debut can appear. Pick a boss people see as overpowered (eˣ, n!, ∞, ∫) and challengers with a reason to team up (its inverse, its derivative, things that tame it). Title e.g. "n! vs the 3 things that can stop it".`,
+    guide: `${MATH_COMMON} custom.fighters = 3-4 keys: fighters[0] is the BOSS (bigger, more HP than the 100 the challengers start with), the rest team up against it. Only balls that already debuted can appear (a debut = a PUBLISHED Math duel; balls marked NEW in the roster are not allowed here). Pick a boss people see as overpowered (eˣ, n!, ∞, ∫) and challengers with a reason to team up (its inverse, its derivative, things that tame it). Title e.g. "n! vs the 3 things that can stop it".`,
     design: 'Boss fight: the first fighter is the boss, drawn bigger with much more HP than the 100 the 2-3 challengers start with (the owner\'s exception); the challengers team up on it. Its header icon is biggest. ' + MATH_DESIGN,
   }),
   math({
     id: 'math_ffa', label: 'Free-for-all', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
     pitch: '3-4 math balls, everyone for themselves, last one standing wins.',
-    guide: `${MATH_COMMON} custom.fighters = 3-4 keys, everyone for themselves. Only balls that already had their 1v1 debut can appear. Pick a group with a theme viewers argue about: a family (the trig functions, the constants π e φ i, the operators + − × ÷), or a "which is the strongest" question. Title e.g. "Which constant is the strongest?".`,
+    guide: `${MATH_COMMON} custom.fighters = 3-4 keys, everyone for themselves. Only balls that already debuted can appear (a debut = a PUBLISHED Math duel; balls marked NEW in the roster are not allowed here). Pick a group with a theme viewers argue about: a family (the trig functions, the constants π e φ i, the operators + − × ÷), or a "which is the strongest" question. Title e.g. "Which constant is the strongest?".`,
     design: 'Free-for-all: 3-4 balls, each for itself; balls also hit each other, the last one standing wins. ' + MATH_DESIGN,
   }),
   math({
     id: 'math_tournament', label: 'Tournament', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
     pitch: 'An 8-ball bracket played one 1v1 match per video, ending on the bracket.',
-    guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys (balls that already debuted) in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
+    guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys of balls that already debuted in a published Math duel in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
     design: 'Tournament: a 1v1 match from an 8-ball bracket, with a stage chip above the header (e.g. "QUARTERFINAL · MATCH 3", "SEMIFINAL · MATCH 1", "FINAL"). After the winner screen the bracket replaces the arena: QF → SEMI → FINAL → CHAMP columns, earlier winners filled in, this match\'s winner fading into its next slot, empty slots shown as dashed circles with "?". The video ends on the bracket (~4.6 s after the knockout). ' + MATH_DESIGN,
   }),
   sim({
