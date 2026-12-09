@@ -136,7 +136,9 @@ export class StorySim {
         // movement
         let walk: ActorPlan['walk'];
         const prevSlot = sameScene ? prev.beat.cast.find((c) => c.c === slot.c) : undefined;
-        const prevX = prevSlot && (prevSlot.at !== slot.at || prevSlot.depth !== slot.depth || mv === 'walk_to') ? lastX.get(slot.c) : undefined;
+        // a changed mark is walked in wide shots; after a cut to a tight shot the character is simply on the new mark (the cut hides it)
+        const walkable = mv === 'walk_to' || ['wide', 'establish', 'high', 'two', 'track', 'push_in', 'pull_out'].includes(b.shot);
+        const prevX = prevSlot && walkable && (prevSlot.at !== slot.at || prevSlot.depth !== slot.depth || mv === 'walk_to') ? lastX.get(slot.c) : undefined;
         const stepTime = (dist: number) => Math.min(1.8, Math.max(0.7, dist / 480));
         let lift = (_t: number) => 0, xAt = (_t: number): number | null => null, airborne = (_t: number) => false, enterT = s.a;
         if (mv === 'enter_left' || mv === 'enter_right') { const from = x + (mv === 'enter_left' ? -1500 : 1500); walk = { from, to: x, t0: s.a, t1: s.a + stepTime(1500) * 1.1 }; }
@@ -276,7 +278,7 @@ export class StorySim {
     const wide = () => this.solve(s, acts, { YT: 430, YB: 1590, hc: 540 });
     if (!focus) return b.shot === 'high' ? { ...WIDE_HIGH } : { x: 0, F: DIST * 0.9, horizon: 1050, hc: 600, roll: 0 };
     const facing = Math.sign((focus.plan.faceX ?? (focus.x > 0 ? -1 : 1) * 1e4) - focus.x) || 1;
-    const fx = b.shot === 'track' ? this.posAt(focus, t) : focus.x, fz = focus.z, h = this.bodyH(focus, s), lift = this.staticLift(focus);
+    const fx = focus.slot.move === 'exit_left' || focus.slot.move === 'exit_right' ? focus.x : this.posAt(focus, t), fz = focus.z, h = this.bodyH(focus, s), lift = this.staticLift(focus);
     const fs = this.sizeAt(focus, s, Math.min(t, s.a + L * 0.55));
     const faceY = rigFaceY(focus.d) * (focus.slot.move === 'grow' ? lerp(1, focus.size1, 0.55) : fs) - lift, hh = rigHeight(focus.d) * fs;
     const room = W / 2 - facing * 110;
