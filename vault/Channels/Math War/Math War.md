@@ -15,6 +15,7 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
   - Our abilities are our own, different from the reference channel, but always tied to the math idea.
   - Every ball starts at 100 HP (abilities can heal above it). Exception: the boss in a Boss fight starts with more.
   - A ball's first video is always a plain 1v1 (Math duel, not a tournament match). It counts as debuted only once that duel is PUBLISHED; until then it can only appear in Math duels (Smaran, Dec 8).
+  - A tournament is a SERIES (Smaran, Dec 8): its matches post in order, one at a time, mixed with other videos and never two in a row. Its progress shows on the Strategy tab (Series) and each match is tagged "Tournament #N · part X of 7" in the Queue.
   - Debuts, used matchups, records and tournament results are read from the posts themselves, so a video you remove doesn't count for any of them.
   - A matchup never repeats.
   - The end screen shows the winner and its win-loss RECORD in big numbers (not the HP left).

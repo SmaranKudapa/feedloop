@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { closeFinishedSeries, episodeReady } from './series.js';
 import { db, lastRunAt, must, Run, type Channel, type Post } from './db.js';
 import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
@@ -94,6 +95,7 @@ async function tick(): Promise<boolean> {
     if (await aiOk() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
+    await closeFinishedSeries(ch).catch(() => {});
   }
 
   // approved posts arrive as scheduled with no time yet -> give them the next slot
@@ -110,6 +112,8 @@ async function tick(): Promise<boolean> {
     if (!ch) continue;
     // missed its slot by hours (worker or channel was paused)? give it the next slot instead of a burst
     if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
+    // series: an episode never goes out before the one before it (worker/src/series.ts)
+    if (!(await episodeReady(p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
   }
 

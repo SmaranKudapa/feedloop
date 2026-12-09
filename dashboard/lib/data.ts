@@ -66,7 +66,7 @@ export async function getPosts(channelId: string, limit = 60): Promise<Post[]> {
     return s.posts.filter((p) => p.channel_id === channelId).map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id), iterations: s.iterations.filter((x) => x.post_id === p.id) }))
       .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
   }
-  return must(await db().from('posts').select('*,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit)) as Post[];
+  return must(await db().from('posts').select('*,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit)) as Post[];
 }
 
 export async function getActivity(channelId: string): Promise<{ runs: AgentRun[]; events: AgentEvent[] }> {
@@ -297,4 +297,13 @@ export async function getRoster(channelId: string): Promise<MathBallRow[]> {
   if (isDemo) return [];
   const { data } = await db().from('math_balls').select('key,wins,losses,uses,created_by,created_at,ball').eq('channel_id', channelId).eq('active', true).order('uses', { ascending: false });
   return (data ?? []) as MathBallRow[];
+}
+
+/** Series (a run of videos that post in order, e.g. a Math War tournament): worker/src/series.ts. */
+export interface SeriesRow { id: string; kind: string; title: string; status: 'active' | 'done' | 'stopped'; total_episodes: number | null; data: any; created_at: string; done_at: string | null; episodes: { id: string; status: string; episode: number | null; title: string | null; scheduled_for: string | null; published_at: string | null }[] }
+export async function getSeries(channelId: string): Promise<SeriesRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('series').select('id,kind,title,status,total_episodes,data,created_at,done_at,episodes:posts(id,status,episode,title,scheduled_for,published_at)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(12);
+  return ((data ?? []) as SeriesRow[]).map((s) => ({ ...s, episodes: (s.episodes ?? []).filter((e) => !['failed', 'rejected'].includes(e.status)).sort((a, b) => (a.episode ?? 0) - (b.episode ?? 0)) }));
 }

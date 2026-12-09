@@ -3,6 +3,7 @@ import { heroIdeas } from './taglines.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY } from '../formats/index.js';
 import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
+import { seriesPrompt } from '../series.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
@@ -223,8 +224,9 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All 3 must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
     const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
+    const seriesNote = target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '';
     const out = await askJSON<{ ideas: Idea[] }>(
-      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}${tagNote}`,
+      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims),
       `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
       8000,
