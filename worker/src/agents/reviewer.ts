@@ -22,6 +22,8 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   crush_contained: { min: 0.99, problem: 'Balls got outside the Crush Labs arena before it burst', rule: 'Crusher physics must keep every ball inside the ring until the explosion' },
   math_contained: { min: 0.99, problem: 'A math ball left the Math War arena', rule: 'Math duel physics must keep every ball inside the graph-paper arena' },
   math_finished: { min: 1, problem: 'The math fight ran out of time instead of ending by knockout', rule: 'Math duels must end by knockout (the engine tunes the fight length)' },
+  story_framed: { min: 0.9, problem: 'A character the shot is about was outside the frame', rule: 'The story camera must keep the focus character\'s face inside the frame in every shot' },
+  story_captions_fit: { min: 1, problem: 'A caption line was too wide for the screen', rule: 'Story captions must break into phrases that fit the screen width' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
 };
 import { askJSON } from '../llm.js';

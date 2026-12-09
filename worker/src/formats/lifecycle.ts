@@ -109,9 +109,10 @@ export async function channelFormats(channel: Channel): Promise<ChannelFormat[]>
     // a new channel starts with every v1 format active; a built-in added later joins a running channel as an
     // experiment (its trial share, and the ideator makes its first video next: see debutFormat)
     const fresh = rows.length === 0;
-    const add = missing.map((f) => !f.tags.includes('v1') ? { channel_id: channel.id, format_id: f.id, status: 'retired', weight: 0, reason: 'Older format, not in use' }
-      : fresh ? { channel_id: channel.id, format_id: f.id, status: 'active', weight: 0, reason: 'Starting format' }
-      : { channel_id: channel.id, format_id: f.id, status: 'experimental', weight: EXPERIMENT_SHARE, reason: 'New format: on trial (first video comes next)' });
+    // formats marked locked (e.g. Guru Tales' sagas) start locked in: results can't fade or retire them
+    const add = missing.map((f) => !f.tags.includes('v1') ? { channel_id: channel.id, format_id: f.id, status: 'retired', weight: 0, reason: 'Older format, not in use', locked: false }
+      : fresh ? { channel_id: channel.id, format_id: f.id, status: 'active', weight: 0, reason: f.locked ? 'Starting format (locked in)' : 'Starting format', locked: !!f.locked }
+      : { channel_id: channel.id, format_id: f.id, status: 'experimental', weight: EXPERIMENT_SHARE, reason: 'New format: on trial (first video comes next)', locked: !!f.locked });
     const { data: ins } = await db.from('channel_formats').upsert(add, { onConflict: 'channel_id,format_id' }).select('*');
     rows.push(...((ins ?? []) as ChannelFormat[]));
   }

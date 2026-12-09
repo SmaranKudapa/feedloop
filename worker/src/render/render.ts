@@ -14,7 +14,7 @@ const SUB = 8; // physics substeps per frame
 export type SimFactory = (spec: SimSpec) => Sim;
 export interface QaFact { key: string; label: string; value: number }
 export interface RenderResult { videoPath: string; thumbPath: string; durationSec: number; winner: string | null; qa: QaFact[] }
-export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean; qa: QaFact[] }
+export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean; qa: QaFact[]; thumbT?: number }
 
 /** Headless pass: run the sim to learn its length and collect sound events. */
 export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
@@ -24,7 +24,7 @@ export function simulate(spec: SimSpec, factory: SimFactory = createSim): Pre {
   const outro = typeof sim.outroSec === 'function' ? sim.outroSec() : 2.2; // invented formats may not have it
   const cap = spec.durationSec + 15 + outro + 1;
   while (sim.t < cap && !(sim.finished && sim.t >= sim.finishT + outro)) sim.step(dt);
-  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished, qa: (sim as any).qaSummary?.() ?? [] };
+  return { duration: sim.t, events: sim.events, finishT: sim.finishT, winner: sim.winner?.label ?? null, finished: sim.finished, qa: (sim as any).qaSummary?.() ?? [], thumbT: (sim as any).thumbT };
 }
 
 /** Draws every frame of the video as raw RGBA. */
@@ -45,7 +45,7 @@ export async function* frameStream(spec: SimSpec, duration: number, factory: Sim
 }
 
 /** Encodes frames + synthesized audio into an MP4, saving the most dramatic frame as the thumbnail. */
-export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buffer>, outDir: string, opts: { voicePath?: string; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
+export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buffer>, outDir: string, opts: { voicePath?: string; voiceDelayMs?: number; voiceVolume?: number; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   mkdirSync(outDir, { recursive: true });
   const wav = join(outDir, 'audio.wav');
   synthesize(pre.events, pre.duration + 0.5, spec, wav);
@@ -53,7 +53,8 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
   const thumbPath = join(outDir, 'thumb.png');
   const args = ['-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-i', wav];
   if (opts.voicePath) {
-    args.push('-i', opts.voicePath, '-filter_complex', '[2:a]adelay=250|250,volume=1.6[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]', '-map', '0:v', '-map', '[a]');
+    const delay = opts.voiceDelayMs ?? 250, vol = opts.voiceVolume ?? 1.6;
+    args.push('-i', opts.voicePath, '-filter_complex', `[2:a]adelay=${delay}|${delay},volume=${vol}[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v', '-map', '[a]');
   }
   args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
   const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -62,7 +63,7 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
   const done = new Promise<void>((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}: ${ffErr}`)))));
 
   const total = Math.ceil(pre.duration * FPS);
-  const thumbFrame = Number.isFinite(pre.finishT) ? Math.max(0, Math.floor((pre.finishT - 0.4) * FPS)) : Math.floor(total * 0.6);
+  const thumbFrame = pre.thumbT !== undefined ? Math.floor(pre.thumbT * FPS) : Number.isFinite(pre.finishT) ? Math.max(0, Math.floor((pre.finishT - 0.4) * FPS)) : Math.floor(total * 0.6);
   let f = 0;
   for await (const frame of frames) {
     if (f === thumbFrame) writeFileSync(thumbPath, await toPng(frame));

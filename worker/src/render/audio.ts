@@ -80,6 +80,37 @@ export function synthesize(events: SoundEvent[], durationSec: number, spec: SimS
       // channel signature: a quick rising sparkle that resolves on the octave
       [0, 7, 12, 16, 19, 24].forEach((iv, k) => tone(e.t + k * 0.065, freq(spec.sound.root + 12 + iv), 0.45, 0.16, 0.35));
       crunch(e.t + 0.39, 0.15, 0.15);
+    } else if (e.kind === 'drone' && e.dur) {
+      // Guru Tales: a soft tanpura-style drone (Pa Sa Sa Sa' plucks with buzzy overtones) under the narration
+      const root = (e.midi ?? spec.sound.root) - 12;
+      const pattern = [7, 12, 12, 0];
+      for (let t = e.t, k = 0; t < e.t + e.dur; t += 0.62, k++) {
+        const m = root + pattern[k % 4];
+        const s0 = Math.floor(t * RATE), len = Math.floor(2.4 * RATE), f = freq(m);
+        for (let i = 0; i < len && s0 + i < n; i++) {
+          const x = i / RATE, env = Math.min(1, i / 400) * Math.exp(-x * 1.4);
+          let v = 0;
+          for (let h = 1; h <= 7; h++) v += Math.sin(2 * Math.PI * f * h * x * (1 + 0.0007 * h)) / (h * 1.15);
+          buf[s0 + i] += 0.02 * e.strength * env * v;
+        }
+      }
+    } else if (e.kind === 'bell') {
+      // temple bell: inharmonic partials, long ring
+      const f0 = freq(spec.sound.root + 12);
+      for (const [r, a, d] of [[1, 1, 3.2], [2.76, 0.5, 2.2], [5.4, 0.25, 1.4], [8.9, 0.12, 0.8]] as const) {
+        const s0 = Math.floor(e.t * RATE), len = Math.floor(d * RATE);
+        for (let i = 0; i < len && s0 + i < n; i++) { const x = i / RATE; buf[s0 + i] += 0.1 * e.strength * a * Math.exp(-x * (3 / d)) * Math.sin(2 * Math.PI * f0 * r * x); }
+      }
+    } else if (e.kind === 'whoosh') {
+      const s0 = Math.floor(e.t * RATE), len = Math.floor(0.7 * RATE);
+      let lp = 0;
+      for (let i = 0; i < len && s0 + i < n; i++) { const x = i / len; lp += (noise() - lp) * (0.04 + 0.2 * x); buf[s0 + i] += 0.35 * e.strength * lp * Math.sin(Math.PI * x); }
+    } else if (e.kind === 'boom') {
+      crunch(e.t, 0.5, 0.45 * e.strength);
+      const s0 = Math.floor(e.t * RATE), len = Math.floor(1.2 * RATE);
+      for (let i = 0; i < len && s0 + i < n; i++) { const x = i / RATE; buf[s0 + i] += 0.5 * e.strength * Math.exp(-x * 4) * Math.sin(2 * Math.PI * (55 - 25 * x) * x); }
+    } else if (e.kind === 'shimmer') {
+      [0, 4, 7, 11, 14, 19].forEach((iv, k) => tone(e.t + k * 0.07, freq(spec.sound.root + 24 + iv), 1.4, 0.05 * e.strength, 0.1));
     } else if (e.kind === 'win') {
       [0, 4, 7, 12].forEach((iv, k) => tone(e.t + k * 0.11, freq(spec.sound.root + 12 + iv), 1.2, 0.2));
     }

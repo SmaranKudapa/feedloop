@@ -1,7 +1,9 @@
 import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CRUSH_FAMILY, MATH_FAMILY } from '../formats/index.js';
+import { CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { absorbNewCharacters, characterPrompt, sagaPrompt, storyAvailable } from '../story/store.js';
+import { STORY_SCHEMA, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
@@ -38,7 +40,17 @@ const specSchema = (ids: string[]) => ({
   required: ['template', 'durationSec', 'hook', 'competitors', 'palette', 'twist', 'params', 'endCard', 'sound'],
 });
 
-const ideaSchema = (ids: string[], dims: Dim[] = []) => ({
+/** Story engine plans: the same spec, with the script in custom.story (the only part the engine reads). */
+const storySpecSchema = (ids: string[]) => {
+  const base = specSchema(ids) as any;
+  return { ...base, properties: { ...base.properties, custom: { type: 'object', properties: {
+    story: STORY_SCHEMA,
+    newCharacters: { type: 'array', description: 'only characters the CHARACTERS list lacks (max 3), designed as described there', items: { type: 'object' } },
+    series: { type: 'object', description: 'only for a multi-part story: {title, parts (2-8)} to start one, or {continue: true} for the next part of the running series' },
+  }, required: ['story'] } }, required: [...base.required, 'custom'] };
+};
+
+const ideaSchema = (ids: string[], dims: Dim[] = [], storyPlans = false) => ({
   type: 'object',
   properties: {
     ideas: {
@@ -53,7 +65,7 @@ const ideaSchema = (ids: string[], dims: Dim[] = []) => ({
           caption: { type: 'string' },
           hashtags: { type: 'array', items: { type: 'string' } },
           voiceover: { type: 'string', description: 'Optional one-line spoken hook, max 12 words' },
-          spec: specSchema(ids),
+          spec: storyPlans ? storySpecSchema(ids) : specSchema(ids),
           ...(dims.length ? { tags: tagsSchema(dims) } : {}),
         },
         required: ['title', 'concept', 'why_viral', 'predicted_score', 'caption', 'hashtags', 'spec', ...(dims.length ? ['tags'] : [])],
@@ -89,6 +101,7 @@ async function context(channel: Channel) {
   const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
   const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
   const math = channelFamily(channel) === MATH_FAMILY ? `\n\n${await rosterPrompt(channel)}` : '';
+  const story = channelFamily(channel) === STORY_FAMILY ? `\n\n${await characterPrompt(channel)}\n\n${storyVocabulary()}` : '';
   return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes this channel different): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
 
 REFERENCES THE OWNER ADDED (highest priority - learn from these):
@@ -98,7 +111,7 @@ TRENDING NOW (found by the scout, ranked by viral-potential score):
 ${agentRefs.map(fmtRef).join('\n') || '(none yet)'}
 
 OUR RECENT POSTS (avoid repeating; double down on what got views):
-${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}${math}`;
+${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}${math}${story}`;
 }
 
 function clamp(n: unknown, lo: number, hi: number, d: number) {
@@ -136,8 +149,9 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
     ? { key: statKey, label: String(spec.stat?.label ?? STATS[statKey]?.label ?? 'Value'), unit: spec.stat?.unit ? String(spec.stat.unit) : undefined, source: String(spec.stat?.source ?? 'owner brief'), effect: 'size' as const }
     : template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' as const } : undefined;
   const p = spec.params ?? {};
-  const durationSec = clamp(spec.durationSec, 12, 55, 35);
-  const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < 2000 ? spec.custom : undefined;
+  const storyPlan = def.family === STORY_FAMILY;
+  const durationSec = storyPlan ? 60 : clamp(spec.durationSec, 12, 55, 35); // story: the narration sets the real length (story/store.ts)
+  const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < (storyPlan ? 40000 : 2000) ? spec.custom : undefined;
   return {
     template: id, seed, durationSec, custom,
     hook: String(spec.hook ?? 'Who wins?').slice(0, 70),
@@ -179,6 +193,9 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     let live = await liveFormats(channel);
     // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
     if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)); }
+    // Guru Tales: a saga is only offered when its next part can be made (in order, never back to back)
+    const storyCh = channelFamily(channel) === STORY_FAMILY;
+    if (storyCh) { const ok = await storyAvailable(channel); live = live.filter((x) => ok.has(x.def.id) || x.def.family !== STORY_FAMILY || x.def.kind === 'variant'); }
     if (!live.length && !singleFormatId(channel)) throw new Error(`${channel.name} has no video formats yet (it needs its own video engine before it can make videos).`);
     const formats = live.map((x) => x.def);
     const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
@@ -211,17 +228,17 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
-      : `Come up with 3 different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All 3 must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+      : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
     const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
-    const seriesNote = target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '';
+    const seriesNote = (target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '') + (storyCh && target ? (await sagaPrompt(channel, target.id)).replace(/^/, '\n\n') : '');
     // one place for every rule: channel > format > engine > learned > shared (worker/src/instructions.ts)
     const rules = instructionsFor('ideator', channel, { format: target, family: channelFamily(channel) });
     const out = await askJSON<{ ideas: Idea[] }>(
       `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
-      ideaSchema(formats.map((f) => f.id), dims),
+      ideaSchema(formats.map((f) => f.id), dims, storyCh),
       `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
-      8000,
+      storyCh ? 16000 : 8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
     if (!out.ideas?.length) throw new Error('No ideas returned');
@@ -229,6 +246,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (theme) idea.theme = theme.id;
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
+    if (storyCh) idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m));
     const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
@@ -244,13 +262,15 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
   const run = await Run.start('ideator', channel.id, post.id, 'Fixing the plan using the reviewer\'s notes');
   try {
     const def = getFormat(spec.template) ?? FORMATS[0];
+    const storyPlan = def.family === STORY_FAMILY;
     const lessons = await lessonsFor(channel, def.id);
     const { brand, ...plain } = spec as any;
+    if (storyPlan && plain.custom) plain.custom = { story: plain.custom.story, series: plain.custom.series }; // the saved designs and voice are re-attached after
     if (plain.custom?.balls) plain.custom = { ...plain.custom, balls: undefined, bracket: undefined }; // math: the roster keys are enough
     const out = await askJSON<{ title: string; caption: string; spec: Omit<SimSpec, 'seed'>; changes: string }>(
-      `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\nReturn a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
-      { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: specSchema([def.id]) } },
-      `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
+      `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${storyPlan ? `${await characterPrompt(channel)}\n\n${storyVocabulary()}\n\n` : ''}Return a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
+      { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: storyPlan ? storySpecSchema([def.id]) : specSchema([def.id]) } },
+      `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, storyPlan ? 12000 : 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
     const fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });

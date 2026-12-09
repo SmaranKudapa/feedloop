@@ -82,6 +82,28 @@ export const FAMILIES: Record<string, Family> = {
       };
     },
   },
+  story: {
+    id: 'story', label: 'Animated stories', vaultGroup: 'Stories',
+    about: 'narrated 2D animated stories with saved, rigged characters that act, a perspective camera with real shots, and one narrator voice (Guru Tales)',
+    ideator: `- The plan is a narrated SCRIPT for an animation engine: custom.story = {title, beats[]} (see STORY VOCABULARY), plus custom.newCharacters when a character must be designed, and custom.series for a multi-part story. competitors: []. palette, params, twist and sound are ignored (send defaults).
+- Length: the NARRATION sets the video length, not durationSec (ignore the 55 s cap): 8-16 beats, about 110-170 spoken words (45-65 s). A beat lasts exactly as long as its narration; one beat = one shot.
+- The engine draws: characters only from the CHARACTERS list (or ones you design), at most 5 in a beat, each at a position and a depth, with a held pose, an expression and timed acts that land on a word of the narration; a perspective camera with the beat's shot; the scene and mood; up to 3 screen effects, props, one story event and at most one text card per beat. One narrator voice reads every "say" (characters never have their own voices: quote them inside the narration and set speaking: true so their lips move).
+- Give every beat movement: at least one act per beat for the characters the narration is about, landing on the word it illustrates. Change the shot every beat or two (establish a new place, then cut in), and stage people at different depths instead of in a line.
+- The title is drawn at the top during the first beat; in a series a small part label is drawn at the very top; a verse beat (lang "hi") shows its Devanagari verse card while the verse is recited.`,
+    formatLab: 'A format here is a STORY STRUCTURE for the animation engine (a new kind of question, ordering or angle on the stories), always a "variant" of an existing story format with a new guide. The engine cannot be replaced: never propose a new_engine for this family.',
+    review: (spec) => {
+      const story = (spec.custom as any)?.story;
+      const beats: any[] = Array.isArray(story?.beats) ? story.beats : [];
+      const script = beats.length ? ` THE SCRIPT (beat: shot, who, narration): ${beats.map((b, i) => `${i + 1}. [${b.shot}${b.focus ? ` on ${b.focus}` : ''}] ${(b.cast ?? []).map((c: any) => c.c).join(', ')}: "${String(b.say).slice(0, 140)}"`).join(' | ')}` : '';
+      return {
+        lastFrame: 'the last beat\'s shot, about a second after the last narrated line',
+        sense: 'the pictures follow the narration beat by beat (the characters on screen are the ones the narration talks about, doing what it says), the story is told clearly, and its ending or answer lands',
+        notRandom: 'Story events in the script (an arrow or discus flying, lightning, a flash, a burst of light, golden blessing light, a column of divine light, a cosmic swirl, flames, petals, a camera kick on impacts) are planned beats, not random events. Characters walking to new marks, turning to each other and gesturing are the acting.',
+        text: 'the title at the top during the first beat, a small series label at the top in series videos, at most one small card per beat (a source line, a Devanagari verse with its transliteration, a definition, a quote, a rank medallion, a name, a number or a closing question), and a karaoke caption of the narration only if the channel turned captions on',
+        extra: `By design: rigged 2D puppet characters with thick ink outlines in three-quarter view; they walk, turn, point, gesture, kneel, strike and bow. The camera cuts between shots each beat: establishing shots with small figures in a big setting, two-shots, over-the-shoulder shots with the listener as a dark blurred silhouette in the foreground, close-ups and extreme close-ups of faces, low angles looking up at gods and giants, high angles, push-ins and crane reveals. Close shots blur the background on purpose (depth of field) and far figures are hazed. Traditional iconography is intended (blue-skinned Ram, Krishna and Vishnu; four-armed gods; ten-headed Ravan; vanara and bear faces; haloes). A character growing huge, flying or floating is the story.${script}`,
+      };
+    },
+  },
 };
 
 /** Channels whose kind of video has no engine yet. */

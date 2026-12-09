@@ -1,0 +1,213 @@
+import type { CharDesign } from '../../story/characters.js';
+import type { Expr } from './puppet.js';
+import { restRig, type ArmRig, type Hand, type Rig } from './rig.js';
+
+/**
+ * Acting for the Guru Tales rig (owner, Dec 8: "the characters should be moving around, their limbs, in frame").
+ * A character's rig at time t = its STANCE (a held pose) + IDLE life (breathing, weight shifts, small head
+ * moves, shaped blinks) + its ACTIONS (timed gestures that land on a word of the narration, with anticipation
+ * and follow-through) + WALKING / flying + facing and looking at whoever it addresses + lip sync.
+ * Timing follows the measured grammar of good animated shorts: an action lands 0-3 frames before its word,
+ * holds, then settles; a strike has a held wind-up and a one-frame hit; blinks come every 0.6-2.6 s.
+ */
+export type Stance = 'stand' | 'hips' | 'namaste' | 'bless' | 'point' | 'raise' | 'fight' | 'bow_draw' | 'cross' | 'meditate' | 'kneel' | 'fly' | 'carry' | 'explain' | 'hold_up' | 'mourn' | 'think' | 'chest' | 'arms_out' | 'lie';
+export const STANCES: Stance[] = ['stand', 'hips', 'namaste', 'bless', 'point', 'raise', 'fight', 'bow_draw', 'cross', 'meditate', 'kneel', 'fly', 'carry', 'explain', 'hold_up', 'mourn', 'think', 'chest', 'arms_out', 'lie'];
+export type Action = 'point' | 'gesture' | 'count' | 'bless' | 'fist' | 'reach' | 'offer' | 'nod' | 'shake_head' | 'turn_away' | 'turn_to' | 'bow' | 'namaste' | 'gasp' | 'laugh' | 'cry' | 'roar' | 'strike' | 'shoot' | 'throw' | 'block' | 'raise_weapon' | 'look_up' | 'look_down' | 'kneel_down' | 'stand_up' | 'jump' | 'fall' | 'recoil' | 'hand_on_heart' | 'think' | 'wave' | 'tremble' | 'clap';
+export const ACTIONS: Record<Action, string> = {
+  point: 'points at someone (to) or ahead', gesture: 'an open-palm explaining gesture', count: 'counts 1, 2, 3 on the fingers', bless: 'raises the palm in blessing (light flows to "to")',
+  fist: 'shakes a clenched fist (anger, resolve)', reach: 'reaches out toward someone', offer: 'holds out both hands, offering', nod: 'nods', shake_head: 'shakes the head (no)',
+  turn_away: 'turns away', turn_to: 'turns to face someone', bow: 'bows deeply with folded hands', namaste: 'folds the hands', gasp: 'gasps, hands up in shock', laugh: 'laughs',
+  cry: 'weeps, hand to the face', roar: 'roars with rage (camera shakes)', strike: 'winds up and strikes someone (impact flash)', shoot: 'draws a bow and looses an arrow at someone',
+  throw: 'throws a spear or weapon at someone', block: 'raises an arm or weapon to block', raise_weapon: 'raises the weapon high', look_up: 'looks up (to the sky, a god)', look_down: 'looks down',
+  kneel_down: 'drops to one knee', stand_up: 'rises from kneeling', jump: 'leaps up', fall: 'collapses to the ground', recoil: 'is knocked back', hand_on_heart: 'puts a hand on the heart',
+  think: 'hand to the chin, thinking', wave: 'waves', tremble: 'trembles (fear, rage)', clap: 'claps',
+};
+
+const A = (a: number, e: number, hand: Hand = 'relaxed', w = 0): ArmRig => ({ a, e, hand, w });
+const RELAX_N = A(0.12, 0.22), RELAX_F = A(0.1, 0.25);
+interface Partial2 { near?: ArmRig; far?: ArmRig; upper?: [ArmRig, ArmRig]; seat?: Rig['seat']; crouch?: number; lean?: number; chest?: number; head?: Partial<Rig['head']>; bob?: number; expr?: Expr; mouth?: number; brow?: number; tear?: number; glow?: number; yawK?: number; lie?: number }
+
+/** Held poses (the "pose" of a cast member). Angles: shoulder from straight down, + = toward the facing side. */
+export function stance(s: Stance): Partial2 {
+  switch (s) {
+    case 'hips': return { near: A(0.45, -1.7, 'fist'), far: A(0.42, -1.75, 'fist') };
+    case 'namaste': return { near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat') };
+    case 'bless': return { far: A(0.75, 1.75, 'palm', -0.3), near: RELAX_N };
+    case 'point': return { far: A(1.45, 0.08, 'point'), near: RELAX_N };
+    case 'raise': return { near: A(2.75, 0.2, 'fist'), far: RELAX_F };
+    case 'fight': return { near: A(2.4, 0.6, 'grip'), far: A(1.1, 0.7, 'fist'), crouch: 0.25, lean: 0.06 };
+    case 'bow_draw': return { far: A(1.52, 0, 'grip'), near: A(1.25, 1.65, 'grip') };
+    case 'cross': return { near: A(0.4, 1.65, 'grip'), far: A(0.45, 1.6, 'grip') };
+    case 'meditate': return { seat: 'sit', near: A(0.25, 0.75, 'mudra'), far: A(0.25, 0.75, 'mudra'), head: { nod: 0.2 }, expr: 'closed' };
+    case 'kneel': return { seat: 'kneel', near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat'), head: { nod: 0.4 } };
+    case 'fly': return { near: A(2.9, 0.15, 'fist'), far: A(0.35, 0.3, 'open'), lean: 0.45 };
+    case 'carry': return { near: A(2.95, 0.25, 'open'), far: A(3.0, 0.3, 'open') };
+    case 'explain': return { far: A(0.8, 0.95, 'palm', 0.4), near: RELAX_N };
+    case 'hold_up': return { near: A(2.2, 0.6, 'grip'), far: RELAX_F };
+    case 'mourn': return { near: A(0.5, 2.5, 'open'), far: A(0.55, 2.3, 'open'), head: { nod: 0.5 }, expr: 'sad' };
+    case 'think': return { near: A(0.35, 2.4, 'fist', 0.5), far: A(0.4, 1.6, 'grip'), head: { tilt: 0.08 } };
+    case 'chest': return { near: A(0.3, 2.2, 'flat'), far: RELAX_F };
+    case 'arms_out': return { near: A(1.2, 0.35, 'open'), far: A(1.15, 0.3, 'open') };
+    case 'lie': return { lie: 1, near: A(0.3, 0.2), far: A(0.2, 0.3), expr: 'closed' };
+    default: return { near: RELAX_N, far: RELAX_F };
+  }
+}
+
+// ---------------------------------------------------------------- actions (keyframes around the hit, seconds)
+type Key = [number, Partial2];
+interface ActDef { keys: Key[]; end: number; hit?: 'impact' | 'arrow' | 'throw' | 'bless' | 'roar' }
+const ACTS: Record<Action, ActDef> = {
+  point: { keys: [[-0.35, {}], [-0.12, { far: A(1.1, 0.5, 'point') }], [0, { far: A(1.5, 0.05, 'point'), lean: 0.04, chest: 0.05 }], [1.3, { far: A(1.46, 0.08, 'point') }]], end: 1.75 },
+  gesture: { keys: [[-0.3, {}], [0, { far: A(0.85, 0.95, 'palm', 0.5), head: { tilt: 0.05 } }], [0.5, { far: A(1.0, 0.65, 'open', 0.3) }], [1.0, { far: A(0.75, 1.05, 'palm', 0.4) }]], end: 1.4 },
+  count: { keys: [[-0.3, {}], [0, { near: A(0.75, 1.75, 'count1') }], [0.55, { near: A(0.78, 1.75, 'count2') }], [1.1, { near: A(0.8, 1.75, 'count3') }], [1.7, { near: A(0.8, 1.75, 'count3') }]], end: 2.1 },
+  bless: { keys: [[-0.4, {}], [0, { far: A(0.8, 1.75, 'palm', -0.3), glow: 0.8, expr: 'calm' }], [1.6, { far: A(0.8, 1.75, 'palm', -0.3), glow: 0.8 }]], end: 2.0, hit: 'bless' },
+  fist: { keys: [[-0.3, {}], [0, { near: A(1.0, 2.0, 'fist'), expr: 'angry', brow: 1 }], [0.18, { near: A(1.1, 1.8, 'fist') }], [0.36, { near: A(0.95, 2.05, 'fist') }], [0.54, { near: A(1.1, 1.8, 'fist') }], [0.9, { near: A(1.0, 1.95, 'fist') }]], end: 1.3 },
+  reach: { keys: [[-0.35, {}], [0, { far: A(1.4, 0.2, 'open'), near: A(0.9, 0.5, 'open'), lean: 0.08, chest: 0.1 }], [1.2, { far: A(1.42, 0.18, 'open'), lean: 0.08 }]], end: 1.6 },
+  offer: { keys: [[-0.35, {}], [0, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5), chest: 0.08 }], [1.4, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5) }]], end: 1.8 },
+  nod: { keys: [[-0.15, {}], [0, { head: { nod: 0.35 } }], [0.2, { head: { nod: -0.05 } }], [0.4, { head: { nod: 0.3 } }], [0.6, { head: { nod: 0 } }]], end: 0.7 },
+  shake_head: { keys: [[-0.15, {}], [0, { head: { turn: -0.35 } }], [0.2, { head: { turn: 0.35 } }], [0.4, { head: { turn: -0.3 } }], [0.6, { head: { turn: 0.2 } }], [0.75, { head: { turn: 0 } }]], end: 0.9 },
+  turn_away: { keys: [[-0.3, {}], [0, { yawK: -1, head: { nod: 0.15 } }], [1.6, { yawK: -1 }]], end: 99 },
+  turn_to: { keys: [[-0.3, {}], [0, { yawK: 1 }]], end: 99 },
+  bow: { keys: [[-0.4, {}], [0, { near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat'), chest: 0.45, head: { nod: 0.5 }, expr: 'closed' }], [1.4, { near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat'), chest: 0.45, head: { nod: 0.5 } }]], end: 1.9 },
+  namaste: { keys: [[-0.35, {}], [0, { near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat'), head: { nod: 0.15 }, expr: 'calm' }], [1.8, { near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat') }]], end: 2.2 },
+  gasp: { keys: [[-0.12, {}], [0, { near: A(0.55, 2.35, 'open'), far: A(0.6, 2.2, 'open'), expr: 'surprised', lean: -0.06, head: { nod: -0.15 } }], [1.1, { near: A(0.55, 2.3, 'open'), far: A(0.6, 2.2, 'open'), expr: 'surprised' }]], end: 1.5 },
+  laugh: { keys: [[-0.1, {}], [0, { expr: 'smile', mouth: 0.7, head: { nod: -0.25 }, bob: 6 }], [0.15, { mouth: 0.3, bob: 0 }], [0.3, { mouth: 0.7, bob: 6, head: { nod: -0.25 } }], [0.45, { mouth: 0.3, bob: 0 }], [0.6, { mouth: 0.6, bob: 5 }], [0.9, { expr: 'smile' }]], end: 1.2 },
+  cry: { keys: [[-0.3, {}], [0, { near: A(0.5, 2.5, 'open'), expr: 'sad', tear: 1, head: { nod: 0.35 } }], [2.0, { near: A(0.5, 2.5, 'open'), expr: 'sad', tear: 1, head: { nod: 0.4 } }]], end: 2.4 },
+  roar: { keys: [[-0.35, { chest: -0.05 }], [-0.15, { crouch: 0.2, near: A(0.7, 1.4, 'fist'), far: A(0.7, 1.4, 'fist') }], [0, { expr: 'fierce', mouth: 1, near: A(1.6, 0.6, 'fist'), far: A(1.5, 0.6, 'fist'), head: { nod: -0.25 }, chest: -0.12 }], [0.9, { expr: 'fierce', mouth: 0.9, near: A(1.6, 0.6, 'fist'), far: A(1.5, 0.6, 'fist') }]], end: 1.3, hit: 'roar' },
+  strike: { keys: [[-0.45, {}], [-0.3, { near: A(2.9, 0.4, 'fist'), lean: -0.1, crouch: 0.2, expr: 'fierce' }], [-0.06, { near: A(3.0, 0.35, 'fist'), lean: -0.12, crouch: 0.22 }], [0, { near: A(1.45, 0.05, 'fist'), lean: 0.18, crouch: 0.1, expr: 'fierce' }], [0.35, { near: A(1.3, 0.2, 'fist'), lean: 0.12 }]], end: 0.9, hit: 'impact' },
+  shoot: { keys: [[-0.8, {}], [-0.55, { far: A(1.52, 0, 'grip'), near: A(1.3, 1.2, 'grip'), expr: 'angry' }], [-0.1, { far: A(1.52, 0, 'grip'), near: A(1.22, 1.75, 'grip'), expr: 'angry' }], [0, { far: A(1.52, 0, 'grip'), near: A(1.0, 1.2, 'open') }], [0.6, { far: A(1.5, 0.02, 'grip'), near: A(0.9, 1.1, 'open') }]], end: 1.0, hit: 'arrow' },
+  throw: { keys: [[-0.5, {}], [-0.25, { near: A(3.0, 0.9, 'grip'), lean: -0.1 }], [0, { near: A(1.3, 0.1, 'open'), lean: 0.15 }], [0.4, { near: A(1.1, 0.3, 'open'), lean: 0.08 }]], end: 0.9, hit: 'throw' },
+  block: { keys: [[-0.15, {}], [0, { near: A(1.6, 1.5, 'fist'), crouch: 0.2, lean: -0.08, expr: 'angry' }], [0.8, { near: A(1.6, 1.5, 'fist'), crouch: 0.2 }]], end: 1.2 },
+  raise_weapon: { keys: [[-0.4, {}], [0, { near: A(2.85, 0.25, 'grip'), expr: 'fierce', head: { nod: -0.15 } }], [1.5, { near: A(2.85, 0.25, 'grip') }]], end: 2.0 },
+  look_up: { keys: [[-0.3, {}], [0, { head: { nod: -0.45 } }], [1.6, { head: { nod: -0.45 } }]], end: 2.0 },
+  look_down: { keys: [[-0.3, {}], [0, { head: { nod: 0.45 } }], [1.6, { head: { nod: 0.45 } }]], end: 2.0 },
+  kneel_down: { keys: [[-0.3, {}], [0, { seat: 'kneel', near: A(0.45, 1.95, 'flat'), far: A(0.5, 1.85, 'flat') }]], end: 99 },
+  stand_up: { keys: [[-0.3, { seat: 'kneel' }], [0, { seat: 'stand' }]], end: 99 },
+  jump: { keys: [[-0.3, {}], [-0.12, { crouch: 0.45 }], [0, { bob: 60, crouch: 0 }], [0.25, { bob: 180, near: A(2.6, 0.3, 'fist'), far: A(2.5, 0.4, 'open') }], [0.5, { bob: 60 }], [0.62, { bob: 0, crouch: 0.35 }], [0.85, { crouch: 0 }]], end: 1.0 },
+  fall: { keys: [[-0.25, { expr: 'surprised' }], [0, { lie: 0.4, expr: 'surprised' }], [0.35, { lie: 1, expr: 'closed' }]], end: 99, hit: 'impact' },
+  recoil: { keys: [[-0.05, {}], [0, { lean: -0.25, expr: 'surprised', near: A(0.9, 1.5, 'open'), head: { nod: -0.3 } }], [0.5, { lean: -0.08, expr: 'angry' }]], end: 1.0 },
+  hand_on_heart: { keys: [[-0.35, {}], [0, { near: A(0.3, 2.2, 'flat'), expr: 'calm', head: { tilt: 0.06 } }], [1.6, { near: A(0.3, 2.2, 'flat') }]], end: 2.0 },
+  think: { keys: [[-0.35, {}], [0, { near: A(0.35, 2.4, 'fist', 0.5), far: A(0.4, 1.6, 'grip'), head: { tilt: 0.1, nod: 0.05 } }], [1.8, { near: A(0.35, 2.4, 'fist', 0.5), far: A(0.4, 1.6, 'grip') }]], end: 2.2 },
+  wave: { keys: [[-0.3, {}], [0, { far: A(2.5, 0.6, 'open'), expr: 'smile' }], [0.2, { far: A(2.6, 0.2, 'open') }], [0.4, { far: A(2.5, 0.6, 'open') }], [0.6, { far: A(2.6, 0.2, 'open') }]], end: 1.0 },
+  tremble: { keys: [[0, { expr: 'sad', crouch: 0.1 }], [1.5, { expr: 'sad', crouch: 0.1 }]], end: 1.8 },
+  clap: { keys: [[-0.2, {}], [0, { near: A(0.9, 1.3, 'flat'), far: A(0.95, 1.3, 'flat') }], [0.15, { near: A(0.9, 1.0, 'open'), far: A(0.9, 1.0, 'open') }], [0.3, { near: A(0.9, 1.3, 'flat'), far: A(0.95, 1.3, 'flat') }], [0.45, { near: A(0.9, 1.0, 'open'), far: A(0.9, 1.0, 'open') }], [0.6, { near: A(0.9, 1.3, 'flat'), far: A(0.95, 1.3, 'flat') }]], end: 1.0 },
+};
+export const actHit = (a: Action) => ACTS[a]?.hit;
+export const actLead = (a: Action) => -(ACTS[a]?.keys[0]?.[0] ?? 0.3);
+
+const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand });
+
+export interface ActorPlan {
+  stance: Stance; expr: Expr;
+  acts: { act: Action; at: number }[]; // at = the hit time (seconds, absolute)
+  walk?: { from: number; to: number; t0: number; t1: number }; // x positions (world) and times
+  fly?: boolean; float?: boolean; glow: number;
+  faceX: number | null; // world x the character turns toward (null = the camera)
+  look: { x: number; y: number } | null; // what the eyes look at (world)
+  speaking: boolean;
+  phase: number; // per-character seed for idle motion and blinks
+}
+
+/** The blink amount at time t (0 open, 1 shut): 4 frames (half, shut, shut, half) every 0.6-2.6 s, plus on expression swaps. */
+function blinkAt(t: number, seed: number, swaps: number[]) {
+  const frame = 1 / 30;
+  const fr = (s: number) => { const x = Math.sin(s * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); };
+  let start = (seed % 1) * 1.5;
+  const starts: number[] = [...swaps];
+  for (let i = 0; start < t + 1 && i < 400; i++) { starts.push(start); start += 0.6 + fr(i) * 2.0; }
+  for (const s of starts) { const n = Math.floor((t - s) / frame); if (n >= 0 && n < 4) return n === 0 || n === 3 ? 0.55 : 1; }
+  return 0;
+}
+
+/** The character's full rig at time t. x = its world x right now (after walking); returns the rig and the x. */
+export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mouthEnv: (t: number) => number, swaps: number[] = []): { rig: Rig; x: number } {
+  const r = restRig(t);
+  const base = stance(p.stance);
+  apply(r, base, 1);
+  r.expr = base.expr ?? p.expr;
+  r.glow = p.glow;
+  // walking: a step every ~0.36 s, bob 4% of height, the body leans into the walk, arms swing, feet planted
+  let x = x0, walking = false, dir = 1;
+  if (p.walk) {
+    const u = clamp((t - p.walk.t0) / Math.max(0.01, p.walk.t1 - p.walk.t0));
+    x = lerp(p.walk.from, p.walk.to, u < 1 ? u : 1);
+    dir = Math.sign(p.walk.to - p.walk.from) || 1;
+    walking = t > p.walk.t0 && t < p.walk.t1;
+  }
+  // facing: toward faceX (another character) or slightly toward the screen centre
+  const want = p.faceX === null ? (x > 60 ? -0.35 : x < -60 ? 0.35 : 0.3) : Math.sign(p.faceX - x || 1) * 0.62;
+  r.yaw = walking ? dir * 0.75 : want;
+  if (walking) {
+    const ph = (t - p.walk!.t0) / 0.36 * Math.PI;
+    const step = Math.sin(ph);
+    r.feet.near = [step * 60, Math.max(0, Math.cos(ph)) * 28];
+    r.feet.far = [-step * 60, Math.max(0, -Math.cos(ph)) * 28];
+    r.bob = Math.abs(Math.cos(ph)) * 22;
+    r.lean = 0.05;
+    if (p.stance === 'stand') { r.near = A(0.12 - step * 0.32, 0.3, 'relaxed'); r.far = A(0.1 + step * 0.32, 0.3, 'relaxed'); }
+  }
+  if (p.fly) { apply(r, stance('fly'), 1); r.bob = 260 + Math.sin(t * 2) * 18; r.yaw = (dir || 1) * 0.8; }
+  if (p.float) r.bob = Math.max(r.bob, 110 + Math.sin(t * 1.6) * 16);
+  // idle life: weight shift, tiny head moves
+  const ph2 = t + p.phase * 7;
+  if (!walking && !p.fly) { r.lean += Math.sin(ph2 * 0.55) * 0.012; r.head.turn += Math.sin(ph2 * 0.37) * 0.05; r.head.tilt += Math.sin(ph2 * 0.29) * 0.025; }
+  // actions: blend each one in around its hit and out after its end
+  let yawK = 1;
+  for (const a of p.acts) {
+    const def = ACTS[a.act];
+    if (!def) continue;
+    const rel = t - a.at;
+    const first = def.keys[0][0];
+    if (rel < first) continue;
+    const holdEnd = def.keys[def.keys.length - 1][0];
+    const out = def.end >= 99 ? 0 : clamp((rel - holdEnd) / Math.max(0.1, def.end - holdEnd));
+    if (def.end < 99 && rel > def.end) continue;
+    // find the key pair
+    let k0 = def.keys[0], k1 = def.keys[def.keys.length - 1];
+    for (let i = 0; i < def.keys.length - 1; i++) if (rel >= def.keys[i][0] && rel <= def.keys[i + 1][0]) { k0 = def.keys[i]; k1 = def.keys[i + 1]; break; }
+    const seg = k1[0] > k0[0] ? smooth((rel - k0[0]) / (k1[0] - k0[0])) : 1;
+    const pose = rel >= holdEnd ? def.keys[def.keys.length - 1][1] : blendPartial(k0[1], k1[1], seg, r);
+    const w = (1 - smooth(out)) * (rel < def.keys[1]?.[0] ? smooth((rel - first) / Math.max(0.05, (def.keys[1]?.[0] ?? 0) - first)) : 1);
+    apply(r, pose, w);
+    if (pose.yawK !== undefined && w > 0.5) yawK = pose.yawK;
+    if (a.act === 'tremble') r.lean += Math.sin(t * 40) * 0.01;
+  }
+  if (yawK < 0) r.yaw = -r.yaw;
+  // eyes look at the target; the head turns a little toward it
+  if (p.look) { const dx = p.look.x - x; r.look = [clamp(dx / 300, -1, 1), clamp(p.look.y / 900, -0.6, 0.6)]; }
+  r.blink = Math.max(r.blink, blinkAt(t, p.phase * 13.7 + 1, swaps));
+  if (p.speaking) r.mouth = Math.max(r.mouth, mouthEnv(t));
+  return { rig: r, x };
+}
+
+function blendPartial(a: Partial2, b: Partial2, k: number, cur: Rig): Partial2 {
+  const out: Partial2 = { ...b };
+  if (a.near || b.near) out.near = mixArm(a.near ?? cur.near, b.near ?? cur.near, k);
+  if (a.far || b.far) out.far = mixArm(a.far ?? cur.far, b.far ?? cur.far, k);
+  for (const key of ['crouch', 'lean', 'chest', 'bob', 'mouth', 'brow', 'tear', 'glow', 'lie'] as const) if (a[key] !== undefined || b[key] !== undefined) (out as any)[key] = lerp((a as any)[key] ?? 0, (b as any)[key] ?? 0, k);
+  if (a.head || b.head) out.head = { tilt: lerp(a.head?.tilt ?? 0, b.head?.tilt ?? 0, k), nod: lerp(a.head?.nod ?? 0, b.head?.nod ?? 0, k), turn: lerp(a.head?.turn ?? 0, b.head?.turn ?? 0, k) };
+  out.expr = k < 0.5 ? a.expr ?? b.expr : b.expr ?? a.expr;
+  return out;
+}
+
+function apply(r: Rig, p: Partial2, w: number) {
+  if (w <= 0) return;
+  if (p.near) r.near = mixArm(r.near, p.near, w);
+  if (p.far) r.far = mixArm(r.far, p.far, w);
+  if (p.upper) r.upper = p.upper;
+  if (p.seat && w > 0.5) r.seat = p.seat;
+  if (p.crouch !== undefined) r.crouch = lerp(r.crouch, p.crouch, w);
+  if (p.lean !== undefined) r.lean = lerp(r.lean, p.lean, w);
+  if (p.chest !== undefined) r.chest = lerp(r.chest, p.chest, w);
+  if (p.bob !== undefined) r.bob = lerp(r.bob, p.bob, w);
+  if (p.mouth !== undefined) r.mouth = lerp(r.mouth, p.mouth, w);
+  if (p.brow !== undefined) r.brow = lerp(r.brow, p.brow, w);
+  if (p.tear !== undefined) r.tear = lerp(r.tear, p.tear, w);
+  if (p.glow !== undefined) r.glow = Math.max(r.glow, p.glow * w);
+  if (p.head) { r.head.tilt = lerp(r.head.tilt, p.head.tilt ?? r.head.tilt, w); r.head.nod = lerp(r.head.nod, p.head.nod ?? r.head.nod, w); r.head.turn = lerp(r.head.turn, p.head.turn ?? r.head.turn, w); }
+  if (p.expr && w > 0.5) r.expr = p.expr;
+  if (p.lie !== undefined) (r as any).lie = lerp((r as any).lie ?? 0, p.lie, w);
+}

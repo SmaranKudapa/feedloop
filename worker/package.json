@@ -8,8 +8,11 @@
     "build": "tsc",
     "render:sample": "tsx src/render/sample.ts",
     "render:spec": "tsx src/render/from-spec.ts",
+    "story:sample": "tsx src/render/story/sample.ts",
+    "story:sheet": "tsx src/render/story/sheet.ts",
     "typecheck": "tsc --noEmit",
-    "once": "tsx src/index.ts --once"
+    "once": "tsx src/index.ts --once",
+    "story:preview": "tsx src/render/story/preview.ts"
   },
   "keywords": [],
   "author": "",
