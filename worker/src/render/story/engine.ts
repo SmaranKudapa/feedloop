@@ -486,29 +486,19 @@ export class StorySim {
   private rigFor(s: Seg, d: Drawn, t: number) {
     const a = d.a;
     const flying = a.airborne(t) || a.plan.stance === 'fly';
-    const plan = { ...a.plan, fly: flying, glow: a.glow(t), flyDir: a.slot.move === 'fly_across' ? Math.sign(a.flyTo ?? 1) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
+    const canon0 = a.slot.hold ? itemsFor({ ...a.d, hold: { ...a.d.hold, ...a.slot.hold } }) : itemsFor(a.d);
+    const plan = { ...a.plan, fly: flying, glow: a.glow(t), items: { right: !!canon0.near && canon0.near !== 'none', left: !!canon0.far && canon0.far !== 'none' }, flyDir: a.slot.move === 'fly_across' ? Math.sign(a.flyTo ?? 1) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
     const { rig } = actorRig(a.d, plan, t, d.x, (tt) => this.mouth(tt), [s.a]);
     if (a.slot.move === 'fly_across' || a.slot.move === 'fly_in') rig.bob = 0;
     if (flying && a.slot.move !== 'fly_in' && a.slot.move !== 'fly_across') rig.bob = 240 + Math.sin(t * 2) * 16;
     if (a.slot.move === 'fly_in' && !flying) rig.pitch = 0;
     rig.bob += d.lift;
     // Items belong to a HAND, not to a side of the screen: the weapon hand is the right hand, which is the camera-side
-    // arm when the character faces right and the far arm when it faces left. Items never jump between hands.
-    const canon = a.slot.hold ? itemsFor({ ...a.d, hold: { ...a.d.hold, ...a.slot.hold } }) : itemsFor(a.d);
+    // arm when the character faces right and the far arm when it faces left. Items never jump between hands
+    // (the acting moves the arm poses instead, see acting.ts).
+    const canon = canon0;
     const right = rig.yaw >= 0;
     const hold = { near: right ? canon.near : canon.far, far: right ? canon.far : canon.near, un: right ? canon.un : canon.uf, uf: right ? canon.uf : canon.un };
-    // ...so the ARM POSES move instead: a gesture (point, palm, count, hand on heart) goes to the free hand, a weapon move
-    // (strike, raise, throw, block, the extended bow arm) goes to the hand that holds the weapon
-    // a hand folded onto the body (chin, heart, chest) counts as a gesture too: a mace there would cover the face
-    const gesture0 = (h: string) => ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(h);
-    const onBody = (x: { a: number; e: number }) => x.a < 1.0 && x.e > 1.9;
-    const weaponMove = (x: { a: number; e: number; hand: string }) => (x.hand === 'grip' || x.hand === 'fist') && (x.a > 1.6 || (x.a > 1.15 && x.e < 0.45));
-    const swap = () => { const n = rig.near; rig.near = rig.far; rig.far = n; };
-    const gesture = (x: { a: number; e: number; hand: string }) => gesture0(x.hand) || onBody(x);
-    if (hold.near && gesture(rig.near) && !hold.far && !gesture(rig.far)) swap();
-    else if (hold.far && gesture(rig.far) && !hold.near && !gesture(rig.near)) swap();
-    else if (!hold.near && weaponMove(rig.near) && hold.far && !weaponMove(rig.far)) swap();
-    else if (!hold.far && weaponMove(rig.far) && hold.near && !weaponMove(rig.near)) swap();
     rig.hold = hold;
     return rig;
   }

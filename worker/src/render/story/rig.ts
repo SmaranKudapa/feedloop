@@ -418,7 +418,12 @@ function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmR
     ctx.save(); ctx.translate(hx + Math.cos(ang) * g.hand * 0.6, hy + Math.sin(ang) * g.hand * 0.6);
     // items stay upright-ish whatever the arm does
     const up = item === 'bow' ? 0 : item === 'gada' || item === 'axe' ? f * 0.3 : 0;
-    ctx.rotate(up);
+    // a hand folded onto the body (namaste, heart) leans its weapon out to the side, clear of the face
+    // a weapon held in front of the body leans out to the hand's own side, so it never covers the face or chest
+    const inFront = Math.abs(hx) < g.shW * 1.05 && hy > g.shY - 40 && item !== 'bow' && item !== 'lotus' && item !== 'conch' && item !== 'book' && item !== 'diya' && item !== 'kamandalu';
+    const side = behind ? f : -f;
+    const fold = inFront ? Math.max(0.35, Math.min(1, 1 - Math.abs(hx) / (g.shW * 1.05))) : 0;
+    ctx.rotate(up * (1 - fold) + fold * side * 0.95);
     if (f < 0 && (item === 'bow' || item === 'flute')) ctx.scale(-1, 1);
     drawItem(ctx, item, g.H / 900, t, gold);
     ctx.restore();

@@ -113,6 +113,7 @@ export interface ActorPlan {
   phase: number;
   prevStance?: Stance; stanceT0?: number; // the pose in the previous beat (blended out at the start of this one)
   flyDir?: number;
+  items?: { right: boolean; left: boolean }; // which hands hold something (the right hand is the weapon hand)
 }
 
 /** The blink amount at time t (0 open, 1 shut): 4 frames (half, shut, shut, half) every 0.6-2.6 s, plus on expression swaps. */
@@ -141,7 +142,20 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   const want = p.faceX === null ? (x > 60 ? -0.35 : x < -60 ? 0.35 : 0.3) : Math.sign(p.faceX - x || 1) * 0.62;
   r.yaw = walking ? dir * 0.75 : want;
   if (p.fly) r.yaw = (p.flyDir ?? (walking ? dir : Math.sign(want) || 1)) * 0.8;
-  const res = (q: Partial2): Partial2 => {
+  // Items stay in their hand, so a pose's ARMS swap instead: a gesture or a hand on the body goes to the free hand,
+  // a weapon move goes to the hand with the weapon. Decided before the IK, so each hand is solved from its own shoulder.
+  const holdN = r.yaw >= 0 ? !!p.items?.right : !!p.items?.left, holdF = r.yaw >= 0 ? !!p.items?.left : !!p.items?.right;
+  // how much a pose needs an empty hand: 2 = a gesture or a hand at the face/chest, 1 = a hand resting on the belly/hip/arm
+  const gest = (x?: ArmRig) => !x ? 0 : ['chin', 'mouth', 'face', 'brow', 'heart', 'sternum'].includes(x.to ?? '') || (!x.to && ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(x.hand)) ? 2 : x.to && !x.to.startsWith('front') ? 1 : 0;
+  const wmove = (x?: ArmRig) => !!x && !x.to && (x.hand === 'grip' || x.hand === 'fist') && (x.a > 1.6 || (x.a > 1.15 && x.e < 0.45));
+  const swapArms = (q: Partial2): Partial2 => {
+    const n = q.near, f = q.far;
+    if (!n && !f) return q;
+    const sw = (holdN && !holdF && gest(n) > gest(f)) || (holdF && !holdN && gest(f) > gest(n)) || (!holdN && wmove(n) && holdF && !wmove(f)) || (!holdF && wmove(f) && holdN && !wmove(n));
+    return sw ? { ...q, near: f ?? (n ? RELAX_N : undefined), far: n ?? (f ? RELAX_F : undefined) } : q;
+  };
+  const res = (q0: Partial2): Partial2 => {
+    const q = swapArms(q0);
     if (!q.near?.to && !q.far?.to) return q;
     const geo = { yaw: r.yaw, seat: q.seat ?? r.seat, crouch: q.crouch ?? r.crouch, chest: q.chest ?? r.chest };
     return { ...q, near: q.near ? solveArm(d, geo, 'near', q.near) : q.near, far: q.far ? solveArm(d, geo, 'far', q.far) : q.far };
