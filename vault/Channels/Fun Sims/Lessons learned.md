@@ -10,11 +10,11 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 115×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 116×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 90×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 91×)_
   - e.g. merged from earlier reviews
-- Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 43×)_
+- Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 44×)_
   - e.g. merged from earlier reviews
 - Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 10×)_
   - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
@@ -33,13 +33,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 16×)_
   - e.g. merged from earlier reviews
 
+## Elimination race
+- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 2×)_
+  - e.g. The final leaderboard puts Russia first at 143.5M, then Brazil 212.8M, Japan 123.4M and Nigeria 237.5M. The values are not in descending order, so the places look random or wrong. The values themselves match the data.
+
 ## Name that tune
 - For note_staircase, never put the song name, a themed emoji or any hint at the song in the title or caption. _(caught 1×)_
   - e.g. The title "Can You Name This Song Before the Last Step? 🎄" has a Christmas tree emoji. That strongly hints the song is a Christmas tune, which spoils the guessing game.
-
-## Elimination race
-- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 1×)_
-  - e.g. The final leaderboard puts Russia first at 143.5M, then Brazil 212.8M, Japan 123.4M and Nigeria 237.5M. The values are not in descending order, so the places look random or wrong. The values themselves match the data.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
