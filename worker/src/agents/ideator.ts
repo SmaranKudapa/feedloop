@@ -2,8 +2,8 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
-import { absorbNewCharacters, characterPrompt, sagaPrompt, storyAvailable } from '../story/store.js';
-import { STORY_SCHEMA, storyVocabulary } from '../story/script.js';
+import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
+import { storySchema, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
@@ -45,8 +45,9 @@ const specSchema = (ids: string[]) => ({
 const storySpecSchema = (ids: string[]) => {
   const base = specSchema(ids) as any;
   return { ...base, properties: { ...base.properties, custom: { type: 'object', properties: {
-    story: STORY_SCHEMA,
+    story: storySchema(),
     newCharacters: { type: 'array', description: 'only characters the CHARACTERS list lacks (max 3), designed as described there', items: { type: 'object' } },
+    newAssets: { type: 'object', description: 'anything else the story needs that the vocabulary and library lack, designed as described in STORY LIBRARY (saved for reuse)', properties: { items: { type: 'array', items: { type: 'object' } }, props: { type: 'array', items: { type: 'object' } }, scenes: { type: 'array', items: { type: 'object' } }, moods: { type: 'array', items: { type: 'object' } }, poses: { type: 'array', items: { type: 'object' } }, acts: { type: 'array', items: { type: 'object' } }, crowds: { type: 'array', items: { type: 'object' } } } },
     series: { type: 'object', description: 'only for a multi-part story: {title, parts (2-8)} to start one, or {continue: true} for the next part of the running series' },
   }, required: ['story'] } }, required: [...base.required, 'custom'] };
 };
@@ -102,7 +103,8 @@ async function context(channel: Channel) {
   const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
   const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
   const math = channelFamily(channel) === MATH_FAMILY ? `\n\n${await rosterPrompt(channel)}` : '';
-  const story = channelFamily(channel) === STORY_FAMILY ? `\n\n${await characterPrompt(channel)}\n\n${storyVocabulary()}` : '';
+  // story channels: the library becomes active first, so the vocabulary and schema include everything made before
+  const story = channelFamily(channel) === STORY_FAMILY ? `\n\n${await libraryPrompt(channel)}\n\n${await characterPrompt(channel)}\n\n${storyVocabulary()}` : '';
   return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes this channel different): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
 
 REFERENCES THE OWNER ADDED (highest priority - learn from these):
@@ -152,7 +154,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
   const p = spec.params ?? {};
   const storyPlan = def.family === STORY_FAMILY;
   const durationSec = storyPlan ? 60 : clamp(spec.durationSec, 12, 55, 35); // story: the narration sets the real length (story/store.ts)
-  const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < (storyPlan ? 40000 : 2000) ? spec.custom : undefined;
+  const custom = spec.custom && typeof spec.custom === 'object' && JSON.stringify(spec.custom).length < (storyPlan ? 90000 : 2000) ? spec.custom : undefined;
   return {
     template: id, seed, durationSec, custom,
     hook: String(spec.hook ?? 'Who wins?').slice(0, 70),
@@ -248,7 +250,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (theme) idea.theme = theme.id;
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
-    if (storyCh) idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m));
+    if (storyCh) { idea.spec = await absorbNewAssets(channel, idea.spec, post.id, (m) => run.log(m)); idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m)); }
     const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
@@ -267,15 +269,17 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     const storyPlan = def.family === STORY_FAMILY;
     const lessons = await lessonsFor(channel, def.id);
     const { brand, ...plain } = spec as any;
+    if (storyPlan) await useChannelLibrary(channel);
     if (storyPlan && plain.custom) plain.custom = { story: plain.custom.story, series: plain.custom.series }; // the saved designs and voice are re-attached after
     if (plain.custom?.balls) plain.custom = { ...plain.custom, balls: undefined, bracket: undefined }; // math: the roster keys are enough
     const out = await askJSON<{ title: string; caption: string; spec: Omit<SimSpec, 'seed'>; changes: string }>(
-      `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${storyPlan ? `${await characterPrompt(channel)}\n\n${storyVocabulary()}\n\n` : ''}Return a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
+      `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${storyPlan ? `${await libraryPrompt(channel)}\n\n${await characterPrompt(channel)}\n\n${storyVocabulary()}\n\n` : ''}Return a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
       { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: storyPlan ? storySpecSchema([def.id]) : specSchema([def.id]) } },
       `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, storyPlan ? 12000 : 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
       storyPlan ? { model: config.storyModel } : {},
     );
-    const fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
+    let fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
+    if (storyPlan) { fixed = await absorbNewAssets(channel, fixed, post.id, (m) => run.log(m)); fixed = await absorbNewCharacters(channel, fixed, (m) => run.log(m)); }
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {

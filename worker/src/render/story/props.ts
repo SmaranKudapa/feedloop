@@ -1,3 +1,4 @@
+import { drawLibProp } from './library.js';
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import type { Prop } from '../../story/script.js';
 import { mix, rgba, shade } from './color.js';
@@ -9,6 +10,7 @@ const TAU = Math.PI * 2;
 
 /** Draws a prop with its base at (0,0) in world units (the caller translates/scales). */
 export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
+  if (drawLibProp(ctx, p, pal, t)) return; // an object from the story library
   ctx.save();
   switch (p) {
     case 'mountain': {

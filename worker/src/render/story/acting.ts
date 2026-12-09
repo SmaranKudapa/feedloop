@@ -1,5 +1,6 @@
 import type { CharDesign } from '../../story/characters.js';
 import type { Expr } from './puppet.js';
+import { joinVocabulary, LIB, type ArmSpec, type PosePart } from './library.js';
 import { restRig, solveArm, type Anchor, type ArmRig, type Hand, type Rig } from './rig.js';
 
 /**
@@ -51,7 +52,7 @@ export function stance(s: Stance): Partial2 {
     case 'chest': return { near: T('heart', 'flat'), far: RELAX_F };
     case 'arms_out': return { near: A(1.2, 0.35, 'open'), far: A(1.15, 0.3, 'open') };
     case 'lie': return { lie: 1, near: A(0.3, 0.2), far: A(0.2, 0.3), expr: 'closed' };
-    default: return { near: RELAX_N, far: RELAX_F };
+    default: { const lp = LIB.poses.get(s); return lp ? fromLib(lp) : { near: RELAX_N, far: RELAX_F }; }
   }
 }
 
@@ -94,8 +95,18 @@ const ACTS: Record<Action, ActDef> = {
   tremble: { keys: [[0, { expr: 'sad', crouch: 0.1 }], [1.5, { expr: 'sad', crouch: 0.1 }]], end: 1.8 },
   clap: { keys: [[-0.2, {}], [0, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }], [0.15, { near: T('front_mid', 'open', -110, 60), far: T('front_mid', 'open', -10, 60) }], [0.3, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }], [0.45, { near: T('front_mid', 'open', -110, 60), far: T('front_mid', 'open', -10, 60) }], [0.6, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }]], end: 1.0 },
 };
-export const actHit = (a: Action) => ACTS[a]?.hit;
-export const actLead = (a: Action) => -(ACTS[a]?.keys[0]?.[0] ?? 0.3);
+/** An act from the built-in set or the story library. */
+const actDef = (a: string): ActDef | undefined => (ACTS as Record<string, ActDef>)[a] ?? (() => { const l = LIB.acts.get(a); return l ? { keys: l.keys.map(([t, p]) => [t, fromLib(p)] as Key), end: l.end, hit: l.hit } : undefined; })();
+export const actHit = (a: Action) => actDef(a)?.hit;
+export const actLead = (a: Action) => -(actDef(a)?.keys[0]?.[0] ?? 0.3);
+const armOf = (a?: ArmSpec): ArmRig | undefined => !a ? undefined : a.to ? T(a.to, a.hand as Hand, a.dx ?? 0, a.dy ?? 0) : A(a.a ?? 0.12, a.e ?? 0.25, a.hand as Hand);
+function fromLib(p: PosePart): Partial2 {
+  const { near, far, expr, ...rest } = p;
+  return { ...rest, near: armOf(near), far: armOf(far), expr: expr as Expr | undefined } as Partial2;
+}
+// library poses and acts join the vocabularies the planner sees and the sanitizer accepts
+joinVocabulary('poses', (k, d) => { if (!STANCES.includes(k as Stance)) STANCES.push(k as Stance); }, (k) => { const i = STANCES.indexOf(k as Stance); if (i >= 0) STANCES.splice(i, 1); });
+joinVocabulary('acts', (k, d) => { (ACTIONS as Record<string, string>)[k] = d.about || k; }, (k) => { delete (ACTIONS as Record<string, string>)[k]; });
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
@@ -189,7 +200,7 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   // actions: blend each one in around its hit and out after its end
   let yawK = 1;
   for (const a of p.acts) {
-    const def = ACTS[a.act];
+    const def = actDef(a.act);
     if (!def) continue;
     const rel = t - a.at;
     const first = def.keys[0][0];

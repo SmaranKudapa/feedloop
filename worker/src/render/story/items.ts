@@ -1,3 +1,4 @@
+import { drawLibItem } from './library.js';
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import type { Item } from '../../story/characters.js';
 import { rgba, shade } from './color.js';
@@ -21,6 +22,7 @@ export function goldFill(ctx: Ctx, x0: number, y0: number, x1: number, y1: numbe
  */
 export function drawItem(ctx: Ctx, item: Item, s: number, t: number, gold = GOLD) {
   if (item === 'none') return;
+  if (!BUILTIN_ITEMS.has(item) && drawLibItem(ctx, item, s, t, gold)) return; // a weapon or object from the story library
   ctx.save();
   ctx.scale(s, s);
   ctx.lineJoin = 'round';
@@ -260,3 +262,5 @@ export const glowCircle = (ctx: Ctx, x: number, y: number, r: number, color: str
   g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
 });
+
+const BUILTIN_ITEMS = new Set<string>(['bow', 'arrow', 'gada', 'trishul', 'chakra', 'conch', 'lotus', 'flute', 'axe', 'sword', 'spear', 'vajra', 'damaru', 'kamandalu', 'book', 'mala', 'diya', 'noose', 'goad', 'veena', 'shield']);

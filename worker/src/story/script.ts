@@ -3,6 +3,7 @@ import { EXPRS, type Expr } from '../render/story/puppet.js';
 import { ACTIONS, STANCES, type Action, type Stance } from '../render/story/acting.js';
 import type { DepthName } from '../render/story/stage.js';
 import { CROWDS, type CrowdKind, type CrowdSpec } from '../render/story/crowd.js';
+import { joinVocabulary } from '../render/story/library.js';
 import { MOODS, SCENES, type Mood, type Scene } from '../render/story/scenes.js';
 
 /**
@@ -40,6 +41,8 @@ export const EVENTS: Record<EventKind, string> = {
   cosmic: 'a swirling galaxy opens behind the focus (a cosmic form, a vision)',
 };
 export type Prop = 'mountain' | 'shivling' | 'chariot' | 'tree' | 'yagna' | 'diyas' | 'sun' | 'moon' | 'planets' | 'kundli' | 'bridge' | 'deer' | 'ring' | 'sandals' | 'big_bow' | 'lotus' | 'cow' | 'horse' | 'serpent' | 'kalash' | 'boulder' | 'book' | 'throne';
+// library props join the vocabulary while their library is active (story library)
+joinVocabulary('props', (k, d) => { (PROPS as Record<string, string>)[k] = d.about || k; }, (k) => { delete (PROPS as Record<string, string>)[k]; });
 export const PROPS: Record<Prop, string> = {
   mountain: 'a mountain with glowing herbs (Dronagiri; Govardhan) - put it ON a character in pose carry to lift it', shivling: 'a Shiva linga', chariot: 'a war chariot', tree: 'a big tree',
   yagna: 'a sacred fire altar', diyas: 'a row of oil lamps', sun: 'a huge sun in the sky', moon: 'a big moon', planets: 'the nine planets (navagraha) as glowing orbs', kundli: 'a birth chart diagram',
@@ -176,7 +179,8 @@ export function storyKeys(s: Story) {
 }
 
 /** JSON schema the ideator fills in for custom.story (kept compact; the guide explains the vocabulary). */
-export const STORY_SCHEMA = {
+/** The plan schema for a story (built on demand: the active story library adds its keys to the enums). */
+export const storySchema = () => ({
   type: 'object',
   description: 'The narrated script. 8-16 beats, 40-75 seconds of narration in total.',
   properties: {
@@ -211,7 +215,7 @@ export const STORY_SCHEMA = {
     },
   },
   required: ['title', 'beats'],
-};
+});
 
 /** The words the ideator may use in a script (scenes, moods, poses, shots...), one line each. */
 export function storyVocabulary() {

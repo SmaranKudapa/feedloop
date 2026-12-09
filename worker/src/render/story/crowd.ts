@@ -2,6 +2,7 @@ import type { SKRSContext2D } from '@napi-rs/canvas';
 import { mix, rgba, shade } from './color.js';
 import type { Pal } from './scenes.js';
 import { DIST, H, W, type Cam } from './stage.js';
+import { joinVocabulary, LIB } from './library.js';
 
 /**
  * Background crowds (owner, Dec 9: "if there's a war scene or a scene with a lot of people, put the crowd in the
@@ -16,6 +17,7 @@ export const CROWDS: Record<CrowdKind, string> = {
   sages: 'rishis in saffron', devotees: 'devotees with folded hands', villagers: 'village people', devas: 'gods floating in the sky',
   kauravas: 'the Kaurava army (red banners)', pandavas: 'the Pandava army (saffron banners, Hanuman on Arjun\'s flag)',
 };
+joinVocabulary('crowds', (k, d) => { (CROWDS as Record<string, string>)[k] = d.about || k; }, (k) => { delete (CROWDS as Record<string, string>)[k]; });
 export interface CrowdSpec { left?: CrowdKind; right?: CrowdKind; all?: CrowdKind }
 
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -23,8 +25,9 @@ const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7
 export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1) {
   const groups: [CrowdKind, number, number][] = [];
   if (spec.all) groups.push([spec.all, -3400, 3400]);
-  if (spec.left) groups.push([spec.left, mirror > 0 ? -3600 : 260, mirror > 0 ? -260 : 3600]);
-  if (spec.right) groups.push([spec.right, mirror > 0 ? 260 : -3600, mirror > 0 ? 3600 : -260]);
+  const gap = spec.left && spec.left === spec.right ? 700 : 260;
+  if (spec.left) groups.push([spec.left, mirror > 0 ? -3600 : gap, mirror > 0 ? -gap : 3600]);
+  if (spec.right) groups.push([spec.right, mirror > 0 ? gap : -3600, mirror > 0 ? 3600 : -gap]);
   ctx.save();
   for (let row = 3; row >= 0; row--) {
     const z = 1500 + row * 520;
@@ -48,19 +51,22 @@ export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: P
   ctx.restore();
 }
 
-function figure(ctx: Ctx, kind: CrowdKind, x: number, y: number, s: number, t: number, id: number, pal: Pal, haze: number, face: number) {
+function figure(ctx: Ctx, kind0: CrowdKind, x: number, y: number, s: number, t: number, id: number, pal: Pal, haze: number, face: number) {
+  // a library crowd is a base crowd with its own colours, weapon and float
+  const lc = LIB.crowds.get(kind0);
+  const kind = (lc?.base ?? kind0) as CrowdKind;
   const air = mix(pal.fog, pal.skyBot, 0.5);
   const tone = (c: string) => mix(c, air, haze);
   const ink = tone('#2a1a18');
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  const bounce = kind === 'vanaras' ? Math.max(0, Math.sin(t * 5)) * 26 : kind === 'devas' ? 260 + Math.sin(t * 1.4) * 20 : Math.abs(Math.sin(t * 3)) * 6;
+  const bounce = lc?.float ? 260 + Math.sin(t * 1.4) * 20 : kind === 'vanaras' ? Math.max(0, Math.sin(t * 5)) * 26 : kind === 'devas' ? 260 + Math.sin(t * 1.4) * 20 : Math.abs(Math.sin(t * 3)) * 6;
   ctx.translate(0, -bounce);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const H0 = kind === 'rakshasas' ? 760 : 640;
-  const skin = kind === 'vanaras' ? ['#b8743a', '#a8652e', '#c68443'][id % 3] : kind === 'rakshasas' ? ['#4a3a6a', '#3a5a4a', '#5a3040'][id % 3] : kind === 'devas' ? '#f0c89a' : ['#c68a5a', '#b07a4e', '#d29a6a'][id % 3];
-  const cloth = kind === 'soldiers' || kind === 'kauravas' ? ['#8a2a2a', '#7a3a1a', '#6a2a3a'][id % 3] : kind === 'pandavas' ? ['#c8781e', '#b8682a', '#d08a2a'][id % 3]
+  const skin = lc?.skin ? lc.skin : kind === 'vanaras' ? ['#b8743a', '#a8652e', '#c68443'][id % 3] : kind === 'rakshasas' ? ['#4a3a6a', '#3a5a4a', '#5a3040'][id % 3] : kind === 'devas' ? '#f0c89a' : ['#c68a5a', '#b07a4e', '#d29a6a'][id % 3];
+  const cloth = lc?.cloth ? lc.cloth : kind === 'soldiers' || kind === 'kauravas' ? ['#8a2a2a', '#7a3a1a', '#6a2a3a'][id % 3] : kind === 'pandavas' ? ['#c8781e', '#b8682a', '#d08a2a'][id % 3]
     : kind === 'sages' ? '#d8741e' : kind === 'devotees' || kind === 'villagers' ? ['#c83a5a', '#2a7a6a', '#d8a020', '#5a4aa0', '#e0e0d0'][id % 5] : kind === 'rakshasas' ? '#2a1a1a' : kind === 'devas' ? '#e8c060' : '#7a3a1a';
   ctx.strokeStyle = ink; ctx.lineWidth = 6;
   // legs
@@ -79,9 +85,11 @@ function figure(ctx: Ctx, kind: CrowdKind, x: number, y: number, s: number, t: n
   const hx = shx + face * Math.sin(up * 1.6) * 150, hy = shy + Math.cos(up * 1.6) * 150;
   ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(hx, hy); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-shx, shy); ctx.lineTo(-shx - face * 20, shy + 150); ctx.stroke();
-  // weapon / staff / banner
+  // weapon / staff / banner (a library crowd can choose its own weapon)
   ctx.lineWidth = 8;
-  if (kind === 'soldiers' || kind === 'kauravas' || kind === 'pandavas') {
+  const wk = lc?.weapon ? ({ spear: 'soldiers', club: 'rakshasas', staff: 'sages', bow: 'bow', none: 'none' } as Record<string, string>)[lc.weapon] : kind;
+  if (wk === 'bow') { ctx.strokeStyle = tone('#6a4424'); ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(hx, hy - 40, 120, -Math.PI / 2 - 1, -Math.PI / 2 + 1); ctx.stroke(); }
+  else if (wk === 'soldiers' || wk === 'kauravas' || wk === 'pandavas') {
     ctx.strokeStyle = tone('#6a4a2a'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy + 220); ctx.lineTo(-shx - face * 20, shy - 330); ctx.stroke();
     ctx.fillStyle = tone('#d8d8d0'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy - 380); ctx.lineTo(-shx - face * 20 - 14, shy - 330); ctx.lineTo(-shx - face * 20 + 14, shy - 330); ctx.closePath(); ctx.fill();
     ctx.fillStyle = tone(kind === 'pandavas' ? '#e0a020' : '#b08030'); ctx.beginPath(); ctx.arc(face * 30, -H0 * 0.6, 44, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.stroke();
@@ -90,10 +98,10 @@ function figure(ctx: Ctx, kind: CrowdKind, x: number, y: number, s: number, t: n
       ctx.fillStyle = tone(kind === 'pandavas' ? '#e8901e' : kind === 'kauravas' ? '#b02020' : pal.accent);
       ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + face * 80, by + wv, bx + face * 170, by + 10 + wv); ctx.lineTo(bx + face * 160, by + 90 + wv); ctx.quadraticCurveTo(bx + face * 80, by + 80 - wv, bx, by + 100); ctx.closePath(); ctx.fill();
     }
-  } else if (kind === 'vanaras' || kind === 'rakshasas') {
+  } else if (wk === 'vanaras' || wk === 'rakshasas') {
     if (id % 2 === 0) { ctx.strokeStyle = tone('#5a3a1a'); ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + face * 30, hy - 160); ctx.stroke(); }
     else if (kind === 'vanaras') { ctx.fillStyle = tone('#7a7068'); ctx.beginPath(); ctx.arc(hx, hy - 30, 38, 0, Math.PI * 2); ctx.fill(); }
-  } else if (kind === 'sages') { ctx.strokeStyle = tone('#7a5a3a'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy + 300); ctx.lineTo(-shx - face * 10, shy - 120); ctx.stroke(); }
+  } else if (wk === 'sages') { ctx.strokeStyle = tone('#7a5a3a'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy + 300); ctx.lineTo(-shx - face * 10, shy - 120); ctx.stroke(); }
   // head
   ctx.strokeStyle = ink; ctx.lineWidth = 6;
   const hy0 = -H0 * 0.88;

@@ -27,6 +27,15 @@ The engine behind Guru Tales (`worker/src/render/story/`, family `story` in `wor
 - Drifting particles per scene: leaves, petals, snow, embers, dust in the light, fireflies, sea spray.
 - Crowds far behind the cast, each figure moving: vanaras, soldiers, rakshasas, sages, devotees, villagers, devas, Kaurava and Pandava armies; left and right groups for the two sides of a battle. Battlefield scenes always have one.
 
+## Story library (library.ts, migration 0011 `story_assets`)
+- Anything a story needs that the engine doesn't have is designed by the ideator as DATA in `custom.newAssets` and saved for the channel, so later videos reuse it by key (Smaran, Dec 9: "make it and add it to the resources so it could be reused later"):
+  - items: weapons and held objects from vector shapes (gripped at the hand, right or left hand)
+  - props: objects on the ground or in the sky, from vector shapes (they can sway, spin, bob, flicker)
+  - scenes: new places: sky/ground style, backdrop (hills, peaks, sea, forest, clouds, city), floor, an optional palace wall, particles, and up to 48 objects placed in perspective (built-in trees, huts, pillars, peaks, chariots, flags, shrines... or library props)
+  - moods: new colour palettes; poses: new held poses (arm angles or hands placed on the body); acts: new keyframed animations that land on a word; crowds: a base crowd with its own colours and weapon
+- New characters are saved the same way (story_characters). Keys never shadow built-in ones; a key already in the library is reused, not replaced.
+- The library is listed to the ideator (and the reviser) every time; a post copies the assets it uses into `custom.assets`, so a re-render always looks the same.
+
 ## Grand moments
 light_column (a god arrives in a column of light), cosmic (a galaxy swirls behind a cosmic form), god rays behind glowing characters, glowing arrows and discus, clashes, lightning, blessing light, fire; a mood colour grade and vignette on every frame.
 

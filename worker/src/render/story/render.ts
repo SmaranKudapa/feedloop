@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import { sanitizeStory, type Story } from '../../story/script.js';
+import { setLibrary } from './library.js';
 import { narrate } from '../../story/voice.js';
 import { encode, frameStream, simulate, type RenderResult } from '../render.js';
 import type { Sim } from '../sims.js';
@@ -17,6 +18,8 @@ import { registerStoryFonts } from './fonts.js';
 export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   registerStoryFonts();
   const custom = (spec.custom ?? {}) as any;
+  // the story library assets this story uses (saved designs: weapons, props, places, poses, acts...) are active for the render
+  setLibrary(custom.assets ?? null);
   const cast = ((custom.cast ?? []) as unknown[]).map(cleanCharacter).filter((c): c is CharDesign => !!c);
   const story: Story = custom.story?.beats?.[0]?.scene ? custom.story : sanitizeStory(custom.story, cast);
   if (!story.beats.length) throw new Error('The story has no beats to narrate');

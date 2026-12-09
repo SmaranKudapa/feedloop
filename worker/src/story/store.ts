@@ -5,6 +5,12 @@ import { characterLine, cleanCharacter, SEED_CHARACTERS, slugKey, type CharDesig
 import { sagaOf, SAGAS, type Saga } from './sagas.js';
 import { sanitizeStory, storyKeys } from './script.js';
 import { DEFAULT_VERSE_VOICE, DEFAULT_VOICE } from './voice.js';
+import { ASSET_KINDS, cleanAsset, emptyLibrary, libLine, SCENE_OBJECTS, setLibrary, type AssetKind, type Library } from '../render/story/library.js';
+import { SCENES, PALETTES } from '../render/story/scenes.js';
+import { PROPS } from './script.js';
+import { ACTIONS, STANCES } from '../render/story/acting.js';
+import { CROWDS } from '../render/story/crowd.js';
+import { ITEMS } from './characters.js';
 
 /**
  * Guru Tales storage (table story_characters, migration 0010) and the rules around a story video:
@@ -106,8 +112,12 @@ Every idea must be this part (vary only the angle and hook). Title it like "${sa
  * generic series, labels the part, copies the character designs and the channel's voice settings.
  */
 export async function prepareStory(channel: Channel, spec: SimSpec, postId: string): Promise<SimSpec> {
-  const roster = await loadCharacters(channel);
   const custom = (spec.custom ?? {}) as any;
+  // the channel's library (plus anything this plan designed) is active while the cast and script are cleaned
+  const lib = await loadLibrary(channel);
+  for (const k of ASSET_KINDS) for (const a of ((custom.assets?.[k] ?? []) as { key: string }[])) if (!(lib[k] as { key: string }[]).some((x) => x.key === a.key)) { const c = cleanAsset(k, a, [...lib.props.map((p) => p.key), ...((custom.assets?.props ?? []) as { key: string }[]).map((p) => p.key)]); if (c) (lib[k] as any[]).push(c); }
+  setLibrary(lib);
+  const roster = await loadCharacters(channel);
   const story = sanitizeStory(custom.story, roster);
   if (story.beats.length < 3) throw new Error('The story plan had fewer than 3 usable beats');
   const saga = sagaOf(spec.template);
@@ -134,11 +144,107 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   }
   const keys = storyKeys(story);
   const cast = roster.filter((c) => keys.includes(c.key));
+  const assets = usedAssets(story, cast, lib);
+  void bumpUses(channel, assets);
   for (const k of keys) void db.from('story_characters').select('uses').eq('channel_id', channel.id).eq('key', k).maybeSingle().then(({ data }) => data && db.from('story_characters').update({ uses: ((data as any).uses ?? 0) + 1, updated_at: new Date().toISOString() }).eq('channel_id', channel.id).eq('key', k));
   const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; speed?: number; captions?: boolean };
   story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
-  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
+  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
+}
+
+// ---------------------------------------------------------------- the story library (migration 0011)
+/** Keys the engine has built in, per kind (a designed asset never shadows one of these). */
+function builtinKeys(): Record<AssetKind, Set<string>> {
+  setLibrary(null);
+  return { items: new Set(ITEMS), props: new Set(Object.keys(PROPS)), scenes: new Set(Object.keys(SCENES)), moods: new Set(Object.keys(PALETTES)), poses: new Set(STANCES), acts: new Set(Object.keys(ACTIONS)), crowds: new Set(Object.keys(CROWDS)) };
+}
+
+/** The channel's saved library (everything earlier stories designed), cleaned again on the way in. */
+export async function loadLibrary(channel: Channel): Promise<Library> {
+  const lib = emptyLibrary();
+  const { data, error } = await db.from('story_assets').select('kind,key,asset').eq('channel_id', channel.id).eq('active', true);
+  if (error || !data) return lib;
+  const rows = data as { kind: AssetKind; key: string; asset: any }[];
+  const propKeys = rows.filter((r) => r.kind === 'props').map((r) => r.key);
+  for (const r of rows) { if (!ASSET_KINDS.includes(r.kind)) continue; const a = cleanAsset(r.kind, { ...r.asset, key: r.key }, propKeys); if (a) (lib[r.kind] as any[]).push(a); }
+  return lib;
+}
+
+/** Make the channel's library the active one (vocabularies, schema, sanitizer and drawing all see it). */
+export async function useChannelLibrary(channel: Channel) { const lib = await loadLibrary(channel); setLibrary(lib); return lib; }
+
+/**
+ * New assets from the plan (custom.newAssets: {items, props, scenes, moods, poses, acts, crowds}): validated,
+ * given keys that don't clash, saved for the channel and made active. An asset whose key is already in the
+ * library is reused as it is (the library never gets two versions of one thing).
+ */
+export async function absorbNewAssets(channel: Channel, spec: any, postId: string | null, log: (m: string) => unknown = () => {}): Promise<any> {
+  const raw = spec?.custom?.newAssets;
+  const lib = await loadLibrary(channel);
+  if (!raw || typeof raw !== 'object') { setLibrary(lib); return spec; }
+  const builtin = builtinKeys();
+  const rows: { channel_id: string; kind: AssetKind; key: string; asset: any; created_by: string; created_post: string | null }[] = [];
+  let total = 0;
+  for (const kind of ASSET_KINDS) { // props first, so a new scene can place a new prop
+    const list = Array.isArray(raw[kind]) ? raw[kind].slice(0, 4) : [];
+    for (const r of list) {
+      if (total >= 12) break;
+      const propKeys = [...lib.props.map((p) => p.key), ...rows.filter((x) => x.kind === 'props').map((x) => x.key)];
+      const a = cleanAsset(kind, r, propKeys);
+      if (!a || builtin[kind].has(a.key) || (lib[kind] as any[]).some((x) => x.key === a.key)) continue;
+      rows.push({ channel_id: channel.id, kind, key: a.key, asset: a, created_by: 'ideator', created_post: postId });
+      (lib[kind] as any[]).push(a);
+      total++;
+    }
+  }
+  if (rows.length) {
+    const { error } = await db.from('story_assets').upsert(rows, { onConflict: 'channel_id,kind,key', ignoreDuplicates: true });
+    if (!error) void log(`New story assets made and saved for reuse: ${rows.map((r) => `${r.kind.replace(/s$/, '')} "${r.key}"`).join(', ')}`);
+    else void log(`Couldn't save the new story assets (${error.message}); this video still uses them`);
+  }
+  setLibrary(lib);
+  const { newAssets, ...custom } = spec.custom;
+  return { ...spec, custom: { ...custom, newAssetsMade: rows.map((r) => `${r.kind}:${r.key}`), assets: lib } };
+}
+
+/** What the planner is told about the library: what exists (reuse it) and how to design something new. */
+export async function libraryPrompt(channel: Channel): Promise<string> {
+  const lib = await useChannelLibrary(channel);
+  const have = ASSET_KINDS.filter((k) => lib[k].length).map((k) => `- ${k}: ${(lib[k] as { key: string; about: string }[]).map(libLine).join('; ')}`).join('\n');
+  return `STORY LIBRARY (things designed for earlier videos; they are listed in the vocabulary too: reuse them by key):
+${have || '(empty so far)'}
+MAKE ANYTHING THE STORY NEEDS: if the story needs something neither the built-in vocabulary nor the library has (a weapon or object, a prop, a place, a colour mood, a pose, an animation, a crowd), design it in custom.newAssets and use its key in the script. It is saved and reused by later videos, so make it general and well made (max 4 per kind, 12 in all). Formats (world units: an adult is 900 tall, y is up = negative, ground y = 0):
+- items [{key, about, hand: "right" (weapons) | "left", glow?: "#hex", shapes}]: gripped at (0,0), pointing up (a sword is ~350 long, a mace ~450).
+- props [{key, about, shapes}]: standing on the ground at (0,0) (a boulder ~300 wide, a temple bell ~200, a bridge stone ~500).
+- shapes: up to 48 of {t: "rect" (x,y,w,h,rot?) | "ellipse" (x,y,rx,ry,rot?) | "poly" (pts [[x,y],...], open?) | "line" (pts, width) | "glow" (x,y,r,fill) | "flame" (x,y,r), fill: "#hex" | "gold" | "accent" | "light" | "near" | "mid" | "far" | "ground" | "none", line?: colour (outlines are inked automatically), anim?: {spin (turns/s), sway (radians), bob (units), flicker, px, py (pivot)}}. Draw back to front; build silhouettes from a few big shapes, then details.
+- scenes [{key, about, kind: outdoor|interior|sky|cave, ground: "#hex", floor: plain|tiles|path|water|sand|snow|grass, backdrop: hills|peaks|sea|forest|clouds|city|none, wall?: {color, windows} (palace-like back wall), particles?: leaf|petal|snow|ember|dust|firefly|spray|none, objects: up to 48 of {o, x (-6000..6000), z (depth -1500..14000; the cast stands at 0-1500, so keep the middle clear there), s (scale), flip}}] where o is a built-in piece (${SCENE_OBJECTS.join(', ')}) or a library/new prop key.
+- moods [{key, about, skyTop, skyBot, far, mid, near, ground, light, accent, fog (all "#hex"), sun: sun|moon|none}].
+- poses [{key, about, near, far, seat?: stand|sit|kneel, crouch? (0-0.6), lean? (-0.4..0.5), chest? (bend, -0.3..0.7), head? {tilt, nod, turn}, pitch? (0-1, tip to horizontal), lie? (0-1)}]: an arm is {a (shoulder angle from straight down, + toward the way they face, 0..3.1), e (elbow bend, + bends forward), hand} or {to: sternum|heart|chin|mouth|face|brow|hip|belly|shoulder_opp|elbow_opp|front_low|front_mid, hand, dx?, dy?} (the hand placed on the body). near = the arm toward the camera, far = the arm on the side they face. hand: relaxed|open|fist|point|grip|palm|flat|count1|count2|count3|mudra.
+- acts [{key, about, keys: [[t, pose], ...] (t in seconds around the word it lands on: wind-up keys before 0, the hit at 0, the hold after; a pose has the same fields as above plus expr and mouth), end (seconds when it blends back; omit with "hold": true to keep the final pose), hit?: impact|roar|bless|arrow|throw}].
+- crowds [{key, about, base: vanaras|soldiers|rakshasas|sages|devotees|villagers|devas|kauravas|pandavas, skin?, cloth?, weapon?: spear|club|staff|bow|none, float?}].`;
+}
+
+/** The library assets a story actually uses (copied into the spec so a re-render always looks the same). */
+function usedAssets(story: ReturnType<typeof sanitizeStory>, cast: CharDesign[], lib: Library): Library {
+  const used = emptyLibrary();
+  const want = { scenes: new Set<string>(), moods: new Set<string>(), props: new Set<string>(), poses: new Set<string>(), acts: new Set<string>(), crowds: new Set<string>(), items: new Set<string>() };
+  for (const b of story.beats) {
+    want.scenes.add(b.scene); want.moods.add(b.mood);
+    b.props.forEach((p) => want.props.add(p.p));
+    b.cast.forEach((c) => { if (c.pose) want.poses.add(c.pose); c.act?.forEach((a) => want.acts.add(a.do)); Object.values(c.hold ?? {}).forEach((i) => i && want.items.add(i)); });
+    Object.values(b.crowd ?? {}).forEach((k) => k && want.crowds.add(k));
+  }
+  for (const c of cast) Object.values(c.hold ?? {}).forEach((i) => i && want.items.add(i));
+  for (const sc of lib.scenes) if (want.scenes.has(sc.key)) sc.objects.forEach((o) => want.props.add(o.o));
+  for (const k of ASSET_KINDS) (used[k] as any[]) = (lib[k] as { key: string }[]).filter((a) => (want as any)[k].has(a.key));
+  return used;
+}
+async function bumpUses(channel: Channel, lib: Library) {
+  for (const k of ASSET_KINDS) for (const a of lib[k] as { key: string }[]) {
+    const { data } = await db.from('story_assets').select('uses').eq('channel_id', channel.id).eq('kind', k).eq('key', a.key).maybeSingle();
+    if (data) await db.from('story_assets').update({ uses: ((data as any).uses ?? 0) + 1 }).eq('channel_id', channel.id).eq('kind', k).eq('key', a.key);
+  }
 }
 
 export { SAGAS };

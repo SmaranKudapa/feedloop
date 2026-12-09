@@ -13,7 +13,8 @@ Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the P
 - How it works (system facts, not rules):
   - Story scripts, their fixes and the story review run on the strongest model (`LLM_STORY_MODEL`, default Opus); story videos are encoded at high quality.
   - Engine: the "Animated stories" family ([[Animated stories engine]], `worker/src/render/story/`). One narrator voice read by Kokoro TTS on the worker (no API); Sanskrit names use Hindi phonemes. A tanpura drone and temple bells play underneath.
-  - Characters are saved designs (table `story_characters`, shown on the Strategy tab). The ideator can design new ones while planning (max 3 per video); they are saved and reused. See [[Characters]].
+  - Characters are saved designs (table `story_characters`). The ideator can design new ones while planning (max 3 per video); they are saved and reused. See [[Characters]].
+  - Everything else a story needs that doesn't exist yet (weapons, objects, places, colour moods, poses, animations, crowds) is designed while planning and saved to the channel's story library (table `story_assets`) for reuse. See [[Animated stories engine]].
   - SERIES: the Hanuman Chalisa (43 parts), the Ramayana (30) and the Mahabharata (32) are LOCKED formats that run strictly in order, one part at a time, never back to back, at most one a day (worker/src/series.ts). A Tale can also be a 2-8 part series.
   - The Format Lab invents new story STRUCTURES (variants of the open story formats, never new engine code) and never touches the sagas.
   - Karaoke subtitles of the narration are ON (Smaran, Dec 9); `channels.style.story.captions = false` turns them off. Voice: `channels.style.story.voice` (default `hm_omega`, Indian-accented male), verse recitation `verse_voice`, `speed`.

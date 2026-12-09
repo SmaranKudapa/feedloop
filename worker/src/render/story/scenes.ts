@@ -1,7 +1,8 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { mix, rgba, shade } from './color.js';
 import { flame, glowCircle, goldFill } from './items.js';
-import { drawParticles, drawSet, setView } from './sets.js';
+import { drawLibSet, drawParticles, drawSet, setView } from './sets.js';
+import { joinVocabulary, LIB } from './library.js';
 
 /**
  * Guru Tales scenes. Each scene is a few flat layers drawn in world units (ground at y = 0, a regular adult is
@@ -205,6 +206,9 @@ export function throne(ctx: Ctx, x: number, y: number, s: number, gold: string) 
 }
 
 // ---------------------------------------------------------------- scenes
+// library scenes and moods join the vocabularies (and the palette table) while their library is active
+joinVocabulary('scenes', (k, d) => { (SCENES as Record<string, string>)[k] = d.about || k; }, (k) => { delete (SCENES as Record<string, string>)[k]; });
+joinVocabulary('moods', (k, d) => { (MOODS as Record<string, string>)[k] = d.about || k; (PALETTES as Record<string, Pal>)[k] = { ...d, sunY: d.sun === 'moon' ? -900 : -600 }; }, (k) => { delete (MOODS as Record<string, string>)[k]; delete (PALETTES as Record<string, Pal>)[k]; });
 const FLOOR: Partial<Record<Scene, (p: Pal) => string>> = {
   palace: (p) => p.ground, throne: (p) => p.ground, temple: (p) => p.ground, forest: (p) => mix(p.ground, '#3a4a2a', 0.25), ashram: (p) => mix(p.ground, '#3a4a2a', 0.2),
   lanka: (p) => mix(p.ground, '#c9a46a', 0.15), ocean: (p) => mix(p.ground, '#1f4a6a', 0.3), battlefield: (p) => mix(p.ground, '#7a5a3a', 0.3), kailash: (p) => mix(p.ground, '#dfe6f0', 0.45),
@@ -214,10 +218,19 @@ const FLOOR: Partial<Record<Scene, (p: Pal) => string>> = {
 /** Everything behind the characters. */
 export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
   const p = PALETTES[mood] ?? PALETTES.dawn;
-  sky(ctx, p, cam, FLOOR[scene]?.(p) ?? null);
+  const libScene = LIB.scenes.get(scene);
+  sky(ctx, p, cam, libScene ? (libScene.kind === 'sky' ? null : mix(libScene.ground, p.ground, 0.25)) : FLOOR[scene]?.(p) ?? null);
   const night = mood === 'night' || mood === 'cosmic';
   if (night || scene === 'cosmos') stars(ctx, cam, t, scene === 'cosmos' ? 260 : 140);
   setView.base = view.base;
+  if (libScene) { // a place designed for an earlier story (story library)
+    if (libScene.kind !== 'interior' && libScene.kind !== 'cave') celestial(ctx, p, cam, t, 260);
+    if (libScene.backdrop === 'hills') hills(ctx, cam, p.far, -40, 240, scene.length, 0.12, 320);
+    if (libScene.kind === 'cave') { screen(ctx); ctx.fillStyle = '#140e0c'; ctx.fillRect(0, 0, W, Math.max(0, cam.horizon)); }
+    if (libScene.floor === 'tiles') floorTiles(ctx, cam, p, libScene.ground, 3000);
+    drawLibSet(ctx, libScene, p, cam, t);
+    return;
+  }
   switch (scene) {
     case 'palace': case 'throne': case 'temple':
       floorTiles(ctx, cam, p, p.ground, 3000);

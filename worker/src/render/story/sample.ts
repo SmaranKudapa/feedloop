@@ -1,6 +1,8 @@
 // npm run story:sample [tale|chalisa] [outDir]  -> renders a demo Guru Tales video
 import { SEED_CHARACTERS } from '../../story/characters.js';
 import { sanitizeStory, storyKeys } from '../../story/script.js';
+import { libraryFrom, setLibrary } from './library.js';
+import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import type { SimSpec } from '../types.js';
 import { renderStory } from './render.js';
 
@@ -71,17 +73,77 @@ export const SAMPLE_STORIES: Record<string, any> = {
       { say: 'He did not judge him by his family. He judged him by his heart. Sumati ke sangi.', scene: 'temple', mood: 'divine', cast: [{ c: 'hanuman', at: 'center', pose: 'meditate', expr: 'closed', glow: 0.7 }], shot: 'wide', fx: ['rays', 'dust'] },
     ],
   },
+  // a story that needs things the engine doesn't have: it designs two characters and a set of new assets
+  setu: {
+    title: 'The bridge of floating stones',
+    mood: 'sea_dawn',
+    newCharacters: [
+      { key: 'nala', name: 'Nala', aliases: ['Nal'], from: 'Ramayana', about: 'Vanara engineer, son of Vishwakarma, who built the bridge to Lanka', head: 'vanara', build: 'regular', skin: '#b9824a', fur: '#b07a42', muzzle: '#f1d9b0', face: { eyes: 'round', tilak: 'vaishnava' }, crown: { type: 'band', color: '#e8b84a' }, outfit: { lower: '#3f6aa0', length: 'knee', sash: '#e8b84a' }, jewelry: { necklace: 'mala', armbands: true }, extras: { tail: true }, hold: { r: 'chisel_hammer' } },
+      { key: 'nila', name: 'Nila', aliases: ['Neel', 'Nil'], from: 'Ramayana', about: 'Vanara commander and Nala\'s partner in building the bridge', head: 'vanara', build: 'broad', skin: '#a8703e', fur: '#9f6a3a', muzzle: '#eed3a8', face: { eyes: 'round', brows: 'bold' }, crown: { type: 'band', color: '#c8c8d0' }, outfit: { lower: '#2f7a5a', length: 'knee', sash: '#d8a030' }, jewelry: { necklace: 'collar', armbands: true }, extras: { tail: true } },
+    ],
+    newAssets: {
+      props: [
+        { key: 'ram_stone', about: 'a boulder with Shri Ram\'s name painted on it in red, floating', shapes: [
+          { t: 'poly', pts: [[-260, 0], [-300, -140], [-200, -300], [0, -360], [210, -290], [300, -130], [250, 0]], fill: '#8a8278', anim: { bob: 14 } },
+          { t: 'poly', pts: [[-180, -250], [0, -320], [120, -280], [-40, -230]], fill: '#a8a096', anim: { bob: 14 } },
+          { t: 'line', pts: [[-120, -200], [-120, -90]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[-150, -200], [-30, -200], [-30, -100]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[30, -200], [150, -200], [150, -90]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[70, -200], [70, -140], [150, -140]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'glow', x: 0, y: -180, r: 260, fill: 'light' } ] },
+      ],
+      items: [
+        { key: 'chisel_hammer', about: 'a stonemason\'s wooden mallet', hand: 'right', shapes: [
+          { t: 'rect', x: -14, y: -320, w: 28, h: 360, fill: '#7a5230' },
+          { t: 'rect', x: -80, y: -420, w: 160, h: 110, fill: '#9a6a3a' },
+          { t: 'rect', x: -80, y: -380, w: 160, h: 18, fill: 'gold' } ] },
+      ],
+      scenes: [
+        { key: 'setu_shore', about: 'the southern shore where the vanaras build the bridge to Lanka', kind: 'outdoor', ground: '#d9b47a', floor: 'sand', backdrop: 'sea', particles: 'spray', objects: [
+          { o: 'tree_palm', x: -2200, z: 1600 }, { o: 'tree_palm', x: 2300, z: 900, flip: true }, { o: 'rock', x: -1500, z: 700 }, { o: 'rock', x: 1700, z: 2200, s: 1.4 },
+          { o: 'ram_stone', x: 0, z: 3400 }, { o: 'ram_stone', x: 60, z: 4600 }, { o: 'ram_stone', x: -40, z: 5900 }, { o: 'ram_stone', x: 40, z: 7400 }, { o: 'ram_stone', x: 0, z: 9200 }, { o: 'ram_stone', x: 30, z: 11500 },
+          { o: 'flag', x: -900, z: 2600 }, { o: 'flag', x: 1000, z: 2900 } ] },
+      ],
+      moods: [ { key: 'sea_dawn', about: 'pink-gold dawn over the sea', skyTop: '#3a2f5a', skyBot: '#f2a88a', far: '#8a6a8a', mid: '#5a4a6a', near: '#3a2f3a', ground: '#c89a6a', light: '#ffe2b8', accent: '#f0b84a', fog: '#f6c8a8', sun: 'sun' } ],
+      poses: [ { key: 'heft_stone', about: 'holding a big stone up above the head with both hands', near: { a: 2.9, e: 0.5, hand: 'open' }, far: { a: 2.95, e: 0.55, hand: 'open' }, crouch: 0.1, head: { nod: -0.15 } } ],
+      acts: [ { key: 'heave', about: 'heaves a stone up and tosses it forward', keys: [[-0.5, { crouch: 0.35, chest: 0.3, near: { a: 0.5, e: 0.6, hand: 'open' }, far: { a: 0.5, e: 0.6, hand: 'open' } }], [-0.15, { crouch: 0.1, near: { a: 2.9, e: 0.6, hand: 'open' }, far: { a: 2.95, e: 0.6, hand: 'open' }, head: { nod: -0.2 } }], [0, { lean: 0.15, near: { a: 1.6, e: 0.1, hand: 'open' }, far: { a: 1.55, e: 0.1, hand: 'open' }, expr: 'fierce' }], [0.5, { lean: 0.05, near: { a: 1.2, e: 0.3, hand: 'open' }, far: { a: 1.15, e: 0.3, hand: 'open' } }]], end: 1.0, hit: 'throw' } ],
+      crowds: [ { key: 'bridge_builders', about: 'vanaras carrying stones to the sea', base: 'vanaras', weapon: 'none' } ],
+    },
+    beats: [
+      { say: 'A stone, as big as a house, thrown into the sea, did not sink. It floated.', scene: 'setu_shore', mood: 'sea_dawn', shot: 'low', focus: 'nila', crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'nila', at: 'left', pose: 'heft_stone', expr: 'fierce', act: [{ do: 'heave', on: 'thrown' }] }], props: [{ p: 'ram_stone', at: 'right', size: 0.7 }] },
+      { say: 'Shri Ram needed to cross the ocean to Lanka, and there was no way across.', shot: 'establish', crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'rama', at: 'left', pose: 'think', expr: 'sad' }, { c: 'lakshmana', at: 'far_left', depth: 'mid', pose: 'stand', expr: 'calm' }, { c: 'sugriva', at: 'center', depth: 'back', pose: 'stand', expr: 'calm' }] },
+      { say: 'Then the vanara Nala stepped forward. I can build a bridge, he said.', shot: 'two', focus: 'nala', with: 'rama',
+        cast: [{ c: 'rama', at: 'left', pose: 'stand', expr: 'calm' }, { c: 'nala', at: 'center', pose: 'stand', expr: 'smile', move: 'enter_right', speaking: true, act: [{ do: 'hand_on_heart', on: 'build' }] }] },
+      { say: 'On every stone, the vanaras wrote one name. Ram.', shot: 'close', focus: 'nala',
+        cast: [{ c: 'nala', at: 'center', pose: 'stand', expr: 'calm', act: [{ do: 'point', on: 'name' }] }], text: { kind: 'name', text: 'राम' } },
+      { say: 'And every stone with that name floated. In five days, the bridge reached Lanka.', shot: 'high', fx: ['rays'], crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'nala', at: 'left', pose: 'heft_stone', expr: 'smile' }, { c: 'nila', at: 'right', pose: 'stand', expr: 'smile', act: [{ do: 'heave', on: 'floated' }] }] },
+      { say: 'A name, said with faith, can carry anything across. What would you write on your stone?', scene: 'setu_shore', mood: 'sea_dawn', shot: 'push_in', focus: 'rama', fx: ['petals'], text: { kind: 'question', text: 'What would you write?' },
+        cast: [{ c: 'rama', at: 'center', pose: 'bless', expr: 'smile', glow: 0.7 }] },
+    ],
+  },
 };
+
+/** Make a sample's own designs (characters and assets) usable, as the worker does for a plan. */
+export function sampleSetup(raw: any) {
+  const lib = libraryFrom(raw?.newAssets);
+  setLibrary(lib);
+  const made = ((raw?.newCharacters ?? []) as unknown[]).map(cleanCharacter).filter((c): c is CharDesign => !!c);
+  return { lib, roster: [...SEED_CHARACTERS, ...made] };
+}
 
 const which = process.argv[2] || 'tale';
 const out = process.argv[3] || `out/story-${which}`;
 if (process.argv[1]?.endsWith('sample.ts')) {
   const raw = SAMPLE_STORIES[which];
-  const story = sanitizeStory(raw, SEED_CHARACTERS);
-  const cast = SEED_CHARACTERS.filter((c) => storyKeys(story).includes(c.key));
+  const { lib, roster } = sampleSetup(raw);
+  const story = sanitizeStory(raw, roster);
+  const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   const spec: SimSpec = {
     template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
-    custom: { story, cast }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+    custom: { story, cast, assets: lib }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
   const t0 = Date.now();
   renderStory(spec, out, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })

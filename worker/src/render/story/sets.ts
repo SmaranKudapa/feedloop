@@ -3,6 +3,7 @@ import { mix, rgba, shade } from './color.js';
 import { flame, glowCircle, goldFill } from './items.js';
 import type { Pal, Scene } from './scenes.js';
 import { DIST, H, W, type Cam } from './stage.js';
+import { drawLibProp, LIB, type SceneDef, type SceneObj } from './library.js';
 
 /**
  * Detailed sets for Guru Tales (owner, Dec 9: "make the backgrounds a lot more detailed and representative of the
@@ -518,9 +519,64 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
   ctx.restore();
 }
 
+// ------------------------------------------------------------------ library scenes (designed by the planner, saved for reuse)
+const tonesOf = (p: Pal) => ({ accent: p.accent, light: p.light, near: p.near, mid: p.mid, far: p.far, ground: p.ground, fog: p.fog });
+/** One object of a library scene standing in perspective: a built-in set piece or a library prop. */
+function sceneObject(ctx: Ctx, cam: Cam, p: Pal, o: SceneObj, t: number, seed: number) {
+  const k = o.s ?? 1;
+  if (!put(ctx, cam, o.x, o.z, 2600 * k, o.o === 'cloud' ? -1400 : 0)) return;
+  ctx.scale(k * (o.flip ? -1 : 1), k);
+  const z = o.z, leaf = mix(p.near, '#4f7a32', 0.5);
+  switch (o.o) {
+    case 'tree_banyan': tree(ctx, p, z, 0, 2400, t, seed, leaf); break;
+    case 'tree_mango': tree(ctx, p, z, 1, 2000, t, seed, leaf); break;
+    case 'tree_pine': tree(ctx, p, z, 2, 2200, t, seed, mix(leaf, '#2f5a3a', 0.4)); break;
+    case 'tree_palm': tree(ctx, p, z, 3, 2200, t, seed, leaf); break;
+    case 'bush': bush(ctx, p, z, 300, leaf, seed); break;
+    case 'bush_flowers': bush(ctx, p, z, 300, leaf, seed, '#e85a7a'); break;
+    case 'rock': rock(ctx, p, z, 360, seed); break;
+    case 'hut': hut(ctx, p, z, t, seed); break;
+    case 'pillar': pillar(ctx, p, z, 2400, 170, mix(p.near, '#c8a070', 0.35), p.accent); break;
+    case 'lamp': hangingLamp(ctx, p, z, -2400, 900, t, seed); break;
+    case 'chariot': chariot(ctx, p, z, t, seed, '#c8781e'); break;
+    case 'flag': flag(ctx, p, z, 1300, p.accent, t, seed); break;
+    case 'shikhara': shikhara(ctx, p, z, 1, t); break;
+    case 'gold_tower': goldTower(ctx, p, z, 1600, 220, t, false); break;
+    case 'peak': peak(ctx, p, z, 1800, 2600, false, seed); break;
+    case 'snow_peak': peak(ctx, p, z, 1800, 2600, true, seed); break;
+    case 'cloud': cloudBank(ctx, p, z, 2600, t, seed, true); break;
+    case 'fire': fire(ctx, t, 90, seed); break;
+    case 'smoke': smoke(ctx, p, z, t, seed, true, 2400); break;
+    case 'boat': { ctx.fillStyle = air(p, '#6a4424', z); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.translate(0, Math.sin(t * 1.2 + seed) * 10); ctx.beginPath(); ctx.moveTo(-420, -40); ctx.quadraticCurveTo(0, 60, 420, -40); ctx.lineTo(360, -110); ctx.lineTo(-360, -110); ctx.closePath(); ctx.fill(); ctx.stroke(); break; }
+    case 'well': { ctx.fillStyle = air(p, '#9a8a7a', z); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.fillRect(-170, -200, 340, 200); ctx.strokeRect(-170, -200, 340, 200); break; }
+    case 'statue': { ctx.fillStyle = goldFill(ctx, -200, -1200, 200, 0, air(p, p.accent, z)); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.fillRect(-260, -260, 520, 260); ctx.strokeRect(-260, -260, 520, 260); ctx.beginPath(); ctx.ellipse(0, -700, 180, 440, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -1220, 120, 0, TAU); ctx.fill(); ctx.stroke(); break; }
+    default: drawLibProp(ctx, o.o, tonesOf(p), t, (c) => air(p, c, z));
+  }
+}
+/** Backdrop, floor, wall and objects of a library scene (the sky and the ground plane are drawn by scenes.ts first). */
+export function drawLibSet(ctx: Ctx, def: SceneDef, p: Pal, cam: Cam, t: number) {
+  ctx.save();
+  switch (def.backdrop) {
+    case 'peaks': for (let i = 0; i < 6; i++) if (put(ctx, cam, (i - 2.5) * 3000, 9000, 3000)) peak(ctx, p, 9000, 1800 + rnd(i, 1) * 800, 2200 + rnd(i, 2) * 1400, i % 2 === 0, i + 3); break;
+    case 'sea': sea(ctx, cam, p, t, def.floor === 'water' ? 600 : 3200); break;
+    case 'forest': for (let i = 0; i < 26; i++) { const x = (i - 13) * 380; if (put(ctx, cam, x, 4200, 600)) tree(ctx, p, 4200, (i * 7) % 3, 1700 + rnd(i, 1) * 500, t, i, mix(p.near, '#4f7a32', 0.5)); } break;
+    case 'clouds': for (let i = 0; i < 6; i++) if (put(ctx, cam, (i - 2.5) * 2400, 7000, 2000)) cloudBank(ctx, p, 7000, 3000, t, i, true); break;
+    case 'city': for (let i = 0; i < 11; i++) if (put(ctx, cam, (i - 5) * 700, 7500, 600)) goldTower(ctx, p, 7500, 1000 + (5 - Math.abs(i - 5)) * 200, 160, t, false); break;
+    default: break;
+  }
+  if (def.kind === 'interior' || def.wall) archWall(ctx, cam, { ...p, mid: def.wall?.color ?? p.mid }, 3000, t, def.wall?.windows !== false);
+  if (def.floor === 'path') runner(ctx, cam, rgba(mix(def.ground, '#c8a878', 0.4), 0.6), null, 300, -1600, 5000);
+  if (def.floor === 'water' && def.backdrop !== 'sea') sea(ctx, cam, p, t, 600);
+  if (def.floor === 'grass') tufts(ctx, cam, p, t, mix(p.near, '#6a8a3a', 0.5), 100, 3, 3200);
+  if (def.floor === 'sand' || def.floor === 'snow' || def.floor === 'plain') stones(ctx, cam, p, def.floor === 'snow' ? '#d8dee8' : mix(def.ground, '#8a7a6a', 0.3), 36);
+  [...def.objects].sort((a, b) => b.z - a.z).forEach((o, i) => sceneObject(ctx, cam, p, o, t, i + 1));
+  ctx.restore();
+}
+
 /** Things drifting in front of everything: leaves, petals, snow, embers, dust in the light, fireflies, spray. */
 export function drawParticles(ctx: Ctx, scene: Scene, mood: string, cam: Cam, t: number, p: Pal) {
-  const kind = scene === 'heaven' ? 'petal' : scene === 'kailash' ? 'snow' : scene === 'battlefield' || scene === 'underworld' || mood === 'fire' || mood === 'war' ? 'ember'
+  const lib = LIB.scenes.get(scene);
+  const kind = lib ? (lib.particles && lib.particles !== 'none' ? lib.particles : null) : scene === 'heaven' ? 'petal' : scene === 'kailash' ? 'snow' : scene === 'battlefield' || scene === 'underworld' || mood === 'fire' || mood === 'war' ? 'ember'
     : (scene === 'forest' || scene === 'ashram') && mood === 'night' ? 'firefly' : scene === 'forest' || scene === 'ashram' || scene === 'village' ? 'leaf'
     : scene === 'temple' || scene === 'palace' || scene === 'throne' ? 'dust' : scene === 'ocean' ? 'spray' : null;
   if (!kind) return;

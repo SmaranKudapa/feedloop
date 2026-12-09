@@ -1,4 +1,5 @@
 import { Path2D, type SKRSContext2D } from '@napi-rs/canvas';
+import { LIB } from './library.js';
 import type { CharDesign, Item } from '../../story/characters.js';
 import { mix, rgba, shade } from './color.js';
 import { INK, ink, inked, noInk } from './ink.js';
@@ -57,7 +58,7 @@ const FAR_ITEMS: Item[] = ['bow', 'shield', 'lotus', 'book', 'conch', 'kamandalu
 export function itemsFor(d: CharDesign): NonNullable<Rig['hold']> {
   const list = [d.hold?.r, d.hold?.l].filter((x): x is Item => !!x && x !== 'none');
   let near: Item | undefined, far: Item | undefined;
-  for (const it of list) { if (FAR_ITEMS.includes(it) ? !far : near) far = far ?? it; else near = near ?? it; }
+  for (const it of list) { if ((FAR_ITEMS.includes(it) || LIB.items.get(it)?.hand === 'left') ? !far : near) far = far ?? it; else near = near ?? it; }
   for (const it of list) if (it !== near && it !== far) { if (!near) near = it; else if (!far) far = it; }
   return { near, far, un: d.hold?.ur, uf: d.hold?.ul };
 }

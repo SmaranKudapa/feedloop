@@ -3,15 +3,16 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { writeFileSync } from 'node:fs';
 import { SEED_CHARACTERS } from '../../story/characters.js';
 import { sanitizeStory, storyKeys } from '../../story/script.js';
-import { SAMPLE_STORIES } from './sample.js';
+import { SAMPLE_STORIES, sampleSetup } from './sample.js';
 import { StorySim, type Timed } from './engine.js';
 
 // Fast preview: fake narration timings (0.36 s a word), render chosen frames into a contact sheet.
 const which = process.argv[2] || 'tale';
 const per = +(process.argv[3] || 3); // frames per beat
 const only = process.argv[4] ? process.argv[4].split(',').map(Number) : null;
-const story = sanitizeStory(SAMPLE_STORIES[which], SEED_CHARACTERS);
-const roster = new Map(SEED_CHARACTERS.filter((c) => storyKeys(story).includes(c.key)).map((c) => [c.key, c]));
+const { roster: all } = sampleSetup(SAMPLE_STORIES[which]);
+const story = sanitizeStory(SAMPLE_STORIES[which], all);
+const roster = new Map(all.filter((c) => storyKeys(story).includes(c.key)).map((c) => [c.key, c]));
 let t = 0.3;
 const timed: Timed[] = story.beats.map((b) => { const ws = b.say.split(/\s+/); const start = t; const words = ws.map((w, i) => [w, start + i * 0.36, start + i * 0.36 + 0.3] as [string, number, number]); t += ws.length * 0.36 + 0.35; return { start, dur: ws.length * 0.36, words }; });
 const spec: any = { template: 'story_tale', seed: 1, durationSec: t, hook: '', competitors: [], custom: {}, palette: {}, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 } };
