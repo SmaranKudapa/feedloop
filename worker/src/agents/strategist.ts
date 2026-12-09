@@ -27,7 +27,10 @@ interface Row { id: string; title: string; hook: string | null; spec: any; predi
 
 const bucket = (n: number, edges: number[], labels: string[]) => { const i = edges.findIndex((e) => n < e); return labels[i === -1 ? labels.length - 1 : i]; };
 
-function features(p: any, dims: Dim[] = []): Record<string, string> {
+/** Hour of day in the channel's own time zone (its posting times are set in that zone). */
+const localHour = (iso: string, tz: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(iso))) % 24;
+
+function features(p: any, dims: Dim[] = [], tz = 'UTC'): Record<string, string> {
   const spec = p.spec ?? {};
   const hook: string = p.hook ?? '';
   const ideaFeatures: Record<string, string> = dims.length ? { theme: p.idea?.theme ?? 'none', ...Object.fromEntries(dims.map((d) => [`tag:${d.key}`, p.idea?.tags?.[d.key] ?? 'untagged'])) } : {};
@@ -41,7 +44,8 @@ function features(p: any, dims: Dim[] = []): Record<string, string> {
     hook_question: /\?/.test(hook) ? 'question' : 'statement',
     hook_number: /\d/.test(hook) ? 'has number' : 'no number',
     melody: spec.melody ?? 'none',
-    post_hour_utc: bucket(new Date(p.published_at).getUTCHours(), [6, 12, 18], ['00-06', '06-12', '12-18', '18-24']),
+    // local time, so the strategist talks in the same hours as the channel's posting times (not UTC)
+    post_time: bucket(localHour(p.published_at, tz), [6, 12, 18], ['night (0-6)', 'morning (6-12)', 'afternoon (12-18)', 'evening (18-24)']),
   };
 }
 
@@ -61,7 +65,7 @@ export async function strategize(channel: Channel) {
     const medianReach = reaches.length >= 3 ? reaches[reaches.length >> 1] : null;
     const rows: Row[] = scored.map(({ p, c, age }) => {
       const perf = scoreVideo(c, age, base, medianReach);
-      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views: c.views, likes: c.likes, comments: c.comments, shares: c.shares ?? 0, score: perf.score, perf: { ...perf, potential: perf.potential && age > 1 }, features: features(p, dims) };
+      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views: c.views, likes: c.likes, comments: c.comments, shares: c.shares ?? 0, score: perf.score, perf: { ...perf, potential: perf.potential && age > 1 }, features: features(p, dims, channel.timezone || 'UTC') };
     });
     // save each video's verdict for the dashboard
     for (const r of rows) {
@@ -128,7 +132,7 @@ export async function strategize(channel: Channel) {
       const reviewed = lessonsText(await lessonsFor(channel));
       const gems = mature.filter((r) => r.perf.potential).sort((a, b) => b.perf.quality - a.perf.quality).slice(0, 5);
       const out = await askJSON<{ insights: string[]; do: string[]; dont: string[]; next_ideas: string[]; confidence: 'low' | 'medium' | 'high' }>(
-        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\n${gems.length ? `HIGH POTENTIAL (fewer views than usual, but viewers reacted far better than typical; the idea works, it needs another shot, e.g. a stronger hook or better posting time):\n${gems.map(fmt).join('\n')}\n\n` : ''}Scores weigh viewer reaction (retention, shares, subs, likes per view) alongside views, so a low-view video can rank high.\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\n${ideas ? `This channel uses ONE format (${getFormat(single!)?.label ?? single}); ideas are what we test. IDEA THEME STATUS:\n${ideas.themes.filter((t) => t.status !== 'retired' || t.videos).map((t) => `${t.label}: ${t.status}, ${t.videos} videos, lift ${t.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\nFeatures named tag:* and theme are the idea's own labels. Focus on what kind of idea (topic, story, angle, hook) wins.` : `FORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}`}\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.\n\nQUALITY RULES FROM THE REVIEWER (your do/don't and ideas must never contradict these):\n${reviewed}`,
+        `Channel "${channel.name}" (niche: ${channel.niche}). ${mature.length} videos in the last 90 days.\n\nTOP VIDEOS:\n${ranked.slice(0, 6).map(fmt).join('\n')}\n\nBOTTOM VIDEOS:\n${ranked.slice(-5).map(fmt).join('\n')}\n\n${gems.length ? `HIGH POTENTIAL (fewer views than usual, but viewers reacted far better than typical; the idea works, it needs another shot, e.g. a stronger hook or better posting time):\n${gems.map(fmt).join('\n')}\n\n` : ''}Scores weigh viewer reaction (retention, shares, subs, likes per view) alongside views, so a low-view video can rank high.\n\nFEATURE LIFT (vs channel average, shrunk for small samples):\n${lifts.slice(0, 25).map((l) => `${l.feature}=${l.value}: ${l.lift.toFixed(2)} (n=${l.n}, avg ${l.avgViews.toLocaleString()} views)`).join('\n')}\n\n${ideas ? `This channel uses ONE format (${getFormat(single!)?.label ?? single}); ideas are what we test. IDEA THEME STATUS:\n${ideas.themes.filter((t) => t.status !== 'retired' || t.videos).map((t) => `${t.label}: ${t.status}, ${t.videos} videos, lift ${t.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}\nFeatures named tag:* and theme are the idea's own labels. Focus on what kind of idea (topic, story, angle, hook) wins.` : `FORMAT STATUS:\n${next.filter((r) => r.status !== 'retired' || r.videos).map((r) => `${r.format_id}: ${r.status}, ${r.videos} videos, lift ${r.lift?.toFixed(2) ?? 'n/a'}`).join('\n')}`}\n\nPOSTING TIMES: the owner sets them on the Settings tab (now ${(channel.post_times ?? []).join(', ') || 'default'} ${channel.timezone}); post_time above is in that same time zone. The ideator can't choose a time, so put any timing finding in insights (in ${channel.timezone} hours, never UTC), not in next_ideas.\n\nExplain WHY the winners won (topic, hook, competitors, length, timing...) and what the losers share. Be concrete; say when a pattern rests on 1-2 videos. Give do/don't rules for the next ideas and 3 concrete next ideas in the winning mould.\n\nQUALITY RULES FROM THE REVIEWER (your do/don't and ideas must never contradict these):\n${reviewed}`,
         { type: 'object', required: ['insights', 'do', 'dont', 'next_ideas', 'confidence'], properties: { insights: { type: 'array', items: { type: 'string' } }, do: { type: 'array', items: { type: 'string' } }, dont: { type: 'array', items: { type: 'string' } }, next_ideas: { type: 'array', items: { type: 'string' } }, confidence: { type: 'string', enum: ['low', 'medium', 'high'] } } },
         'You are a data-driven short-form video strategist. You never claim a pattern the numbers do not support.',
         3000, { channelId: channel.id, agent: 'strategist' },
