@@ -8,7 +8,7 @@ This is the reference library the agents read before making anything. Every chan
 
 ## Shared (all channels)
 - Hooks: [[Hook - Question in the first second]] · [[Hook - Pick your side]] · [[Hook - Surprise ending]] · [[Hook - Requested by you]] · [[Hook - Real stakes from real data]]
-- Principles: [[Retention first]] · [[Loop endings]] · [[Mid-video twist]] · [[Audio is half the video]] · [[Relatability beats abstraction]] · [[Compilations for long-form]] · [[Comment request loop]]
+- Principles: [[Retention first]] · [[Loop endings]] · [[No random mid-video events]] · [[Audio is half the video]] · [[Relatability beats abstraction]] · [[Compilations for long-form]] · [[Comment request loop]]
 - Platforms: [[YouTube Shorts signals (2026)]] · [[TikTok signals (2026)]] · [[Instagram Reels notes]]
 
 ## Channels

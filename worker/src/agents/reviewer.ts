@@ -78,7 +78,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const tourney = spec.template === 'math_tournament';
   // What the last frame is, per family (so an intended ending is never flagged)
   const lastFrame = mathy ? (tourney ? 'the tournament bracket with this match\'s winner moving on' : 'the winner screen: the winning ball, "WINS" and its win-loss RECORD')
-    : crushy ? (survival ? 'the last colour standing: its count glows and grows under the arena' : 'just after the explosion: the arena is (nearly) empty because everything flew off screen, the final count stays under it')
+    : crushy ? (survival ? 'the last colour standing: its count glows and grows under the arena' : teamCrush ? 'just after the explosion: the arena is (nearly) empty because everything flew off screen; under it the winning colour\'s count has grown and glows, the others are dimmed' : 'just after the explosion: the arena is (nearly) empty because everything flew off screen, the final count stays under it')
     : `end card${board ? ': the final leaderboard' : ''}`;
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(

@@ -16,16 +16,16 @@ import { lessonsFor, lessonsText } from '../lessons.js';
 import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
 
 const RULES = `Rendering rules:
-- 1080x1920 vertical. MINIMAL TEXT: the only words on screen are the hook, a 1-2 word twist banner and the answer at the end. (Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice.)
+- 1080x1920 vertical. MINIMAL TEXT, and the FORMAT decides exactly what is on screen (its guide says so; the guide wins over anything here). Most formats show only the hook and the answer at the end (Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice). Crush Labs and Math War draw NO hook at all: there the hook is only the title idea.
 - hook: max 8 words, the question viewers must stay to see answered; wrap 1-2 words in *asterisks* to color them. No subtitles or explanations anywhere.
 - For country formats use real country names (short form, max 12 chars) and correct ISO codes; never logos or brands.
-- competitor labels: max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
+- competitor labels (formats that take competitors): max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
   (teams, countries, foods, trends, memes of the week) - this is where trends and the channel twist come in.
 - palette: dark bg (#0a-#1a range), light fg, one bright accent.
-- NO random mid-video events: twist.kind is always "none" (no speed-ups, gravity flips, chaos, splits, shrinking). Tension comes from the setup and the real data.
+- NO random mid-video events (owner rule): twist.kind is always "none" and twist.banner is "" (no speed-ups, gravity flips, chaos, splits, shrinking, banners). Tension comes from the setup, the real data and the format's own mechanics.
 - endCard: short comment-bait question - it goes in the CAPTION, not on screen. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
 - Never spoil or hint the answer (song name, country, winner) in hook, title or caption - no clues like "boot" for Italy.
-- caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 including #simulation and #satisfying.`;
+- caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 that fit the channel's niche (e.g. #simulation #satisfying, or #math for Math War).`;
 
 const specSchema = (ids: string[]) => ({
   type: 'object',
@@ -228,7 +228,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const out = await askJSON<{ ideas: Idea[] }>(
       `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims),
-      `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a mid-video twist) and comment (picking a side). Be specific and original.`,
+      `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a close finish, lead changes) and comment (picking a side). Be specific and original.`,
       8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
