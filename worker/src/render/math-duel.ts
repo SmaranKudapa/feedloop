@@ -80,6 +80,28 @@ const FORMULA: Record<CurveFn, string> = {
   tan: 'y = tan x', abs: 'y = |x|', recip: 'y = frac{1}{x}', sqrt: 'y = sqrt{x}', step: 'y = ⌊x⌋', gauss: 'y = e^{−x²}', spiral: 'r = φ^{θ}',
 };
 
+/**
+ * The label for a graph move: the ball's own function with the flips it was cast with (owner, Dec 8 2026:
+ * a function may attack with its graph negated, flipped across an axis, stretched or shifted, so it can
+ * actually reach the enemy). Shifts aren't written out; the dashed asymptotes move with them.
+ */
+function formulaFor(fn: CurveFn, a: number, sx: number): string {
+  const neg = a < 0 ? '−' : '';
+  const mx = sx < 0;
+  switch (fn) {
+    case 'line': return a === 1 ? 'y = x' : a === -1 ? 'y = −x' : a === 2 ? 'y = 2x' : a === -0.5 ? 'y = −frac{1}{2}x' : `y = ${a}x`;
+    case 'parabola': return `y = ${neg}x^{2}`;
+    case 'cubic': return `y = ${neg}x^{3}`;
+    case 'exp': return `y = ${neg}e^{${mx ? '−x' : 'x'}}`;
+    case 'log': return `y = ${neg}ln${mx ? '(−x)' : ' x'}`;
+    case 'abs': return `y = ${neg}|x|`;
+    case 'recip': return `y = ${neg}frac{1}{x}`;
+    case 'sqrt': return `y = ${neg}sqrt{${mx ? '−x' : 'x'}}`;
+    case 'gauss': return `y = ${neg}e^{−x²}`;
+    default: return FORMULA[fn];
+  }
+}
+
 /** Tuned (seed, damage scale) per spec, so simulate() and frameStream() build the same fight. */
 /** Heal and drain can lift HP above the starting 100, up to this multiple. */
 const OVERHEAL = 1.5;
@@ -370,6 +392,8 @@ export class MathDuel extends Sim {
 
   private pop(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless) return;
+    // stack numbers that land on top of each other (and keep them clear of the move chips above balls)
+    for (let k = 0; k < 6 && this.pops.some((p) => this.t - p.t0 < 0.5 && Math.abs(p.x - x) < 48 && Math.abs(p.y - y) < 36); k++) y -= 38;
     this.pops.push({ x, y, t0: this.t, text, color, size });
     if (this.pops.length > 60) this.pops.shift();
   }
@@ -422,9 +446,9 @@ export class MathDuel extends Sim {
         }
         this.emit('pop', 0.5); break;
       }
-      case 'grow': e.scale = Math.min(a.max ?? 2, e.scale * (a.factor ?? 1.15)); this.pop(e.x, e.y - e.r - 20, `×${(a.factor ?? 1.15).toFixed(2).replace(/0$/, '')}`, e.color, 34); this.emit('note', 0.6); break;
-      case 'shrink': tg.shrinkF = a.factor ?? 0.6; tg.shrinkT = a.dur ?? 3; this.pop(tg.x, tg.y - tg.r - 20, `×${a.factor ?? 0.6}`, e.color, 34); this.emit('flip', 0.5); break;
-      case 'heal': { const h = Math.max(0, Math.min(e.maxHp * OVERHEAL - e.hp, (a.amount ?? 12) * Math.sqrt(this.dmgScale))); e.hp += h; this.pop(e.x, e.y - e.r - 20, `+${Math.round(h)}`, '#2fdc85', 38); this.emit('note', 0.7); break; }
+      case 'grow': e.scale = Math.min(a.max ?? 2, e.scale * (a.factor ?? 1.15)); this.pop(e.x, e.y + e.r + 34, `×${(a.factor ?? 1.15).toFixed(2).replace(/0$/, '')}`, e.color, 34); this.emit('note', 0.6); break;
+      case 'shrink': tg.shrinkF = a.factor ?? 0.6; tg.shrinkT = a.dur ?? 3; this.pop(tg.x, tg.y + tg.r + 34, `×${a.factor ?? 0.6}`, e.color, 34); this.emit('flip', 0.5); break;
+      case 'heal': { const h = Math.max(0, Math.min(e.maxHp * OVERHEAL - e.hp, (a.amount ?? 12) * Math.sqrt(this.dmgScale))); e.hp += h; this.pop(e.x, e.y + e.r + 34, `+${Math.round(h)}`, '#2fdc85', 38); this.emit('note', 0.7); break; }
       case 'shield': e.shieldT = a.dur ?? 1.2; e.reflect = !!a.reflect; this.emit('thunk', 0.5); break;
       case 'teleport': {
         const fx0 = e.x, fy0 = e.y;
@@ -447,7 +471,7 @@ export class MathDuel extends Sim {
         this.emit('thunk', 0.6); break;
       }
       case 'multiply': e.multF = a.factor ?? 2; e.multHits = a.hits ?? 2; this.fx.push({ ...base, kind: 'mult', dur: 2.5 }); this.emit('note', 0.7); break;
-      case 'invert': tg.invertT = a.dur ?? 2; tg.vx = -tg.vx; tg.vy = -tg.vy; this.pop(tg.x, tg.y - tg.r - 20, '−1', e.color, 36); this.emit('flip', 0.6); break;
+      case 'invert': tg.invertT = a.dur ?? 2; tg.vx = -tg.vx; tg.vy = -tg.vy; this.pop(tg.x, tg.y + tg.r + 34, '−1', e.color, 36); this.emit('flip', 0.6); break;
       case 'drain': this.fx.push({ ...base, kind: 'drain', dur: a.dur ?? 2 }); this.emit('note', 0.5); break;
       case 'wall': {
         const segs: Seg[] = [], cnt = a.count ?? 2, len = a.len ?? 180;
@@ -525,7 +549,7 @@ export class MathDuel extends Sim {
       else { const x = fromU(h); if (x > ARX && x < ARX + ARS) lines.push({ ax: x, ay: ARY, bx: x, by: ARY + ARS }); }
     }
     if (fn === 'tan') for (let m = -6; m <= 6; m++) { const x = fromU(h + (Math.PI / 2 + m * Math.PI) / 0.6 * sx); if (x > ARX && x < ARX + ARS) lines.push({ ax: x, ay: ARY, bx: x, by: ARY + ARS }); }
-    return { pts: segs, asym: lines, formula: FORMULA[fn], fromLeft: e.x < tg.x };
+    return { pts: segs, asym: lines, formula: formulaFor(fn, a, sx), fromLeft: e.x < tg.x };
   }
 
   private curveReveal(f: Fx) { return clamp((this.t - f.t0) / 0.4, 0, 1); }
@@ -800,7 +824,7 @@ export class MathDuel extends Sim {
         if (e.multHits <= 0) break;
         ctx.globalAlpha = 0.9; ctx.font = '900 30px Inter'; ctx.fillStyle = e.color; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         this.glow(ctx, e.color, 12);
-        ctx.fillText(`×${e.multF}`, e.x, e.y - e.r - 10);
+        ctx.textBaseline = 'top'; ctx.fillText(`×${e.multF}`, e.x, e.y + e.r + 10); // below the ball: the move chip sits above it
         break;
       }
       default: break;
