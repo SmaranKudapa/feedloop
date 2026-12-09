@@ -1,9 +1,10 @@
 import { Path2D, type SKRSContext2D } from '@napi-rs/canvas';
 import { LIB } from './library.js';
+import { ITEMS } from '../../story/characters.js';
 import type { CharDesign, Item } from '../../story/characters.js';
 import { mix, rgba, shade } from './color.js';
 import { INK, ink, inked, noInk } from './ink.js';
-import { drawItem, glowCircle, goldFill } from './items.js';
+import { itemFlags, drawItem, glowCircle, goldFill } from './items.js';
 import {
   backHair, belt, birdHead, crownOf, elephantHead, geom, hairCap, halo, limb, lionHead, lower, necklace, quiver, snake, tail, wings, type Expr, type G,
 } from './puppet.js';
@@ -43,7 +44,9 @@ export interface Rig {
   glow: number;
   lie?: number; // 0..1 lying down (the engine rotates the body to the ground)
   pitch?: number; // 0..1 body tipped forward to horizontal (flying)
-  hold?: { near?: Item; far?: Item; un?: Item; uf?: Item };
+  hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number } }; // items or props in each hand, or one object in both hands
+  nock?: number; // 0..1 an arrow is drawn on the bow (string pulled back to the other hand)
+  itemRot?: { near?: number; far?: number }; // extra turn of what each hand holds (radians, + toward the facing side)
 }
 
 export const restRig = (t = 0): Rig => ({
@@ -112,6 +115,27 @@ function frameOf(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' | 'chest'
   const sNear = { x: -f * (w - 14), y: g.shY + 22 + drop }, sFar = { x: f * (w - 14) * (1 - 0.48 * ay), y: g.shY + 24 + drop };
   const headX = f * ay * g.shW * 0.16;
   return { g, f, ay, k, drop, w, sNear, sFar, headX };
+}
+
+/** Where the hands (and mouth) ended up in the last drawRig call, in canvas pixels: thrown or eaten things start/end here. */
+export const HANDS = { near: { x: 0, y: 0 }, far: { x: 0, y: 0 }, both: { x: 0, y: 0 }, mouth: { x: 0, y: 0 }, chest: { x: 0, y: 0 }, scale: 1 };
+const toCanvas = (ctx: Ctx, x: number, y: number) => { const m = ctx.getTransform(); return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; };
+/** Forward kinematics of one arm: elbow, wrist, the palm centre and the forearm angle (same maths the drawing uses). */
+function armFK(g: G, s: { x: number; y: number }, a: ArmRig, f: number, t: number, behind: boolean) {
+  const sway = Math.sin(t * 1.3 + (behind ? 1 : 0)) * 0.02;
+  const th1 = f * (a.a + sway), th2 = th1 + f * a.e;
+  const e = { x: s.x + Math.sin(th1) * g.armU, y: s.y + Math.cos(th1) * g.armU };
+  const wr = { x: e.x + Math.sin(th2) * g.armF, y: e.y + Math.cos(th2) * g.armF };
+  const ang = Math.atan2(wr.y - e.y, wr.x - e.x) + (a.w ?? 0) * f;
+  const hx = wr.x + Math.cos(ang) * g.hand * 0.2, hy = wr.y + Math.sin(ang) * g.hand * 0.2;
+  return { th1, th2, e, wr, ang, hx, hy, gx: hx + Math.cos(ang) * g.hand * 0.6, gy: hy + Math.sin(ang) * g.hand * 0.6 };
+}
+const WEAPONS = new Set(['gada', 'sword', 'axe', 'spear', 'trishul', 'vajra', 'goad', 'chakra', 'arrow']);
+/** A held thing: an item (built-in or library) gripped at the hand, or a prop (built-in or library) centred in the hand. */
+export const heldDraw: { prop: ((ctx: Ctx, key: string, size: number, t: number) => boolean) | null } = { prop: null };
+function drawHeld(ctx: Ctx, key: string, scale: number, t: number, gold: string, size = 1) {
+  if ((ITEMS as string[]).includes(key) || LIB.items.has(key)) { drawItem(ctx, key as Item, scale * size, t, gold); return; }
+  heldDraw.prop?.(ctx, key, scale * size, t);
 }
 
 /** Two-bone IK: the shoulder angle and elbow bend that put the hand on a body point (elbow down and out). */
@@ -195,8 +219,9 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
     arm(ctx, g, d, { x: sNear.x * 0.85, y: sNear.y + 10 }, r.upper[0], f, hold.un, true, r.t);
     arm(ctx, g, d, { x: sFar.x * 0.85, y: sFar.y + 10 }, r.upper[1], f, hold.uf, true, r.t);
   }
-  arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t);
+  arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'));
   ctx.restore();
+  const pN = armFK(g, sNear, r.near, f, r.t, false), pF = armFK(g, sFar, r.far, f, r.t, true);
 
   // --- legs and the lower garment
   if (r.seat === 'sit') lower(ctx, g, d, 'sit', gold, drop);
@@ -215,12 +240,35 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   ctx.save(); ctx.translate(0, -drop); headT(ctx); ctx.translate(0, drop);
   if ((d.extras?.heads ?? 1) > 1) extraHeads(ctx, g, d, r, f, ay, headX);
   head3q(ctx, g, d, r, f, hyaw, headX, 1);
+  HANDS.mouth = toCanvas(ctx, headX + hf * hay * g.faceW * 0.3, g.headY + g.faceH * 0.62 + drop);
   ctx.restore();
   ctx.restore();
 
-  // --- the near arm in front of everything (it moves with the chest too)
+  // --- one object held in BOTH hands sits between them, in front of the body, under the near hand
   ctx.save(); chestT(ctx);
-  arm(ctx, g, d, sNear, r.near, f, hold.near, false, r.t);
+  HANDS.near = toCanvas(ctx, pN.gx, pN.gy); HANDS.far = toCanvas(ctx, pF.gx, pF.gy);
+  const bx = (pN.gx + pF.gx) / 2, by = (pN.gy + pF.gy) / 2;
+  HANDS.both = toCanvas(ctx, bx, by); HANDS.chest = toCanvas(ctx, f * ay * 20, g.shY + 110 + drop);
+  { const m = ctx.getTransform(); HANDS.scale = Math.hypot(m.a, m.b); }
+  if (hold.both) { ctx.save(); ctx.translate(bx, by); drawHeld(ctx, hold.both.o, g.H / 900, r.t, gold, hold.both.size ?? 1); ctx.restore(); }
+  // an arrow on the bow: the string pulled back to the other hand, the arrow pointing past the bow at the target
+  const bowArm = hold.far === 'bow' ? pF : hold.near === 'bow' ? pN : null, pullArm = bowArm === pF ? pN : pF;
+  if (r.nock && bowArm) {
+    const k = r.nock, tip = 300 * g.H / 900, bxx = bowArm.gx, byy = bowArm.gy;
+    const dx = bxx - pullArm.gx, dy = byy - pullArm.gy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const px = -uy, py = ux;
+    noInk(() => {
+      const sx = lerpN(bxx, pullArm.gx, k), sy = lerpN(byy, pullArm.gy, k);
+      ctx.strokeStyle = 'rgba(245,235,215,0.9)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(bxx + px * tip, byy + py * tip); ctx.lineTo(sx, sy); ctx.lineTo(bxx - px * tip, byy - py * tip); ctx.stroke();
+      if (k > 0.2) {
+        ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(bxx + ux * 170, byy + uy * 170); ctx.stroke();
+        ctx.fillStyle = '#c9ccd6'; ctx.beginPath(); ctx.moveTo(bxx + ux * 205, byy + uy * 205); ctx.lineTo(bxx + ux * 165 + px * 12, byy + uy * 165 + py * 12); ctx.lineTo(bxx + ux * 165 - px * 12, byy + uy * 165 - py * 12); ctx.closePath(); ctx.fill();
+      }
+    });
+  }
+  // --- the near arm in front of everything (it moves with the chest too)
+  arm(ctx, g, d, sNear, r.near, f, hold.near, false, r.t, r.itemRot?.near, !!(r.nock && hold.near === 'bow'));
   ctx.restore();
   ctx.restore();
   ctx.restore();
@@ -387,12 +435,9 @@ function legs(ctx: Ctx, g: G, d: CharDesign, r: Rig, f: number, ay: number, drop
   ctx.save(); ctx.translate(0, drop); belt(ctx, g, d, gold); ctx.restore();
 }
 
-function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmRig, f: number, item: Item | undefined, behind: boolean, t: number) {
+function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmRig, f: number, item: Item | undefined, behind: boolean, t: number, rot = 0, noString = false) {
   const skin = d.skin, gold = d.jewelry?.gold ?? GOLD;
-  const sway = Math.sin(t * 1.3 + (behind ? 1 : 0)) * 0.02;
-  const th1 = f * (a.a + sway), th2 = th1 + f * a.e;
-  const e = { x: s.x + Math.sin(th1) * g.armU, y: s.y + Math.cos(th1) * g.armU };
-  const wr = { x: e.x + Math.sin(th2) * g.armF, y: e.y + Math.cos(th2) * g.armF };
+  const { th1, th2, e, wr } = armFK(g, s, a, f, t, behind);
   const T = g.armT * (behind ? 0.94 : 1);
   const col = behind ? shade(skin, -0.14) : skin;
   // upper arm with a biceps bulge, then the forearm, outlined as ONE shape: every part is stroked thick first,
@@ -412,21 +457,34 @@ function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmR
     if (d.jewelry?.armbands !== false) { const ux = s.x + (e.x - s.x) * 0.3, uy = s.y + (e.y - s.y) * 0.3; ctx.save(); ctx.translate(ux, uy); ctx.rotate(-th1); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T - 2, -7, (T + 2) * 2, 14); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-T - 2, -7, (T + 2) * 2, 14); ctx.restore(); }
     ctx.save(); ctx.translate(wr.x - Math.sin(th2) * 10, wr.y - Math.cos(th2) * 10); ctx.rotate(-th2); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T * 0.7, -5, T * 1.4, 10); ctx.restore();
   });
-  const ang = Math.atan2(wr.y - e.y, wr.x - e.x) + (a.w ?? 0) * f;
-  const hx = wr.x + Math.cos(ang) * g.hand * 0.2, hy = wr.y + Math.sin(ang) * g.hand * 0.2;
+  const { ang, hx, hy } = armFK(g, s, a, f, t, behind);
   const hand = item && item !== 'none' && a.hand !== 'fist' ? 'grip' : a.hand;
   if (item && item !== 'none') {
     ctx.save(); ctx.translate(hx + Math.cos(ang) * g.hand * 0.6, hy + Math.sin(ang) * g.hand * 0.6);
-    // items stay upright-ish whatever the arm does
-    const up = item === 'bow' ? 0 : item === 'gada' || item === 'axe' ? f * 0.3 : 0;
-    // a hand folded onto the body (namaste, heart) leans its weapon out to the side, clear of the face
-    // a weapon held in front of the body leans out to the hand's own side, so it never covers the face or chest
-    const inFront = Math.abs(hx) < g.shW * 1.05 && hy > g.shY - 40 && item !== 'bow' && item !== 'lotus' && item !== 'conch' && item !== 'book' && item !== 'diya' && item !== 'kamandalu';
-    const side = behind ? f : -f;
-    const fold = inFront ? Math.max(0.35, Math.min(1, 1 - Math.abs(hx) / (g.shW * 1.05))) : 0;
-    ctx.rotate(up * (1 - fold) + fold * side * 0.95);
-    if (f < 0 && (item === 'bow' || item === 'flute')) ctx.scale(-1, 1);
-    drawItem(ctx, item, g.H / 900, t, gold);
+    let turn = 0;
+    if (item === 'bow') {
+      // the bow stands across the aim line once the arm is raised; its belly faces the target, the string the archer
+      const k = Math.max(0, Math.min(1, (a.a - 0.8) / 0.6));
+      turn = k * (f > 0 ? ang : ang - Math.PI);
+    } else {
+      const up = item === 'gada' || item === 'axe' ? f * 0.3 : 0;
+      // a weapon held in front of the body leans out to the hand's own side, so it never covers the face or chest
+      const inFront = Math.abs(hx) < g.shW * 1.05 && hy > g.shY - 40 && !['lotus', 'conch', 'book', 'diya', 'kamandalu', 'flute', 'veena'].includes(item);
+      const side = behind ? f : -f;
+      const fold = inFront ? Math.max(0.35, Math.min(1, 1 - Math.abs(hx) / (g.shW * 1.05))) : 0;
+      turn = up * (1 - fold) + fold * side * 0.95;
+      // raised or swinging, a weapon follows the forearm (overhead it points up, in a strike it points at the enemy)
+      if (WEAPONS.has(item) || LIB.items.get(item)?.hand === 'right') {
+        const k = Math.max(0, Math.min(1, (a.a - 1.0) / 0.8));
+        let along = ang + Math.PI / 2; while (along > Math.PI) along -= 2 * Math.PI; while (along < -Math.PI) along += 2 * Math.PI;
+        turn = turn * (1 - k) + along * k;
+      }
+    }
+    ctx.rotate(turn + rot * f);
+    if (f > 0 && (item === 'bow' || item === 'flute')) ctx.scale(-1, 1);
+    itemFlags.noString = noString;
+    drawHeld(ctx, item, g.H / 900, t, gold);
+    itemFlags.noString = false;
     ctx.restore();
   }
   drawHand(ctx, hx, hy, ang, g.hand * 1.08, hand, (behind ? f : -f) as 1 | -1, behind ? shade(skin, -0.1) : skin);
@@ -652,3 +710,5 @@ function limbPath(x1: number, y1: number, r1: number, x2: number, y2: number, r2
   p.closePath();
   return p;
 }
+
+const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;

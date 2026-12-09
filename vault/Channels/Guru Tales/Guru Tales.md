@@ -17,6 +17,7 @@ Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the P
   - Everything else a story needs that doesn't exist yet (weapons, objects, places, colour moods, poses, animations, crowds) is designed while planning and saved to the channel's story library (table `story_assets`) for reuse. See [[Animated stories engine]].
   - SERIES: the Hanuman Chalisa (43 parts), the Ramayana (30) and the Mahabharata (32) are LOCKED formats that run strictly in order, one part at a time, never back to back, at most one a day (worker/src/series.ts). A Tale can also be a 2-8 part series.
   - The Format Lab invents new story STRUCTURES (variants of the open story formats, never new engine code) and never touches the sagas.
+  - Every story opens with "This is the tale of ..." and ends on a simple reflection on what it means in Hinduism, and each story has one epic scene (Smaran, Dec 9; the rule itself is in [[Channel instructions]]).
   - Karaoke subtitles of the narration are ON (Smaran, Dec 9); `channels.style.story.captions = false` turns them off. Voice: `channels.style.story.voice` (default `hm_omega`, Indian-accented male), verse recitation `verse_voice`, `speed`.
 
 **Current decision:** [[Guru Tales Strategy v1]]

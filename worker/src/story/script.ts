@@ -1,5 +1,6 @@
 import type { CharDesign, Item } from './characters.js';
 import { EXPRS, type Expr } from '../render/story/puppet.js';
+import { ITEMS } from './characters.js';
 import { ACTIONS, STANCES, type Action, type Stance } from '../render/story/acting.js';
 import type { DepthName } from '../render/story/stage.js';
 import { CROWDS, type CrowdKind, type CrowdSpec } from '../render/story/crowd.js';
@@ -11,8 +12,9 @@ import { MOODS, SCENES, type Mood, type Scene } from '../render/story/scenes.js'
  * sentences + what is on screen while they are spoken (scene, mood, cast with poses, camera shot, effects,
  * props, one text card). The renderer times every beat to its narration.
  */
-export type Shot = 'establish' | 'wide' | 'two' | 'medium' | 'close' | 'extreme' | 'low' | 'high' | 'push_in' | 'pull_out' | 'reveal' | 'track';
+export type Shot = 'flyover' | 'establish' | 'wide' | 'two' | 'medium' | 'close' | 'extreme' | 'low' | 'high' | 'push_in' | 'pull_out' | 'reveal' | 'track';
 export const SHOTS: Record<Shot, string> = {
+  flyover: 'the camera flies forward over the scene, high up, into the distance (an epic reveal: an army crossing a bridge, a city, the ocean)',
   establish: 'the place first: a big view of the setting with the characters small in it (opening a scene)', wide: 'everyone in the scene, full bodies',
   two: 'two characters (focus + with) facing each other, knees up', medium: 'the focus character from the waist up', close: 'the focus character\'s face and shoulders (emotion, a key line)',
   extreme: 'the focus character\'s face filling the frame (shock, a vow, a curse)',
@@ -20,9 +22,9 @@ export const SHOTS: Record<Shot, string> = {
   push_in: 'slowly from wide into a close shot of the focus (tension, revelation)', pull_out: 'from close out to wide (reveal the scale or the others)',
   reveal: 'a crane from the feet up to the face of the focus (a god appearing, a true form, a giant)', track: 'the camera follows the focus as it walks',
 };
-export type Move = 'enter_left' | 'enter_right' | 'exit_left' | 'exit_right' | 'approach' | 'walk_to' | 'fly_in' | 'fly_across' | 'rise' | 'grow' | 'shrink' | 'fade_in' | 'fade_out' | 'glow' | 'float';
+export type Move = 'enter_left' | 'enter_right' | 'exit_left' | 'exit_right' | 'cross_left' | 'cross_right' | 'approach' | 'walk_to' | 'fly_in' | 'fly_across' | 'rise' | 'grow' | 'shrink' | 'fade_in' | 'fade_out' | 'glow' | 'float';
 export const MOVES: Record<Move, string> = {
-  enter_left: 'walks in from the left', enter_right: 'walks in from the right', exit_left: 'walks out to the left', exit_right: 'walks out to the right', approach: 'walks a few steps toward the others',
+  enter_left: 'walks in from the left', enter_right: 'walks in from the right', exit_left: 'walks out to the left', exit_right: 'walks out to the right', approach: 'walks a few steps toward the others', cross_left: 'walks steadily toward the left through the whole beat (a procession, a crossing, a journey)', cross_right: 'walks steadily toward the right through the whole beat (a procession, a crossing, a journey)',
   walk_to: 'walks from its previous place to the new "at"', fly_in: 'flies in from the sky and lands', fly_across: 'flies across the screen (Hanuman\'s leap)', rise: 'rises into the air', grow: 'grows huge (set size 1.5-3)',
   shrink: 'becomes tiny (set size 0.3-0.6)', fade_in: 'appears', fade_out: 'vanishes', glow: 'starts to glow with divine light', float: 'hovers, gently bobbing (gods, visions)',
 };
@@ -53,8 +55,13 @@ export const PROPS: Record<Prop, string> = {
 export type Pos = 'far_left' | 'left' | 'left_center' | 'center' | 'right_center' | 'right' | 'far_right';
 export const POS_X: Record<Pos, number> = { far_left: -470, left: -300, left_center: -150, center: 0, right_center: 150, right: 300, far_right: 470 };
 
-export interface ActSlot { do: Action; on?: string; to?: string }
-export interface CastSlot { c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item } }
+export type Place = 'left' | 'right' | 'up' | 'down' | 'sea' | 'far' | 'ground';
+export const PLACES: Place[] = ['left', 'right', 'up', 'down', 'sea', 'far', 'ground'];
+/** A timed action; obj = the object it uses (held, grabbed, thrown, given, eaten), to = a character key or a place. */
+export interface ActSlot { do: Action; on?: string; to?: string; obj?: string }
+/** Something a character holds at the start of the beat: an item or a prop, in one hand or both. */
+export interface HoldSlot { o: string; hand: 'right' | 'left' | 'both'; size: number }
+export interface CastSlot { c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item } }
 export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean }
 export type Card =
   | { kind: 'rank'; n: number; label: string }
@@ -70,6 +77,7 @@ export interface Beat {
   scene: Scene; mood: Mood; cast: CastSlot[]; shot: Shot; focus?: string; with?: string;
   fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string };
   crowd?: CrowdSpec; // background crowd (armies, sages, devotees) behind the cast
+  water?: 'left' | 'right' | 'back'; // where the water is in a shore scene (geography: the shore on the other side)
 }
 export interface Story { title: string; part?: string; captions: boolean; beats: Beat[] }
 
@@ -92,10 +100,14 @@ export function resolveKey(name: string, roster: CharDesign[]): string | null {
  * Makes any story JSON safe to render: known scenes/poses only, cast members that exist, sensible lengths.
  * Scene, mood and cast carry over from the previous beat when a beat leaves them out.
  */
+/** An object a character can hold or use: any item or prop the engine (or the story library) can draw. */
+const objKey = (v: unknown): string | undefined => typeof v === 'string' && ((ITEMS as string[]).includes(v) || v in PROPS) && v !== 'none' ? v : undefined;
+
 export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?: number } = {}): Story {
   const beatsIn: any[] = Array.isArray(raw?.beats) ? raw.beats.slice(0, opts.maxBeats ?? 24) : [];
   let scene: Scene = 'void', mood: Mood = oneOf(raw?.mood, MOODS, 'dawn'), cast: CastSlot[] = [], shot: Shot = 'wide';
   let crowd: CrowdSpec | undefined;
+  let water: 'left' | 'right' | 'back' | undefined;
   const beats: Beat[] = [];
   for (const b of beatsIn) {
     const say = str(b?.say, 320);
@@ -111,14 +123,16 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
         if (!key || seen.has(key)) return null;
         seen.add(key);
         const at = typeof s?.at === 'number' ? num(s.at, -1, 1, 0) : oneOf<Pos>(s?.at, POS_X, 'center');
-        const acts: ActSlot[] = (Array.isArray(s?.act) ? s.act : s?.act ? [s.act] : []).slice(0, 4).map((a: any) => typeof a === 'string' ? { do: a } : a).filter((a: any) => (ACTIONS as any)[a?.do]).map((a: any) => ({ do: a.do as Action, on: a.on ? String(a.on).slice(0, 30) : undefined, to: a.to ? resolveKey(String(a.to), roster) ?? undefined : undefined }));
+        const acts: ActSlot[] = (Array.isArray(s?.act) ? s.act : s?.act ? [s.act] : []).slice(0, 4).map((a: any) => typeof a === 'string' ? { do: a } : a).filter((a: any) => (ACTIONS as any)[a?.do]).map((a: any) => ({ do: a.do as Action, on: a.on ? String(a.on).slice(0, 30) : undefined, to: a.to ? (PLACES.includes(a.to) ? a.to : resolveKey(String(a.to), roster) ?? undefined) : undefined, obj: objKey(a.obj) }));
+        const holds: HoldSlot[] = (Array.isArray(s?.holds) ? s.holds : s?.holds ? [s.holds] : []).slice(0, 3).map((h: any) => typeof h === 'string' ? { o: h } : h)
+          .map((h: any) => ({ o: objKey(h?.o ?? h?.obj) ?? '', hand: (['right', 'left', 'both'] as const).includes(h?.hand) ? h.hand : 'right', size: num(h?.size, 0.2, 3, 1) } as HoldSlot)).filter((h: HoldSlot) => h.o);
         if (s?.move && MOVE_TO_ACT[s.move]) acts.unshift({ do: MOVE_TO_ACT[s.move] });
         const face = typeof s?.face === 'string' ? (['left', 'right', 'camera'].includes(s.face) ? s.face : resolveKey(s.face, roster) ?? undefined) : undefined;
         return {
           c: key, at, depth: oneOf<DepthName>(s?.depth, { front: 1, mid: 1, back: 1, far: 1 } as any, 'front'), face, act: acts,
           pose: oneOf<Stance>(s?.pose === 'sit' ? 'meditate' : s?.pose, STANCES, 'stand'), expr: oneOf(s?.expr, EXPRS, 'neutral'),
           size: num(s?.size, 0.25, 3.2, 1), move: s?.move && (MOVES as any)[s.move] ? s.move : undefined, speaking: !!s?.speaking,
-          glow: num(s?.glow, 0, 1, 0), hold: s?.hold && typeof s.hold === 'object' ? { r: s.hold.r, l: s.hold.l } : undefined,
+          glow: num(s?.glow, 0, 1, 0), hold: s?.hold && typeof s.hold === 'object' ? { r: s.hold.r, l: s.hold.l } : undefined, holds: holds.length ? holds : undefined,
         };
       }).filter((x: CastSlot | null): x is CastSlot => !!x);
       // auto-spread a cast that left out positions
@@ -133,7 +147,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     }
     shot = oneOf<Shot>(b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot, SHOTS, newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot);
     const focus = b?.focus ? resolveKey(String(b.focus), roster) ?? undefined : cast.find((s) => s.speaking)?.c ?? (cast.length === 1 ? cast[0].c : undefined);
-    if (!['establish', 'wide', 'high'].includes(shot) && !focus && !cast.length) shot = 'wide';
+    if (!['establish', 'wide', 'high', 'flyover'].includes(shot) && !focus && !cast.length) shot = 'wide';
     const withKey = b?.with ? resolveKey(String(b.with), roster) ?? undefined : cast.find((c) => c.c !== focus)?.c;
     if (shot === 'two' && (!withKey || !cast.some((c) => c.c === withKey))) shot = 'medium';
     const fx = (Array.isArray(b?.fx) ? b.fx : []).map((f: unknown) => oneOf(f, FXS, 'dust')).filter((f: Fx, i: number, a: Fx[]) => a.indexOf(f) === i).slice(0, 3);
@@ -144,14 +158,15 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     const text = card(b?.text);
     const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined } : undefined;
     const ck = (v: any): CrowdKind | undefined => (typeof v === 'string' && (CROWDS as any)[v] ? v as CrowdKind : undefined);
-    if (newScene) crowd = undefined;
+    if (newScene) { crowd = undefined; water = undefined; }
+    if (['left', 'right', 'back'].includes(b?.water)) water = b.water;
     if (b?.crowd !== undefined) {
       const c = b.crowd;
       crowd = typeof c === 'string' ? (c === 'none' ? undefined : ck(c) ? { all: ck(c) } : undefined)
-        : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all) } : undefined;
+        : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all), march: ['left', 'right', 'away', 'toward'].includes(c.march) ? c.march : undefined, path: typeof c.path === 'number' ? num(c.path, -3000, 3000, 0) : undefined } : undefined;
     }
     if (!crowd && (scene as Scene) === 'battlefield') crowd = { all: 'soldiers' }; // a battle always has armies behind it
-    beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd });
+    beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd, water });
   }
   return { title: str(raw?.title, 70), part: str(raw?.part, 48) || undefined, captions: raw?.captions !== false, beats }; // subtitles on (owner, Dec 9)
 }
@@ -199,7 +214,8 @@ export const storySchema = () => ({
             c: { type: 'string', description: 'character key from the CHARACTERS list' }, at: { type: 'string', enum: Object.keys(POS_X) }, depth: { type: 'string', enum: ['front', 'mid', 'back', 'far'], description: 'how far back on the stage (stage people in depth, not in a line)' },
             face: { type: 'string', description: 'who or where they face: a character key, "left", "right" or "camera" (default: whoever they address)' },
             pose: { type: 'string', enum: STANCES, description: 'the held pose' }, expr: { type: 'string', enum: EXPRS },
-            act: { type: 'array', description: '0-3 timed actions, each landing on a word of this beat\'s narration', items: { type: 'object', properties: { do: { type: 'string', enum: Object.keys(ACTIONS) }, on: { type: 'string', description: 'the word it lands on (copied from "say")' }, to: { type: 'string', description: 'character key it is aimed at' } }, required: ['do'] } },
+            act: { type: 'array', description: '0-3 timed actions, each landing on a word of this beat\'s narration', items: { type: 'object', properties: { do: { type: 'string', enum: Object.keys(ACTIONS) }, on: { type: 'string', description: 'the word it lands on (copied from "say")' }, to: { type: 'string', description: 'a character key, or a place: left, right, up, down, sea, far, ground' }, obj: { type: 'string', description: 'the object it uses (an item or prop key): what it grabs, throws, gives, eats, lifts or drops' } }, required: ['do'] } },
+            holds: { type: 'array', description: 'objects held at the start of the beat besides the character\'s own weapons (max 3)', items: { type: 'object', properties: { o: { type: 'string', description: 'item or prop key' }, hand: { type: 'string', enum: ['right', 'left', 'both'] }, size: { type: 'number' } }, required: ['o'] } },
             size: { type: 'number', description: '1 = normal; 1.5-3 giants and true forms; 0.3-0.6 tiny' }, move: { type: 'string', enum: Object.keys(MOVES) }, speaking: { type: 'boolean', description: 'true when the narration quotes this character (lips move)' },
           }, required: ['c'] } },
           shot: { type: 'string', enum: Object.keys(SHOTS) },
@@ -208,7 +224,8 @@ export const storySchema = () => ({
           props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
           event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
-          crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) } } },
+          water: { type: 'string', enum: ['left', 'right', 'back'], description: 'shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
+          crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; march makes it move (left, right, away, toward); path (an x position) lines it up in a column along a road or bridge running into the distance; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) }, march: { type: 'string', enum: ['left', 'right', 'away', 'toward'] }, path: { type: 'number' } } },
         },
         required: ['say'],
       },
@@ -227,6 +244,7 @@ export function storyVocabulary() {
 - act (timed, lands on a word): ${list(ACTIONS)}
 - depth: front, mid, back, far (put people at different depths; the camera's perspective does the rest)
 - face: a character key, left, right or camera (characters turn to whoever they talk to by default)
+- OBJECTS: any item or prop can be held (cast "holds": [{o, hand: right|left|both, size}]) and used by acts with "obj": grab (from the ground, the sky, a prop in the scene, or someone), throw (to a character or a place: left, right, up, down, sea, far, ground), give (to a character, who then holds it), eat (into the mouth), lift (over the head, both hands), drop. A character can hold several things (one per hand, or one big thing in both hands). If the narration says someone carries, throws, gives or eats something, SHOW it with holds and acts.
 - expr: ${EXPRS.join(', ')}
 - at (position): ${Object.keys(POS_X).join(', ')}
 - shot: ${list(SHOTS)}

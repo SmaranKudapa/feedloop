@@ -3,7 +3,9 @@ import type { SKRSContext2D } from '@napi-rs/canvas';
 import type { Prop } from '../../story/script.js';
 import { mix, rgba, shade } from './color.js';
 import { flame, glowCircle, goldFill } from './items.js';
-import { throne, type Pal } from './scenes.js';
+import { throne, PALETTES, type Pal } from './scenes.js';
+import { heldDraw } from './rig.js';
+import { LIB } from './library.js';
 
 type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
@@ -179,3 +181,18 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
   }
   ctx.restore();
 }
+
+/** Roughly how tall each built-in prop stands (to hold it by its middle). */
+const PROP_H: Record<string, number> = { mountain: 760, shivling: 260, chariot: 620, tree: 900, yagna: 200, diyas: 60, sun: 600, moon: 600, planets: 600, kundli: 200, bridge: 100, deer: 360, ring: 40, sandals: 30, big_bow: 520, lotus: 120, cow: 420, horse: 520, serpent: 200, kalash: 230, boulder: 300, book: 80, throne: 900 };
+export function propHeight(key: string) {
+  const lp = LIB.props.get(key);
+  if (lp) { let lo = 0; for (const sh of lp.shapes) { const ys = sh.pts ? sh.pts.map((q) => q[1]) : [sh.y ?? 0, (sh.y ?? 0) - (sh.ry ?? sh.r ?? 0)]; lo = Math.min(lo, ...ys); } return -lo; }
+  return PROP_H[key] ?? 300;
+}
+// props held in a hand (or in both hands) are drawn centred on the grip
+heldDraw.prop = (ctx, key, size, t) => {
+  ctx.save(); ctx.scale(size, size); ctx.translate(0, propHeight(key) / 2);
+  drawProp(ctx, key as Prop, PALETTES.day, t);
+  ctx.restore();
+  return true;
+};

@@ -42,6 +42,8 @@ export interface SceneDef {
   backdrop: 'hills' | 'peaks' | 'sea' | 'forest' | 'clouds' | 'city' | 'none';
   wall?: { color: string; windows: boolean }; objects: SceneObj[];
   particles?: 'leaf' | 'petal' | 'snow' | 'ember' | 'dust' | 'firefly' | 'spray' | 'none';
+  /** A causeway / road running from the near ground to the horizon at world x (e.g. a bridge of stones over the sea). */
+  bridge?: { x: number; w: number; color: string; mark?: string };
 }
 export interface MoodDef { key: string; about: string; skyTop: string; skyBot: string; far: string; mid: string; near: string; ground: string; light: string; accent: string; fog: string; sun: 'sun' | 'moon' | 'none' }
 export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid';
@@ -137,6 +139,7 @@ export function cleanAsset(kind: AssetKind, raw: any, propKeys: string[] = []): 
         floor: oneOf(raw.floor, ['plain', 'tiles', 'path', 'water', 'sand', 'snow', 'grass'] as const, 'plain'), backdrop: oneOf(raw.backdrop, ['hills', 'peaks', 'sea', 'forest', 'clouds', 'city', 'none'] as const, 'hills'),
         wall: raw.wall && typeof raw.wall === 'object' ? { color: hex(raw.wall.color, '#a8845a'), windows: raw.wall.windows !== false } : undefined, objects,
         particles: oneOf(raw.particles, ['leaf', 'petal', 'snow', 'ember', 'dust', 'firefly', 'spray', 'none'] as const, 'none'),
+        bridge: raw.bridge && typeof raw.bridge === 'object' ? { x: num(raw.bridge.x, -4000, 4000, 1500), w: num(raw.bridge.w, 200, 1600, 600), color: hex(raw.bridge.color, '#9a8f84'), mark: typeof raw.bridge.mark === 'string' ? raw.bridge.mark.slice(0, 6) : undefined } : undefined,
       } satisfies SceneDef;
     }
     case 'moods': return { key, about, skyTop: hex(raw.skyTop, '#33241f'), skyBot: hex(raw.skyBot, '#d8915a'), far: hex(raw.far, '#7a5440'), mid: hex(raw.mid, '#4f3628'), near: hex(raw.near, '#3a271d'), ground: hex(raw.ground, '#2b1d16'), light: hex(raw.light, '#ffd9a0'), accent: hex(raw.accent, '#e8b84a'), fog: hex(raw.fog, '#e8b88a'), sun: oneOf(raw.sun, ['sun', 'moon', 'none'] as const, 'none') } satisfies MoodDef;

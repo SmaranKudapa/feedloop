@@ -20,6 +20,8 @@ export function goldFill(ctx: Ctx, x0: number, y0: number, x1: number, y1: numbe
  * Draws a held item with its grip at (0,0), pointing "up" along -y (the caller rotates the context).
  * s = character scale (1 = a 900 px tall regular adult).
  */
+/** Drawing switches set by the rig (a bow whose string is pulled back draws its string separately). */
+export const itemFlags = { noString: false };
 export function drawItem(ctx: Ctx, item: Item, s: number, t: number, gold = GOLD) {
   if (item === 'none') return;
   if (!BUILTIN_ITEMS.has(item) && drawLibItem(ctx, item, s, t, gold)) return; // a weapon or object from the story library
@@ -39,8 +41,7 @@ export function drawItem(ctx: Ctx, item: Item, s: number, t: number, gold = GOLD
       ctx.beginPath(); ctx.moveTo(18, -300); ctx.bezierCurveTo(-70, -200, -70, 200, 18, 300); ctx.stroke();
       ctx.fillStyle = gold;
       for (const y of [-300, 300]) { ctx.beginPath(); ctx.arc(18, y, 9, 0, TAU); ctx.fill(); }
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(245,235,215,0.85)';
-      ctx.beginPath(); ctx.moveTo(18, -300); ctx.lineTo(18, 300); ctx.stroke();
+      if (!itemFlags.noString) { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(245,235,215,0.85)'; ctx.beginPath(); ctx.moveTo(18, -300); ctx.lineTo(18, 300); ctx.stroke(); }
       ctx.fillStyle = '#8a2a1e'; ctx.fillRect(-58, -26, 22, 52);
       break;
     }
