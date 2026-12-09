@@ -1,3 +1,4 @@
+import { familyOf } from './families.js';
 import { config } from './config.js';
 import { report } from './health.js';
 import { db, type Channel } from './db.js';
@@ -51,7 +52,7 @@ export const vaultFolder = (ch: Pick<Channel, 'name' | 'style'>) => safe(String(
 /** Vault-relative path of the channel's folder, e.g. "Channels/Fun Sims". */
 export const channelDir = (ch: Pick<Channel, 'name' | 'style'>) => `${CHANNELS_DIR}/${vaultFolder(ch)}`;
 
-/** Every note in Shared/ plus the channel's folder. A channel with no folder yet gets one from the template. */
+/** Every note in Shared/, the channel's engine family's Families/<group>/ folder, and the channel's folder. A channel with no folder yet gets one from the template. */
 export async function loadVault(ch: Channel): Promise<Note[]> {
   const dir = channelDir(ch);
   if (!enabled()) { void report('vault', 'Obsidian vault', 'warn', 'Vault not connected: the agents are working without your references and research.', 'Set GITHUB_TOKEN for the worker (on GitHub Actions it is automatic).'); return []; }
@@ -100,7 +101,9 @@ async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]
       notes.push(parseNote(`${dir}/${path}`, content));
     }
   }
-  for (const t of md.filter((t) => t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/${dir}/`))) {
+  // Shared/ is for every channel; Families/<group>/ only for channels whose engine family is in that group
+  const group = familyOf((ch.style as any)?.format_family).vaultGroup;
+  for (const t of md.filter((t) => t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/${dir}/`) || (group && t.path.startsWith(`${root}/Families/${group}/`)))) {
     const text = await blobText(t.sha);
     if (text !== undefined) notes.push(parseNote(t.path.slice(root.length + 1), text));
   }
@@ -123,8 +126,8 @@ export function briefing(notes: Note[]): string {
   const decisions = by('decision').sort((a, b) => String(b.props.date).localeCompare(String(a.props.date)));
   const refs = by('reference').sort((a, b) => Number(!!b.props.pinned) - Number(!!a.props.pinned) || (b.props.views ?? 0) - (a.props.views ?? 0));
   const parts = [
-    about?.trim() && `ABOUT THIS CHANNEL (from the vault, follow its house rules):\n${strip(about, 1500)}`,
-    decisions[0] && `CURRENT STRATEGY (from the vault, follow it):\n${strip(decisions[0].body, 3500)}`,
+    about?.trim() && `ABOUT THIS CHANNEL (from the vault; the CHANNEL RULES above win if anything here disagrees):\n${strip(about, 1500)}`,
+    decisions[0] && `CURRENT STRATEGY (from the vault, follow it unless the channel rules say otherwise):\n${strip(decisions[0].body, 3500)}`,
     by('research')[0] && `RESEARCH SUMMARY:\n${strip(by('research')[0].body, 2000)}`,
     `FORMATS (status in brackets):\n${by('format').map((f) => `- ${f.name} [${f.props.status ?? '?'}]: ${strip(f.body.split('\n').find((l) => l.startsWith('**State')) ?? '', 200)}`).join('\n')}`,
     `HOOKS THAT WORK:\n${by('hook').map((h) => `- ${h.name.replace('Hook - ', '')}: ${strip(h.body.split('\n').slice(2).join(' '), 180)}`).join('\n')}`,

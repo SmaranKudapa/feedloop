@@ -1,5 +1,6 @@
-import { getChannel, getChannelFormats, getFormats } from '@/lib/data';
-import { brandOf, formatFamilyOf, inFamily, singleFormatOf } from '@/lib/types';
+import { getChannel, getChannelFormats, getFormats, getPromptPreview } from '@/lib/data';
+import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf } from '@/lib/types';
+import { InstructionsForm } from '@/components/instructions-form';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ChannelForm } from '@/components/channel-form';
@@ -7,7 +8,7 @@ import { DeleteChannel, FlagSwitch, FormatMode } from '@/components/client';
 
 export default async function Settings({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, formats, rows] = await Promise.all([getChannel(id), getFormats(), getChannelFormats(id)]);
+  const [channel, formats, rows, told] = await Promise.all([getChannel(id), getFormats(), getChannelFormats(id), getPromptPreview(id)]);
   if (!channel) return null;
   const family = formatFamilyOf(channel);
   // Solo can only pick this channel's own formats: its non-retired formats of its family (or, before its first
@@ -16,13 +17,29 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
   const soloChoices = formats.filter((f) => !(f.tags ?? []).includes('legacy') && inFamily(f, family) && (own.size ? own.has(f.id) : f.family === family && (f.tags ?? []).includes('v1')));
   return (
     <div style={{ maxWidth: 900 }} className="stack">
+      <section className="panel" aria-labelledby="ci-h">
+        <h2 id="ci-h" style={{ marginBottom: 4 }}>Channel instructions</h2>
+        <p className="muted" style={{ marginBottom: 16, fontSize: 14, maxWidth: '75ch' }}>What makes this channel this channel: how much text, mascot or not, tone, what to avoid. Rules here apply to this channel only. Other channels never see them.</p>
+        <InstructionsForm channelId={id} value={instructionsOf(channel)} />
+      </section>
+      <section className="panel" aria-labelledby="told-h">
+        <h2 id="told-h" style={{ marginBottom: 4 }}>What the agents are told</h2>
+        <p className="muted" style={{ marginBottom: 12, fontSize: 14, maxWidth: '75ch' }}>The rules each agent gets for this channel, in priority order. Each agent also gets its own data (lessons, past videos, numbers). Updated every worker run{told?.at ? `, last ${new Date(told.at).toLocaleString('en-US', { timeZone: channel.timezone })}` : ''}.</p>
+        {told ? (
+          <div className="stack" style={{ gap: 8 }}>
+            {[...AGENT_KEYS.map((k) => [AGENT_LABEL[k], told[k]] as const), ['Formats (plan + by design)', told.formats] as const].filter(([, t]) => t).map(([label, text]) => (
+              <details key={label}><summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>{label}</summary><pre className="mono" style={{ whiteSpace: 'pre-wrap', fontSize: 12.5, marginTop: 8, maxHeight: 420, overflow: 'auto' }}>{text}</pre></details>
+            ))}
+          </div>
+        ) : <p className="faint" style={{ fontSize: 13 }}>Shows up after the next worker run.</p>}
+      </section>
       <section className="panel" aria-labelledby="sc-h">
         <h2 id="sc-h" style={{ marginBottom: 12 }}>Posting schedule</h2>
         <ScheduleForm channel={channel} />
       </section>
       <section className="panel" aria-labelledby="b-h">
         <h2 id="b-h" style={{ marginBottom: 4 }}>Channel signature</h2>
-        <p className="muted" style={{ marginBottom: 16, fontSize: 14 }}>No logos or slogans on screen. What makes a video yours is the host who reacts in the corner and the jingle at the start.</p>
+        <p className="muted" style={{ marginBottom: 16, fontSize: 14 }}>Optional: a host mascot who reacts in the corner and a jingle at the start. Both are off unless you turn them on.</p>
         <BrandForm channelId={id} brand={brandOf(channel)} />
       </section>
       <section className="panel" aria-labelledby="s-h">

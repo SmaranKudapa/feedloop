@@ -10,11 +10,10 @@ tags: [channel]
 ## About this channel
 Remove `draft: true` above once this is filled in; until then the agents skip it.
 
-What the channel is, who it's for, and the look and feel in two or three sentences. The agents read this section before every idea, so put the channel's house rules here too (for example: narration or not, on-screen text, mascot, things to never do).
+What the channel is, who it's for, and the look and feel in two or three sentences. The agents read this section before every idea. The channel's rules (narration or not, on-screen text, mascot, things to never do) go on the dashboard: channel → Settings → Channel instructions.
 
 - Niche: {{niche}}
-- House rules:
-  - 
+- House rules: see [[Channel instructions]] (edited on the dashboard)
 
 **Current decision:** [[Strategy v1]]
 **Research:** [[Niche research]]

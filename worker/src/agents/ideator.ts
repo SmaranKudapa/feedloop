@@ -4,6 +4,7 @@ import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY } from '../formats/index.js';
 import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
 import { seriesPrompt } from '../series.js';
+import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
@@ -15,17 +16,6 @@ import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
 
-const RULES = `Rendering rules:
-- 1080x1920 vertical. MINIMAL TEXT, and the FORMAT decides exactly what is on screen (its guide says so; the guide wins over anything here). Most formats show only the hook and the answer at the end (Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it; that is the answer, by the owner's choice). Crush Labs and Math War draw NO hook at all: there the hook is only the title idea.
-- hook: max 8 words, the question viewers must stay to see answered; wrap 1-2 words in *asterisks* to color them. No subtitles or explanations anywhere.
-- For country formats use real country names (short form, max 12 chars) and correct ISO codes; never logos or brands.
-- competitor labels (formats that take competitors): max 10 characters, vivid distinct hex colors that pop on a dark bg. Labels can be anything relevant
-  (teams, countries, foods, trends, memes of the week) - this is where trends and the channel twist come in.
-- palette: dark bg (#0a-#1a range), light fg, one bright accent.
-- NO random mid-video events (owner rule): twist.kind is always "none" and twist.banner is "" (no speed-ups, gravity flips, chaos, splits, shrinking, banners). Tension comes from the setup, the real data and the format's own mechanics.
-- endCard: short comment-bait question - it goes in the CAPTION, not on screen. sound.root: MIDI 55-72. durationSec is a hard cap (max 55).
-- Never spoil or hint the answer (song name, country, winner) in hook, title or caption - no clues like "boot" for Italy.
-- caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 that fit the channel's niche (e.g. #simulation #satisfying, or #math for Math War).`;
 
 const specSchema = (ids: string[]) => ({
   type: 'object',
@@ -99,7 +89,7 @@ async function context(channel: Channel) {
   const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
   const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
   const math = channelFamily(channel) === MATH_FAMILY ? `\n\n${await rosterPrompt(channel)}` : '';
-  return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes us different from every other sim channel): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
+  return `CHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST (what makes this channel different): ${channel.twist || '(not set yet - invent a strong one and apply it)'}
 
 REFERENCES THE OWNER ADDED (highest priority - learn from these):
 ${userRefs.map(fmtRef).join('\n') || '(none)'}
@@ -154,7 +144,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
     competitors: comps,
     palette: { bg: hex(spec.palette?.bg, '#0b0b14'), fg: hex(spec.palette?.fg, '#f5f5f7'), accent: hex(spec.palette?.accent, '#b388ff') },
     twist: {
-      kind: 'none' as TwistKind, // owner rule: no random mid-video events
+      kind: 'none' as TwistKind, // Sims family: plans never carry a twist (families.ts PLAN_FIELDS_SIM); a channel that wants twists needs an engine/family that supports them
       atSec: clamp(spec.twist?.atSec, 3, durationSec - 3, 10),
       banner: String(spec.twist?.banner ?? '').split(/\s+/).slice(0, 2).join(' ').slice(0, 16),
     },
@@ -189,14 +179,14 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     let live = await liveFormats(channel);
     // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
     if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)); }
+    if (!live.length && !singleFormatId(channel)) throw new Error(`${channel.name} has no video formats yet (it needs its own video engine before it can make videos).`);
     const formats = live.map((x) => x.def);
     const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
     const vault = await loadVault(channel).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });
     if (vault.length) { await run.log(`Read ${vault.length} vault notes`); void syncRefs(channel, vault).catch(() => {}); }
     const playbook = strategy?.playbook
-      ? `STRATEGIST PLAYBOOK (learned from this channel's own results - follow it):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
+      ? `LEARNED - STRATEGIST PLAYBOOK (from this channel's own results; follow it unless the rules above say otherwise):\n- Winning patterns: ${(strategy.playbook.do ?? []).join(' | ')}\n- Avoid: ${(strategy.playbook.dont ?? []).join(' | ')}\n- Why winners won: ${(strategy.playbook.insights ?? []).join(' | ')}`
       : '';
-    const ctx = `${briefing(vault)}\n\n${playbook}\n\n${await context(channel)}`;
     // variety: balance the line-up. Every waiting video and each of the last few posted ones makes its
     // format much less likely; the format of the video right before this slot is skipped entirely.
     const [{ data: waiting }, { data: posted }] = await Promise.all([
@@ -225,10 +215,12 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
     const seriesNote = target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '';
+    // one place for every rule: channel > format > engine > learned > shared (worker/src/instructions.ts)
+    const rules = instructionsFor('ideator', channel, { format: target, family: channelFamily(channel) });
     const out = await askJSON<{ ideas: Idea[] }>(
-      `${ctx}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\n${RULES}\n\nLESSONS FROM REVIEWING PAST VIDEOS (hard rules - every idea must respect all of them):\n${lessonsText(lessons)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
+      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims),
-      `You are the creative director of "${channel.name}", a faceless short-form channel on TikTok, YouTube Shorts and Instagram Reels (niche: ${channel.niche}). You follow the strategy in the vault and the strategist's playbook. You know what makes viewers stop scrolling (a clear question in the first second), stay (stakes, a close finish, lead changes) and comment (picking a side). Be specific and original.`,
+      `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
       8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
@@ -256,9 +248,9 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     const { brand, ...plain } = spec as any;
     if (plain.custom?.balls) plain.custom = { ...plain.custom, balls: undefined, bracket: undefined }; // math: the roster keys are enough
     const out = await askJSON<{ title: string; caption: string; spec: Omit<SimSpec, 'seed'>; changes: string }>(
-      `This video was rendered and REJECTED by the reviewer.\n\nFORMAT: ${def.id} - ${def.label}. ${def.guide}\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nALL LESSONS (must respect):\n${lessonsText(lessons)}\n\n${RULES}\n\nReturn a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
+      `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\nReturn a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
       { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: specSchema([def.id]) } },
-      'You are the creative director fixing a video after QA. Be precise.', 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
+      `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
     );
     const fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });

@@ -307,3 +307,11 @@ export async function getSeries(channelId: string): Promise<SeriesRow[]> {
   const { data } = await db().from('series').select('id,kind,title,status,total_episodes,data,created_at,done_at,episodes:posts(id,status,episode,title,scheduled_for,published_at)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(12);
   return ((data ?? []) as SeriesRow[]).map((s) => ({ ...s, episodes: (s.episodes ?? []).filter((e) => !['failed', 'rejected'].includes(e.status)).sort((a, b) => (a.episode ?? 0) - (b.episode ?? 0)) }));
 }
+
+/** What each agent is told for this channel (saved by the worker each run: worker/src/instructions.ts savePromptPreview). */
+export async function getPromptPreview(channelId: string): Promise<Record<string, string> | null> {
+  await connection();
+  if (isDemo) return null;
+  const { data } = await db().from('worker_state').select('value').eq('key', `prompts:${channelId}`).maybeSingle();
+  return (data?.value as Record<string, string> | undefined) ?? null;
+}

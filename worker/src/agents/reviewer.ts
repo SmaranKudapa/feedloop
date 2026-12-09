@@ -1,15 +1,17 @@
 /**
  * Reviewer: watches every rendered video before it can be queued.
  * Looks at a 12-frame contact sheet plus the plan (hook, competitors, data, winner, caption) and
- * checks it makes sense, the important action is visible, nothing random happens, the text is
- * minimal and readable, and every lesson learned so far is respected. Bad videos become
+ * checks it makes sense, the important action is visible, the channel's own rules are followed, the text is
+ * readable, and every lesson learned so far is respected (rules come from worker/src/instructions.ts). Bad videos become
  * "iterations" and get fixed; problems become new lessons so they aren't repeated.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { CRUSH_FAMILY, getFormat, hasLeaderboard, MATH_FAMILY } from '../formats/index.js';
+import { getFormat, hasLeaderboard } from '../formats/index.js';
+import { familyOf } from '../families.js';
+import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
 
@@ -64,56 +66,64 @@ const schema = {
   },
 };
 
+/**
+ * The reviewer's prompt. Every rule comes from the layers in worker/src/instructions.ts (channel rules first,
+ * then the format's design, then the engine family); this function only adds the video's own facts and the
+ * checklist. Nothing about taste is written here: "how much text" etc. is the channel's call.
+ */
+export function reviewPrompt(channel: Channel, a: { duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness }): string {
+  const { spec } = a;
+  const fmt = getFormat(spec.template);
+  const fam = familyOf(fmt?.family);
+  const leaderboard = hasLeaderboard(spec.template);
+  const r = fam.review(spec, { leaderboard });
+  const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
+  const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
+  const hookOnScreen = fam.id === 'physics-sim';
+  return `You are reviewing a vertical short video before it is posted on "${channel.name}".
+Image 1: 12 frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).
+
+${instructionsFor('reviewer', channel, { format: fmt, family: fmt?.family })}
+
+ENGINE NOTES FOR REVIEWING (by design, never flag): on screen the engine draws ${r.text}.${r.notRandom ? ` ${r.notRandom}` : ''}${r.extra ? ` ${r.extra}` : ''}${mascot}${a.allows.length ? `\n\nTHE OWNER SAID THESE ARE FINE (never flag them again): ${a.allows.map((x) => x.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}
+
+THIS VIDEO
+- Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
+- Strictness the owner chose: ${a.strictness.toUpperCase()}. ${STRICT_NOTE[a.strictness]}
+- ${hookOnScreen ? 'Hook on screen' : 'Hook (title idea only, NOT drawn on screen)'}: "${spec.hook.replace(/\*/g, '')}"
+- Competitors: ${comps || '(none)'}
+- ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
+- Result the engine reported: ${a.winner ?? 'n/a'}
+${(a.qa ?? []).length ? `- Measured by the engine on every frame (exact, trust these over what you think you see): ${(a.qa ?? []).map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}` : ''}
+- Title: "${a.title}"  Caption: "${a.caption}"
+
+CHECK EVERYTHING
+1. It makes sense: ${r.sense}.${leaderboard ? ' On the final leaderboard, place 1 is the winner and each value matches the competitor data above.' : ''}
+2. The important action is visible the whole time (nothing key is off-screen, cut off, or hidden behind text, a leaderboard or a mascot).
+3. Every CHANNEL RULE above is followed.
+4. Text on screen: only what the engine draws (above) and what the channel rules allow; readable, not overlapping, not cut off.
+5. Looks good: not blank or glitchy, competitors distinguishable, labels correct, no overlapping mess, no huge empty areas.
+6. Title/caption don't spoil or hint the answer, and only promise what the video shows.
+7. Every lesson below is respected (unless a channel rule says otherwise).
+
+LEARNED - LESSONS SO FAR (numbered):
+${lessonsText(a.lessons)}
+
+Grade on this scale: 9-10 = scroll-stopping and flawless; 7-8 = clear and satisfying, small nitpicks only; 5-6 = works but something is off; under 5 = confusing or broken. A clean, understandable video with an obvious result should pass even if it's simple.
+
+Say for each problem whether a different PLAN (competitors, data, hook, length, caption) would fix it, or whether it's in the ENGINE (drawing, camera, physics, layout). Re-use existing lesson numbers instead of restating them.`;
+}
+
 export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
   const { spec } = args;
-  const fmt = getFormat(spec.template);
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
   const images = contactSheet(args.videoPath, args.duration, args.dir);
-  const board = hasLeaderboard(spec.template);
-  const crushy = fmt?.family === CRUSH_FAMILY; // Crush Labs: no hook text, no end card
-  const mathy = fmt?.family === MATH_FAMILY; // Math War: header + HP bars + move names, no hook text
-  const survival = spec.template === 'last_color_standing', teamCrush = spec.template === 'team_crush';
-  const tourney = spec.template === 'math_tournament';
-  // What the last frame is, per family (so an intended ending is never flagged)
-  const lastFrame = mathy ? (tourney ? 'the tournament bracket with this match\'s winner moving on' : 'the winner screen: the winning ball, "WINS" and its win-loss RECORD')
-    : crushy ? (survival ? 'the last colour standing: its count glows and grows under the arena' : teamCrush ? 'just after the explosion: the arena is (nearly) empty because everything flew off screen; under it the winning colour\'s count has grown and glows, the others are dimmed' : 'just after the explosion: the arena is (nearly) empty because everything flew off screen, the final count stays under it')
-    : `end card${board ? ': the final leaderboard' : ''}`;
-  const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
-    `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: 12 frames in order (left to right, top to bottom) spread across the whole ${Math.round(args.duration)}s video. Image 2: the final frame (${lastFrame}).
-
-THE PLAN
-- Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
-- BY DESIGN (never flag these): ${fmt?.design ?? 'the mechanic described above'} ${spec.brand?.mascot?.enabled === false ? 'This channel has no mascot on purpose.' : "The small host mascot in the bottom-left corner is the channel's signature and always stays."} ${mathy ? 'There is no hook text on screen (the hook is the title idea); the header with the fighters and VS, the HP bars with numbers, the short move explanations above each bar (lit while that move fires), the move-name chip above a ball while it casts, damage numbers, "FIGHT!" and the winner screen with the record are the channel\'s look, not extra text.' : crushy ? `Text is intentionally almost nothing (${teamCrush || survival ? 'one live count per colour under the arena' : 'one live counter under the arena, plus a hero tagline in hero videos'}); there is no hook text and no end card, by the owner\'s choice.` : 'Text is intentionally minimal (hook, 1-2 word banner, answer) by the owner\'s choice.'}${board ? ` The ending is the owner's choice too: the winner for a moment, then a FULL LEADERBOARD that lists every competitor's final place, flag, name${spec.stat ? ` and real ${spec.stat.label} value` : ''}, shown for a quick 1.5 s at the very end (short on purpose; never flag it as too brief). That leaderboard is the answer, not extra text: never call it too much text, a wall of text, subtitles or a dragged-out ending.` : ''}${allows.length ? `
-- THE OWNER SAID THESE ARE FINE (never flag them again): ${allows.map((a) => a.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}
-- Strictness the owner chose: ${strictness.toUpperCase()}. ${STRICT_NOTE[strictness]}
-- ${crushy || mathy ? 'Hook (title idea only, NOT drawn on screen)' : 'Hook on screen'}: "${spec.hook.replace(/\*/g, '')}"
-- Competitors: ${comps || '(none)'}
-- ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
-- Result the engine reported: ${args.winner ?? 'n/a'}
-${(args.qa ?? []).length ? `- Measured by the engine on every frame (exact, trust these over what you think you see): ${(args.qa ?? []).map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}` : ''}
-- Title: "${args.title}"  Caption: "${args.caption}"
-
-CHECK EVERYTHING
-1. It makes sense: ${mathy ? 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing' : crushy ? (survival ? 'balls are crushed only where the machine squeezes them and then vanish (nothing multiplies in this mode), colours get wiped out, and the last colour left wins (no explosion in this mode)' : teamCrush ? 'balls are crushed only where the machine squeezes them and pop into more balls of THEIR OWN colour, the colours race, and when the arena is packed it explodes; the biggest count wins' : 'balls get crushed only where the machine squeezes them, crushes multiply the balls, the arena fills up past full and then explodes') : 'what happens matches the hook; the result is clear and consistent with the plan/data; the end card names the right answer'}.${board ? ' On the final leaderboard, place 1 is the winner and each value matches the competitor data above.' : ''}
-2. The important action is visible the whole time (e.g. in a race the first-place marble is on screen; nothing key is off-screen, cut off, or hidden behind the hook text, leaderboard or mascot).
-3. No random mid-video events (sudden speed-ups, gravity flips, arena/funnel shrinking "twists", chaos).${mathy ? ' In Math War the balls\' own moves are NOT random events: teleports, shrinking ε-zones, pulls and pushes, growing or shrinking balls, walls, minions, orbiting satellites, shields, beams and graph attacks are all abilities of the ball that casts them, and its move name shows when it fires.' : crushy ? ' In Crush Labs the machine moving on its rhythm, the crush multiplying balls, and the ring bulging and reddening as it overfills are the format, not twists.' : ''}
-4. Minimal text: ${mathy ? `only the fighter header${tourney ? ' with the stage chip' : ''}, HP bars with their short move explanations, attack-name chips, damage numbers and the result` : crushy ? (teamCrush || survival ? 'only the per-colour counts under the arena' : 'only the counter under the arena (and the hero tagline if there is one)') : 'only the hook, at most a 1-2 word banner, the answer'}${board ? ' (here the answer is the final leaderboard)' : ''}. No subtitles. Text is readable, not overlapping, not cut off.
-5. Looks good: not blank or glitchy, competitors distinguishable, flags/labels correct, no overlapping mess, no huge empty areas.
-6. Title/caption don't spoil or hint the answer.
-7. Every lesson below is respected.
-
-LESSONS LEARNED SO FAR (numbered):
-${lessonsText(lessons)}
-
-Grade on this scale: 9-10 = scroll-stopping and flawless; 7-8 = clear and satisfying, small nitpicks only; 5-6 = works but something is off; under 5 = confusing or broken. A clean, understandable video with an obvious result should pass even if it's simple. Don't invent problems to look thorough, and don't flag the same thing twice.
-
-Be strict but fair: a viewer should never be confused. Mark something a blocker only if it would make a viewer scroll away or feel cheated. Say for each problem whether a different PLAN (competitors, data, hook, length, caption) would fix it, or whether it's in the ENGINE (drawing, camera, physics, layout). Re-use existing lesson numbers instead of restating them.`,
+    reviewPrompt(channel, { ...args, lessons, allows, strictness }),
     schema,
-    'You are a strict QA reviewer and short-form video editor. You look carefully at every frame.',
+    `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
     2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images },
   );
   const issues = Array.isArray(v.issues) ? v.issues : [];

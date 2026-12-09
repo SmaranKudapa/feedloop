@@ -9,6 +9,7 @@ A series is a run of videos that belong together: a Math War tournament (quarter
 
 - Episodes always post in order. The next episode is only made once the one before it is posted, and an episode never goes out before the one before it.
 - A series never takes over the channel. Episodes are mixed in with normal videos and never come two in a row. Normal formats keep their usual share.
+- At most ONE post of a given series per day (channel time zone), no matter what. Days that already have an episode are skipped when slotting, and an episode whose day already has one (after "post now" or a manual re-time) moves to the next free day.
 - A failed or removed episode doesn't count; that part is simply made again.
 - Progress shows on the Strategy tab (Series), and every episode is tagged "<series> · part X of N" in the Queue.
 

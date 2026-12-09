@@ -1,6 +1,6 @@
 ---
 type: "hook"
-scope: "shared"
+scope: "family: Sims (physics-sim, crush-sim, math-duel)"
 tags: ["hook"]
 ---
 # Hook: Real stakes from real data

@@ -1,14 +1,33 @@
 # Working on Feedloop
 
+## Feedloop manages channels that can be completely different (Smaran, Dec 8 2026)
+Feedloop is a dashboard and backend manager. Channels share NO taste: one may be a faceless sim, another a
+narrated story. Every agent prompt is built in ONE place, `instructionsFor()` in `worker/src/instructions.ts`,
+from four layers (highest wins):
+1. CHANNEL: the owner's rules, `channels.style.instructions` (house rules + a note per agent). Edited on the
+   dashboard (channel → Settings → Channel instructions), mirrored to `vault/Channels/<channel>/Channel instructions.md`.
+2. FORMAT: the format's `guide` / `design` (`worker/src/formats/index.ts`).
+3. FAMILY: engine facts for one kind of video (`worker/src/families.ts`; vault notes in `vault/Families/<group>/`).
+4. LEARNED: reviewer lessons, strategist playbook, idea themes. Never override 1-3.
+Plus SHARED basics (in instructions.ts) that are true for every channel.
+Rules for changes:
+- No content preference (how much text, mascot, "no random events", look, tone) in shared code, the SHARED
+  basics or `vault/Shared/`. It belongs to a channel's instructions, or to a family if it is a fact about that engine.
+- Never add a new hard-coded prompt block in an agent. Add it to the right layer and let `instructionsFor()` place it.
+- A new kind of channel needs a family in `families.ts` (until then the channel is `none` and makes no videos).
+- Owner rules typed on the Strategy tab go into the channel's instructions, not into lessons.
+- Agents' prompts are previewed on the dashboard (Settings → What the agents are told; `worker_state` `prompts:<channel id>`).
+
 ## Formats and the Reviewer must always agree (Smaran, Dec 8 2026)
 Every time a format, engine, renderer, roster or on-screen element changes, update in the SAME change:
 1. The format's `guide` (what the ideator plans) and `design` (what the reviewer treats as intended) in
    `worker/src/formats/index.ts`.
-2. The family-specific text in `worker/src/agents/reviewer.ts` (last frame, "makes sense", random events,
-   allowed text) when the change touches what is on screen or how a video ends.
-3. The shared ideator rules (`RULES` in `worker/src/agents/ideator.ts`) when they say anything about what is on
-   screen; the format's guide wins, but the rules must not contradict it.
-4. The channel's vault notes (`vault/Channels/<channel>/`) when it changes a house rule.
+2. The family's text in `worker/src/families.ts` (ideator plan fields; reviewer last frame, "makes sense",
+   random events, allowed text) when the change touches what is on screen or how a video ends.
+3. The channel's instructions (dashboard, `channels.style.instructions`) when the change touches a channel rule;
+   the SHARED basics in `worker/src/instructions.ts` must never say anything about what is on screen.
+4. The channel's vault notes (`vault/Channels/<channel>/`) when it changes how the channel works (rules
+   themselves live only in the channel instructions).
 5. Bump the format's entry in `RENDER_VERSIONS` when the drawing changes.
 Then read the guide, design and reviewer text side by side and check that nothing contradicts what the
 engine actually draws. A reviewer that calls an intended look a bug pauses the format.

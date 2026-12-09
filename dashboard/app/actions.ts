@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import type { Channel, Post, Ref } from '@/lib/types';
+import { AGENT_KEYS, instructionsOf, type Channel, type ChannelInstructions, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -213,6 +213,25 @@ async function mergeStyle(id: string, patch: Record<string, unknown>) {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
+async function saveInstructions(id: string, change: (cur: ChannelInstructions) => ChannelInstructions) {
+  const ch = isDemo ? demo().channels.find((c) => c.id === id) : (await db().from('channels').select('style').eq('id', id).single()).data;
+  const cur = instructionsOf((ch ?? { style: {} }) as Pick<Channel, 'style'>);
+  const next = change(cur);
+  await mergeStyle(id, { instructions: { house: next.house, agents: next.agents, updated_at: now(), mirrored: cur.mirrored } });
+}
+
+/** Channel instructions (Settings): house rules (one per line) + a note per agent. */
+export async function updateInstructions(id: string, _: unknown, f: FormData) {
+  await guard();
+  const house = str(f, 'house').split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).map((l) => l.slice(0, 400));
+  if (house.length > 40) return { error: 'Keep it to 40 house rules or fewer.', ok: false };
+  const agents: ChannelInstructions['agents'] = {};
+  for (const k of AGENT_KEYS) { const v = str(f, `agent_${k}`).slice(0, 3000); if (v) agents[k] = v; }
+  await saveInstructions(id, () => ({ house, agents }));
+  refresh();
+  return { error: null, ok: true };
+}
+
 /** Brand kit: what every video shows (intro sting, host mascot, catchphrase, handle). */
 export async function updateBrand(id: string, _: unknown, f: FormData) {
   await guard();
@@ -223,7 +242,7 @@ export async function updateBrand(id: string, _: unknown, f: FormData) {
   const handle = str(f, 'handle').replace(/^([^@])/, '@$1');
   await mergeStyle(id, { brand: {
     name: name.slice(0, 28), handle: handle || undefined, catchphrase: str(f, 'catchphrase').slice(0, 48), primary, secondary,
-    intro: f.get('intro') === 'on', mascot: { enabled: f.get('mascot') === 'on', name: str(f, 'mascot_name').slice(0, 16) || 'Pip', color: primary },
+    intro: f.get('intro') === 'on', mascot: { enabled: f.get('mascot') === 'on', name: str(f, 'mascot_name').slice(0, 16), color: primary },
   } });
   refresh();
   return { error: null, ok: true };
@@ -368,11 +387,8 @@ export async function lessonAction(channelId: string, lessonId: string | null, a
     if (isDemo) Object.assign(demo().lessons.find((l) => l.id === lessonId)!, { active: false });
     else must(await db().from('lessons').update({ active: false }).eq('id', lessonId));
   }
-  if (action === 'add' && rule?.trim()) {
-    const row = { channel_id: channelId, rule: rule.trim().slice(0, 400), source: 'owner' as const, format_id: null, hits: 1, active: true };
-    if (isDemo) demo().lessons.unshift({ ...row, id: newId(), example: null, created_at: now(), last_seen_at: now() });
-    else must(await db().from('lessons').insert(row));
-  }
+  // your own rule goes into the channel's instructions (one place for owner rules; worker/src/instructions.ts)
+  if (action === 'add' && rule?.trim()) await saveInstructions(channelId, (cur) => ({ ...cur, house: [...cur.house, rule.trim().slice(0, 400)] }));
   refresh();
 }
 

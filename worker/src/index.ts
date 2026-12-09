@@ -11,7 +11,8 @@ import { strategize } from './agents/strategist.js';
 import { allFormats, FORMATS, loadRegistry } from './formats/index.js';
 import { recoverFixedEngines } from './formats/engine-recover.js';
 import { repairEngines } from './formats/engine-repair.js';
-import { resolveFamily } from './formats/lifecycle.js';
+import { channelFamily, liveFormats, resolveFamily } from './formats/lifecycle.js';
+import { savePromptPreview, syncInstructionsNote } from './instructions.js';
 import { inventFormat } from './agents/inventor.js';
 import { ideaLab, singleFormatId } from './agents/themes.js';
 import { diagnose, flushAlerts, report } from './health.js';
@@ -41,6 +42,11 @@ async function plan(channel: Channel) {
   // one-format channel whose format isn't built yet: make nothing, rather than failing every video
   const single = singleFormatId(channel);
   if (single && !allFormats().some((f) => f.id === single)) return;
+  // a channel whose kind of video has no engine yet makes nothing (it's flagged instead, never forced into a sim)
+  if (!single && channelFamily(channel) === 'none') {
+    void report(`engine-missing:${channel.id}`, 'Video engines', 'warn', `${channel.name} needs its own video engine: none of the existing ones makes this kind of video, so it isn't making videos yet.`, 'Ask Claude to build an engine (a format family) for this channel.', channel.id);
+    return;
+  }
   const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   const missing = channel.posts_per_day - (count ?? 0);
   if (missing <= 0) return;
@@ -96,13 +102,16 @@ async function tick(): Promise<boolean> {
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     await closeFinishedSeries(ch).catch(() => {});
+    // channel instructions: mirror to the vault when changed, and save what each agent is told for the dashboard
+    await syncInstructionsNote(ch).catch((e) => console.error('instructions note', e));
+    await savePromptPreview(ch, (await liveFormats(ch).catch(() => [])).map((x) => x.def)).catch((e) => console.error('prompt preview', e));
   }
 
   // approved posts arrive as scheduled with no time yet -> give them the next slot
-  const { data: unslotted } = await db.from('posts').select('id,channel_id').eq('status', 'scheduled').is('scheduled_for', null);
+  const { data: unslotted } = await db.from('posts').select('id,channel_id,series_id').eq('status', 'scheduled').is('scheduled_for', null);
   for (const p of unslotted ?? []) {
     const ch = byId.get(p.channel_id);
-    if (ch) await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id);
+    if (ch) await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString() }).eq('id', p.id);
   }
 
   // publish everything that's due
@@ -111,9 +120,9 @@ async function tick(): Promise<boolean> {
     const ch = byId.get(p.channel_id);
     if (!ch) continue;
     // missed its slot by hours (worker or channel was paused)? give it the next slot instead of a burst
-    if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
-    // series: an episode never goes out before the one before it (worker/src/series.ts)
-    if (!(await episodeReady(p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch)).toISOString() }).eq('id', p.id); continue; }
+    if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString() }).eq('id', p.id); continue; }
+    // series: in order, and at most one episode of a series per day (worker/src/series.ts)
+    if (!(await episodeReady(ch, p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString(), post_now: false }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
   }
 

@@ -9,10 +9,7 @@ tags: [channel]
 ## About this channel
 Faceless 2D physics-simulation shorts (YouTube @FunSimsShorts; TikTok and Instagram Reels planned). Real-world competitors (countries, songs, shapes) decide each sim, and the host mascot **Pip** reacts in the corner. Pip is the channel signature, so every video keeps it.
 
-House rules for every video:
-- Minimal on-screen text: the hook and the answer. No subtitles, no "FUN SIMS" intro or outro catchphrase.
-- No random mid-video events or twists (speed-ups, funnel shrink).
-- In races, the leading marble is always on screen.
+**House rules:** see [[Channel instructions]]. They are edited on the dashboard (channel → Settings → Channel instructions); that note is a copy the worker keeps in sync. Don't write rules here, so there is only one place they live.
 
 **Current decision:** [[Video types v1]]
 **Research:** [[2026-12 What performs in 2D simulations]]

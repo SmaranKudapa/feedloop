@@ -1,6 +1,6 @@
 ---
 type: "principle"
-scope: "shared"
+scope: "family: Sims (physics-sim, crush-sim, math-duel)"
 tags: ["principle"]
 ---
 # Compilations for long-form

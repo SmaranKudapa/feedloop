@@ -16,19 +16,17 @@
 import { db, type Channel } from '../db.js';
 import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
 import { askJSON } from '../llm.js';
+import { FAMILIES, NO_FAMILY } from '../families.js';
 
 /**
- * Which family of built-in formats a channel uses (channels.style.format_family). Fun Sims and any channel
- * without it use 'physics-sim'; Crush Labs uses 'crush-sim'; Math War 'math-duel'. A channel never gets another
- * family's built-ins. The owner never sets it (owner, Dec 8): resolveFamily picks it every run.
+ * Which engine family a channel uses (channels.style.format_family; families are in worker/src/families.ts).
+ * Fun Sims 'physics-sim', Crush Labs 'crush-sim', Math War 'math-duel'. A channel never gets another family's
+ * built-ins, and a channel whose kind of video matches no family is 'none' ("needs an engine"); it is never
+ * forced into the closest sim family (owner, Dec 8). resolveFamily picks it every run.
  */
-export const channelFamily = (channel: Channel) => ((channel.style as any)?.format_family as string | undefined) || 'physics-sim';
+export const channelFamily = (channel: Channel) => ((channel.style as any)?.format_family as string | undefined) || 'none';
 
-const FAMILY_ABOUT: Record<string, string> = {
-  'physics-sim': '2D physics simulations built on real data: races, stat fights, songs, "will it fit" puzzles, countries (Fun Sims)',
-  'crush-sim': 'one ball in a round arena, a steel crushing machine, crushed balls multiply until the arena explodes (Crush Labs)',
-  'math-duel': 'math balls (functions, constants, operators) battle with abilities based on what they do in math (Math War)',
-};
+const FAMILY_ABOUT: Record<string, string> = { ...Object.fromEntries(Object.values(FAMILIES).map((f) => [f.id, f.about])), none: NO_FAMILY.about };
 
 /**
  * Sets channels.style.format_family by itself, so the Format Lab and the ideator always work in the right kind of
@@ -57,7 +55,7 @@ export async function resolveFamily(channel: Channel, askAI = true): Promise<Cha
       else if (!top.length && !stored && askAI) {
         const fams = Object.keys(FAMILY_ABOUT);
         const out = await askJSON<{ family: string }>(
-          `A short-video channel needs one kind of video engine.\nCHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST: ${channel.twist ?? '-'}\n\nENGINES:\n${fams.map((f) => `- ${f}: ${FAMILY_ABOUT[f]}`).join('\n')}\n\nPick the engine that fits this channel best (the closest one if none fits exactly).`,
+          `A short-video channel needs one kind of video engine.\nCHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST: ${channel.twist ?? '-'}\n\nENGINES:\n${fams.map((f) => `- ${f}: ${FAMILY_ABOUT[f]}`).join('\n')}\n\nPick the engine that fits this channel. If none of them really makes this kind of video, pick "none" (the channel then gets its own engine built); don't force a channel into an engine that makes a different kind of video.`,
           { type: 'object', properties: { family: { type: 'string', enum: fams } }, required: ['family'] },
           undefined, 200, { channelId: channel.id, agent: 'strategist' });
         if (fams.includes(out.family)) pick = out.family;
