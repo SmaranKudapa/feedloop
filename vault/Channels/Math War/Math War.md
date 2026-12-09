@@ -17,10 +17,15 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
   - A NEW ball always debuts in a 1v1 (Math duel); only then can it appear in other formats.
   - A matchup never repeats.
   - The end screen shows the winner and its win-loss RECORD in big numbers (not the HP left).
-  - Graph moves are the ball's OWN function, and it may be negated, flipped across an axis, stretched or shifted so it can actually hit the enemy (Smaran, Dec 8: otherwise it would barely attack). y = −eˣ or e⁻ˣ is fine; the label shows the flips. The reviewer must not treat this as a rendering bug.
+  - Graph moves are the ball's OWN function, and it may be negated, flipped across an axis, stretched or shifted so it can actually hit the enemy (Smaran, Dec 8: otherwise it would barely attack). y = −eˣ or e⁻ˣ is fine. The reviewer must not treat this as a rendering bug.
+  - No equation labels on graphs (Smaran, Dec 8: the screen was too busy). The attack name pops up above the ball when it fires.
+  - Above each HP bar, every move is explained in a few words (e.g. "Growth: grows bigger & stronger"); the move that is firing lights up. Every hit has a sound.
+  - At the end the loser's HP bar is empty and the winner's shows its real HP.
+  - In a Boss fight the challengers are one team and share the win.
+  - Only formats that can actually run are planned (a ball debuts in a 1v1 first), so titles never promise a boss fight or bracket the video doesn't show.
   - 4 formats, all LOCKED IN: the strategist still compares them, but none can be faded or retired. No Format Lab inventions on this channel.
   - No mascot, no random mid-video events.
-- Look (our own, not the reference's white paper): near-black screen, the arena is dark graph paper with x/y axes and tick numbers, balls are dark discs with a neon rim and the symbol in a math font (DejaVu Serif), header with the fighters and VS, HP bars with move names in [brackets] under the arena.
+- Look (our own, not the reference's white paper): near-black screen, the arena is dark graph paper with x/y axes and tick numbers, balls are dark discs with a neon rim and the symbol in a math font (DejaVu Serif), header with the fighters and VS, HP bars under the arena with short move explanations above each bar.
 - Fights are tuned per video (seed, damage scale, and a quiet handicap of up to +60% damage for the weaker side) so they end by knockout at ~80% of the video, close.
 
 **Current decision:** [[Math War Strategy v1]]
