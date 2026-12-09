@@ -10,6 +10,7 @@ import { strategize } from './agents/strategist.js';
 import { allFormats, FORMATS, loadRegistry } from './formats/index.js';
 import { recoverFixedEngines } from './formats/engine-recover.js';
 import { repairEngines } from './formats/engine-repair.js';
+import { resolveFamily } from './formats/lifecycle.js';
 import { inventFormat } from './agents/inventor.js';
 import { ideaLab, singleFormatId } from './agents/themes.js';
 import { diagnose, flushAlerts, report } from './health.js';
@@ -27,7 +28,10 @@ import { cleanupStorage } from './cleanup.js';
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
 async function channels(): Promise<Channel[]> {
-  return must(await db.from('channels').select('*').eq('status', 'active')) as Channel[];
+  const list = must(await db.from('channels').select('*').eq('status', 'active')) as Channel[];
+  // the kind of video each channel makes is picked here, never by the owner (Claude only for a brand-new channel)
+  const askAI = !(await pausedUntil());
+  return Promise.all(list.map((c) => resolveFamily(c, askAI)));
 }
 
 /** Keep about one day of posts in the pipeline for every autopilot channel. */
@@ -48,7 +52,8 @@ async function handleCommands() {
   const { data } = await db.from('commands').select('*').eq('status', 'pending').order('created_at').limit(10);
   for (const cmd of data ?? []) {
     try {
-      const { data: ch } = await db.from('channels').select('*').eq('id', cmd.channel_id).single();
+      const { data: raw } = await db.from('channels').select('*').eq('id', cmd.channel_id).single();
+      const ch = raw ? await resolveFamily(raw as Channel, !(await pausedUntil())) : raw;
       if (cmd.type === 'scout_now' && ch) await scout(ch as Channel);
       if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
       if (cmd.type === 'strategize_now' && ch) await strategize(ch as Channel);

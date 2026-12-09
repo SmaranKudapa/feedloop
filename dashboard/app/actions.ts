@@ -246,19 +246,6 @@ export async function updateSchedule(id: string, _: unknown, f: FormData): Promi
   return { error: null, ok: true, started, times: fields.post_times, moved };
 }
 
-/** Which family of built-in formats this channel uses (physics sims or crushers). Formats of the other family stop
- *  being picked; this channel's own invented formats stay. Solo mode is cleared because its format may be the other family's. */
-export async function setFormatFamily(channelId: string, family: string) {
-  await guard();
-  if (isDemo) { refresh(); return; }
-  if (!['physics-sim', 'crush-sim'].includes(family)) throw new Error('Unknown format family');
-  const { data } = await db().from('channels').select('style').eq('id', channelId).single();
-  const style = ((data as { style: Record<string, unknown> } | null)?.style ?? {}) as Record<string, any>;
-  if ((style.format_family || 'physics-sim') === family) return;
-  must(await db().from('channels').update({ style: { ...style, format_family: family, single_format: null } }).eq('id', channelId));
-  refresh();
-}
-
 /** One-format mode: every video uses formatId and idea themes are tested instead of formats. null = mix of formats. */
 export async function setSingleFormat(channelId: string, formatId: string | null) {
   await guard();
