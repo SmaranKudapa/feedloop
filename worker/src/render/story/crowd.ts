@@ -39,7 +39,7 @@ export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: P
     }
     list.sort((p, q) => q.z - p.z);
     for (const f of list) {
-      const sc = cam.F / Math.max(1, f.z - (cam.z ?? 0) + DIST); if (f.z - (cam.z ?? 0) + DIST < 200) continue;
+      const sc = cam.F / Math.max(1, f.z - (cam.z ?? 0) + DIST); if (f.z - (cam.z ?? 0) + DIST < 1100) continue;
       const sx = W / 2 + (f.x - cam.x) * sc, gy = cam.horizon + cam.hc * sc;
       if (sx < -120 || sx > W + 120 || gy < -50) continue;
       figure(ctx, kind0, sx, gy, sc * 0.72, t * 1.6 + rnd(f.id, 4) * 9, f.id, pal, Math.min(0.75, 0.15 + f.z / 12000), spec.march === 'toward' ? 1 : -1);
