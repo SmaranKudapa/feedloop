@@ -11,15 +11,24 @@ The engine behind Guru Tales (`worker/src/render/story/`, family `story` in `wor
 - Every character is a jointed puppet built from its saved design: three-quarter turn (yaw), arms with shoulder and elbow angles and five-fingered hands in 11 shapes (relaxed, open, fist, point, grip, palm, flat, count 1-3, mudra), legs placed by foot positions, a face with eyes that look at a target, brows, 4-frame blinks and lip-sync from the narration's loudness. Thick ink outlines.
 - A beat gives each character a held POSE (stand, hips, namaste, bless, point, raise, fight, bow_draw, cross, meditate, kneel, fly, carry, explain, hold_up, mourn, think, chest, arms_out, lie) and up to 3 timed ACTS that land on a word of the narration (point, gesture, count, bless, fist, reach, offer, nod, shake_head, turn_to, turn_away, bow, namaste, gasp, laugh, cry, roar, strike, shoot, throw, block, raise_weapon, look_up, look_down, kneel_down, stand_up, jump, fall, recoil, hand_on_heart, think, wave, tremble, clap). A strike winds up and hits in one frame; acts land 0-3 frames before their word.
 - Characters walk to new marks (feet planted, bob, arm swing), turn to whoever they talk to, breathe and shift their weight. Event sources perform the event (an archer shoots the arrow), targets recoil, speakers gesture if the plan gave them nothing.
-- A gesturing hand passes its weapon to the free hand.
+- Hands that touch the body (namaste, hips, heart, chin, face, crossed arms) are placed with IK, so they really meet it in any turn or build.
+- Items belong to a HAND (the weapon hand is the right hand) and never jump between hands; when a gesture needs a hand that holds a weapon, the gesture moves to the free hand instead.
+- Hair, crown and the hair behind the head move with the head in one transform, and the arms move with the chest (no gaps when bowing or nodding). Vanaras have an outlined oval muzzle around the mouth.
+- Seated poses sit on the ground; flying tips the body almost horizontal, one fist leading. A pose carried over from the previous beat blends into the new one.
 
 ## Camera (stage.ts, engine.ts)
 - A perspective stage: characters stand at a depth (front, mid, back, far); further back = smaller, higher, hazed, spread wider.
-- One shot per beat: establish, wide, two, medium, close, extreme, ots (the listener as a dark blurred silhouette in the foreground), low, high, push_in, pull_out, reveal (a crane from the feet up), track. Holds push in slowly; impacts kick the frame for ~7 frames; similar shots glide, others cut; new scenes cross-fade.
+- One shot per beat: establish, wide, two, medium, close, extreme, low, high, push_in, pull_out, reveal (a crane from the feet up), track. Close, extreme, medium and low shots show only the focus. The first shot punches in fast from black. Holds push in slowly; impacts kick the frame for ~7 frames; similar shots glide, others cut; new scenes cross-fade.
+- Screen direction: once a character has a side of the screen it keeps it (a beat that breaks this is mirrored), entrances and exits happen on the character's own side, and people at the same depth stay a body's width apart.
 - Close shots blur the background (depth of field). A falling focus pulls the camera down to the ground.
+
+## Sets and crowds (sets.ts, crowd.ts)
+- Every scene is built from objects standing in perspective and tinted by distance: palace (arched jali windows with light shafts, garlands, receding pillar rows, swinging lamps, a red runner; the throne on a dais under a royal umbrella), forest and ashram (bands of trees, bushes, a path, huts with smoking roofs, the sacred fire, tulsi, sun shafts, birds), battlefield (chariots with flags, fires and smoke columns, banners, arrows in the ground), Lanka (golden towers across the sea, the city wall and gate with torches, palms), ocean (rolling waves, a moving shoreline, rocks, palms), Kailash and mountains (peak ranges, cloud banks, pines, rocks), temple (glowing sanctum, pillar rows, swinging bells, rows of diyas, incense), river (ghat steps, a sailing boat, far temples, floating diyas at night), village (huts, a well, a cow, a path), heaven (cloud banks and golden palaces), cave (receding rock walls, a torch, glowing crystals), underworld (lava pools, fires, peaks), sky (cloud layers).
+- Drifting particles per scene: leaves, petals, snow, embers, dust in the light, fireflies, sea spray.
+- Crowds far behind the cast, each figure moving: vanaras, soldiers, rakshasas, sages, devotees, villagers, devas, Kaurava and Pandava armies; left and right groups for the two sides of a battle. Battlefield scenes always have one.
 
 ## Grand moments
 light_column (a god arrives in a column of light), cosmic (a galaxy swirls behind a cosmic form), god rays behind glowing characters, glowing arrows and discus, clashes, lightning, blessing light, fire; a mood colour grade and vignette on every frame.
 
 ## Text
-Title during the first beat, a series label in series parts, at most one card per beat, captions only if the channel turns them on.
+Title during the first beat, a series label in series parts, at most one card per beat, karaoke subtitles of the narration (on unless the channel turns them off).

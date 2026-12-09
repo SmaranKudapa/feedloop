@@ -12,6 +12,7 @@ import { drawRig, itemsFor, rigFaceY, rigHeight } from './rig.js';
 import { drawBack, drawFront, layer, PALETTES, view } from './scenes.js';
 import { DEPTH, DIST, frame, glide, H, mixCam, project, pushed, W, type Cam } from './stage.js';
 import { registerStoryFonts } from './fonts.js';
+import { drawCrowd } from './crowd.js';
 
 /**
  * Guru Tales story engine v2. Plays a narrated script (story/script.ts) as an animated film:
@@ -34,7 +35,7 @@ interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actor
 interface Actor {
   slot: CastSlot; d: CharDesign; x: number; z: number; size0: number; size1: number;
   plan: ActorPlan; lift: (t: number) => number; xAt: (t: number) => number | null; alpha: (t: number) => number; glow: (t: number) => number;
-  airborne: (t: number) => boolean; enterT: number;
+  airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number;
 }
 interface Drawn { a: Actor; x: number; z: number; size: number; lift: number; alpha: number; sx: number; sy: number; s: number; f: number }
 
@@ -44,8 +45,9 @@ const easeOut = (x: number) => 1 - (1 - clamp(x)) ** 3;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const norm = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
 const RAISED: Stance[] = ['raise', 'hold_up', 'carry', 'fly', 'fight'];
-const TIGHT = new Set(['medium', 'close', 'extreme', 'ots', 'two', 'track']);
-const DOF: Record<string, number> = { close: 7, extreme: 9, ots: 6, medium: 3.5, two: 2.5, track: 3, low: 1.5 };
+const TIGHT = new Set(['medium', 'close', 'extreme', 'two', 'track']);
+const SOLO = new Set(['close', 'extreme', 'medium', 'low', 'reveal', 'track']);
+const DOF: Record<string, number> = { close: 7, extreme: 9, medium: 3.5, two: 2.5, track: 3, low: 1.5 };
 
 export class StorySim {
   t = 0;
@@ -57,10 +59,10 @@ export class StorySim {
   private segs: Seg[];
   private cache: { i: number; canvas: Canvas } | null = null;
   private back = createCanvas(W / 2, H / 2);
-  private sil = createCanvas(W, H);
   private lay = createCanvas(W, H);
   private qa: { framed: number; captions: number };
   private hits: { t: number; amp: number }[] = [];
+  private mir: boolean[] = [];
 
   constructor(public spec: SimSpec, private story: Story, timed: Timed[], private total: number, private roster: Map<string, CharDesign>, private env?: { fps: number; v: Float32Array }) {
     registerStoryFonts();
@@ -86,6 +88,22 @@ export class StorySim {
 
   // ------------------------------------------------------------ planning (once): marks, walks, acts on words
   private x0(s: CastSlot) { return typeof s.at === 'number' ? s.at * 500 : POS_X[s.at ?? 'center']; }
+  /**
+   * Screen direction (the 180° rule): once a character has a side of the screen, it keeps it. A beat that puts the
+   * story's characters on the wrong sides is mirrored as a whole, so Ram never ends up on Ravan's side.
+   */
+  private sidesFor() {
+    const sides = new Map<string, number>(), mir: boolean[] = [];
+    for (const s of this.segs) {
+      const placed = s.beat.cast.map((c) => ({ c: c.c, x: this.x0(c) })).filter((q) => Math.abs(q.x) > 40);
+      let agree = 0, clash = 0;
+      for (const q of placed) { const sd = sides.get(q.c); if (sd) { if (Math.sign(q.x) === sd) agree++; else clash++; } }
+      const m = clash > agree;
+      mir.push(m);
+      for (const q of placed) if (!sides.has(q.c)) sides.set(q.c, Math.sign(q.x) * (m ? -1 : 1));
+    }
+    return mir;
+  }
   private wordTime(s: Seg, word: string | undefined, used: Set<number>) {
     if (!word) return null;
     const w = norm(word);
@@ -97,7 +115,10 @@ export class StorySim {
 
   private plan() {
     const lastX = new Map<string, { x: number; scene: string }>();
+    const mirror = this.sidesFor();
+    this.mir = mirror;
     for (const s of this.segs) {
+      const M = mirror[s.i] ? -1 : 1;
       const b = s.beat, L = s.b - s.a, T0 = s.timed.start, TD = Math.max(0.5, s.timed.dur);
       const prev = this.segs[s.i - 1];
       const sameScene = !!prev && prev.beat.scene === b.scene;
@@ -117,8 +138,12 @@ export class StorySim {
       b.cast.forEach((slot, ci) => {
         const d = this.roster.get(slot.c);
         if (!d) return;
-        const z = DEPTH[slot.depth ?? 'front'], x = this.x0(slot) * (1 + (z / DIST) * 0.75); // people further back spread wider, so they don't bunch up in the middle
-        const mv = slot.move;
+        const z = DEPTH[slot.depth ?? 'front'], x = M * this.x0(slot) * (1 + (z / DIST) * 0.75); // people further back spread wider, so they don't bunch up in the middle
+        // walking in and out happens on the character's OWN side of the screen
+        const mv0 = slot.move;
+        const mv: typeof mv0 = (mv0 === 'enter_left' || mv0 === 'enter_right') && Math.abs(x) > 40 ? (x < 0 ? 'enter_left' : 'enter_right')
+          : (mv0 === 'exit_left' || mv0 === 'exit_right') && Math.abs(x) > 40 ? (x < 0 ? 'exit_left' : 'exit_right')
+          : (mv0 === 'enter_left' || mv0 === 'enter_right' || mv0 === 'exit_left' || mv0 === 'exit_right') && M < 0 ? (({ enter_left: 'enter_right', enter_right: 'enter_left', exit_left: 'exit_right', exit_right: 'exit_left' } as const)[mv0]) : mv0;
         const acts: { act: Action; at: number }[] = (slot.act ?? []).map((a, k, all) => ({ act: a.do, at: hitOf(slot, k, all.length, a.on) }));
         // automatic acting so nobody is a statue: event sources perform the event, targets react, speakers gesture
         if (ev && b.event?.from === slot.c && !acts.length && evAct[ev]) acts.push({ act: ev === 'arrow' && !itemsFor(d).far?.includes('bow') && !itemsFor(d).near?.includes('bow') ? 'throw' : evAct[ev]!, at: s.evT });
@@ -131,6 +156,11 @@ export class StorySim {
         }
         if (!slot.speaking && !acts.length && stillPose && TD > 3 && b.cast.length > 1 && b.cast.some((c) => c.speaking)) acts.push({ act: ci % 2 ? 'nod' : 'look_down', at: T0 + TD * 0.62 });
         if (slot.move === 'grow' && !acts.length) acts.push({ act: 'roar', at: T0 + TD * 0.55 });
+        // nobody stands frozen through a long beat: small beats of life every ~2.5 s where nothing else is planned
+        if (stillPose && TD > 2.6 && !['fly_across', 'fly_in'].includes(mv0 ?? '')) {
+          const pool: Action[] = slot.speaking ? ['gesture', 'nod', 'gesture', 'shake_head'] : ['nod', 'look_down', 'nod', 'hand_on_heart'];
+          for (let k = 1, tt = T0 + 1.2; tt < T0 + TD - 0.8; tt += 2.5, k++) if (!acts.some((x) => Math.abs(x.at - tt) < 1.6)) acts.push({ act: pool[(k + ci) % pool.length], at: tt });
+        }
         acts.sort((p, q) => p.at - q.at);
         for (const a of acts) if (actHit(a.act) === 'impact' || actHit(a.act) === 'roar') this.hits.push({ t: a.at, amp: actHit(a.act) === 'roar' ? 10 : 16 });
         // movement
@@ -161,12 +191,23 @@ export class StorySim {
           stance: slot.pose ?? 'stand', expr: slot.expr ?? 'neutral', acts, walk, fly: false, float: mv === 'float', glow: g0,
           faceX: null, look: null, speaking: !!slot.speaking, phase: (d.key.charCodeAt(0) * 0.37 + ci * 1.3) % 1,
         };
-        s.actors.push({ slot, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT });
+        const prevSlot2 = prev?.beat.cast.find((c) => c.c === slot.c);
+        if (prevSlot2?.pose && prevSlot2.pose !== plan.stance) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
+        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? 1 : undefined });
         lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
       });
+      // people at the same depth keep a body's width apart (arms reaching out must not cross the other person)
+      for (const zq of new Set(s.actors.map((a) => a.z))) {
+        const row = s.actors.filter((a) => a.z === zq && !['fly_across', 'fly_in'].includes(a.slot.move ?? '')).sort((p, q) => p.x - q.x);
+        for (let k = 1; k < row.length; k++) {
+          const need = 470 * (row[k].size1 + row[k - 1].size1) / 2 * (1 + zq / DIST * 0.5);
+          const gap = row[k].x - row[k - 1].x;
+          if (gap < need) { const push = (need - gap) / 2; row[k - 1].x -= push; row[k].x += push; for (const a of [row[k - 1], row[k]]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
+        }
+      }
       if (b.shot === 'two') {
         const f = s.actors.find((a) => a.slot.c === b.focus), w = s.actors.find((a) => a.slot.c === b.with && a !== f);
-        if (f && w) { const mid = (f.x + w.x) / 2, sg = Math.sign(f.x - w.x) || 1; f.x = mid + sg * 175; w.x = mid - sg * 175; for (const a of [f, w]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
+        if (f && w) { const mid = (f.x + w.x) / 2, sg = Math.sign(f.x - w.x) || 1; f.x = mid + sg * 215; w.x = mid - sg * 215; for (const a of [f, w]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
       }
       // who faces whom: an explicit face, else the speaker / focus, else the nearest other character
       for (const a of s.actors) {
@@ -174,7 +215,7 @@ export class StorySim {
         const other = (k?: string) => s.actors.find((o) => o.slot.c === k && o !== a);
         let tgt: Actor | undefined;
         if (f === 'camera') { a.plan.faceX = null; continue; }
-        if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -1000 : 1000); continue; }
+        if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -1000 : 1000) * M; continue; }
         tgt = other(f) ?? (a.plan.speaking ? other(b.focus) ?? other(b.with) : s.actors.find((o) => o !== a && o.plan.speaking) ?? other(b.focus));
         const actTo = a.slot.act?.find((x) => x.to)?.to;
         if (actTo) tgt = other(actTo) ?? tgt;
@@ -196,6 +237,7 @@ export class StorySim {
     const ev = (t: number, kind: SoundEvent['kind'], strength = 0.6, extra: Partial<SoundEvent> = {}) => this.events.push({ t, kind, strength, ...extra });
     ev(0, 'drone', 1, { dur: this.total, midi: this.spec.sound.root });
     ev(0.05, 'bell', 0.8);
+    ev(0.02, 'whoosh', 0.9); ev(0.35, 'boom', 0.55); // the opening punch-in
     for (const s of this.segs) {
       const prev = this.segs[s.i - 1];
       if (prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood)) ev(s.a + 0.05, 'bell', 0.45);
@@ -305,10 +347,6 @@ export class StorySim {
       case 'medium': case 'track': return medium();
       case 'close': return close();
       case 'extreme': return extreme();
-      case 'ots': {
-        const side = withA ? Math.sign(focus.x - withA.x) || 1 : 1;
-        return frame(fx, fz, faceY - hh * 0.2, 560, -(hh * 0.5 + lift), 1560, -faceY, W / 2 + side * 150);
-      }
       case 'push_in': return mixCam(wide(), close(), glide(u / L));
       case 'pull_out': return mixCam(close(), wide(), glide(u / L));
       case 'reveal': {
@@ -324,6 +362,7 @@ export class StorySim {
     const s = this.segs[i], u = t - s.a;
     let cam = this.shotCam(s, t);
     if (!['push_in', 'pull_out', 'reveal', 'track'].includes(s.beat.shot)) cam = pushed(cam, u, s.beat.shot === 'establish' ? 0.012 : 0.028);
+    if (i === 0 && u < 1.5) { const k = 1 - (1 - u / 1.5) ** 3; cam = mixCam({ ...cam, F: cam.F * 0.55, horizon: H * 0.45 + (cam.horizon - H * 0.45) * 0.55, x: cam.x * 0.6 }, cam, k); }
     if (s.glideIn && u < GLIDE) { const p = this.segs[i - 1]; cam = mixCam(pushed(this.shotCam(p, s.a), s.a - p.a, 0.028), cam, glide(u / GLIDE)); }
     return cam;
   }
@@ -354,6 +393,7 @@ export class StorySim {
       }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - ease(u / TR); ctx.drawImage(this.cache.canvas, 0, 0); ctx.restore();
     }
+    if (t < 0.3) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(0,0,0,${1 - t / 0.3})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     this.drawText(ctx, i, t);
   }
 
@@ -370,6 +410,9 @@ export class StorySim {
     if (s.beat.text) drawCard(ctx, s.beat.text, cardA, t, titleA > 0 ? 210 : this.story.part ? 30 : 0);
     if (this.story.captions && s.beat.lang !== 'hi') { const g = ctx.createLinearGradient(0, 1430, 0, 1760); g.addColorStop(0, 'rgba(8,5,3,0)'); g.addColorStop(0.5, 'rgba(8,5,3,0.35)'); g.addColorStop(1, 'rgba(8,5,3,0)'); ctx.fillStyle = g; ctx.fillRect(0, 1430, W, 330); caption(ctx, s.timed.words, t); }
   }
+
+  /** Another actor far enough to the side of the focus that it doesn't overlap it on screen (can stay in a medium shot). */
+  private clearOf(d: Drawn, f: Drawn) { return Math.abs(d.sx - f.sx) > 300 * Math.max(d.s, f.s) && Math.abs(d.z - f.z) < 300 && d.sx > -80 && d.sx < W + 80; }
 
   /** Where each actor is right now, on screen. */
   private placed(s: Seg, cam: Cam, t: number): Drawn[] {
@@ -389,7 +432,6 @@ export class StorySim {
     const s0 = cam.F / DIST;
     cam = { ...cam, x: cam.x - k.x / s0, horizon: cam.horizon + k.y };
     const now = this.placed(s, cam, t);
-    const ots = b.shot === 'ots' ? now.find((d) => d.a.slot.c === b.with && d.a.slot.c !== b.focus) ?? now.find((d) => d.a.slot.c !== b.focus) : undefined;
     // background (blurred for tight shots: depth of field)
     const dof = DOF[b.shot] ?? 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -398,11 +440,13 @@ export class StorySim {
       view.base = 0.5;
       drawBack(bc, b.scene, b.mood, cam, t);
       this.drawProps(bc, s, cam, t, true);
+      if (b.crowd) { bc.setTransform(0.5, 0, 0, 0.5, 0, 0); drawCrowd(bc, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
       view.base = 1;
       ctx.save(); ctx.filter = `blur(${dof}px)`; ctx.drawImage(this.back, -dof * 2, -dof * 2, W + dof * 4, H + dof * 4); ctx.restore();
     } else {
       drawBack(ctx, b.scene, b.mood, cam, t);
       this.drawProps(ctx, s, cam, t, true);
+      if (b.crowd) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawCrowd(ctx, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
     }
     // cosmic form opens behind the focus
     const focusD = now.find((d) => d.a.slot.c === b.focus) ?? now[0];
@@ -410,7 +454,9 @@ export class StorySim {
     if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, false);
     this.drawProps(ctx, s, cam, t, false);
     // characters, far to near; the focus and speakers in front at equal depth
-    const order = now.filter((d) => d !== ots).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
+    // close shots show ONE person: nobody else half in frame in front of or behind them
+    const solo = SOLO.has(b.shot) && !!focusD;
+    const order = now.filter((d) => !solo || d === focusD || this.clearOf(d, focusD!)).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
     const zf = focusD?.z ?? 0;
     for (const d of order) {
       if (d.alpha <= 0.01) continue;
@@ -429,29 +475,40 @@ export class StorySim {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     view.base = 1;
     drawFront(ctx, b.scene, b.mood, cam, t);
-    if (ots && focusD) this.drawOts(ctx, s, ots, focusD, t);
     const fsx = focusD?.sx ?? W / 2;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const f of b.fx) if (f !== 'shake') drawFx(ctx, f, t, clamp((t - s.a) / 0.5) * clamp((s.b - t) / 0.4 + (i < this.segs.length - 1 && this.segs[i + 1].beat.fx.includes(f) ? 1 : 0)), pal, fsx);
     // god rays from glowing characters
-    for (const d of now) { const g = d.a.glow(t); if (g > 0.45 && d.alpha > 0.3 && d !== ots) this.rays(ctx, d.sx, d.sy - (rigFaceY(d.a.d) * -1 + d.lift) * d.s, d.s, pal.light, (g - 0.45) * d.alpha, t); }
+    for (const d of now) { const g = d.a.glow(t); if (g > 0.45 && d.alpha > 0.3 && (!solo || d === focusD)) this.rays(ctx, d.sx, d.sy - (rigFaceY(d.a.d) * -1 + d.lift) * d.s, d.s, pal.light, (g - 0.45) * d.alpha, t); }
     this.grade(ctx, pal.light, pal.fog);
   }
 
   private rigFor(s: Seg, d: Drawn, t: number) {
     const a = d.a;
-    const plan = { ...a.plan, fly: a.airborne(t) || a.plan.stance === 'fly', glow: a.glow(t) };
-    if (a.plan.walk) plan.walk = a.plan.walk;
-    const swaps = [s.a];
-    const { rig } = actorRig(a.d, plan, t, d.x, (tt) => this.mouth(tt), swaps);
-    if (a.slot.move === 'fly_across' || a.slot.move === 'fly_in') { rig.yaw = a.slot.move === 'fly_across' ? 0.85 : -0.8; rig.bob = 0; }
-    if (plan.fly && a.slot.move !== 'fly_in' && a.slot.move !== 'fly_across') rig.bob = 240 + Math.sin(t * 2) * 16;
+    const flying = a.airborne(t) || a.plan.stance === 'fly';
+    const plan = { ...a.plan, fly: flying, glow: a.glow(t), flyDir: a.slot.move === 'fly_across' ? Math.sign(a.flyTo ?? 1) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
+    const { rig } = actorRig(a.d, plan, t, d.x, (tt) => this.mouth(tt), [s.a]);
+    if (a.slot.move === 'fly_across' || a.slot.move === 'fly_in') rig.bob = 0;
+    if (flying && a.slot.move !== 'fly_in' && a.slot.move !== 'fly_across') rig.bob = 240 + Math.sin(t * 2) * 16;
+    if (a.slot.move === 'fly_in' && !flying) rig.pitch = 0;
     rig.bob += d.lift;
-    const hold = { ...(a.slot.hold ? itemsFor({ ...a.d, hold: { ...a.d.hold, ...a.slot.hold } }) : itemsFor(a.d)) };
-    // a hand that gestures (points, counts, touches the heart or chin, blesses) can't hold a weapon: pass it to the free hand or lean it away
-    const busy = (h: string, arm: { a: number; e: number }) => ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(h) || (h === 'fist' && arm.e > 1.9 && arm.a < 0.8);
-    if (hold.near && busy(rig.near.hand, rig.near)) { if (!hold.far && !busy(rig.far.hand, rig.far)) hold.far = hold.near; hold.near = undefined; }
-    if (hold.far && busy(rig.far.hand, rig.far)) { if (!hold.near && !busy(rig.near.hand, rig.near)) hold.near = hold.far; hold.far = undefined; }
+    // Items belong to a HAND, not to a side of the screen: the weapon hand is the right hand, which is the camera-side
+    // arm when the character faces right and the far arm when it faces left. Items never jump between hands.
+    const canon = a.slot.hold ? itemsFor({ ...a.d, hold: { ...a.d.hold, ...a.slot.hold } }) : itemsFor(a.d);
+    const right = rig.yaw >= 0;
+    const hold = { near: right ? canon.near : canon.far, far: right ? canon.far : canon.near, un: right ? canon.un : canon.uf, uf: right ? canon.uf : canon.un };
+    // ...so the ARM POSES move instead: a gesture (point, palm, count, hand on heart) goes to the free hand, a weapon move
+    // (strike, raise, throw, block, the extended bow arm) goes to the hand that holds the weapon
+    // a hand folded onto the body (chin, heart, chest) counts as a gesture too: a mace there would cover the face
+    const gesture0 = (h: string) => ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(h);
+    const onBody = (x: { a: number; e: number }) => x.a < 1.0 && x.e > 1.9;
+    const weaponMove = (x: { a: number; e: number; hand: string }) => (x.hand === 'grip' || x.hand === 'fist') && (x.a > 1.6 || (x.a > 1.15 && x.e < 0.45));
+    const swap = () => { const n = rig.near; rig.near = rig.far; rig.far = n; };
+    const gesture = (x: { a: number; e: number; hand: string }) => gesture0(x.hand) || onBody(x);
+    if (hold.near && gesture(rig.near) && !hold.far && !gesture(rig.far)) swap();
+    else if (hold.far && gesture(rig.far) && !hold.near && !gesture(rig.near)) swap();
+    else if (!hold.near && weaponMove(rig.near) && hold.far && !weaponMove(rig.far)) swap();
+    else if (!hold.far && weaponMove(rig.far) && hold.near && !weaponMove(rig.near)) swap();
     rig.hold = hold;
     return rig;
   }
@@ -460,12 +517,6 @@ export class StorySim {
     const rig = this.rigFor(s, d, t);
     ctx.setTransform(d.s, 0, 0, d.s, d.sx, d.sy);
     ctx.globalAlpha = d.alpha;
-    const lie = rig.lie ?? 0;
-    if (lie > 0.01) {
-      const f = rig.yaw >= 0 ? 1 : -1, H0 = rigHeight(d.a.d);
-      ctx.translate(f * H0 * 0.5 * lie, -30 * lie);
-      ctx.rotate(-f * lie * Math.PI / 2 * 0.96);
-    }
     drawRig(ctx, d.a.d, rig);
     // a prop lifted by this character (pose carry)
     for (const p of s.beat.props.filter((q) => q.on === d.a.slot.c)) {
@@ -474,24 +525,11 @@ export class StorySim {
     ctx.globalAlpha = 1;
   }
 
-  /** Over-the-shoulder: the listener in the near foreground as a dark, soft silhouette at the frame edge. */
-  private drawOts(ctx: Ctx, s: Seg, o: Drawn, f: Drawn, t: number) {
-    const side = Math.sign(f.x - o.x) || 1;
-    const sc = 2.25, rig = this.rigFor(s, o, t);
-    rig.yaw = side * 0.9; rig.mouth = 0; rig.bob = 0; rig.lie = 0;
-    const sx = W / 2 - side * 360, sy = 1250 - rigFaceY(o.a.d) * sc;
-    const c = this.sil.getContext('2d');
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    c.setTransform(sc, 0, 0, sc, sx, sy);
-    drawRig(c, o.a.d, rig);
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'brightness(0.16) saturate(0.6) blur(4px)'; ctx.globalAlpha = o.alpha; ctx.drawImage(this.sil, 0, 0); ctx.restore();
-  }
-
   private drawProps(ctx: Ctx, s: Seg, cam: Cam, t: number, high: boolean) {
     const pal = PALETTES[s.beat.mood];
     for (const p of s.beat.props) {
       if (p.on || !!p.high !== high) continue;
-      const px = typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center'];
+      const px = (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']);
       if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
       else { layer(ctx, cam, 1); ctx.save(); ctx.translate(px, 0); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
     }
@@ -640,7 +678,7 @@ export class StorySim {
         for (const d of this.placed(s, cam, tt)) {
           const mv = d.a.slot.move ?? '';
           if (['exit_left', 'exit_right', 'fly_across', 'fade_out'].includes(mv)) continue;
-          if (s.beat.shot === 'ots' && d.a.slot.c !== s.beat.focus) continue;
+          if (SOLO.has(s.beat.shot) && d.a.slot.c !== s.beat.focus && s.actors.length > 1) continue;
           total++;
           const hy = d.sy + (rigFaceY(d.a.d) - d.lift - (d.a.plan.stance === 'fly' ? 240 : 0)) * d.s;
           const isFocus = s.beat.focus === d.a.slot.c || s.actors.length === 1;

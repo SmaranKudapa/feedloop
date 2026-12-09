@@ -136,7 +136,7 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const cast = roster.filter((c) => keys.includes(c.key));
   for (const k of keys) void db.from('story_characters').select('uses').eq('channel_id', channel.id).eq('key', k).maybeSingle().then(({ data }) => data && db.from('story_characters').update({ uses: ((data as any).uses ?? 0) + 1, updated_at: new Date().toISOString() }).eq('channel_id', channel.id).eq('key', k));
   const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; speed?: number; captions?: boolean };
-  story.captions = st.captions === true; // off unless the owner turns them on (house rule: keep on-screen text minimal)
+  story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
   return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
 }

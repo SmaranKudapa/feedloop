@@ -29,7 +29,7 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   const env = voiceEnvelope(narration.wav, 30);
   const factory = (sp: SimSpec) => new StorySim(sp, story, narration.beats, narration.total, roster, env ?? undefined) as unknown as Sim;
   const pre = simulate(s2, factory);
-  return encode(s2, pre, frameStream(s2, pre.duration, factory), outDir, { voicePath: narration.wav, voiceDelayMs: 0, voiceVolume: 1.0, onProgress: opts.onProgress });
+  return encode(s2, pre, frameStream(s2, pre.duration, factory), outDir, { voicePath: narration.wav, voiceDelayMs: 0, voiceVolume: 1.0, quality: 'high', onProgress: opts.onProgress });
 }
 
 /** Loudness of the narration per video frame (0..~0.5), for lip sync. Reads 16-bit or float WAV. */

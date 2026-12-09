@@ -9,7 +9,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { getFormat, hasLeaderboard } from '../formats/index.js';
+import { getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
+import { config } from '../config.js';
 import { familyOf } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
@@ -126,7 +127,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
     reviewPrompt(channel, { ...args, lessons, allows, strictness }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
-    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images },
+    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(getFormat(spec.template)?.family === STORY_FAMILY ? { model: config.storyModel } : {}) },
   );
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');

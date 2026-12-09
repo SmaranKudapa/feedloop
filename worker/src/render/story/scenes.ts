@@ -1,6 +1,7 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { mix, rgba, shade } from './color.js';
 import { flame, glowCircle, goldFill } from './items.js';
+import { drawParticles, drawSet, setView } from './sets.js';
 
 /**
  * Guru Tales scenes. Each scene is a few flat layers drawn in world units (ground at y = 0, a regular adult is
@@ -208,7 +209,7 @@ const FLOOR: Partial<Record<Scene, (p: Pal) => string>> = {
   palace: (p) => p.ground, throne: (p) => p.ground, temple: (p) => p.ground, forest: (p) => mix(p.ground, '#3a4a2a', 0.25), ashram: (p) => mix(p.ground, '#3a4a2a', 0.2),
   lanka: (p) => mix(p.ground, '#c9a46a', 0.15), ocean: (p) => mix(p.ground, '#1f4a6a', 0.3), battlefield: (p) => mix(p.ground, '#7a5a3a', 0.3), kailash: (p) => mix(p.ground, '#dfe6f0', 0.45),
   mountain: (p) => shade(p.near, -0.1), river: (p) => mix(p.ground, '#b89a6a', 0.2), village: (p) => mix(p.ground, '#5a5a2a', 0.3), heaven: (p) => mix(p.light, '#ffffff', 0.5),
-  underworld: () => '#200a06', cave: (p) => shade(p.ground, -0.1), void: (p) => shade(p.ground, 0.05),
+  underworld: () => '#2a0c06', cave: (p) => mix(shade(p.ground, -0.05), '#4a3a30', 0.3), void: (p) => shade(p.ground, 0.05),
 };
 /** Everything behind the characters. */
 export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
@@ -216,106 +217,35 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
   sky(ctx, p, cam, FLOOR[scene]?.(p) ?? null);
   const night = mood === 'night' || mood === 'cosmic';
   if (night || scene === 'cosmos') stars(ctx, cam, t, scene === 'cosmos' ? 260 : 140);
+  setView.base = view.base;
   switch (scene) {
-    case 'palace': case 'throne': {
-      arches(ctx, cam, p, 0.45);
-      layer(ctx, cam, 0.7);
-      for (const x of [-1500, -1000, 1000, 1500]) pillar(ctx, x, -1400, 120, mix(p.mid, p.accent, 0.35), p.accent);
-      for (const x of [-700, 700]) lamp(ctx, x, -980, t);
-      if (scene === 'throne') { layer(ctx, cam, 0.8); throne(ctx, 0, -60, 0.9, p.accent); }
-      floorTiles(ctx, cam, p, p.ground);
-      layer(ctx, cam, 1);
-      for (const x of [-1250, 1250]) pillar(ctx, x, -1700, 150, mix(p.near, p.accent, 0.4), p.accent);
-      curtains(ctx, p, t);
+    case 'palace': case 'throne': case 'temple':
+      floorTiles(ctx, cam, p, p.ground, 3000);
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
-    }
-    case 'forest': case 'ashram': {
-      celestial(ctx, p, cam, t, 320);
-      hills(ctx, cam, p.far, -60, 260, 3, 0.15, 340);
-      layer(ctx, cam, 0.35);
-      { const r = new R(11); for (let i = 0; i < 18; i++) tree(ctx, -2000 + i * 240 + r.r(-60, 60), 0, r.r(0.7, 1.1), shade(p.mid, 0.05), i); }
-      layer(ctx, cam, 0.6);
-      { const r = new R(23); for (let i = 0; i < 10; i++) { const x = -1900 + i * 420 + r.r(-80, 80); if (Math.abs(x) > 420) tree(ctx, x, 0, r.r(1.0, 1.4), p.near, i + 1); } }
-      if (scene === 'ashram') {
-        layer(ctx, cam, 0.8);
-        hut(ctx, -620, 0, 1.0, p);
-        tree(ctx, 700, 0, 1.6, shade(p.near, 0.05), 0);
-      }
-      ground(ctx, cam, p, mix(p.ground, '#3a4a2a', mood === 'day' ? 0.4 : 0.1));
-      grass(ctx, cam, p, t);
+    case 'forest': case 'ashram': case 'battlefield': case 'village': case 'river':
+      celestial(ctx, p, cam, t, scene === 'battlefield' ? 300 : 320);
+      if (scene !== 'river') hills(ctx, cam, p.far, -40, 240, scene.length, 0.12, 320);
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
-    }
-    case 'lanka': {
-      celestial(ctx, p, cam, t, -300);
-      layer(ctx, cam, 0.2);
-      city(ctx, -40, p, true);
-      sea(ctx, cam, p, t, -20, 0.45);
-      ground(ctx, cam, p, mix(p.ground, '#c9a46a', 0.15), 140);
+    case 'lanka': case 'ocean': case 'sky':
+      celestial(ctx, p, cam, t, scene === 'lanka' ? -300 : 220);
+      if (scene !== 'sky') clouds(ctx, cam, p, t, -900, 0.3, 5, 0.12, 5);
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
-    }
-    case 'ocean': {
-      celestial(ctx, p, cam, t, 200);
-      clouds(ctx, cam, p, t, -900, 0.35, 5);
-      sea(ctx, cam, p, t, -120, 0.4);
-      ground(ctx, cam, p, mix(p.ground, '#d9b47a', mood === 'day' ? 0.5 : 0.2), 120);
+    case 'kailash': case 'mountain':
+      celestial(ctx, scene === 'kailash' && p.sun === 'sun' ? { ...p, sun: 'moon' } : p, cam, t, 280);
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
-    }
-    case 'battlefield': {
-      celestial(ctx, p, cam, t, 300);
-      hills(ctx, cam, p.far, -40, 200, 5, 0.15, 300);
-      layer(ctx, cam, 0.35); army(ctx, -40, p, t);
-      ground(ctx, cam, p, mix(p.ground, '#7a5a3a', 0.25));
-      layer(ctx, cam, 0.9);
-      for (const x of [-900, 950]) banner(ctx, x, 0, p, t);
+    case 'heaven':
+      screen(ctx); glowCircle(ctx, W / 2, H * 0.3, 900, p.light, 0.25);
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
-    }
-    case 'kailash': {
-      celestial(ctx, p.sun === 'sun' ? { ...p, sun: 'moon' } : p, cam, t, 280);
-      peaks(ctx, cam, p, -40, 1.0, 0.12, 4, true);
-      peaks(ctx, cam, shadePal(p, -0.12), -10, 0.7, 0.3, 9, true);
-      ground(ctx, cam, p, mix(p.ground, '#dfe6f0', 0.35));
-      break;
-    }
-    case 'mountain': {
-      celestial(ctx, p, cam, t, -280);
-      clouds(ctx, cam, p, t, -300, 0.5, 9, 0.15, 8);
-      peaks(ctx, cam, p, 0, 1.1, 0.25, 12, false);
-      clouds(ctx, cam, p, t, 40, 0.45, 13, 0.6, 5);
-      ground(ctx, cam, p, shade(p.near, -0.1));
-      break;
-    }
-    case 'temple': {
-      layer(ctx, cam, 0.5);
-      ctx.fillStyle = shade(p.mid, -0.05); ctx.fillRect(-3000, -2400, 6000, 2400);
-      // sanctum doorway with glow
-      glowCircle(ctx, 0, -520, 700, p.light, 0.35);
-      ctx.fillStyle = shade(p.near, -0.2); ctx.beginPath(); ctx.moveTo(-300, 0); ctx.lineTo(-300, -700); ctx.quadraticCurveTo(0, -1050, 300, -700); ctx.lineTo(300, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = mix(p.light, p.accent, 0.4); ctx.beginPath(); ctx.moveTo(-230, 0); ctx.lineTo(-230, -660); ctx.quadraticCurveTo(0, -950, 230, -660); ctx.lineTo(230, 0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = p.accent; ctx.lineWidth = 14; ctx.stroke();
-      for (const x of [-560, 560]) { bell(ctx, x, -980, t); }
-      layer(ctx, cam, 0.75);
-      for (const x of [-1100, 1100]) pillar(ctx, x, -1500, 130, mix(p.near, p.accent, 0.3), p.accent);
-      floorTiles(ctx, cam, p, p.ground);
-      layer(ctx, cam, 1);
-      for (let i = -9; i <= 9; i++) if (Math.abs(i) > 2) diya(ctx, i * 120, 60, t + i);
-      break;
-    }
-    case 'river': {
-      celestial(ctx, p, cam, t, 280);
-      layer(ctx, cam, 0.2); spires(ctx, -160, p);
-      layer(ctx, cam, 0.3); ghats(ctx, -120, p);
-      sea(ctx, cam, p, t, -60, 0.5, true);
-      ground(ctx, cam, p, mix(p.ground, '#b89a6a', 0.2), 110);
-      break;
-    }
-    case 'village': {
-      celestial(ctx, p, cam, t, 320);
-      hills(ctx, cam, p.far, -40, 220, 8, 0.15, 360);
-      layer(ctx, cam, 0.45);
-      for (const [x, s] of [[-900, 0.8], [-480, 0.7], [520, 0.75], [980, 0.85]] as const) hut(ctx, x, 0, s, p);
-      { const r = new R(31); for (let i = 0; i < 8; i++) tree(ctx, -1600 + i * 460 + r.r(-50, 50), 0, r.r(0.8, 1.1), p.mid, i); }
-      ground(ctx, cam, p, mix(p.ground, '#5a5a2a', 0.25));
-      grass(ctx, cam, p, t);
+    case 'cave': case 'underworld': {
+      screen(ctx);
+      const g = ctx.createLinearGradient(0, 0, 0, Math.max(10, cam.horizon)); g.addColorStop(0, scene === 'cave' ? '#140e0c' : '#1a0604'); g.addColorStop(1, scene === 'cave' ? shade(p.near, -0.4) : '#3a0c06');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, cam.horizon));
+      drawSet(ctx, scene, p, cam, t, mood);
       break;
     }
     case 'cosmos': {
@@ -373,6 +303,8 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
 /** Things in front of the characters (fog, vignette). */
 export function drawFront(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
   const p = PALETTES[mood] ?? PALETTES.dawn;
+  setView.base = view.base;
+  drawParticles(ctx, scene, mood, cam, t, p);
   screen(ctx);
   // low fog band and a soft vignette: the reference channels' "paper theatre" depth
   const g = ctx.createLinearGradient(0, H * 0.55, 0, H);

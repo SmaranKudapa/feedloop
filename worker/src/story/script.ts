@@ -2,6 +2,7 @@ import type { CharDesign, Item } from './characters.js';
 import { EXPRS, type Expr } from '../render/story/puppet.js';
 import { ACTIONS, STANCES, type Action, type Stance } from '../render/story/acting.js';
 import type { DepthName } from '../render/story/stage.js';
+import { CROWDS, type CrowdKind, type CrowdSpec } from '../render/story/crowd.js';
 import { MOODS, SCENES, type Mood, type Scene } from '../render/story/scenes.js';
 
 /**
@@ -9,11 +10,11 @@ import { MOODS, SCENES, type Mood, type Scene } from '../render/story/scenes.js'
  * sentences + what is on screen while they are spoken (scene, mood, cast with poses, camera shot, effects,
  * props, one text card). The renderer times every beat to its narration.
  */
-export type Shot = 'establish' | 'wide' | 'two' | 'medium' | 'close' | 'extreme' | 'ots' | 'low' | 'high' | 'push_in' | 'pull_out' | 'reveal' | 'track';
+export type Shot = 'establish' | 'wide' | 'two' | 'medium' | 'close' | 'extreme' | 'low' | 'high' | 'push_in' | 'pull_out' | 'reveal' | 'track';
 export const SHOTS: Record<Shot, string> = {
   establish: 'the place first: a big view of the setting with the characters small in it (opening a scene)', wide: 'everyone in the scene, full bodies',
   two: 'two characters (focus + with) facing each other, knees up', medium: 'the focus character from the waist up', close: 'the focus character\'s face and shoulders (emotion, a key line)',
-  extreme: 'the focus character\'s face filling the frame (shock, a vow, a curse)', ots: 'over the shoulder: the "with" character dark in the foreground, the focus facing us (confrontations, dialogue)',
+  extreme: 'the focus character\'s face filling the frame (shock, a vow, a curse)',
   low: 'low angle looking up at the focus: power, a god, a giant, a threat', high: 'high angle looking down: smallness, defeat, a crowd, a battlefield',
   push_in: 'slowly from wide into a close shot of the focus (tension, revelation)', pull_out: 'from close out to wide (reveal the scale or the others)',
   reveal: 'a crane from the feet up to the face of the focus (a god appearing, a true form, a giant)', track: 'the camera follows the focus as it walks',
@@ -65,6 +66,7 @@ export interface Beat {
   say: string; lang?: 'en' | 'hi';
   scene: Scene; mood: Mood; cast: CastSlot[]; shot: Shot; focus?: string; with?: string;
   fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string };
+  crowd?: CrowdSpec; // background crowd (armies, sages, devotees) behind the cast
 }
 export interface Story { title: string; part?: string; captions: boolean; beats: Beat[] }
 
@@ -90,6 +92,7 @@ export function resolveKey(name: string, roster: CharDesign[]): string | null {
 export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?: number } = {}): Story {
   const beatsIn: any[] = Array.isArray(raw?.beats) ? raw.beats.slice(0, opts.maxBeats ?? 24) : [];
   let scene: Scene = 'void', mood: Mood = oneOf(raw?.mood, MOODS, 'dawn'), cast: CastSlot[] = [], shot: Shot = 'wide';
+  let crowd: CrowdSpec | undefined;
   const beats: Beat[] = [];
   for (const b of beatsIn) {
     const say = str(b?.say, 320);
@@ -125,11 +128,11 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
       // same cast, but one-off moves don't repeat
       cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false }));
     }
-    shot = oneOf<Shot>(b?.shot === 'pan_up' ? 'reveal' : b?.shot, SHOTS, newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot);
+    shot = oneOf<Shot>(b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot, SHOTS, newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot);
     const focus = b?.focus ? resolveKey(String(b.focus), roster) ?? undefined : cast.find((s) => s.speaking)?.c ?? (cast.length === 1 ? cast[0].c : undefined);
     if (!['establish', 'wide', 'high'].includes(shot) && !focus && !cast.length) shot = 'wide';
     const withKey = b?.with ? resolveKey(String(b.with), roster) ?? undefined : cast.find((c) => c.c !== focus)?.c;
-    if ((shot === 'two' || shot === 'ots') && (!withKey || !cast.some((c) => c.c === withKey))) shot = 'medium';
+    if (shot === 'two' && (!withKey || !cast.some((c) => c.c === withKey))) shot = 'medium';
     const fx = (Array.isArray(b?.fx) ? b.fx : []).map((f: unknown) => oneOf(f, FXS, 'dust')).filter((f: Fx, i: number, a: Fx[]) => a.indexOf(f) === i).slice(0, 3);
     const props: PropSlot[] = (Array.isArray(b?.props) ? b.props : []).slice(0, 3).map((p: any) => ({
       p: oneOf(p?.p ?? p?.prop, PROPS, 'boulder'), at: typeof p?.at === 'number' ? num(p.at, -1, 1, 0) : oneOf<Pos>(p?.at, POS_X, 'center'),
@@ -137,9 +140,17 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     }));
     const text = card(b?.text);
     const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined } : undefined;
-    beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev });
+    const ck = (v: any): CrowdKind | undefined => (typeof v === 'string' && (CROWDS as any)[v] ? v as CrowdKind : undefined);
+    if (newScene) crowd = undefined;
+    if (b?.crowd !== undefined) {
+      const c = b.crowd;
+      crowd = typeof c === 'string' ? (c === 'none' ? undefined : ck(c) ? { all: ck(c) } : undefined)
+        : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all) } : undefined;
+    }
+    if (!crowd && (scene as Scene) === 'battlefield') crowd = { all: 'soldiers' }; // a battle always has armies behind it
+    beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd });
   }
-  return { title: str(raw?.title, 70), part: str(raw?.part, 48) || undefined, captions: raw?.captions === true, beats };
+  return { title: str(raw?.title, 70), part: str(raw?.part, 48) || undefined, captions: raw?.captions !== false, beats }; // subtitles on (owner, Dec 9)
 }
 
 function card(c: any): Card | undefined {
@@ -188,11 +199,12 @@ export const STORY_SCHEMA = {
             size: { type: 'number', description: '1 = normal; 1.5-3 giants and true forms; 0.3-0.6 tiny' }, move: { type: 'string', enum: Object.keys(MOVES) }, speaking: { type: 'boolean', description: 'true when the narration quotes this character (lips move)' },
           }, required: ['c'] } },
           shot: { type: 'string', enum: Object.keys(SHOTS) },
-          focus: { type: 'string', description: 'character key the camera frames' }, with: { type: 'string', description: 'the second character for two / ots shots' },
+          focus: { type: 'string', description: 'character key the camera frames' }, with: { type: 'string', description: 'the second character for a two shot' },
           fx: { type: 'array', items: { type: 'string', enum: Object.keys(FXS) } },
           props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
           event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
+          crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) } } },
         },
         required: ['say'],
       },
@@ -207,7 +219,7 @@ export function storyVocabulary() {
   return `STORY VOCABULARY (custom.story; the engine draws only these):
 - scene: ${list(SCENES)}
 - mood (colour of the scene): ${list(MOODS)}
-- pose (held): ${STANCES.join(', ')} (bow_draw aims a bow, carry lifts a prop held "on" the character, meditate sits cross-legged, kneel kneels with folded hands, fly is a flying lean, mourn hides the face, lie lies on the ground)
+- pose (held): ${STANCES.join(', ')} (bow_draw aims a bow, carry lifts a prop held "on" the character, meditate sits cross-legged on the ground, kneel kneels with folded hands, fly flies horizontally, mourn hides the face, lie lies on the ground)
 - act (timed, lands on a word): ${list(ACTIONS)}
 - depth: front, mid, back, far (put people at different depths; the camera's perspective does the rest)
 - face: a character key, left, right or camera (characters turn to whoever they talk to by default)
@@ -218,7 +230,13 @@ export function storyVocabulary() {
 - fx: ${list(FXS)}
 - event (with from/to keys): ${list(EVENTS)}
 - props: ${list(PROPS)}
+- crowd: ${list(CROWDS)}
 - text card kinds: rank {n, label}; cite {text}; verse {dev, roman}; define {term, meaning}; quote {text}; name {text}; number {value, label}; question {text, sub}
 A beat may leave out scene, mood and cast to keep the previous ones (characters keep their places; a new cast list replaces it).
-Make it cinematic: open a new place with an establish shot, then cut in; vary shots (two, ots, close, extreme, low, high); give the characters acts on the key words (a point on "you", a fist on "never", a gasp on "dead"); stage people in depth; use grand moments (light_column, cosmic, a god at size 2-3 in a low shot).`;
+STAGING (the engine enforces some of this, plan it right anyway):
+- Positions mean something. Each character keeps ITS side of the screen for the whole video: heroes and their allies on one side (usually left), the opponent and his side on the other. Two people talking face each other from opposite sides. Nobody walks in from the enemy's side: a character enters from the side it stands on.
+- The opening beat grabs attention: start in the middle of the action or the most striking image of the story (in medias res: an arrow already flying, a god towering, a palace burning), then go back to tell how it came to this. Never open on characters just standing in a row.
+- Every beat moves: characters act on the key words (a point on "you", a fist on "never", a gasp on "dead"), walk to new marks, turn to each other. Vary the shots (establish a new place, then cut in: two, close, extreme, low, high, push_in, reveal). Close shots show one person.
+- Stage people in depth (front, mid, back), not in a line. Battles and gatherings get a crowd behind the cast (vanaras, soldiers, rakshasas, sages, devotees).
+- Grand moments look grand: light_column, cosmic, a god at size 2-3 in a low shot, a flight across the sky.`;
 }

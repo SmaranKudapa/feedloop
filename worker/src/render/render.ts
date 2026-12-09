@@ -45,7 +45,7 @@ export async function* frameStream(spec: SimSpec, duration: number, factory: Sim
 }
 
 /** Encodes frames + synthesized audio into an MP4, saving the most dramatic frame as the thumbnail. */
-export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buffer>, outDir: string, opts: { voicePath?: string; voiceDelayMs?: number; voiceVolume?: number; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
+export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buffer>, outDir: string, opts: { voicePath?: string; voiceDelayMs?: number; voiceVolume?: number; quality?: 'high'; onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   mkdirSync(outDir, { recursive: true });
   const wav = join(outDir, 'audio.wav');
   synthesize(pre.events, pre.duration + 0.5, spec, wav);
@@ -56,7 +56,8 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
     const delay = opts.voiceDelayMs ?? 250, vol = opts.voiceVolume ?? 1.6;
     args.push('-i', opts.voicePath, '-filter_complex', `[2:a]adelay=${delay}|${delay},volume=${vol}[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v', '-map', '[a]');
   }
-  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
+  // the animated stories ask for the best encode (slower preset, lower CRF, tuned for flat-colour animation)
+  args.push('-c:v', 'libx264', ...(opts.quality === 'high' ? ['-preset', 'slow', '-crf', '16', '-tune', 'animation'] : ['-preset', 'veryfast', '-crf', '20']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
   const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let ffErr = '';
   ff.stderr.on('data', (d) => { ffErr = (ffErr + d).slice(-4000); });

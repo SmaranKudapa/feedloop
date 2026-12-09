@@ -23,7 +23,9 @@ const TAU = Math.PI * 2;
 const GOLD = '#e8b84a';
 
 export type Hand = 'relaxed' | 'open' | 'fist' | 'point' | 'grip' | 'palm' | 'flat' | 'count1' | 'count2' | 'count3' | 'mudra';
-export interface ArmRig { a: number; e: number; w?: number; hand: Hand }
+/** Body points a hand can reach for (solved with IK so hands really meet the body: namaste, hips, heart, chin...). */
+export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid';
+export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number }
 export interface Rig {
   t: number;
   yaw: number; // -1..1: − faces screen-left, + faces screen-right
@@ -39,6 +41,7 @@ export interface Rig {
   expr: Expr; brow: number; look: [number, number]; mouth: number; blink: number; tear: number;
   glow: number;
   lie?: number; // 0..1 lying down (the engine rotates the body to the ground)
+  pitch?: number; // 0..1 body tipped forward to horizontal (flying)
   hold?: { near?: Item; far?: Item; un?: Item; uf?: Item };
 }
 
@@ -99,6 +102,48 @@ export function drawHand(ctx: Ctx, x: number, y: number, ang: number, s: number,
 // ---------------------------------------------------------------- the character
 export interface DrawOpts { silhouette?: string } // fill everything with one colour (over-the-shoulder foregrounds)
 
+/** The body frame the rig draws in for this pose (shared by drawRig and the arm IK, so they always agree). */
+function frameOf(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' | 'chest'>) {
+  const g = geom(d.build ?? 'regular');
+  const f: 1 | -1 = r.yaw >= 0 ? 1 : -1, ay = Math.min(1, Math.abs(r.yaw)), k = g.H / 900;
+  const drop = r.seat === 'sit' ? -g.waistY - 150 * k : r.seat === 'kneel' ? 165 * k : r.crouch * 110 * k;
+  const w = g.shW * (1 - 0.14 * ay);
+  const sNear = { x: -f * (w - 14), y: g.shY + 22 + drop }, sFar = { x: f * (w - 14) * (1 - 0.48 * ay), y: g.shY + 24 + drop };
+  const headX = f * ay * g.shW * 0.16;
+  return { g, f, ay, k, drop, w, sNear, sFar, headX };
+}
+
+/** Two-bone IK: the shoulder angle and elbow bend that put the hand on a body point (elbow down and out). */
+export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' | 'chest'>, which: 'near' | 'far', arm: ArmRig): ArmRig {
+  if (!arm.to) return arm;
+  const F = frameOf(d, r), { g, f, ay, drop, headX } = F;
+  const s = which === 'near' ? F.sNear : F.sFar;
+  const cx = headX + f * ay * g.faceW * 0.24;
+  const side = which === 'near' ? -f : f;
+  const P: Record<Anchor, [number, number]> = {
+    sternum: [f * ay * 22, g.shY + 105], heart: [f * ay * 22 + f * 34 * (1 - 0.4 * ay), g.shY + 112], chin: [cx + f * 6, g.headY + g.faceH * 1.05],
+    mouth: [cx, g.headY + g.faceH * 0.6], face: [cx + side * g.faceW * 0.35, g.headY + g.faceH * 0.15], brow: [cx + f * 10, g.headY - g.faceH * 0.45],
+    hip: [side * (g.hipW + 8) * (which === 'far' ? 1 - 0.45 * ay : 1), g.waistY + 18], belly: [f * ay * 18, g.waistY - 20],
+    shoulder_opp: [-side * g.shW * 0.55, g.shY + 40], elbow_opp: [-side * g.shW * 0.75, g.shY + 150],
+    front_low: [f * (g.shW * 0.55 + 70), g.waistY - 10], front_mid: [f * (g.shW * 0.5 + 110), g.shY + 90],
+  };
+  const [tx, ty0] = P[arm.to];
+  const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
+  const L1 = g.armU, L2 = g.armF;
+  const vx = px - s.x, vy = py - s.y;
+  const D = Math.max(Math.abs(L1 - L2) + 2, Math.min(L1 + L2 - 1, Math.hypot(vx, vy)));
+  const thT = Math.atan2(vx, vy), al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
+  let best: ArmRig | null = null, score = -Infinity;
+  for (const th1 of [thT + al, thT - al]) {
+    const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
+    const th2 = Math.atan2(px - ex, py - ey);
+    const sc = ey * 0.6 + Math.abs(ex) * 1.0; // elbows hang low and away from the body
+    let e = (th2 - th1) * f; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
+    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined }; }
+  }
+  return best!;
+}
+
 export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   const g = geom(d.build ?? 'regular');
   const f: 1 | -1 = r.yaw >= 0 ? 1 : -1;
@@ -112,44 +157,52 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   ctx.scale(d.height ?? 1, d.height ?? 1);
   // ground contact shadow (stays on the ground when the body lifts)
   if (r.seat !== 'sit') noInk(() => { const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, g.hemW * 1.9); sg.addColorStop(0, `rgba(0,0,0,${0.34 / (1 + Math.max(0, r.bob) / 200)})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, 0.16); ctx.beginPath(); ctx.arc(0, 0, g.hemW * 1.9, 0, TAU); ctx.fill(); ctx.restore(); });
+  // lying down: the body pivots about the feet onto the ground (head away from the facing side)
+  const lie = r.lie ?? 0;
+  if (lie > 0.01) { ctx.translate(f * g.H * 0.5 * lie, -30 * lie); ctx.rotate(-f * lie * Math.PI / 2 * 0.96); }
   ctx.translate(0, -r.bob);
+  // flying: the whole body tips forward about the hips until it is almost horizontal, head leading
+  if (r.pitch) { const cy = g.H * -0.5; ctx.translate(0, cy); ctx.rotate(f * r.pitch * 1.42); ctx.translate(0, -cy); }
   if (r.lean) { ctx.translate(0, -g.H * 0.3); ctx.rotate(r.lean * f); ctx.translate(0, g.H * 0.3); }
-  const breathe = 1 + Math.sin(r.t * 1.9) * 0.005;
-  // seated / kneeling / crouching lower the upper body
-  const drop = r.seat === 'sit' ? -g.waistY - 150 * k : r.seat === 'kneel' ? 165 * k : r.crouch * 110 * k;
-  // body geometry for this yaw
-  const w = g.shW * (1 - 0.14 * ay);
-  const sNear = { x: -f * (w - 14), y: g.shY + 22 + drop }, sFar = { x: f * (w - 14) * (1 - 0.48 * ay), y: g.shY + 24 + drop };
-  const headX = f * ay * g.shW * 0.16 + Math.sin(r.chest) * 80 * f;
+  const breathe = 1 + Math.sin(r.t * 1.9) * 0.008;
+  // seated / kneeling / crouching lower the upper body; the body frame is shared with the arm IK
+  const { drop, sNear, sFar, headX } = frameOf(d, r);
+  // the chest bend turns the whole upper body (arms, back hair, head) about the waist, so nothing comes apart
+  const chestT = (c: Ctx) => { if (r.chest) { c.translate(0, g.waistY + drop); c.rotate(r.chest * f * 0.6); c.translate(0, -(g.waistY + drop)); } };
+  // the head turns about the neck and nods; hair behind, face, hair cap and crown all use this one transform
+  const pivotY = g.headY + g.faceH * 0.6 + drop;
+  const headT = (c: Ctx) => { c.translate(headX, pivotY); c.rotate(r.head.tilt * f); c.translate(-headX, -pivotY); c.translate(0, r.head.nod * 14); };
+  const hyaw = Math.max(-1, Math.min(1, r.yaw + r.head.turn)), hf = hyaw >= 0 ? 1 : -1, hay = Math.min(1, Math.abs(hyaw));
 
   // --- behind everything: aura, halo, wings
   const auraC = d.extras?.aura ?? d.extras?.halo;
   if (auraC && r.glow > 0) glowCircle(ctx, 0, g.headY * 0.55 + drop, g.H * 0.8, auraC, 0.38 * r.glow);
-  if (d.extras?.halo) halo(ctx, headX, g.headY + drop - 10, g.faceW * (d.head === 'elephant' || d.head === 'lion' ? 3.4 : 2.7), d.extras.halo, r.t, r.glow);
+  if (d.extras?.halo) halo(ctx, headX, g.headY + drop - 10 + r.head.nod * 14, g.faceW * (d.head === 'elephant' || d.head === 'lion' ? 3.4 : 2.7), d.extras.halo, r.t, r.glow);
   if (d.extras?.wings) wings(ctx, g, drop, d.extras.wings, r.t);
 
   ctx.save(); ctx.scale(1, breathe); ctx.translate(0, drop - drop / breathe);
   // --- tail, hair mass, quiver, sash ends, the raised pair of arms (4-armed gods), the far arm
+  if (!d.head || d.head === 'human') { ctx.save(); chestT(ctx); headT(ctx); ctx.translate(headX - hf * hay * g.faceW * 0.12, drop); backHair(ctx, g, d, r.t); ctx.restore(); }
   ctx.save(); ctx.translate(0, drop);
   if (d.extras?.tail) { ctx.save(); ctx.scale(-f, 1); tail(ctx, g, d.fur ?? skin, r.t); ctx.restore(); }
-  if (!d.head || d.head === 'human') { ctx.save(); ctx.translate(headX - f * 10, 0); backHair(ctx, g, d, r.t); ctx.restore(); }
   if (d.extras?.quiver) { ctx.save(); ctx.scale(-f, 1); quiver(ctx, g); ctx.restore(); }
   const sash = d.outfit.sash ?? '';
   if (sash) sashBehind(ctx, g, sash, r.t, f, ay);
   ctx.restore();
+  ctx.save(); chestT(ctx);
   if (d.extras?.arms === 4 && r.upper) {
     arm(ctx, g, d, { x: sNear.x * 0.85, y: sNear.y + 10 }, r.upper[0], f, hold.un, true, r.t);
     arm(ctx, g, d, { x: sFar.x * 0.85, y: sFar.y + 10 }, r.upper[1], f, hold.uf, true, r.t);
   }
   arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t);
+  ctx.restore();
 
   // --- legs and the lower garment
   if (r.seat === 'sit') lower(ctx, g, d, 'sit', gold, drop);
   else legs(ctx, g, d, r, f, ay, drop, gold);
 
   // --- torso
-  ctx.save(); ctx.translate(0, drop);
-  if (r.chest) { ctx.translate(0, g.waistY); ctx.rotate(r.chest * f * 0.6); ctx.translate(0, -g.waistY); }
+  ctx.save(); chestT(ctx); ctx.translate(0, drop);
   torso3q(ctx, g, d, f, ay, gold, sash);
   ctx.save(); ctx.translate(f * ay * g.shW * 0.12, 0); ctx.scale(1 - 0.2 * ay, 1);
   necklace(ctx, g, d, gold);
@@ -158,16 +211,16 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   // neck + head(s)
   ctx.fillStyle = shade(skin, -0.2);
   if (d.head !== 'elephant' && d.head !== 'lion') { ctx.beginPath(); ctx.rect(headX - g.neckW, g.headY + g.faceH * 0.55, g.neckW * 2, g.shY - g.headY - g.faceH * 0.55 + 16); ctx.fill(); }
-  ctx.save();
-  ctx.translate(headX, g.headY + g.faceH * 0.6); ctx.rotate(r.head.tilt * f); ctx.translate(-headX, -(g.headY + g.faceH * 0.6));
-  ctx.translate(0, r.head.nod * 14);
+  ctx.save(); ctx.translate(0, -drop); headT(ctx); ctx.translate(0, drop);
   if ((d.extras?.heads ?? 1) > 1) extraHeads(ctx, g, d, r, f, ay, headX);
-  head3q(ctx, g, d, r, f, Math.max(-1, Math.min(1, r.yaw + r.head.turn)), headX, 1);
+  head3q(ctx, g, d, r, f, hyaw, headX, 1);
   ctx.restore();
   ctx.restore();
 
-  // --- the near arm in front of everything
+  // --- the near arm in front of everything (it moves with the chest too)
+  ctx.save(); chestT(ctx);
   arm(ctx, g, d, sNear, r.near, f, hold.near, false, r.t);
+  ctx.restore();
   ctx.restore();
   ctx.restore();
 }
@@ -360,7 +413,7 @@ function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmR
   });
   const ang = Math.atan2(wr.y - e.y, wr.x - e.x) + (a.w ?? 0) * f;
   const hx = wr.x + Math.cos(ang) * g.hand * 0.2, hy = wr.y + Math.sin(ang) * g.hand * 0.2;
-  const hand = item && a.hand === 'relaxed' ? 'grip' : a.hand;
+  const hand = item && item !== 'none' && a.hand !== 'fist' ? 'grip' : a.hand;
   if (item && item !== 'none') {
     ctx.save(); ctx.translate(hx + Math.cos(ang) * g.hand * 0.6, hy + Math.sin(ang) * g.hand * 0.6);
     // items stay upright-ish whatever the arm does
@@ -442,10 +495,18 @@ export function head3q(ctx: Ctx, g: G, d: CharDesign, r: Rig, f0: number, hy: nu
       ctx.bezierCurveTo(cx - w * 0.5, y + h * 0.96, cx - w * 0.93, y + h * 0.55, cx - w * 0.84, y + h * 0.05);
       ctx.bezierCurveTo(cx - w * 0.95, y - h * 0.45, cx - w * 0.35, y - h * 0.62, cx, y - h * 0.42);
       ctx.fill();
-      ctx.fillStyle = shade(mz, -0.06); ctx.beginPath(); ctx.ellipse(cx + f * ay * w * 0.08, y + h * 0.5, w * 0.62, h * 0.42, 0, 0, TAU); ctx.fill();
     }
     ctx.restore();
   });
+  if (vanara && !bear) {
+    // the vanara muzzle: a raised oval around the mouth, outlined, that pushes toward the facing side in a turn
+    const mx = cx + f * ay * w * 0.14, my = y + h * 0.56, rx = w * 0.56 * (1 - 0.12 * ay), ry = h * 0.4;
+    ctx.fillStyle = (() => { const gr = ctx.createRadialGradient(mx - f * rx * 0.25, my - ry * 0.4, 2, mx, my, rx * 1.1); gr.addColorStop(0, shade(mz, 0.1)); gr.addColorStop(1, shade(mz, -0.08)); return gr; })();
+    ctx.beginPath(); ctx.ellipse(mx, my, rx, ry, -f * 0.06 * ay, 0, TAU); ctx.fill();
+    noInk(() => { ctx.strokeStyle = INK; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.ellipse(mx, my, rx, ry, -f * 0.06 * ay, 0, TAU); ctx.stroke();
+      // the upper lip line meeting the nose (the vanara philtrum)
+      ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(mx + f * ay * 4, my - ry * 0.78); ctx.lineTo(mx + f * ay * 4, my - ry * 0.25); ctx.stroke(); });
+  }
   ctx.strokeStyle = INK; ctx.lineWidth = 4.5; facePath(); ctx.stroke();
   // beard
   if (fc.beard && fc.beard !== 'none') {
@@ -460,7 +521,7 @@ export function head3q(ctx: Ctx, g: G, d: CharDesign, r: Rig, f0: number, hy: nu
     ctx.fill();
   }
   const crown = d.crown?.type ?? 'none';
-  if (!vanara) { ctx.save(); ctx.translate(f * ay * w * 0.06, 0); hairCap(ctx, { ...g, headY: y } as G, d, crown); ctx.restore(); }
+  if (!vanara) { ctx.save(); ctx.translate(hx - f * ay * w * 0.03, 0); ctx.scale(1 + 0.08 * ay, 1); hairCap(ctx, { ...g, headY: y } as G, d, crown); ctx.restore(); }
   // eyes (the far eye foreshortens), pupils look toward the target
   const eyeY = y - h * 0.02;
   const fierce = r.expr === 'angry' || r.expr === 'fierce' || fc.eyes === 'fierce';
@@ -482,7 +543,7 @@ export function head3q(ctx: Ctx, g: G, d: CharDesign, r: Rig, f0: number, hy: nu
   // nose: a profile line that points toward the facing side
   noInk(() => {
     ctx.strokeStyle = INK; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
-    if (vanara) { ctx.fillStyle = shade(fur, -0.55); ctx.beginPath(); ctx.ellipse(cx + f * ay * w * 0.1, y + h * 0.3, w * 0.2, h * 0.1, 0, 0, TAU); ctx.fill(); }
+    if (vanara) { ctx.fillStyle = shade(fur, -0.55); ctx.beginPath(); ctx.ellipse(cx + f * ay * w * (bear ? 0.1 : 0.16), y + h * (bear ? 0.3 : 0.24), w * 0.2, h * 0.09, 0, 0, TAU); ctx.fill(); }
     else {
       const nx = cx + f * ay * w * 0.08;
       ctx.beginPath(); ctx.moveTo(nx - f * 2, eyeY + 6); ctx.quadraticCurveTo(nx + f * (6 + 12 * ay), y + h * 0.22, nx + f * (4 + 10 * ay), y + h * 0.34); ctx.quadraticCurveTo(nx, y + h * 0.4, nx - f * 9, y + h * 0.35); ctx.stroke();
@@ -501,7 +562,7 @@ export function head3q(ctx: Ctx, g: G, d: CharDesign, r: Rig, f0: number, hy: nu
     ctx.quadraticCurveTo(mx - mw * 0.6, my - 10, mx, my - 6); ctx.fill();
   }
   // mouth (lip sync opens it), tears, tilak, earrings
-  mouth3q(ctx, cx + f * ay * w * 0.06, y + h * (vanara ? 0.62 : 0.6), w * (1 - 0.15 * ay), r, !!fc.fangs, vanara);
+  mouth3q(ctx, cx + f * ay * w * (vanara && !bear ? 0.14 : 0.06), y + h * (vanara && !bear ? 0.64 : vanara ? 0.62 : 0.6), w * (vanara && !bear ? 0.8 : 1) * (1 - 0.15 * ay), r, !!fc.fangs, vanara);
   if (r.tear > 0) noInk(() => { ctx.fillStyle = `rgba(190,225,255,${0.85 * r.tear})`; for (const ex of [nearX, farX]) { ctx.beginPath(); ctx.ellipse(ex - f * 4, eyeY + 16 + (r.t * 30 % 40), 4, 7, 0, 0, TAU); ctx.fill(); } });
   const ty = y - h * 0.56;
   noInk(() => {
@@ -511,8 +572,7 @@ export function head3q(ctx: Ctx, g: G, d: CharDesign, r: Rig, f0: number, hy: nu
     if (fc.thirdEye) { ctx.fillStyle = '#f6efe0'; ctx.beginPath(); ctx.ellipse(cx, ty + 4, 5, 11, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8283c'; ctx.beginPath(); ctx.ellipse(cx, ty + 4, 2.5, 6, 0, 0, TAU); ctx.fill(); }
   });
   if (d.jewelry?.earrings !== false && !vanara) { ctx.fillStyle = goldFill(ctx, earN - 10, y + 20, earN + 10, y + 50, d.jewelry?.gold ?? GOLD); ctx.beginPath(); ctx.arc(earN - f * 2, y + 34, 9, 0, TAU); ctx.fill(); }
-  ctx.save(); ctx.translate(f * ay * w * 0.08, 0); ctx.translate(hx, 0); ctx.scale(1 - 0.12 * ay, 1); ctx.translate(-hx, 0);
-  ctx.translate(hx, 0); crownOf(ctx, g, d, crown, r.t, light, vanara); ctx.restore();
+  ctx.save(); ctx.translate(hx + f * ay * w * 0.03, 0); ctx.scale(1 - 0.08 * ay, 1); crownOf(ctx, g, d, crown, r.t, light, vanara); ctx.restore();
   ctx.restore();
 }
 

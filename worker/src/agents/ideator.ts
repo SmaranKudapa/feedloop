@@ -9,6 +9,7 @@ import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
+import { config } from '../config.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
@@ -240,6 +241,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
       storyCh ? 16000 : 8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
+      storyCh ? { model: config.storyModel } : {},
     );
     if (!out.ideas?.length) throw new Error('No ideas returned');
     const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
@@ -271,6 +273,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       `${instructionsFor('ideator', channel, { format: def, family: channelFamily(channel) })}\n\nThis video was rendered and REJECTED by the reviewer.\n\nORIGINAL TITLE: ${idea.title}\nCAPTION: ${idea.caption}\nSPEC:\n${JSON.stringify(plain, null, 1)}\n\nREVIEWER PROBLEMS:\n${verdict.issues.map((i) => `- [${i.severity}] ${i.problem}`).join('\n')}\nREVIEWER'S SUGGESTED FIX: ${verdict.fix || '(none)'}\n\nLEARNED - LESSONS (must respect, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${storyPlan ? `${await characterPrompt(channel)}\n\n${storyVocabulary()}\n\n` : ''}Return a corrected title, caption and full spec (same format "${def.id}") that removes every problem. Change only what is needed; if the problem comes from the competitors, data or length, change those. Explain the changes in one line.`,
       { type: 'object', required: ['title', 'caption', 'spec', 'changes'], properties: { title: { type: 'string' }, caption: { type: 'string' }, changes: { type: 'string' }, spec: storyPlan ? storySpecSchema([def.id]) : specSchema([def.id]) } },
       `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, storyPlan ? 12000 : 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
+      storyPlan ? { model: config.storyModel } : {},
     );
     const fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });

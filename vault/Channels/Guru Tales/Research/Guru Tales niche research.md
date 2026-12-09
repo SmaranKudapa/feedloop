@@ -24,7 +24,7 @@ Studied frame by frame on Dec 8 2026 (contact sheets of 12-16 frames per video, 
 
 ## pata_katha (Smaran's pick for animation, Dec 8 2026)
 - Real acting, not puppets standing in a line: hands with fingers (pointing, counting, fists), faces that change on the word, blinks, characters walking and turning to each other.
-- Real cinematography: establishing shots, two-shots, over-the-shoulder shots with a dark foreground silhouette, close-ups and extreme close-ups of faces, low angles on gods and giants, push-ins; backgrounds blur in close shots; light shafts, glows and god rays for divine moments.
+- Real cinematography: establishing shots, two-shots, close-ups and extreme close-ups of faces, low angles on gods and giants, push-ins; backgrounds blur in close shots; light shafts, glows and god rays for divine moments.
 - Measured timing: camera glides of ~0.8 s, a slow push during holds, a jolt of a few frames on impacts, expression and gesture changes 0-3 frames before the word.
 
 ## What we take

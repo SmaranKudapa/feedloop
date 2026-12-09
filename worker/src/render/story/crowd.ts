@@ -1,0 +1,110 @@
+import type { SKRSContext2D } from '@napi-rs/canvas';
+import { mix, rgba, shade } from './color.js';
+import type { Pal } from './scenes.js';
+import { DIST, H, W, type Cam } from './stage.js';
+
+/**
+ * Background crowds (owner, Dec 9: "if there's a war scene or a scene with a lot of people, put the crowd in the
+ * background, like vanaras or soldiers"). Rows of small generic figures far behind the cast, hazed by distance,
+ * each one moving: vanaras bounce and wave clubs, soldiers bob with spears and banners, sages sway, devotees
+ * raise their hands, devas float in a glow. Drawn in perspective on the same ground as the cast.
+ */
+type Ctx = SKRSContext2D;
+export type CrowdKind = 'vanaras' | 'soldiers' | 'rakshasas' | 'sages' | 'devotees' | 'villagers' | 'devas' | 'kauravas' | 'pandavas';
+export const CROWDS: Record<CrowdKind, string> = {
+  vanaras: 'the vanara army (Ram\'s monkey warriors)', soldiers: 'foot soldiers with spears, shields and banners', rakshasas: 'Ravan\'s demon army',
+  sages: 'rishis in saffron', devotees: 'devotees with folded hands', villagers: 'village people', devas: 'gods floating in the sky',
+  kauravas: 'the Kaurava army (red banners)', pandavas: 'the Pandava army (saffron banners, Hanuman on Arjun\'s flag)',
+};
+export interface CrowdSpec { left?: CrowdKind; right?: CrowdKind; all?: CrowdKind }
+
+const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1) {
+  const groups: [CrowdKind, number, number][] = [];
+  if (spec.all) groups.push([spec.all, -3400, 3400]);
+  if (spec.left) groups.push([spec.left, mirror > 0 ? -3600 : 260, mirror > 0 ? -260 : 3600]);
+  if (spec.right) groups.push([spec.right, mirror > 0 ? 260 : -3600, mirror > 0 ? 3600 : -260]);
+  ctx.save();
+  for (let row = 3; row >= 0; row--) {
+    const z = 1500 + row * 520;
+    const sc = cam.F / (z + DIST);
+    const gy = cam.horizon + cam.hc * sc;
+    if (gy < -50) continue;
+    const haze = 0.25 + row * 0.13;
+    for (const [kind, x0, x1] of groups) {
+      const step = kind === 'devas' ? 330 : kind === 'sages' || kind === 'devotees' || kind === 'villagers' ? 190 : 150;
+      for (let x = x0 + (row % 2) * step * 0.5, i = 0; x < x1; x += step, i++) {
+        const id = row * 997 + i * 13 + (kind.length * 31);
+        const jx = (rnd(id, 1) - 0.5) * step * 0.6;
+        const sx = W / 2 + (x + jx - cam.x) * sc;
+        if (sx < -120 || sx > W + 120) continue;
+        const s = sc * (0.68 + rnd(id, 2) * 0.12);
+        figure(ctx, kind, sx, gy + (rnd(id, 3) - 0.5) * 30 * sc, s, t + rnd(id, 4) * 9, id, pal, haze, x < 0 ? 1 : -1);
+      }
+    }
+    // dust and banners over battle rows
+  }
+  ctx.restore();
+}
+
+function figure(ctx: Ctx, kind: CrowdKind, x: number, y: number, s: number, t: number, id: number, pal: Pal, haze: number, face: number) {
+  const air = mix(pal.fog, pal.skyBot, 0.5);
+  const tone = (c: string) => mix(c, air, haze);
+  const ink = tone('#2a1a18');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  const bounce = kind === 'vanaras' ? Math.max(0, Math.sin(t * 5)) * 26 : kind === 'devas' ? 260 + Math.sin(t * 1.4) * 20 : Math.abs(Math.sin(t * 3)) * 6;
+  ctx.translate(0, -bounce);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const H0 = kind === 'rakshasas' ? 760 : 640;
+  const skin = kind === 'vanaras' ? ['#b8743a', '#a8652e', '#c68443'][id % 3] : kind === 'rakshasas' ? ['#4a3a6a', '#3a5a4a', '#5a3040'][id % 3] : kind === 'devas' ? '#f0c89a' : ['#c68a5a', '#b07a4e', '#d29a6a'][id % 3];
+  const cloth = kind === 'soldiers' || kind === 'kauravas' ? ['#8a2a2a', '#7a3a1a', '#6a2a3a'][id % 3] : kind === 'pandavas' ? ['#c8781e', '#b8682a', '#d08a2a'][id % 3]
+    : kind === 'sages' ? '#d8741e' : kind === 'devotees' || kind === 'villagers' ? ['#c83a5a', '#2a7a6a', '#d8a020', '#5a4aa0', '#e0e0d0'][id % 5] : kind === 'rakshasas' ? '#2a1a1a' : kind === 'devas' ? '#e8c060' : '#7a3a1a';
+  ctx.strokeStyle = ink; ctx.lineWidth = 6;
+  // legs
+  ctx.fillStyle = tone(kind === 'vanaras' ? shade(skin, -0.1) : shade(cloth, -0.15));
+  ctx.fillRect(-34, -H0 * 0.42, 26, H0 * 0.42); ctx.fillRect(8, -H0 * 0.42, 26, H0 * 0.42);
+  // body
+  ctx.fillStyle = tone(kind === 'vanaras' || kind === 'rakshasas' ? skin : cloth);
+  ctx.beginPath(); ctx.moveTo(-58, -H0 * 0.78); ctx.lineTo(58, -H0 * 0.78); ctx.lineTo(44, -H0 * 0.4); ctx.lineTo(-44, -H0 * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (kind === 'vanaras' || kind === 'rakshasas') { ctx.fillStyle = tone(kind === 'vanaras' ? '#a0302a' : '#3a2020'); ctx.fillRect(-46, -H0 * 0.47, 92, 70); }
+  // tail
+  if (kind === 'vanaras') { ctx.strokeStyle = tone(skin); ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(-face * 30, -H0 * 0.42); ctx.quadraticCurveTo(-face * 160, -H0 * 0.5, -face * 120, -H0 * 0.85 + Math.sin(t * 3) * 20); ctx.stroke(); ctx.strokeStyle = ink; ctx.lineWidth = 6; }
+  // arms: one raised (waving a weapon / hand), one down
+  const up = kind === 'sages' ? 0.2 : kind === 'devotees' ? 0.9 + Math.sin(t * 2) * 0.3 : 0.6 + Math.sin(t * (kind === 'vanaras' ? 6 : 2.5)) * 0.5;
+  ctx.strokeStyle = tone(skin); ctx.lineWidth = 22;
+  const shx = face * 56, shy = -H0 * 0.74;
+  const hx = shx + face * Math.sin(up * 1.6) * 150, hy = shy + Math.cos(up * 1.6) * 150;
+  ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-shx, shy); ctx.lineTo(-shx - face * 20, shy + 150); ctx.stroke();
+  // weapon / staff / banner
+  ctx.lineWidth = 8;
+  if (kind === 'soldiers' || kind === 'kauravas' || kind === 'pandavas') {
+    ctx.strokeStyle = tone('#6a4a2a'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy + 220); ctx.lineTo(-shx - face * 20, shy - 330); ctx.stroke();
+    ctx.fillStyle = tone('#d8d8d0'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy - 380); ctx.lineTo(-shx - face * 20 - 14, shy - 330); ctx.lineTo(-shx - face * 20 + 14, shy - 330); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = tone(kind === 'pandavas' ? '#e0a020' : '#b08030'); ctx.beginPath(); ctx.arc(face * 30, -H0 * 0.6, 44, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.stroke();
+    if (id % 7 === 0) { // a banner
+      const bx = -shx - face * 20, by = shy - 330, wv = Math.sin(t * 4 + id) * 18;
+      ctx.fillStyle = tone(kind === 'pandavas' ? '#e8901e' : kind === 'kauravas' ? '#b02020' : pal.accent);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + face * 80, by + wv, bx + face * 170, by + 10 + wv); ctx.lineTo(bx + face * 160, by + 90 + wv); ctx.quadraticCurveTo(bx + face * 80, by + 80 - wv, bx, by + 100); ctx.closePath(); ctx.fill();
+    }
+  } else if (kind === 'vanaras' || kind === 'rakshasas') {
+    if (id % 2 === 0) { ctx.strokeStyle = tone('#5a3a1a'); ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + face * 30, hy - 160); ctx.stroke(); }
+    else if (kind === 'vanaras') { ctx.fillStyle = tone('#7a7068'); ctx.beginPath(); ctx.arc(hx, hy - 30, 38, 0, Math.PI * 2); ctx.fill(); }
+  } else if (kind === 'sages') { ctx.strokeStyle = tone('#7a5a3a'); ctx.beginPath(); ctx.moveTo(-shx - face * 20, shy + 300); ctx.lineTo(-shx - face * 10, shy - 120); ctx.stroke(); }
+  // head
+  ctx.strokeStyle = ink; ctx.lineWidth = 6;
+  const hy0 = -H0 * 0.88;
+  ctx.fillStyle = tone(skin); ctx.beginPath(); ctx.arc(0, hy0, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (kind === 'vanaras') { ctx.fillStyle = tone('#f0d6a8'); ctx.beginPath(); ctx.ellipse(face * 14, hy0 + 16, 34, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = tone(skin); ctx.beginPath(); ctx.arc(-face * 52, hy0 - 6, 18, 0, Math.PI * 2); ctx.fill(); }
+  if (kind === 'rakshasas') { ctx.fillStyle = tone('#e8e0d0'); for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 30, hy0 - 44); ctx.lineTo(sd * 52, hy0 - 110); ctx.lineTo(sd * 12, hy0 - 52); ctx.closePath(); ctx.fill(); } }
+  if (kind === 'soldiers' || kind === 'kauravas' || kind === 'pandavas') { ctx.fillStyle = tone('#c89a3a'); ctx.beginPath(); ctx.moveTo(-60, hy0 - 10); ctx.quadraticCurveTo(0, hy0 - 110, 60, hy0 - 10); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (kind === 'sages') { ctx.fillStyle = tone('#eeeae0'); ctx.beginPath(); ctx.moveTo(-40, hy0 + 20); ctx.quadraticCurveTo(0, hy0 + 150, 40, hy0 + 20); ctx.closePath(); ctx.fill(); ctx.fillStyle = tone('#3a2a20'); ctx.beginPath(); ctx.arc(0, hy0 - 60, 30, 0, Math.PI * 2); ctx.fill(); }
+  if (kind === 'devas') { ctx.fillStyle = tone('#f0c040'); ctx.beginPath(); ctx.moveTo(-44, hy0 - 40); ctx.lineTo(0, hy0 - 130); ctx.lineTo(44, hy0 - 40); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (kind === 'devotees' || kind === 'villagers') { ctx.fillStyle = tone('#1a1410'); ctx.beginPath(); ctx.arc(0, hy0 - 18, 54, Math.PI, 0); ctx.fill(); }
+  ctx.restore();
+  if (kind === 'devas') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y - (H0 * 0.6 + 260) * s, 0, x, y - (H0 * 0.6 + 260) * s, 260 * s); g.addColorStop(0, rgba(pal.light, 0.35 * (1 - haze))); g.addColorStop(1, rgba(pal.light, 0)); ctx.fillStyle = g; ctx.fillRect(x - 260 * s, y - (H0 * 0.6 + 520) * s, 520 * s, 520 * s); ctx.restore(); }
+  void H;
+}
