@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 116×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 117×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 91×)_
+- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 92×)_
   - e.g. merged from earlier reviews
 - Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 44×)_
   - e.g. merged from earlier reviews
@@ -34,8 +34,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 2×)_
+- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 3×)_
   - e.g. The final leaderboard puts Russia first at 143.5M, then Brazil 212.8M, Japan 123.4M and Nigeria 237.5M. The values are not in descending order, so the places look random or wrong. The values themselves match the data.
+- Pick a stat and setup where race placing roughly matches the stat ordering, or make it obvious why the order differs (6, 2). _(caught 1×)_
+  - e.g. Placing doesn't follow the stat. Mexico wins, then USA, Brazil, Greece, India and Japan, so the value column on the end card reads 131.9M, 341.8M, 212.8M, 10.4M, 1.46B, 123.4M. India, the biggest, finishes 5th and tiny Greece beats it. The hook is a question, but viewers will still feel the result i
 
 ## Name that tune
 - For note_staircase, never put the song name, a themed emoji or any hint at the song in the title or caption. _(caught 1×)_
