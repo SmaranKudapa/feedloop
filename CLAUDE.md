@@ -16,6 +16,9 @@ Rules for changes:
 - Never add a new hard-coded prompt block in an agent. Add it to the right layer and let `instructionsFor()` place it.
 - A new kind of channel needs a family in `families.ts` (until then the channel is `none` and makes no videos).
 - Owner rules typed on the Strategy tab go into the channel's instructions, not into lessons.
+- `style.brand` is the dashboard look only (colours + mascot on the dashboard). What a video carries for its
+  channel (host mascot in the corner, jingle) is `style.video` (`worker/src/brand.ts`); keep it in step with the
+  channel's instructions.
 - Agents' prompts are previewed on the dashboard (Settings → What the agents are told; `worker_state` `prompts:<channel id>`).
 
 ## Formats and the Reviewer must always agree (Smaran, Dec 8 2026)

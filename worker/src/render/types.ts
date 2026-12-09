@@ -12,7 +12,7 @@ export interface Competitor {
   statText?: string; // formatted value for the end card, e.g. "8,515,767 km²"
 }
 
-/** Channel identity drawn on every video: intro sting, mascot host, catchphrase. */
+/** What a video carries for its channel (worker/src/brand.ts, from channels.style.video): optional jingle and host mascot. */
 export interface Brand {
   name: string;
   handle?: string;

@@ -38,8 +38,8 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
         <ScheduleForm channel={channel} />
       </section>
       <section className="panel" aria-labelledby="b-h">
-        <h2 id="b-h" style={{ marginBottom: 4 }}>Channel signature</h2>
-        <p className="muted" style={{ marginBottom: 16, fontSize: 14 }}>Optional: a host mascot who reacts in the corner and a jingle at the start. Both are off unless you turn them on.</p>
+        <h2 id="b-h" style={{ marginBottom: 4 }}>Dashboard look</h2>
+        <p className="muted" style={{ marginBottom: 16, fontSize: 14 }}>This channel’s colours and mascot on the dashboard. The videos don’t use them; what goes on screen is set by Channel instructions.</p>
         <BrandForm channelId={id} brand={brandOf(channel)} />
       </section>
       <section className="panel" aria-labelledby="s-h">

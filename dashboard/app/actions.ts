@@ -232,18 +232,14 @@ export async function updateInstructions(id: string, _: unknown, f: FormData) {
   return { error: null, ok: true };
 }
 
-/** Brand kit: what every video shows (intro sting, host mascot, catchphrase, handle). */
+/** Dashboard look: the channel's colours and mascot on this dashboard (style.brand). Videos don't use it. */
 export async function updateBrand(id: string, _: unknown, f: FormData) {
   await guard();
   const primary = str(f, 'primary'), secondary = str(f, 'secondary');
   if (!HEX.test(primary) || !HEX.test(secondary)) return { error: 'Colours need to be 6-digit hex, like #ffc93c.', ok: false };
-  const name = str(f, 'brand_name');
-  if (!name) return { error: 'The channel needs a name to show on videos.', ok: false };
-  const handle = str(f, 'handle').replace(/^([^@])/, '@$1');
-  await mergeStyle(id, { brand: {
-    name: name.slice(0, 28), handle: handle || undefined, catchphrase: str(f, 'catchphrase').slice(0, 48), primary, secondary,
-    intro: f.get('intro') === 'on', mascot: { enabled: f.get('mascot') === 'on', name: str(f, 'mascot_name').slice(0, 16), color: primary },
-  } });
+  const ch = isDemo ? demo().channels.find((c) => c.id === id) : (await db().from('channels').select('style').eq('id', id).single()).data;
+  const cur = ((ch as { style?: { brand?: Record<string, unknown> } } | null)?.style?.brand ?? {}) as Record<string, unknown>;
+  await mergeStyle(id, { brand: { ...cur, primary, secondary, mascot: { ...((cur.mascot as object) ?? {}), name: str(f, 'mascot_name').slice(0, 16), color: primary } } });
   refresh();
   return { error: null, ok: true };
 }
