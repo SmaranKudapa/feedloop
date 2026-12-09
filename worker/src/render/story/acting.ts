@@ -13,7 +13,7 @@ import { restRig, solveArm, type Anchor, type ArmRig, type Hand, type Rig } from
  */
 export type Stance = 'stand' | 'hips' | 'namaste' | 'bless' | 'point' | 'raise' | 'fight' | 'bow_draw' | 'cross' | 'meditate' | 'kneel' | 'fly' | 'carry' | 'explain' | 'hold_up' | 'mourn' | 'think' | 'chest' | 'arms_out' | 'lie';
 export const STANCES: Stance[] = ['stand', 'hips', 'namaste', 'bless', 'point', 'raise', 'fight', 'bow_draw', 'cross', 'meditate', 'kneel', 'fly', 'carry', 'explain', 'hold_up', 'mourn', 'think', 'chest', 'arms_out', 'lie'];
-export type Action = 'grab' | 'give' | 'eat' | 'lift' | 'drop' | 'throw2' | 'catch' | 'leap' | 'dive' | 'run' | 'point' | 'gesture' | 'count' | 'bless' | 'fist' | 'reach' | 'offer' | 'nod' | 'shake_head' | 'turn_away' | 'turn_to' | 'bow' | 'namaste' | 'gasp' | 'laugh' | 'cry' | 'roar' | 'strike' | 'shoot' | 'throw' | 'block' | 'raise_weapon' | 'look_up' | 'look_down' | 'kneel_down' | 'stand_up' | 'jump' | 'fall' | 'recoil' | 'hand_on_heart' | 'think' | 'wave' | 'tremble' | 'clap';
+export type Action = 'step_on' | 'regrow' | 'grab' | 'give' | 'eat' | 'lift' | 'drop' | 'throw2' | 'catch' | 'leap' | 'dive' | 'run' | 'point' | 'gesture' | 'count' | 'bless' | 'fist' | 'reach' | 'offer' | 'nod' | 'shake_head' | 'turn_away' | 'turn_to' | 'bow' | 'namaste' | 'gasp' | 'laugh' | 'cry' | 'roar' | 'strike' | 'shoot' | 'throw' | 'block' | 'raise_weapon' | 'look_up' | 'look_down' | 'kneel_down' | 'stand_up' | 'jump' | 'fall' | 'recoil' | 'hand_on_heart' | 'think' | 'wave' | 'tremble' | 'clap';
 export const ACTIONS: Record<Exclude<Action, 'throw2'>, string> = {
   point: 'points at someone (to) or ahead', gesture: 'an open-palm explaining gesture', count: 'counts 1, 2, 3 on the fingers', bless: 'raises the palm in blessing (light flows to "to")',
   fist: 'shakes a clenched fist (anger, resolve)', reach: 'reaches out toward someone', offer: 'holds out both hands, offering', nod: 'nods', shake_head: 'shakes the head (no)',
@@ -21,6 +21,8 @@ export const ACTIONS: Record<Exclude<Action, 'throw2'>, string> = {
   cry: 'weeps, hand to the face', roar: 'roars with rage (camera shakes)', strike: 'winds up and strikes someone (impact flash)', shoot: 'draws a bow and looses an arrow at someone',
   throw: 'throws what it holds (obj) at someone or somewhere (to)', grab: 'grabs an object (obj): from the ground, the sky, a prop or someone', give: 'hands what it holds (obj) to someone (to)',
   eat: 'puts an object (obj) in its mouth and swallows it', lift: 'lifts what it holds (obj) high over its head with both hands', drop: 'drops what it holds (obj)', catch: 'catches something thrown at it',
+  step_on: 'raises a foot and sets it down on someone in front (Vamana\'s third step on Bali\'s head): stand them close, the other one kneeling',
+  regrow: 'a head is cut off and flies away, and a new one grows back in a flash (a many-headed demon like Ravan; the cut lands on the word)',
   leap: 'a huge leap: crouch, spring and soar (use with move fly_across / fly_in, or alone for a jump)', dive: 'dives forward, head first', run: 'a burst of speed (use with a walk/enter move)', block: 'raises an arm or weapon to block', raise_weapon: 'raises the weapon high', look_up: 'looks up (to the sky, a god)', look_down: 'looks down',
   kneel_down: 'drops to one knee', stand_up: 'rises from kneeling', jump: 'leaps up', fall: 'collapses to the ground', recoil: 'is knocked back', hand_on_heart: 'puts a hand on the heart',
   think: 'hand to the chin, thinking', wave: 'waves', tremble: 'trembles (fear, rage)', clap: 'claps',
@@ -30,7 +32,7 @@ const A = (a: number, e: number, hand: Hand = 'relaxed', w = 0): ArmRig => ({ a,
 /** A hand placed ON the body (IK): it really meets the chest, hip, chin... whatever the turn and build. dx is toward the facing side. */
 const T = (to: Anchor, hand: Hand, dx = 0, dy = 0, w = 0): ArmRig => ({ a: 0.4, e: 1.5, hand, w, to, dx, dy });
 const RELAX_N = A(0.12, 0.22), RELAX_F = A(0.1, 0.25);
-interface Partial2 { pitch?: number; near?: ArmRig; far?: ArmRig; upper?: [ArmRig, ArmRig]; seat?: Rig['seat']; crouch?: number; lean?: number; chest?: number; head?: Partial<Rig['head']>; bob?: number; expr?: Expr; mouth?: number; brow?: number; tear?: number; glow?: number; yawK?: number; lie?: number }
+interface Partial2 { footN?: [number, number]; nock?: number; pitch?: number; near?: ArmRig; far?: ArmRig; upper?: [ArmRig, ArmRig]; seat?: Rig['seat']; crouch?: number; lean?: number; chest?: number; head?: Partial<Rig['head']>; bob?: number; expr?: Expr; mouth?: number; brow?: number; tear?: number; glow?: number; yawK?: number; lie?: number }
 
 /** Held poses (the "pose" of a cast member). Angles: shoulder from straight down, + = toward the facing side. */
 export function stance(s: Stance): Partial2 {
@@ -41,7 +43,7 @@ export function stance(s: Stance): Partial2 {
     case 'point': return { far: A(1.45, 0.08, 'point'), near: RELAX_N };
     case 'raise': return { near: A(2.75, 0.2, 'fist'), far: RELAX_F };
     case 'fight': return { near: A(2.4, 0.6, 'grip'), far: A(1.1, 0.7, 'fist'), crouch: 0.25, lean: 0.06 };
-    case 'bow_draw': return { far: A(1.52, 0, 'grip'), near: A(1.25, 1.65, 'grip') };
+    case 'bow_draw': return { far: A(1.56, 0, 'grip'), near: { ...T('draw', 'grip'), up: true }, nock: 1, head: { tilt: -0.04 } }; // bow arm straight at the target, string drawn to the jaw
     case 'cross': return { near: T('elbow_opp', 'grip'), far: T('shoulder_opp', 'grip', 0, 70) };
     case 'meditate': return { seat: 'sit', near: A(0.25, 0.75, 'mudra'), far: A(0.25, 0.75, 'mudra'), head: { nod: 0.2 }, expr: 'closed' };
     case 'kneel': return { seat: 'kneel', near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2), head: { nod: 0.3 } };
@@ -80,7 +82,7 @@ const ACTS: Record<Action, ActDef> = {
   cry: { keys: [[-0.3, {}], [0, { near: T('face', 'open'), expr: 'sad', tear: 1, head: { nod: 0.35 } }], [2.0, { near: T('face', 'open'), expr: 'sad', tear: 1, head: { nod: 0.4 } }]], end: 2.4 },
   roar: { keys: [[-0.35, { chest: -0.05 }], [-0.15, { crouch: 0.2, near: A(0.7, 1.4, 'fist'), far: A(0.7, 1.4, 'fist') }], [0, { expr: 'fierce', mouth: 1, near: A(1.6, 0.6, 'fist'), far: A(1.5, 0.6, 'fist'), head: { nod: -0.25 }, chest: -0.12 }], [0.9, { expr: 'fierce', mouth: 0.9, near: A(1.6, 0.6, 'fist'), far: A(1.5, 0.6, 'fist') }]], end: 1.3, hit: 'roar' },
   strike: { keys: [[-0.45, {}], [-0.3, { near: A(2.9, 0.4, 'fist'), lean: -0.1, crouch: 0.2, expr: 'fierce' }], [-0.06, { near: A(3.0, 0.35, 'fist'), lean: -0.12, crouch: 0.22 }], [0, { near: A(1.45, 0.05, 'fist'), lean: 0.18, crouch: 0.1, expr: 'fierce' }], [0.35, { near: A(1.3, 0.2, 'fist'), lean: 0.12 }]], end: 0.9, hit: 'impact' },
-  shoot: { keys: [[-0.8, {}], [-0.55, { far: A(1.52, 0, 'grip'), near: A(1.3, 1.2, 'grip'), expr: 'angry' }], [-0.1, { far: A(1.52, 0, 'grip'), near: A(1.22, 1.75, 'grip'), expr: 'angry' }], [0, { far: A(1.52, 0, 'grip'), near: A(1.0, 1.2, 'open') }], [0.6, { far: A(1.5, 0.02, 'grip'), near: A(0.9, 1.1, 'open') }]], end: 1.0, hit: 'arrow' },
+  shoot: { keys: [[-0.8, {}], [-0.6, { far: A(1.56, 0, 'grip'), near: A(1.45, 0.25, 'grip'), nock: 0.05, expr: 'angry' }], [-0.12, { far: A(1.56, 0, 'grip'), near: { ...T('draw', 'grip'), up: true }, nock: 1, expr: 'angry' }], [0, { far: A(1.56, 0, 'grip'), near: { ...T('draw', 'open', -60, -10), up: true }, nock: 0 }], [0.6, { far: A(1.54, 0.02, 'grip'), near: { ...T('draw', 'open', -90, 0), up: true }, nock: 0 }]], end: 1.0, hit: 'arrow' },
   grab: { keys: [[-0.35, {}], [-0.1, { near: A(1.25, 0.25, 'open'), lean: 0.12, chest: 0.12 }], [0, { near: A(1.3, 0.2, 'grip'), lean: 0.12 }], [0.35, { near: A(0.7, 1.3, 'grip'), lean: 0.02 }]], end: 0.8 },
   give: { keys: [[-0.35, {}], [0, { near: A(1.15, 0.5, 'open', -0.4), far: A(1.1, 0.55, 'open', -0.4), lean: 0.1, chest: 0.12, expr: 'smile' }], [0.6, { near: A(1.1, 0.55, 'open', -0.4), far: A(1.05, 0.6, 'open', -0.4) }]], end: 1.1 },
   catch: { keys: [[-0.2, {}], [0, { near: A(1.4, 0.4, 'open'), far: A(1.35, 0.45, 'open'), lean: -0.06 }], [0.25, { near: T('front_mid', 'grip', -90, 60), far: T('front_mid', 'grip', -20, 60), lean: 0 }]], end: 0.7 },
@@ -88,7 +90,9 @@ const ACTS: Record<Action, ActDef> = {
   lift: { keys: [[-0.45, { crouch: 0.3, chest: 0.25 }], [0, { near: A(2.95, 0.45, 'grip'), far: A(3.0, 0.5, 'grip'), crouch: 0.05, head: { nod: -0.15 }, expr: 'fierce' }], [1.4, { near: A(2.95, 0.45, 'grip'), far: A(3.0, 0.5, 'grip') }]], end: 1.9 },
   drop: { keys: [[-0.15, {}], [0, { near: A(0.5, 0.2, 'open'), far: A(0.45, 0.25, 'open'), expr: 'surprised' }]], end: 0.8 },
   throw2: { keys: [[-0.5, { crouch: 0.35, chest: 0.3, near: A(0.5, 0.6, 'grip'), far: A(0.5, 0.6, 'grip') }], [-0.16, { crouch: 0.1, near: A(2.9, 0.6, 'grip'), far: A(2.95, 0.6, 'grip'), head: { nod: -0.2 } }], [0, { lean: 0.18, near: A(1.6, 0.1, 'open'), far: A(1.55, 0.1, 'open'), expr: 'fierce' }], [0.5, { lean: 0.05, near: A(1.2, 0.3, 'open'), far: A(1.15, 0.3, 'open') }]], end: 1.0, hit: 'throw' },
-  leap: { keys: [[-0.4, {}], [-0.12, { crouch: 0.55, chest: 0.3, near: A(0.4, 0.4, 'fist'), far: A(0.35, 0.4, 'fist'), expr: 'fierce' }], [0, { crouch: 0, lean: 0.25, near: A(2.9, 0.1, 'fist'), far: A(2.6, 0.2, 'open'), bob: 120 }], [0.3, { near: A(3.0, 0.08, 'fist'), far: A(0.4, 0.2, 'open'), pitch: 0.8, bob: 260 }]], end: 99 },
+  step_on: { keys: [[-0.7, {}], [-0.3, { footN: [170, 330], lean: -0.06 }], [0, { footN: [300, 235], lean: 0.02 }]], end: 99 },
+  regrow: { keys: [[-0.2, {}], [0, { lean: -0.12, head: { nod: -0.1 } }], [0.5, { lean: -0.05 }], [1.4, { expr: 'fierce' }]], end: 1.8 },
+  leap: { keys: [[-0.6, {}], [-0.3, { crouch: 0.5, chest: 0.3, near: A(0.4, 0.4, 'fist'), far: A(0.35, 0.4, 'fist'), expr: 'fierce' }], [-0.08, { crouch: 0.6, chest: 0.3, near: A(0.4, 0.4, 'fist'), far: A(0.35, 0.4, 'fist'), expr: 'fierce' }], [0, { crouch: 0, lean: 0.25, near: A(2.9, 0.1, 'fist'), far: A(2.6, 0.2, 'open'), bob: 120 }], [0.3, { near: A(3.0, 0.08, 'fist'), far: A(0.4, 0.2, 'open'), pitch: 0.8, bob: 260 }]], end: 99 },
   dive: { keys: [[-0.3, { crouch: 0.3 }], [0, { pitch: 0.9, near: A(3.05, 0.05, 'flat'), far: A(3.0, 0.05, 'flat'), bob: 60 }]], end: 99 },
   run: { keys: [[-0.15, {}], [0, { lean: 0.22, chest: 0.12, near: A(-0.5, 1.6, 'fist'), far: A(0.9, 1.5, 'fist') }], [1.2, { lean: 0.22, chest: 0.12 }]], end: 1.6 },
   throw: { keys: [[-0.5, {}], [-0.25, { near: A(3.0, 0.9, 'grip'), lean: -0.1 }], [0, { near: A(1.3, 0.1, 'open'), lean: 0.15 }], [0.4, { near: A(1.1, 0.3, 'open'), lean: 0.08 }]], end: 0.9, hit: 'throw' },
@@ -123,7 +127,7 @@ joinVocabulary('acts', (k, d) => { (ACTIONS as Record<string, string>)[k] = d.ab
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand });
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back });
 
 export interface ActorPlan {
   stance: Stance; expr: Expr;
@@ -236,6 +240,7 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
     apply(r, pose, w);
     if (pose.yawK !== undefined && w > 0.5) yawK = pose.yawK;
     if (a.act === 'tremble') r.lean += Math.sin(t * 40) * 0.01;
+    if (a.act === 'regrow' && rel >= 0 && rel < 1.8) r.sever = { cut: clamp(rel / 1.1), regrow: clamp((rel - 0.55) / 0.75) };
   }
   if (yawK < 0) r.yaw = -r.yaw;
   // eyes look at the target; the head turns a little toward it
@@ -249,8 +254,9 @@ function blendPartial(a: Partial2, b: Partial2, k: number, cur: Rig): Partial2 {
   const out: Partial2 = { ...b };
   if (a.near || b.near) out.near = mixArm(a.near ?? cur.near, b.near ?? cur.near, k);
   if (a.far || b.far) out.far = mixArm(a.far ?? cur.far, b.far ?? cur.far, k);
-  for (const key of ['crouch', 'lean', 'chest', 'bob', 'mouth', 'brow', 'tear', 'glow', 'lie', 'pitch'] as const) if (a[key] !== undefined || b[key] !== undefined) (out as any)[key] = lerp((a as any)[key] ?? 0, (b as any)[key] ?? 0, k);
+  for (const key of ['crouch', 'lean', 'chest', 'bob', 'mouth', 'brow', 'tear', 'glow', 'lie', 'pitch', 'nock'] as const) if (a[key] !== undefined || b[key] !== undefined) (out as any)[key] = lerp((a as any)[key] ?? 0, (b as any)[key] ?? 0, k);
   if (a.head || b.head) out.head = { tilt: lerp(a.head?.tilt ?? 0, b.head?.tilt ?? 0, k), nod: lerp(a.head?.nod ?? 0, b.head?.nod ?? 0, k), turn: lerp(a.head?.turn ?? 0, b.head?.turn ?? 0, k) };
+  if (a.footN || b.footN) { const fa = a.footN ?? [cur.feet.near[0], cur.feet.near[1]], fb = b.footN ?? [cur.feet.near[0], cur.feet.near[1]]; out.footN = [lerp(fa[0], fb[0], k), lerp(fa[1], fb[1], k)]; }
   out.expr = k < 0.5 ? a.expr ?? b.expr : b.expr ?? a.expr;
   return out;
 }
@@ -273,4 +279,6 @@ function apply(r: Rig, p: Partial2, w: number) {
   if (p.expr && w > 0.5) r.expr = p.expr;
   if (p.lie !== undefined) r.lie = lerp(r.lie ?? 0, p.lie, w);
   if (p.pitch !== undefined) r.pitch = lerp(r.pitch ?? 0, p.pitch, w);
+  if (p.nock !== undefined) r.nock = lerp(r.nock ?? 0, p.nock, w);
+  if (p.footN) r.feet.near = [lerp(r.feet.near[0], p.footN[0], w), lerp(r.feet.near[1], p.footN[1], w)];
 }

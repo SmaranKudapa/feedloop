@@ -26,8 +26,8 @@ const GOLD = '#e8b84a';
 
 export type Hand = 'relaxed' | 'open' | 'fist' | 'point' | 'grip' | 'palm' | 'flat' | 'count1' | 'count2' | 'count3' | 'mudra';
 /** Body points a hand can reach for (solved with IK so hands really meet the body: namaste, hips, heart, chin...). */
-export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid';
-export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number }
+export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid' | 'draw';
+export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number; /** this far-side hand really is behind the body (hands behind the back) */ back?: boolean; /** IK elbow high and back (drawing a bowstring) */ up?: boolean; /** set by IK: the hand rests on the body / in front of it */ body?: boolean }
 export interface Rig {
   t: number;
   yaw: number; // -1..1: − faces screen-left, + faces screen-right
@@ -47,6 +47,8 @@ export interface Rig {
   hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number } }; // items or props in each hand, or one object in both hands
   nock?: number; // 0..1 an arrow is drawn on the bow (string pulled back to the other hand)
   itemRot?: { near?: number; far?: number }; // extra turn of what each hand holds (radians, + toward the facing side)
+  /** a head cut off and growing back (many-headed demons): cut 0..1 = the severed head flying off, regrow 0..1 = the new head growing */
+  sever?: { cut: number; regrow: number };
 }
 
 export const restRig = (t = 0): Rig => ({
@@ -151,6 +153,7 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
     hip: [side * (g.hipW + 8) * (which === 'far' ? 1 - 0.45 * ay : 1), g.waistY + 18], belly: [f * ay * 18, g.waistY - 20],
     shoulder_opp: [-side * g.shW * 0.55, g.shY + 40], elbow_opp: [-side * g.shW * 0.75, g.shY + 150],
     front_low: [f * (g.shW * 0.55 + 70), g.waistY - 10], front_mid: [f * (g.shW * 0.5 + 110), g.shY + 90],
+    draw: [cx - f * g.faceW * 0.3, g.headY + g.faceH * 1.0], // the bowstring anchor: at the jaw, in front of the face
   };
   const [tx, ty0] = P[arm.to];
   const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
@@ -162,9 +165,9 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   for (const th1 of [thT + al, thT - al]) {
     const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
     const th2 = Math.atan2(px - ex, py - ey);
-    const sc = ey * 0.6 + Math.abs(ex) * 1.0; // elbows hang low and away from the body
+    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 0.6 + Math.abs(ex) * 1.0; // elbows hang low and away from the body (or high and back, for a bowstring)
     let e = (th2 - th1) * f; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
-    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined }; }
+    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined, body: arm.to !== 'hip' }; }
   }
   return best!;
 }
@@ -239,13 +242,37 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   if (d.head !== 'elephant' && d.head !== 'lion') { ctx.beginPath(); ctx.rect(headX - g.neckW, g.headY + g.faceH * 0.55, g.neckW * 2, g.shY - g.headY - g.faceH * 0.55 + 16); ctx.fill(); }
   ctx.save(); ctx.translate(0, -drop); headT(ctx); ctx.translate(0, drop);
   if ((d.extras?.heads ?? 1) > 1) extraHeads(ctx, g, d, r, f, ay, headX);
-  head3q(ctx, g, d, r, f, hyaw, headX, 1);
+  if (r.sever && r.sever.cut > 0) {
+    // the severed head flies off backward, spinning, and falls; a new one grows out of the neck in a flash of light
+    const { cut, regrow } = r.sever;
+    if (cut < 1) { ctx.save(); const cx = headX, cy = g.headY + drop; ctx.translate(cx - f * 420 * cut, cy - 260 * cut + 1300 * cut * cut); ctx.rotate(-f * 5 * cut); ctx.globalAlpha *= 1 - Math.max(0, cut - 0.75) * 4; ctx.translate(-cx, -cy); head3q(ctx, g, d, r, f, hyaw, headX, 1); ctx.restore(); }
+    if (regrow > 0) {
+      const cx = headX, cy = g.headY + g.faceH * 0.9 + drop;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createRadialGradient(cx, cy - g.faceH * 0.6, 0, cx, cy - g.faceH * 0.6, g.faceW * 2.4);
+      gr.addColorStop(0, `rgba(255,230,170,${0.7 * (1 - regrow)})`); gr.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - g.faceW * 3, cy - g.faceH * 3, g.faceW * 6, g.faceH * 4); ctx.restore();
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(regrow, regrow); ctx.translate(-cx, -cy); head3q(ctx, g, d, r, f, hyaw, headX, 1); ctx.restore();
+    } else { ctx.fillStyle = '#7a1414'; ctx.beginPath(); ctx.ellipse(headX, g.shY - 6 + drop, g.neckW * 1.15, g.neckW * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+  } else head3q(ctx, g, d, r, f, hyaw, headX, 1);
   HANDS.mouth = toCanvas(ctx, headX + hf * hay * g.faceW * 0.3, g.headY + g.faceH * 0.62 + drop);
   ctx.restore();
   ctx.restore();
 
-  // --- one object held in BOTH hands sits between them, in front of the body, under the near hand
+  // --- the far forearm and hand come IN FRONT of the body when the hand crosses over it (a hand on the chest, a two-handed
+  // grip, a reach across): only the upper arm stays behind. Clipped at the elbow so the shoulder joint stays hidden.
   ctx.save(); chestT(ctx);
+  {
+    const inward = f * pF.hx < f * sFar.x - g.hand * 0.35 && pF.hy > g.shY - 40 + drop && pF.hy < g.waistY + 220 + drop;
+    const onBody = !!r.far.body;
+    if (!r.far.back && (inward || onBody || !!hold.both)) {
+      const ux = pF.e.x - sFar.x, uy = pF.e.y - sFar.y, L = Math.hypot(ux, uy) || 1, nx = ux / L, ny = uy / L;
+      const cx = sFar.x + ux * 0.8, cy = sFar.y + uy * 0.8, R = 4000;
+      ctx.save(); ctx.beginPath();
+      ctx.moveTo(cx - ny * R, cy + nx * R); ctx.lineTo(cx - ny * R + nx * R, cy + nx * R + ny * R); ctx.lineTo(cx + ny * R + nx * R, cy - nx * R + ny * R); ctx.lineTo(cx + ny * R, cy - nx * R); ctx.closePath(); ctx.clip();
+      arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'));
+      ctx.restore();
+    }
+  }
+  // --- one object held in BOTH hands sits between them, in front of the body, under the near hand
   HANDS.near = toCanvas(ctx, pN.gx, pN.gy); HANDS.far = toCanvas(ctx, pF.gx, pF.gy);
   const bx = (pN.gx + pF.gx) / 2, by = (pN.gy + pF.gy) / 2;
   HANDS.both = toCanvas(ctx, bx, by); HANDS.chest = toCanvas(ctx, f * ay * 20, g.shY + 110 + drop);

@@ -600,7 +600,7 @@ export function drawLibSet(ctx: Ctx, def: SceneDef, p: Pal, cam: Cam, t: number)
   if (def.floor === 'water' && def.backdrop !== 'sea') sea(ctx, cam, p, t, 600);
   if (def.floor === 'grass') tufts(ctx, cam, p, t, mix(p.near, '#6a8a3a', 0.5), 100, 3, 3200);
   if (def.floor === 'sand' || def.floor === 'snow' || def.floor === 'plain') stones(ctx, cam, p, def.floor === 'snow' ? '#d8dee8' : mix(def.ground, '#8a7a6a', 0.3), 36);
-  if (def.bridge) causeway(ctx, cam, p, def.bridge, t);
+  if (def.bridge) { if (setOpts.waterSide) causewaySide(ctx, cam, p, def.bridge, setOpts.waterSide, t); else causeway(ctx, cam, p, def.bridge, t); }
   // land objects stay on the land side when the water is on one side (things on the water, like stones, may be anywhere)
   [...def.objects].sort((a, b) => b.z - a.z).forEach((o, i) => { const onWater = LIB.props.has(o.o) || o.o === 'boat'; const x = setOpts.waterSide && !onWater && Math.sign(o.x) === setOpts.waterSide ? -o.x : o.x; sceneObject(ctx, cam, p, { ...o, x }, t, i + 1); });
   ctx.restore();
@@ -635,6 +635,33 @@ function causeway(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; color: 
   // foam where the deck meets the water
   ctx.strokeStyle = rgba('#f6f2e8', 0.55); ctx.lineWidth = 4;
   for (const sx of [-1, 1]) { ctx.beginPath(); zs.forEach((z, i) => { if (z - cz > 9000) return; const [px, py, s] = P(x + sx * (b.w / 2 + 30), z); const yy = py + (60 + Math.sin(t * 2 + i) * 10) * s; if (i) ctx.lineTo(px, yy); else ctx.moveTo(px, yy); }); ctx.stroke(); }
+}
+
+/** The same causeway seen from the beach with the sea on one SIDE: it leaves the shore and runs out across the water toward
+ *  that side (a bridge always goes from the land INTO the sea, never along the shore). */
+function causewaySide(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; color: string; mark?: string }, side: number, t: number) {
+  screenT(ctx);
+  const cz = cam.z ?? 0, zb = 2300 + Math.abs(b.x) * 0.4, z0 = zb - b.w / 2, z1 = zb + b.w / 2, sideH = 70;
+  if (z0 - cz + DIST < 300) return;
+  const P = (x: number, z: number) => { const s = cam.F / (z - cz + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s, s] as const; };
+  const start = side * 520, step = 320;
+  for (let i = 60; i >= 0; i--) {
+    const xa = start + side * i * step, xb = xa + side * step;
+    const [ax0, ay0, s0] = P(xa, z0), [bx0, by0] = P(xb, z0), [ax1, ay1] = P(xa, z1), [bx1, by1] = P(xb, z1);
+    if (Math.min(ax0, bx0) > W + 200 || Math.max(ax0, bx0) < -200) continue;
+    const k = rnd(i, 9), fade = Math.max(0, Math.min(0.5, Math.abs(xa - cam.x) / 30000));
+    ctx.fillStyle = mix(shade(b.color, -0.35), p.fog, fade);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(bx0, by0); ctx.lineTo(bx0, by0 + sideH * s0); ctx.lineTo(ax0, ay0 + sideH * s0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = mix(mix(b.color, i % 2 ? '#b8ab9a' : b.color, 0.25 + k * 0.2), p.fog, fade);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.lineTo(ax1, ay1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = rgba(INK, 0.5); ctx.lineWidth = Math.max(1, 4 * s0);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay1); ctx.stroke();
+    if (b.mark && k > 0.5) { ctx.fillStyle = rgba('#b8322a', 0.75); ctx.font = `bold ${Math.round(60 * s0)}px serif`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((ax0 + bx1) / 2, (ay0 + by1) / 2 + 8 * s0); ctx.scale(1, 0.4); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
+  }
+  // foam along the near side
+  ctx.strokeStyle = rgba('#f6f2e8', 0.6); ctx.lineWidth = 4; ctx.beginPath();
+  for (let i = 0; i <= 40; i++) { const [px, py, s0] = P(start + side * i * step, z0 - 20); const yy = py + (sideH + Math.sin(t * 2 + i) * 8) * s0; if (i) ctx.lineTo(px, yy); else ctx.moveTo(px, yy); }
+  ctx.stroke();
 }
 
 /** Things drifting in front of everything: leaves, petals, snow, embers, dust in the light, fireflies, spray. */

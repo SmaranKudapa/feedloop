@@ -1,6 +1,6 @@
 import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { CharDesign } from '../../story/characters.js';
-import { POS_X, type Beat, type CastSlot, type Story } from '../../story/script.js';
+import { POS_X, PLACES, type Beat, type CastSlot, type Story } from '../../story/script.js';
 import type { Competitor, SimSpec, SoundEvent } from '../types.js';
 import { mix, rgba } from './color.js';
 import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './acting.js';
@@ -144,7 +144,7 @@ export class StorySim {
       // an arrow lands on the word where the target is struck ("...flew across the battlefield and STRUCK"): up to 2.4 s of flight
       s.projDur = PROJ;
       if (ev === 'arrow' || ev === 'chakra') {
-        const tgt = b.cast.find((c) => c.c === b.event?.to), hit = tgt?.act?.find((x) => x.do === 'recoil' || x.do === 'fall');
+        const tgt = b.cast.find((c) => c.c === b.event?.to), hit = tgt?.act?.find((x) => x.do === 'recoil' || x.do === 'fall' || x.do === 'regrow');
         const th = hit ? this.wordTime(s, hit.on, new Set()) : null;
         if (th !== null && th !== undefined && th - s.evT > 0.35 && th - s.evT < 2.4) s.projDur = th - s.evT;
       }
@@ -186,6 +186,7 @@ export class StorySim {
         const prevX = prevSlot && walkable && (prevSlot.at !== slot.at || prevSlot.depth !== slot.depth || mv === 'walk_to') ? lastX.get(slot.c) : undefined;
         const stepTime = (dist: number) => Math.min(1.8, Math.max(0.7, dist / 480));
         let lift = (_t: number) => 0, xAt = (_t: number): number | null => null, airborne = (_t: number) => false, enterT = s.a;
+        const flyDir = slot.face === 'left' ? -M : slot.face === 'right' ? M : this.waterSide(s) || 1;
         if (mv === 'enter_left' || mv === 'enter_right') { const from = x + (mv === 'enter_left' ? -1500 : 1500); walk = { from, to: x, t0: s.a, t1: s.a + stepTime(1500) * 1.1 }; }
         else if (mv === 'exit_left' || mv === 'exit_right') { const t0 = Math.max(s.a + 0.3, s.b - 1.9); walk = { from: x, to: x + (mv === 'exit_left' ? -1600 : 1600), t0, t1: t0 + 1.8 }; }
         else if (mv === 'cross_left' || mv === 'cross_right') { const d = mv === 'cross_left' ? -1 : 1; walk = { from: x - d * 520, to: x + d * 520, t0: s.a, t1: s.b }; }
@@ -195,16 +196,27 @@ export class StorySim {
           const t0 = s.a, d1 = 0.75;
           lift = (t) => lerp(1300, 0, easeOut((t - t0) / d1)); xAt = (t) => lerp(x + 800, x, easeOut((t - t0) / d1)); airborne = (t) => t - t0 < d1 * 0.85;
         } else if (mv === 'fly_across') {
+          // which way: an explicit face, else across the water (to the far shore), else left to right
           const leapAt = acts.find((x) => x.act === 'leap')?.at;
-          const tStart = leapAt ?? s.a, x0f = leapAt !== undefined ? x : -1350;
+          const tStart = leapAt ?? s.a, x0f = leapAt !== undefined ? x : -1350 * flyDir;
           // very fast: ~3200 world units a second, so clouds, sea and land rush past the camera that follows
           // alone the camera follows the flyer at full speed; with others in a held wide shot the leap has to read on screen: a high, quick arc
           const held = b.cast.length > 1, vx = held ? 1900 : 3200, top = held ? 760 : 420;
-          xAt = (t) => t < tStart ? x0f : x0f + (t - tStart) * vx + (held ? 250 : 900) * easeOut((t - tStart) / 0.4);
+          xAt = (t) => t < tStart ? x0f : x0f + flyDir * ((t - tStart) * vx + (held ? 250 : 900) * easeOut((t - tStart) / 0.4));
           lift = (t) => t < tStart ? 0 : top * easeOut((t - tStart) / (held ? 0.35 : 0.45)) + Math.sin(t * 2) * 20;
           airborne = (t) => t >= tStart + 0.12;
           for (const x2 of acts) if (x2.act === 'roar' && leapAt === undefined) x2.act = 'fist'; // no wind-up crouch in mid-air
         } else if (mv === 'rise') lift = (t) => lerp(0, 380, ease((t - s.a) / L));
+        // a leap on its own (no flying move): crouch, spring, and SOAR up and away out of the shot, all the way through
+        let leapDir: number | undefined;
+        const leapSolo = acts.find((x) => x.act === 'leap')?.at;
+        if (leapSolo !== undefined && !['fly_across', 'fly_in'].includes(mv ?? '')) {
+          leapDir = flyDir;
+          const base = lift, tl = leapSolo;
+          lift = (t) => t < tl ? base(t) : base(t) + 2600 * (t - tl) + 900 * (t - tl) ** 2;
+          xAt = (t) => t < tl ? null : x + leapDir! * (1700 * (t - tl) + 400 * easeOut((t - tl) / 0.3));
+          airborne = (t) => t >= tl + 0.1;
+        }
         // falling out of the sky (struck while flying or floating): a plunge down and out of the shot, not lying down in mid-air
         const fallAt = acts.find((x) => x.act === 'fall')?.at;
         if (fallAt !== undefined && (mv === 'float' || mv === 'rise' || slot.pose === 'fly')) {
@@ -227,7 +239,7 @@ export class StorySim {
         // and never out of a flight or a fall
         const sameShot = !!prev && prev.beat.scene === b.scene && prev.beat.shot === b.shot && prev.beat.focus === b.focus;
         if (sameShot && prevSlot2?.pose && prevSlot2.pose !== plan.stance && !['fly', 'lie'].includes(prevSlot2.pose) && !['fly_across', 'fly_in', 'rise'].includes(prevSlot2.move ?? '')) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
-        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? 1 : undefined });
+        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir });
         lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
       });
       // people at the same depth keep a body's width apart (arms reaching out must not cross the other person)
@@ -262,6 +274,13 @@ export class StorySim {
         const f = a.slot.face;
         const other = (k?: string) => s.actors.find((o) => o.slot.c === k && o !== a);
         let tgt: Actor | undefined;
+        if (a.slot.move === 'fly_across' || a.flyTo !== undefined) { a.plan.faceX = a.x + (a.flyTo ?? 1) * 1000; continue; } // a flyer (and a leaper before take-off) faces where he is going
+        // an act aimed at a PLACE (throwing into the sea, pointing at the sky over the left) turns them to that side
+        const placeTo = a.slot.act?.find((x) => x.to && (PLACES as string[]).includes(x.to))?.to;
+        if (placeTo && f !== 'camera') {
+          const ws = this.waterSide(s), dir = placeTo === 'sea' ? ws : placeTo === 'left' ? -M : placeTo === 'right' ? M : 0;
+          if (dir) { a.plan.faceX = a.x + dir * 1000; a.plan.look = { x: a.x + dir * 1000, y: 0 }; continue; }
+        }
         if (f === 'camera') { a.plan.faceX = null; continue; }
         if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -1000 : 1000) * M; continue; }
         // whom to face: the person spoken to (or the speaker); otherwise the nearest person across the screen
@@ -272,6 +291,16 @@ export class StorySim {
         if (actTo) tgt = other(actTo) ?? tgt;
         if (!tgt && s.actors.length > 1) tgt = across ?? s.actors.filter((o) => o !== a).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
         if (tgt) { a.plan.faceX = tgt.x; a.plan.look = { x: tgt.x, y: 0 }; }
+        else if (this.waterSide(s)) a.plan.faceX = a.x + this.waterSide(s) * 1000; // alone on a shore: looking out to sea
+      }
+      // a foot set down on someone (Vamana's third step): the one stepped on kneels right where the foot comes down
+      for (const a of s.actors) {
+        const st = a.slot.act?.find((x) => x.do === 'step_on' && x.to);
+        const tg = st && s.actors.find((o) => o.slot.c === st.to && o !== a);
+        if (!tg) continue;
+        const dir = Math.sign(tg.x - a.x) || 1;
+        tg.x = a.x + dir * 330 * a.size1; tg.z = a.z; tg.plan.walk = undefined;
+        a.plan.faceX = tg.x; a.plan.look = { x: tg.x, y: 0 };
       }
       // objects: who holds what, and what gets grabbed, thrown, given, eaten, lifted or dropped (objects.ts)
       const refs = s.actors.map((a) => ({ key: a.slot.c, x: a.x, z: a.z, face: Math.sign((a.plan.faceX ?? (a.x > 0 ? -1e4 : 1e4)) - a.x) || 1, acts: a.plan.acts, holds: a.slot.holds ?? [] }));
@@ -371,7 +400,17 @@ export class StorySim {
     return cam;
   }
 
+  /** A leap that soars out of the shot is followed: the camera picks the leaper up in the air and flies with him. */
   private shotCam(s: Seg, t: number): Cam {
+    const base = this.shotCamBase(s, t);
+    const lp = s.actors.find((a) => a.flyTo !== undefined && a.slot.move !== 'fly_across' && (a.slot.c === s.beat.focus || s.actors.length === 1));
+    const tl = lp?.plan.acts.find((x) => x.act === 'leap')?.at;
+    if (!lp || tl === undefined || t < tl + 0.2) return base;
+    const sz = this.sizeAt(lp, s, t), xf = this.posAt(lp, t), lf = lp.lift(t) * sz, hh = rigHeight(lp.d) * sz, dir = lp.flyTo ?? 1;
+    const follow = frame(xf, lp.z, -(lf + hh * 0.75) - 300, 720, -lf + hh * 0.25 + 200, 1480, 700, W / 2 - 160 * dir); // he flies horizontally, so his height on screen is about half his standing height
+    return mixCam(base, follow, glide((t - tl - 0.2) / 0.55));
+  }
+  private shotCamBase(s: Seg, t: number): Cam {
     const b = s.beat, u = t - s.a, L = Math.max(0.5, s.b - s.a);
     const acts = s.actors.filter((a) => !['fly_across', 'exit_left', 'exit_right'].includes(a.slot.move ?? '') || s.actors.length === 1 || (a.slot.move === 'fly_across' && a.slot.act?.some((x) => x.do === 'leap')));
     const focus = acts.find((a) => a.slot.c === b.focus) ?? acts.find((a) => a.plan.speaking) ?? acts[0];
@@ -396,7 +435,7 @@ export class StorySim {
         const camOf = (x: Actor) => { const hh2 = rigHeight(x.d) * x.size1, fc = Math.sign(-x.x) || 1; return frame(x.x, x.z, -hh2 * 1.12, 470, -hh2 * 0.4, 1420, hh2 * 0.7, W / 2 - fc * 150); };
         const u = (t - s.proj.t0 + 0.05) / (s.proj.dur + 0.1);
         const fb = B.plan.acts.find((x) => x.act === 'fall');
-        if (fb && t > fb.at) { const hb = rigHeight(B.d) * B.size1; return mixCam(camOf(B), frame(B.x, B.z, -hb, 640, 0, 1500, 300, W / 2), glide((t - fb.at + 0.1) / 0.6)); }
+        if (fb && t > fb.at) { const hb = rigHeight(B.d) * B.size1, away = Math.sign(B.x - A.x) || 1; return mixCam(camOf(B), frame(B.x + away * hb * 0.45, B.z, -hb, 640, 0, 1500, 300, W / 2), glide((t - fb.at + 0.1) / 0.6)); }
         return u <= 0 ? camOf(A) : u >= 1 ? camOf(B) : mixCam(camOf(A), camOf(B), glide(u));
       }
     }
@@ -457,11 +496,25 @@ export class StorySim {
   }
 
   // ------------------------------------------------------------ drawing
+  private blurCanvas?: Canvas;
   draw(ctx: Ctx) {
     const t = Math.min(this.t, this.total - 1e-3);
     const i = this.segAt(t), s = this.segs[i], u = t - s.a, prev = this.segs[i - 1];
     const fade = !!prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood);
     this.drawBeat(ctx, i, t);
+    // whip pans get directional motion blur (like a real camera): the frame is smeared along the camera's move
+    if (u > 1 / FPS && !s.actors.some((a) => a.flyTo !== undefined)) { // not when the camera rides with a flyer (he must stay sharp)
+      const c1 = this.camAt(i, t), c0 = this.camAt(i, t - 1 / FPS), k = c1.F / DIST;
+      const dx = (c0.x - c1.x) * k, dy = c1.horizon - c0.horizon, mv = Math.hypot(dx, dy);
+      if (mv > 30) {
+        const tmp: Canvas = (this.blurCanvas ??= createCanvas(W, H) as Canvas), tc = tmp.getContext('2d');
+        tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, W, H); tc.drawImage(ctx.canvas as never, 0, 0);
+        const n = 5, len = Math.min(140, mv * 0.9);
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let j = 1; j <= n; j++) { ctx.globalAlpha = 0.5 / j; ctx.drawImage(tmp, -dx / mv * len * j / n, -dy / mv * len * j / n); }
+        ctx.restore();
+      }
+    }
     if (fade && u < TR) {
       if (!this.cache || this.cache.i !== i - 1) {
         const canvas = this.cache?.canvas ?? createCanvas(W, H);
@@ -603,7 +656,7 @@ export class StorySim {
       if (canon0.far === tr.o) canon0.far = undefined;
     }
     if (both) { canon0.near = undefined; canon0.far = undefined; }
-    const plan = { ...a.plan, ...(preLeap && a.plan.stance === 'fly' ? { stance: 'stand' as never } : {}), fly: flying, glow: a.glow(t), bothHold: !!both, items: { right: !!both || (!!canon0.near && canon0.near !== 'none'), left: !!both || (!!canon0.far && canon0.far !== 'none') }, flyDir: a.slot.move === 'fly_across' ? Math.sign(a.flyTo ?? 1) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
+    const plan = { ...a.plan, ...(preLeap && a.plan.stance === 'fly' ? { stance: 'stand' as never } : {}), fly: flying, glow: a.glow(t), bothHold: !!both, items: { right: !!both || (!!canon0.near && canon0.near !== 'none'), left: !!both || (!!canon0.far && canon0.far !== 'none') }, flyDir: a.flyTo !== undefined ? Math.sign(a.flyTo) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
     const { rig } = actorRig(a.d, plan, t, d.x, (tt) => this.mouth(tt), [s.a]);
     if (a.slot.move === 'fly_across' || a.slot.move === 'fly_in') rig.bob = 0;
     if (flying && a.slot.move !== 'fly_in' && a.slot.move !== 'fly_across') rig.bob = 240 + Math.sin(t * 2) * 16;
@@ -638,8 +691,7 @@ export class StorySim {
     const water = ['ocean', 'river', 'lanka'].includes(s.beat.scene) || ['water', 'sea'].includes((LIB.scenes.get(s.beat.scene)?.floor as string) ?? '') || LIB.scenes.get(s.beat.scene)?.backdrop === 'sea';
     const side = this.waterSide(s);
     switch (pl) {
-      case 'left': return { x: who.x - 1600, y: 0, z: who.z + 500, water: water && side === -1 };
-      case 'right': return { x: who.x + 1600, y: 0, z: who.z + 500, water: water && side === 1 };
+      case 'left': case 'right': { const d = (pl === 'left' ? -1 : 1) * (this.mir[s.i] ? -1 : 1); return { x: who.x + d * 1600, y: 0, z: who.z + 500, water: water && side === d }; }
       case 'up': return { x: who.x + who.face * 400, y: -2600, z: who.z + 800, water: false };
       case 'down': case 'ground': return { x: who.x + who.face * 260, y: 0, z: who.z + 40, water: false };
       case 'sea': return side ? { x: who.x + side * 1500, y: 0, z: who.z + 1400, water: true } : { x: who.x + who.face * 500, y: 0, z: who.z + 2600, water: true };
