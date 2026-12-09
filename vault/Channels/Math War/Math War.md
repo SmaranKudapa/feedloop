@@ -14,7 +14,8 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
   - Anything in math is fair game as long as people recognise it as a thing in math (`+` yes; `~` no, it's just a symbol).
   - Our abilities are our own, different from the reference channel, but always tied to the math idea.
   - Every ball starts at 100 HP (abilities can heal above it). Exception: the boss in a Boss fight starts with more.
-  - A NEW ball always debuts in a 1v1 (Math duel); only then can it appear in other formats.
+  - A ball's first video is always a plain 1v1 (Math duel, not a tournament match). It counts as debuted only once that duel is PUBLISHED; until then it can only appear in Math duels (Smaran, Dec 8).
+  - Debuts, used matchups, records and tournament results are read from the posts themselves, so a video you remove doesn't count for any of them.
   - A matchup never repeats.
   - The end screen shows the winner and its win-loss RECORD in big numbers (not the HP left).
   - Graph moves are the ball's OWN function, and it may be negated, flipped across an axis, stretched or shifted so it can actually hit the enemy (Smaran, Dec 8: otherwise it would barely attack). y = −eˣ or e⁻ˣ is fine. The reviewer must not treat this as a rendering bug.

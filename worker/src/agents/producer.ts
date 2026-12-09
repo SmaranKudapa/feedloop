@@ -7,7 +7,7 @@ import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
 import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
-import { prepareMath, recordMath, releaseMath } from '../math/store.js';
+import { prepareMath, recordMath } from '../math/store.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
@@ -107,7 +107,7 @@ export async function produce(channel: Channel, post: Post) {
         const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
         const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
-        if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch(() => {});
+        if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
         await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
         return;
       }
@@ -149,7 +149,6 @@ export async function produce(channel: Channel, post: Post) {
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  if (isMath(spec)) await releaseMath(channel, post.id).catch(() => {});
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${MAX_ATTEMPTS} tries: ${problems.slice(-3).join('; ').slice(0, 400)}` }).eq('id', post.id));
 }
 
