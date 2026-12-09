@@ -1,4 +1,5 @@
 import { db, type Channel, type Post } from './db.js';
+import { localDay, seriesDays } from './agents/schedule.js';
 
 /**
  * Series (owner, Dec 8 2026): a run of videos that belong together, e.g. a Math War tournament or a
@@ -10,6 +11,9 @@ import { db, type Channel, type Post } from './db.js';
  *    something else. Normal formats keep their usual share; a series is one more thing in the mix.
  * 3. Order guard at publish time: an episode never publishes while an earlier one hasn't (it moves to the
  *    next slot instead), even after manual changes.
+ * 4. At most ONE post of a given series per day (channel time zone), no matter what (owner, Dec 8 2026):
+ *    nextSlot skips days that already have an episode, and the publish guard moves an episode whose day
+ *    already has one (e.g. after "post now" or a manual re-time) to the next free day.
  * Failed or removed episodes don't count; their place is simply made again.
  */
 export interface Series { id: string; channel_id: string; kind: string; title: string; format_id: string | null; status: 'active' | 'done' | 'stopped'; total_episodes: number | null; data: any; created_at: string }
@@ -60,9 +64,12 @@ export async function finishSeries(seriesId: string, data?: any) {
   await db.from('series').update({ status: 'done', done_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...(data ? { data } : {}) }).eq('id', seriesId);
 }
 
-/** Rule 3: true if every earlier episode of this post's series is already published. */
-export async function episodeReady(post: Post & { series_id?: string | null; episode?: number | null }): Promise<boolean> {
-  if (!post.series_id || !post.episode) return true;
+/** Rules 3 and 4: true if every earlier episode of this post's series is already published and no other
+ *  episode of it posts or posted today (channel time zone). */
+export async function episodeReady(channel: Channel, post: Post & { series_id?: string | null; episode?: number | null }): Promise<boolean> {
+  if (!post.series_id) return true;
+  if ((await seriesDays(channel, post.series_id, post.id)).has(localDay(Date.now(), channel.timezone))) return false;
+  if (!post.episode) return true;
   const { data } = await db.from('posts').select('id').eq('series_id', post.series_id).lt('episode', post.episode).not('status', 'in', '(failed,rejected,published)').limit(1);
   return !(data ?? []).length;
 }

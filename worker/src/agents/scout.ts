@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
+import { instructionsFor } from '../instructions.js';
 import { diagnose, report } from '../health.js';
 import { channelDir, referenceNote, writeNote } from '../vault.js';
 import { monidTrends, type Found } from './trends.js';
@@ -19,7 +20,7 @@ async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
   const saved = (channel.style as any)?.search_queries as string[] | undefined;
   if (saved?.length) return saved;
   const out = await askJSON<{ queries: string[] }>(
-    `Channel niche: "${channel.niche}". Twist: "${channel.twist ?? ''}".\nGive 6 short YouTube search queries (2-4 words) that surface viral short-form videos in this niche and adjacent ones we could learn from.`,
+    `${instructionsFor('scout', channel)}\n\nChannel niche: "${channel.niche}". Twist: "${channel.twist ?? ''}".\nGive 6 short YouTube search queries (2-4 words) that surface viral short-form videos in this niche and adjacent ones we could learn from.`,
     { type: 'object', properties: { queries: { type: 'array', items: { type: 'string' } } }, required: ['queries'] },
     undefined, 1000, { channelId: channel.id, agent: 'scout' },
   );

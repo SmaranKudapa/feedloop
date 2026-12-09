@@ -62,7 +62,7 @@ export async function consolidate(channel: Channel) {
   const { askJSON } = await import('./llm.js');
   const { allFormats } = await import('./formats/index.js');
   const out = await askJSON<{ rules: { rule: string; format_id: string | null; merged: number[] }[] }>(
-    `These rules were written by a video reviewer for channel "${channel.name}". Many overlap. Merge them into at most 10 clear, non-overlapping rules about how to PLAN videos (competitor choice, data, hooks, length, captions, clarity). Drop rules that contradict the owner's rules or a format's by-design mechanics, and drop rules about the mascot or about adding text.
+    `These rules were written by a video reviewer for channel "${channel.name}". Many overlap. Merge them into at most 10 clear, non-overlapping rules about how to PLAN videos (competitor choice, data, hooks, length, captions, clarity). Drop rules that contradict the channel rules, the owner's rules or a format's by-design mechanics.
 
 OWNER RULES (keep intact, don't repeat):
 ${all.filter((l) => l.source === 'owner').map((l) => `- ${l.rule}`).join('\n')}

@@ -1,0 +1,95 @@
+import type { SimSpec } from './render/types.js';
+
+/**
+ * Engine families (owner, Dec 8 2026: "Feedloop is a dashboard and backend manager; each channel is heavily
+ * customizable"). A family is a kind of video ENGINE: what it can draw, how its plans are shaped, what its
+ * last frame looks like. Everything here is a fact about the engine, never a taste: a channel's taste
+ * (minimal text, no random events, mascot, colours...) lives in that channel's own instructions
+ * (worker/src/instructions.ts), and a format's specifics live in its guide/design (formats/index.ts).
+ *
+ * Adding a family (e.g. Guru Tales' story engine): add an entry here; channels in that family then get its
+ * notes in every agent's instructions, and nothing from the other families.
+ */
+export interface FamilyReview {
+  lastFrame: string; // what the final frame is (so an intended ending is never flagged)
+  sense: string; // the "it makes sense" check
+  notRandom?: string; // things that look like events but are the engine working as designed
+  text: string; // what text this engine draws on screen (the channel's rules decide how much is wanted)
+  extra?: string; // anything else the reviewer must treat as by design
+}
+export interface Family {
+  id: string;
+  label: string;
+  about: string; // one line, for picking a channel's family and for the dashboard
+  vaultGroup?: string; // vault/Families/<group>/ notes are read by channels in this family
+  ideator: string; // how plans for this engine are shaped and what it draws
+  formatLab?: string; // what a new format in this family is
+  review: (spec: SimSpec, o: { leaderboard: boolean }) => FamilyReview;
+}
+
+const PLAN_FIELDS_SIM = `- The plan is a spec for a 2D simulation engine: competitors (labels max 10 characters, distinct hex colours that read on the background), palette, params, sound and the format's custom knobs.
+- twist: this engine's mid-video twist feature is switched off: always kind "none" with banner "".
+- endCard: a short question for the comments; it goes in the CAPTION, not on screen. sound.root: MIDI 55-72.`;
+
+export const FAMILIES: Record<string, Family> = {
+  'physics-sim': {
+    id: 'physics-sim', label: '2D physics sims', vaultGroup: 'Sims',
+    about: '2D physics simulations built on real data: races, stat fights, songs, "will it fit" puzzles, countries (Fun Sims)',
+    ideator: `${PLAN_FIELDS_SIM}
+- The engine draws the hook at the top of the screen (max 8 words; wrap 1-2 words in *asterisks* to colour them), the competitors with their labels, and the answer at the end. Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it, and it is the answer.
+- Country formats: real country names (short form, max 12 characters) and correct ISO codes; never logos or brands.`,
+    formatLab: 'A format here is a 2D physics simulation (planck.js) with competitors, built on the engine contract below. Real data available for competitors: countries with stats, public-domain melodies, country outlines.',
+    review: (_spec, o) => ({
+      lastFrame: `the end card${o.leaderboard ? ': the final leaderboard' : ''}`,
+      sense: 'what happens matches the hook; the result is clear and consistent with the plan and data; the end card names the right answer',
+      text: `the hook, competitor labels, small counters and the answer${o.leaderboard ? ' (here the answer is the final leaderboard)' : ''}`,
+      extra: o.leaderboard ? 'The ending is the owner\'s choice: the winner for a moment, then a FULL LEADERBOARD listing every competitor\'s final place, flag, name and value, shown for a quick 1.5 s at the very end (short on purpose; never flag it as too brief). That leaderboard is the answer, not extra text: never call it too much text, a wall of text, subtitles or a dragged-out ending.' : undefined,
+    }),
+  },
+  'crush-sim': {
+    id: 'crush-sim', label: 'Crusher sims', vaultGroup: 'Sims',
+    about: 'one ball in a round arena, a steel crushing machine, crushed balls multiply until the arena explodes (Crush Labs)',
+    ideator: `${PLAN_FIELDS_SIM}
+- This engine draws NO hook on screen and no end card: the hook is only the idea for the title. It draws its own house style (palette is ignored), a counter under the arena, and in hero videos one tagline line.`,
+    formatLab: 'Every format here is a CRUSHER: one ball in a round arena, a steel machine that squeezes balls on a rhythm, each crushed ball pops into more balls, the arena fills and explodes. A new_engine means a new crushing MACHINE (new shape or motion: rotating jaws, a piston ring, a pendulum hammer, a closing spiral, gear teeth, a sliding grid). A variant means an existing crusher with fixed custom knobs. No competitors; optional hero ball + tagline.',
+    review: (spec) => {
+      const survival = spec.template === 'last_color_standing', team = spec.template === 'team_crush';
+      return {
+        lastFrame: survival ? 'the last colour standing: its count glows and grows under the arena'
+          : team ? 'just after the explosion: the arena is (nearly) empty because everything flew off screen; under it the winning colour\'s count has grown and glows, the others are dimmed'
+            : 'just after the explosion: the arena is (nearly) empty because everything flew off screen, the final count stays under it',
+        sense: survival ? 'balls are crushed only where the machine squeezes them and then vanish (nothing multiplies in this mode), colours get wiped out, and the last colour left wins (no explosion in this mode)'
+          : team ? 'balls are crushed only where the machine squeezes them and pop into more balls of THEIR OWN colour, the colours race, and when the arena is packed it explodes; the biggest count wins'
+            : 'balls get crushed only where the machine squeezes them, crushes multiply the balls, the arena fills up past full and then explodes',
+        notRandom: 'The machine moving on its rhythm, crushes multiplying balls, and the ring bulging and reddening as it overfills are the engine, not twists.',
+        text: team || survival ? 'one live count per colour under the arena' : 'one live counter under the arena, plus a hero tagline in hero videos',
+      };
+    },
+  },
+  'math-duel': {
+    id: 'math-duel', label: 'Math ball fights', vaultGroup: 'Sims',
+    about: 'math balls (functions, constants, operators) battle with abilities based on what they do in math (Math War)',
+    ideator: `${PLAN_FIELDS_SIM}
+- This engine draws NO hook on screen: the hook is only the idea for the title. Fighters come from the saved roster (custom.fighters); competitors are filled in from them. It draws its own house style (palette is ignored).`,
+    formatLab: 'Math War\'s four formats are fixed; the Format Lab does not invent formats for this family.',
+    review: (spec) => {
+      const tourney = spec.template === 'math_tournament';
+      return {
+        lastFrame: tourney ? 'the tournament bracket with this match\'s winner moving on' : 'the winner screen: the winning ball, "WINS" and its win-loss RECORD',
+        sense: 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing',
+        notRandom: 'The balls\' own moves are NOT random events: teleports, shrinking ε-zones, pulls and pushes, growing or shrinking balls, walls, minions, orbiting satellites, shields, beams and graph attacks are all abilities of the ball that casts them, and its move name shows when it fires.',
+        text: `the fighter header${tourney ? ' with the stage chip' : ''} (icons, names, VS), HP bars with "hp/max" and short move explanations above them, attack-name chips above a ball while it casts, damage numbers, "FIGHT!" at the start and the winner screen with the record. There is no hook text on screen`,
+      };
+    },
+  },
+};
+
+/** Channels whose kind of video has no engine yet. */
+export const NO_FAMILY: Family = {
+  id: 'none', label: 'No engine yet',
+  about: 'none of these fits: the channel needs its own video engine',
+  ideator: '- This channel has no video engine yet; plans follow the format guide exactly.',
+  review: () => ({ lastFrame: 'the final frame', sense: 'what happens matches the plan and the title; the result or payoff is clear', text: 'whatever the format and the channel rules call for' }),
+};
+
+export const familyOf = (id: string | null | undefined): Family => (id && FAMILIES[id]) || NO_FAMILY;

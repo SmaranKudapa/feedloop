@@ -67,10 +67,23 @@ export interface FormatInfo { id: string; family: string; label: string; pitch: 
 export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
   const b = ((c.style as { brand?: Partial<Brand> })?.brand ?? {}) as Partial<Brand>;
   return {
-    name: b.name || c.name, handle: b.handle || undefined, catchphrase: b.catchphrase ?? 'You pick. Physics decides.',
-    primary: b.primary || '#ffc93c', secondary: b.secondary || '#ff6b6b', intro: b.intro ?? true,
-    mascot: { enabled: b.mascot?.enabled ?? true, name: b.mascot?.name || 'Pip', color: b.mascot?.color || b.primary || '#ffc93c' },
+    name: b.name || c.name, handle: b.handle || undefined, catchphrase: b.catchphrase ?? '',
+    primary: b.primary || '#ffc93c', secondary: b.secondary || '#ff6b6b', intro: b.intro ?? false,
+    mascot: { enabled: b.mascot?.enabled ?? false, name: b.mascot?.name || '', color: b.mascot?.color || b.primary || '#ffc93c' },
   };
+}
+
+/** The owner's instructions for a channel (worker/src/instructions.ts): house rules every agent follows first,
+ *  plus an optional note per agent. The one place channel taste lives; mirrored to the vault. */
+export const AGENT_KEYS = ['ideator', 'reviewer', 'strategist', 'scout', 'formatLab'] as const;
+export type AgentKey = (typeof AGENT_KEYS)[number];
+export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)' };
+export interface ChannelInstructions { house: string[]; agents: Partial<Record<AgentKey, string>>; updated_at?: string; mirrored?: string }
+export function instructionsOf(c: Pick<Channel, 'style'>): ChannelInstructions {
+  const raw = ((c.style as { instructions?: Partial<ChannelInstructions> })?.instructions ?? {}) as Partial<ChannelInstructions>;
+  const agents: ChannelInstructions['agents'] = {};
+  for (const k of AGENT_KEYS) { const v = String(raw.agents?.[k] ?? '').trim(); if (v) agents[k] = v; }
+  return { house: (Array.isArray(raw.house) ? raw.house : []).map((r) => String(r).trim()).filter(Boolean), agents, updated_at: raw.updated_at, mirrored: raw.mirrored };
 }
 export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
 export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);

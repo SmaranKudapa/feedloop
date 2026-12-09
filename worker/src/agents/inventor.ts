@@ -19,6 +19,7 @@ import { allFormats, CRUSH_FAMILY, MATH_FAMILY, FORMATS, fromRow, loadRegistry, 
 import { channelFamily, channelFormats } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
+import { channelRules, instructionsFor } from '../instructions.js';
 import { STATS } from '../data/countries.js';
 import { briefing, channelDir, loadVault, writeNote } from '../vault.js';
 import { sanitize } from './ideator.js';
@@ -51,11 +52,11 @@ You MUST implement: physics(dt) (called 240x per second while not finished), dra
 You MAY override: drawScoreboard(ctx) (default draws name chips at the bottom; override with a minimal counter or nothing), drawEndCard(ctx) (default: dark overlay + winner name big), applyTwist(), focus() -> {x,y} (where the mascot looks).
 
 RULES:
-- Keep the action between y=540 and y=1460 and away from the bottom-left mascot corner.
-- Text: NONE except competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT"). No subtitles, no instructions, no explanations.
+- Keep the action between y=540 and y=1460 (and away from the bottom-left corner if the channel shows a mascot).
+- Text: the engine draws the hook; add only competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT") unless the channel rules ask for more.
 - Must resolve in 15-45 seconds with a clear winner/answer that follows from the setup/data; a viewer should want to pick a side in the first second.
-- NO random mid-video events (no sudden speed-ups, gravity flips, shrinking, chaos). Ignore spec.twist entirely. Tension must come from the mechanic itself.
-- The thing viewers care about (the leader / the contested object) must be on screen at all times; if the world is bigger than the screen, the camera follows the leader.
+- Ignore spec.twist entirely (sim plans never carry a twist). Tension comes from the mechanic itself; no sudden speed-ups, gravity flips, shrinking or chaos unless the CHANNEL RULES above ask for them.
+- The thing viewers care about (the leader / the contested object) must be visible; if the world is bigger than the screen, the camera follows it (the channel rules may be stricter).
 - Performance: physics(dt) must be cheap (it runs 240x/s); drawWorld must stay under ~15 ms (avoid per-pixel loops; cache static drawings is not possible across frames, so keep shapes simple).
 - Deterministic (this.rng only). No timers, no async, no network, no file access, no globals.
 - Put any knobs of your own in spec.custom (read them with defaults, e.g. Number(this.spec.custom?.rows ?? 8)).
@@ -150,8 +151,8 @@ export async function qaGenerated(code: string, spec: any, dir: string, channel:
   const images = samples.images.map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
   const crushy = channelFamily(channel) === CRUSH_FAMILY;
   const v = await askJSON<{ score: number; watchable: boolean; text_heavy?: boolean; problems: string[] }>(
-    `These are 5 frames (start, 25%, 50%, 75%, ${crushy ? 'just after the arena exploded (a nearly empty frame is intended there)' : 'end card'}) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}.${crushy ? ' Crusher videos have no text except a small counter, start with ONE ball and fill up exponentially: early frames with few balls are intended.' : ''} Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, too much text, ugly or amateur visuals.`,
-    visionSchema, 'You are a strict QA reviewer for short-form video.', 800, { channelId: channel.id, agent: 'inventor' }, { images },
+    `These are 5 frames (start, 25%, 50%, 75%, ${crushy ? 'just after the arena exploded (a nearly empty frame is intended there)' : 'end card'}) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}.${crushy ? ' Crusher videos have no text except a small counter, start with ONE ball and fill up exponentially: early frames with few balls are intended.' : ''} Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, more text than the channel rules allow (text_heavy), ugly or amateur visuals.\n\n${channelRules(channel, 'reviewer')}`,
+    visionSchema, `You are the QA reviewer for "${channel.name}". The channel's rules come first.`, 800, { channelId: channel.id, agent: 'inventor' }, { images },
   );
   if (!v.watchable || v.score < 6 || v.text_heavy) return { ok: false, problems: [`visual review ${v.score}/10${v.text_heavy ? ', too much text' : ''}: ${v.problems.join('; ')}`], score: v.score };
   return { ok: true, problems: [], score: v.score };
@@ -193,9 +194,9 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     const learned = lessonsText(await lessonsFor(channel));
     const engineMistakes = await engineLessonsText(channel);
     const p = await askJSON<any>(
-      `CHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${crushy ? 'Every format on this channel is a CRUSHER: one ball in a round arena, a steel machine that squeezes balls on a rhythm, each crushed ball pops into more balls, the arena fills and explodes. A new_engine here means a new crushing MACHINE (new shape/motion: e.g. rotating jaws, a piston ring, a pendulum hammer, a closing spiral, gear teeth, a sliding grid). A variant means an existing crusher with fixed custom knobs. No competitors; optional hero ball + tagline.' : `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.`}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must be a satisfying, faceless, visual-only short with almost no text, a question viewers answer in the first second (pick a side / guess), rising tension, and a clear payoff.\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
+      `${instructionsFor('formatLab', channel, { family: fam })}\n\nCHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${fam === 'physics-sim' ? `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.` : ''}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must follow the CHANNEL RULES above (they decide the look, how much text, and anything else about taste).\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
       proposalSchema,
-      'You are the head of format R&D for a faceless short-video channel. You invent formats from evidence, not taste.',
+      `You are the head of format R&D for "${channel.name}". You follow the channel's rules and invent formats from evidence, not taste.`,
       3000, { channelId: channel.id, agent: 'inventor' },
     );
     const id = await uniqueId(p.id || p.label);

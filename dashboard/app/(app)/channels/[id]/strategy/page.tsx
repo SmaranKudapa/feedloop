@@ -54,7 +54,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
 
       <section className="panel" aria-labelledby="les-h">
         <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
-        <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here. The ideator, the strategist and the Format Lab all follow these rules, so the same mistake isn’t made again. Your own rules count most.</p>
+        <p className="muted" style={{ fontSize: 13.5, marginBottom: 12, maxWidth: '75ch' }}>The Reviewer watches each video before it’s queued. When it rejects one, it writes the problem down as a rule here. The ideator, the strategist and the Format Lab all follow these rules, so the same mistake isn’t made again. Your own rules go in Channel instructions (Settings) and always win; adding one below puts it there.</p>
         <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13.5, fontWeight: 600 }}>Reviewer strictness</span>
           <Strictness channelId={id} value={strict} />

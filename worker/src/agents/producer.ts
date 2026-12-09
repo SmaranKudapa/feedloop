@@ -14,7 +14,7 @@ import { reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import { report } from '../health.js';
-import { nextSlot } from './schedule.js';
+import { localDay, nextSlot, seriesDays } from './schedule.js';
 
 async function voiceover(line: string, dir: string): Promise<string | undefined> {
   if (!config.voiceover || !config.openaiKey || !line) return undefined;
@@ -108,7 +108,11 @@ export async function produce(channel: Channel, post: Post) {
         const stamp = Date.now().toString(36);
         const video_url = await upload(res.videoPath, `${channel.id}/${post.id}-${stamp}.mp4`, 'video/mp4', meta);
         const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
-        const scheduled_for = post.post_now ? new Date().toISOString() : (await nextSlot(channel)).toISOString();
+        // series episodes: re-read the link (set while planning) so the one-per-day rule applies to "post now" too
+        const { data: link } = await db.from('posts').select('series_id').eq('id', post.id).single();
+        const sid = (link as any)?.series_id ?? null;
+        const nowOk = post.post_now && (!sid || !(await seriesDays(channel, sid, post.id)).has(localDay(Date.now(), channel.timezone)));
+        const scheduled_for = nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString();
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
         await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });

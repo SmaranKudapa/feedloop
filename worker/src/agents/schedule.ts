@@ -31,14 +31,35 @@ export function slotTimes(channel: Pick<Channel, 'post_times' | 'posts_per_day'>
   return mins.slice(0, want).map(fmt);
 }
 
-/** Next free posting slot from the channel's post_times (in its own time zone). */
-export async function nextSlot(channel: Channel): Promise<Date> {
+/** The local calendar day (YYYY-MM-DD) of an instant in a time zone. */
+export function localDay(at: Date | number | string, tz: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
+}
+
+/** Local days (channel time zone) that already have an episode of this series scheduled, posting or posted.
+ *  Owner rule (Dec 8 2026): at most ONE post of a given series per day. `except` = the post being slotted. */
+export async function seriesDays(channel: Channel, seriesId: string, except?: string): Promise<Set<string>> {
+  const { data } = await db.from('posts').select('id,scheduled_for,published_at').eq('series_id', seriesId)
+    .in('status', ['scheduled', 'publishing', 'published']);
+  const days = new Set<string>();
+  for (const r of (data ?? []) as any[]) {
+    if (r.id === except) continue;
+    const at = r.published_at ?? r.scheduled_for;
+    if (at) days.add(localDay(at, channel.timezone));
+  }
+  return days;
+}
+
+/** Next free posting slot from the channel's post_times (in its own time zone). For a series episode
+ *  (`post.series_id`), days that already have an episode of that series are skipped. */
+export async function nextSlot(channel: Channel, post?: { id?: string; series_id?: string | null }): Promise<Date> {
   const { data } = await db.from('posts').select('scheduled_for').eq('channel_id', channel.id)
     .in('status', ['scheduled', 'publishing', 'published']).gte('scheduled_for', new Date(Date.now() - 86400_000).toISOString());
   const taken = (data ?? []).map((r: any) => new Date(r.scheduled_for).getTime());
+  const busyDays = post?.series_id ? await seriesDays(channel, post.series_id, post.id) : new Set<string>();
   const times = slotTimes(channel);
   const now = Date.now();
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: channel.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now)).split('-').map(Number);
+  const today = localDay(now, channel.timezone).split('-').map(Number);
   for (let day = 0; day < 60; day++) {
     const base = new Date(Date.UTC(today[0], today[1] - 1, today[2] + day));
     for (const t of times) {
@@ -46,6 +67,7 @@ export async function nextSlot(channel: Channel): Promise<Date> {
       const slot = localToUtc(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), hh, mm, channel.timezone);
       if (slot.getTime() < now + 5 * 60_000) continue;
       if (taken.some((x) => Math.abs(x - slot.getTime()) < 10 * 60_000)) continue;
+      if (busyDays.has(localDay(slot, channel.timezone))) continue;
       return slot;
     }
   }

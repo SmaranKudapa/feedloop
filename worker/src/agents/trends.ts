@@ -1,5 +1,6 @@
 import { db, type Channel, type Run } from '../db.js';
 import { askJSON } from '../llm.js';
+import { instructionsFor } from '../instructions.js';
 import { report } from '../health.js';
 import { MonidError, monidDiscover, monidRun } from '../monid.js';
 
@@ -76,7 +77,7 @@ async function hashtags(channel: Channel): Promise<string[]> {
   const saved = (channel.style as any)?.instagram_hashtags as string[] | undefined;
   if (saved?.length) return saved;
   const out = await askJSON<{ hashtags: string[] }>(
-    `Channel niche: "${channel.niche}". Twist: "${channel.twist ?? ''}".\nGive 4 popular Instagram hashtags (no #, lowercase, one word) where viral Reels in this niche and adjacent ones show up.`,
+    `${instructionsFor('scout', channel)}\n\nChannel niche: "${channel.niche}". Twist: "${channel.twist ?? ''}".\nGive 4 popular Instagram hashtags (no #, lowercase, one word) where viral Reels in this niche and adjacent ones show up.`,
     { type: 'object', properties: { hashtags: { type: 'array', items: { type: 'string' } } }, required: ['hashtags'] },
     undefined, 500, { channelId: channel.id, agent: 'scout' },
   );

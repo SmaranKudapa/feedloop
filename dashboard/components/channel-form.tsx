@@ -18,7 +18,7 @@ export function ChannelForm({ channel }: { channel?: Channel }) {
         </div>
         <div className="field" style={{ marginTop: 0 }}>
           <label htmlFor="niche">Niche</label>
-          <input id="niche" name="niche" type="text" required defaultValue={channel?.niche ?? '2D physics simulations'} />
+          <input id="niche" name="niche" type="text" required defaultValue={channel?.niche ?? ''} placeholder="e.g. 2D physics simulations" />
         </div>
       </div>
       <div className="field">

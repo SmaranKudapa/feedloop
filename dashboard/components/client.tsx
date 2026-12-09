@@ -241,7 +241,7 @@ export function LessonAdd({ channelId }: { channelId: string }) {
   const [v, setV] = useState('');
   return (
     <form className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); if (!v.trim()) return; start(async () => { await lessonAction(channelId, null, 'add', v); setV(''); }); }}>
-      <input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add your own rule, e.g. Never use more than 12 countries" aria-label="New rule" />
+      <input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a channel rule (saved to Channel instructions)" aria-label="New rule" />
       <button className="btn sm" disabled={pending || !v.trim()}>Add rule</button>
     </form>
   );
