@@ -17,6 +17,7 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
   - A NEW ball always debuts in a 1v1 (Math duel); only then can it appear in other formats.
   - A matchup never repeats.
   - The end screen shows the winner and its win-loss RECORD in big numbers (not the HP left).
+  - Graph moves are the ball's OWN function, and it may be negated, flipped across an axis, stretched or shifted so it can actually hit the enemy (Smaran, Dec 8: otherwise it would barely attack). y = −eˣ or e⁻ˣ is fine; the label shows the flips. The reviewer must not treat this as a rendering bug.
   - 4 formats, all LOCKED IN: the strategist still compares them, but none can be faded or retired. No Format Lab inventions on this channel.
   - No mascot, no random mid-video events.
 - Look (our own, not the reference's white paper): near-black screen, the arena is dark graph paper with x/y axes and tick numbers, balls are dark discs with a neon rim and the symbol in a math font (DejaVu Serif), header with the fighters and VS, HP bars with move names in [brackets] under the arena.
