@@ -1,7 +1,7 @@
 import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { H, hexA, Rng, Sim, W } from './sims.js';
 import type { Competitor, SimSpec } from './types.js';
-import { drawMath, plainMath } from './math-glyph.js';
+import { drawMath, measureMath, plainMath } from './math-glyph.js';
 import type { Ability, CurveFn, MathBall } from '../math/roster.js';
 
 /**
@@ -75,34 +75,66 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   return { d: Math.hypot(px - qx, py - qy), qx, qy };
 }
 
-const FORMULA: Record<CurveFn, string> = {
-  line: 'y = x', parabola: 'y = x^{2}', cubic: 'y = x^{3}', exp: 'y = e^{x}', log: 'y = ln x', sin: 'y = sin x', cos: 'y = cos x',
-  tan: 'y = tan x', abs: 'y = |x|', recip: 'y = frac{1}{x}', sqrt: 'y = sqrt{x}', step: 'y = ⌊x⌋', gauss: 'y = e^{−x²}', spiral: 'r = φ^{θ}',
-};
 
 /**
- * The label for a graph move: the ball's own function with the flips it was cast with (owner, Dec 8 2026:
- * a function may attack with its graph negated, flipped across an axis, stretched or shifted, so it can
- * actually reach the enemy). Shifts aren't written out; the dashed asymptotes move with them.
+ * The exact equation of a graph move (owner, Dec 8 2026): the ball's own function, possibly negated,
+ * flipped across an axis, stretched or shifted so it reaches the enemy, written out in full, e.g.
+ * y = −0.5e^{1.2 − x} + 2.1. Graphs without a clean y = … form get no label.
  */
-function formulaFor(fn: CurveFn, a: number, sx: number): string {
-  const neg = a < 0 ? '−' : '';
-  const mx = sx < 0;
+const num = (v: number) => { const t = (Math.round(Math.abs(v) * 10) / 10).toString(); return v < 0 ? `−${t}` : t; };
+const coef = (a: number, gap = false) => (a === 1 ? '' : a === -1 ? '−' : `${num(a)}${gap ? ' ' : ''}`);
+const kTerm = (k: number) => (Math.abs(k) < 0.05 ? '' : k > 0 ? ` + ${num(k)}` : ` − ${num(-k)}`);
+/** sx·(x − h) as text: x − 1.2, x + 0.8, 1.2 − x, −x − 0.8 */
+function inner(sx: number, h: number) {
+  const z = Math.abs(h) < 0.05;
+  if (sx > 0) return z ? 'x' : h > 0 ? `x − ${num(h)}` : `x + ${num(-h)}`;
+  return z ? '−x' : h > 0 ? `${num(h)} − x` : `−x − ${num(-h)}`;
+}
+const wrap = (t: string) => (t === 'x' || t === '−x' ? t : `(${t})`);
+function formulaFor(fn: CurveFn, a: number, sx: number, h: number, k: number): string {
+  const u = inner(sx, h), K = kTerm(k);
   switch (fn) {
-    case 'line': return a === 1 ? 'y = x' : a === -1 ? 'y = −x' : a === 2 ? 'y = 2x' : a === -0.5 ? 'y = −frac{1}{2}x' : `y = ${a}x`;
-    case 'parabola': return `y = ${neg}x^{2}`;
-    case 'cubic': return `y = ${neg}x^{3}`;
-    case 'exp': return `y = ${neg}e^{${mx ? '−x' : 'x'}}`;
-    case 'log': return `y = ${neg}ln${mx ? '(−x)' : ' x'}`;
-    case 'abs': return `y = ${neg}|x|`;
-    case 'recip': return `y = ${neg}frac{1}{x}`;
-    case 'sqrt': return `y = ${neg}sqrt{${mx ? '−x' : 'x'}}`;
-    case 'gauss': return `y = ${neg}e^{−x²}`;
-    default: return FORMULA[fn];
+    case 'line': { const c = k - a * h; return `y = ${coef(a)}x${kTerm(c)}`; }
+    case 'parabola': return `y = ${coef(a)}${wrap(u)}^{2}${K}`;
+    case 'cubic': return `y = ${coef(a)}${wrap(u)}^{3}${K}`;
+    case 'exp': return `y = ${coef(a)}e^{${u}}${K}`;
+    case 'log': return `y = ${coef(a, true)}ln${u === 'x' ? ' x' : wrap(u)}${K}`;
+    case 'sin': case 'cos': case 'tan': return `y = ${coef(a, true)}${fn}${u === 'x' ? ' x' : wrap(u)}${K}`;
+    case 'abs': return `y = ${coef(a)}|${u}|${K}`;
+    case 'recip': return `y = ${a < 0 ? '−' : ''}frac{${num(Math.abs(a))}}{${u}}${K}`;
+    case 'sqrt': return `y = ${coef(a)}sqrt{${u}}${K}`;
+    case 'step': return `y = ⌊${u}⌋${K}`;
+    case 'gauss': return `y = ${coef(3 * a)}e^{−${wrap(u)}^{2}}${K}`;
+    default: return '';
   }
 }
 
 /** Tuned (seed, damage scale) per spec, so simulate() and frameStream() build the same fight. */
+/** A few words on what a move does, shown above the HP bar (owner, Dec 8). */
+export function explain(a: Ability): string {
+  const n = a.count ?? 1;
+  switch (a.type) {
+    case 'shot': return a.seq?.length ? `shots worth ${a.seq.slice(0, 5).join(', ')}${a.seq.length > 5 ? '…' : ''}` : n === 1 ? 'fires a shot' : a.pattern === 'ring' ? `${n} shots all around` : a.pattern === 'spread' ? `${n} shots in a fan` : a.pattern === 'spiral' ? `${n}-shot spiral` : a.pattern === 'wave' ? `${n} wavy shots` : `${n} shots`;
+    case 'curve': return 'attacks with its graph';
+    case 'zone': return a.shrink ? 'a shrinking trap' : a.on === 'self' ? 'damage aura' : 'damage zone';
+    case 'dash': return 'charges in';
+    case 'summon': return a.growth ? 'summons more each time' : `summons ${n} minion${n > 1 ? 's' : ''}`;
+    case 'grow': return 'grows bigger & stronger';
+    case 'shrink': return 'shrinks the enemy';
+    case 'heal': return 'heals';
+    case 'shield': return a.reflect ? 'blocks & reflects' : 'blocks all damage';
+    case 'teleport': return a.mode === 'rotate90' ? 'rotates 90° (× i)' : a.mode === 'mirror' ? 'flips sides' : a.mode === 'center' ? 'jumps to the origin' : 'jumps behind the enemy';
+    case 'orbit': return `${n} orbiting satellite${n > 1 ? 's' : ''}`;
+    case 'beam': return 'laser line';
+    case 'gravity': return (a.strength ?? 1) > 0 ? 'pulls the enemy in' : 'pushes the enemy away';
+    case 'multiply': return `next hit${(a.hits ?? 1) > 1 ? 's' : ''} ×${a.factor ?? 2}`;
+    case 'invert': return 'reverses the enemy';
+    case 'drain': return 'steals HP';
+    case 'wall': return `builds ${n > 1 ? `${n} walls` : 'a wall'}`;
+  }
+}
+const PASSIVE_WHAT: Record<string, string> = { regen: 'slowly heals', armor: 'takes less damage', thorns: 'hurts attackers', haste: 'extra fast', growth: 'slowly grows' };
+
 /** Heal and drain can lift HP above the starting 100, up to this multiple. */
 const OVERHEAL = 1.5;
 export const MODE_OF_TEMPLATE: Record<string, MathMode> = { math_duel: 'duel', math_tournament: 'duel', math_boss: 'boss', math_ffa: 'ffa' };
@@ -153,7 +185,7 @@ export class MathDuel extends Sim {
       const hpMul = boss ? 1 + 0.75 * (n - 1) : 1;
       const r = b.stats.size * 1.15 * (boss ? 1.4 : 1);
       // every ball starts at 100 HP (owner, Dec 7); only the boss gets more, to take on several at once
-      const e = this.ent(i, b, x, y, r, 100 * hpMul, b.stats.speed * (boss ? 0.85 : 1) * (b.passive?.type === 'haste' ? 1 + b.passive.value * 0.5 : 1));
+      const e = this.ent(this.mode === 'boss' ? (boss ? 0 : 1) : i, b, x, y, r, 100 * hpMul, b.stats.speed * (boss ? 0.85 : 1) * (b.passive?.type === 'haste' ? 1 + b.passive.value * 0.5 : 1));
       e.boss = boss;
       e.comp = spec.competitors[i] ?? { label: plainMath(b.symbol).slice(0, 14), color: b.color };
       e.cds = b.abilities.map((a, k) => 0.9 + this.rng.range(0.1, 0.9) * a.cd * (k === 0 ? 0.5 : 1));
@@ -351,7 +383,7 @@ export class MathDuel extends Sim {
     if (e.ball?.passive?.type === 'thorns' && att && att.alive && att !== e) { att.hp -= amt * e.ball.passive.value * 0.5; if (att.hp <= 0) this.kill(att, e); }
     const shown = Math.max(1, Math.round(amt));
     this.pop(x + this.rng.range(-14, 14), y - 10, `${shown}`, att?.color ?? INK, 30 + Math.min(34, shown * 1.6));
-    this.emit(amt >= 12 ? 'break' : 'pop', clamp(0.35 + amt / 30, 0, 1));
+    this.emit(amt >= 12 ? 'break' : 'hit', clamp(0.35 + amt / 30, 0, 1)); // every hit is heard
     if (amt >= 12 && !e.owner) this.shake = Math.max(this.shake, 0.18);
     if (e.hp <= 0) this.kill(e, att);
   }
@@ -423,7 +455,7 @@ export class MathDuel extends Sim {
             const d = pat === 'aimed' || pat === 'wave' ? Math.atan2(tg.y - e.y, tg.x - e.x) + this.rng.range(-0.06, 0.06) : dir;
             const r = (a.size ?? 10) * (glyph ? 1.5 : 1);
             this.proj.push({ x: e.x, y: e.y, px: e.x, py: e.y, vx: Math.cos(d) * speed, vy: Math.sin(d) * speed, r, owner: e, dmg: dmg * seqV, glyph, homing: a.homing ?? 0, bounces: a.bounce ? 2 : 0, life: 3, wave: pat === 'wave' ? i * 1.3 + 0.01 : 0, t0: this.t, target: tg, alive: true });
-            this.emit('note', 0.25);
+            this.emit('cast', 0.25);
           });
         }
         break;
@@ -432,7 +464,7 @@ export class MathDuel extends Sim {
       case 'zone': {
         const at = a.on === 'self' ? e : a.on === 'center' ? null : tg;
         this.fx.push({ ...base, kind: 'zone', dur: a.dur ?? 2, x: at ? at.x : ACX, y: at ? at.y : ACY, r: a.r ?? 130, follow: a.on === 'self' ? e : null });
-        this.emit('note', 0.5); break;
+        this.emit('cast', 0.5); break;
       }
       case 'dash': e.dashT = a.dur ?? 0.6; e.dashMult = a.mult ?? 3; e.contact = dmg; e.vx = Math.cos(ang) * e.speed; e.vy = Math.sin(ang) * e.speed; this.emit('flip', 0.6); break;
       case 'summon': {
@@ -444,11 +476,11 @@ export class MathDuel extends Sim {
           m.color = e.color; m.sym = a.glyph || String(i + 1); m.life = 7; m.contact = dmg;
           if (a.mode === 'orbit') m.speed = e.speed;
         }
-        this.emit('pop', 0.5); break;
+        this.emit('cast', 0.5); break;
       }
-      case 'grow': e.scale = Math.min(a.max ?? 2, e.scale * (a.factor ?? 1.15)); this.pop(e.x, e.y + e.r + 34, `×${(a.factor ?? 1.15).toFixed(2).replace(/0$/, '')}`, e.color, 34); this.emit('note', 0.6); break;
+      case 'grow': e.scale = Math.min(a.max ?? 2, e.scale * (a.factor ?? 1.15)); this.pop(e.x, e.y + e.r + 34, `×${(a.factor ?? 1.15).toFixed(2).replace(/0$/, '')}`, e.color, 34); this.emit('cast', 0.6); break;
       case 'shrink': tg.shrinkF = a.factor ?? 0.6; tg.shrinkT = a.dur ?? 3; this.pop(tg.x, tg.y + tg.r + 34, `×${a.factor ?? 0.6}`, e.color, 34); this.emit('flip', 0.5); break;
-      case 'heal': { const h = Math.max(0, Math.min(e.maxHp * OVERHEAL - e.hp, (a.amount ?? 12) * Math.sqrt(this.dmgScale))); e.hp += h; this.pop(e.x, e.y + e.r + 34, `+${Math.round(h)}`, '#2fdc85', 38); this.emit('note', 0.7); break; }
+      case 'heal': { const h = Math.max(0, Math.min(e.maxHp * OVERHEAL - e.hp, (a.amount ?? 12) * Math.sqrt(this.dmgScale))); e.hp += h; this.pop(e.x, e.y + e.r + 34, `+${Math.round(h)}`, '#2fdc85', 38); this.emit('cast', 0.7); break; }
       case 'shield': e.shieldT = a.dur ?? 1.2; e.reflect = !!a.reflect; this.emit('thunk', 0.5); break;
       case 'teleport': {
         const fx0 = e.x, fy0 = e.y;
@@ -463,16 +495,16 @@ export class MathDuel extends Sim {
         this.burst(fx0, fy0, e.color, 12, 260); this.emit('flip', 0.7);
         break;
       }
-      case 'orbit': this.fx.push({ ...base, kind: 'orbit', dur: a.dur ?? 3, r: a.r ?? 90, ang: this.rng.range(0, TAU) }); this.emit('note', 0.5); break;
+      case 'orbit': this.fx.push({ ...base, kind: 'orbit', dur: a.dur ?? 3, r: a.r ?? 90, ang: this.rng.range(0, TAU) }); this.emit('cast', 0.5); break;
       case 'beam': this.fx.push({ ...base, kind: 'beam', dur: a.dur ?? 1.2, ang: ang - ((a.sweep ?? 0) * Math.PI / 180) / 2 * (this.rng.next() < 0.5 ? 1 : -1) }); this.emit('twist', 0.6); break;
       case 'gravity': {
         const at = a.on === 'center' ? null : a.on === 'enemy' ? tg : e;
         this.fx.push({ ...base, kind: 'gravity', dur: a.dur ?? 1.5, x: at ? at.x : ACX, y: at ? at.y : ACY, follow: a.on === 'self' ? e : null });
         this.emit('thunk', 0.6); break;
       }
-      case 'multiply': e.multF = a.factor ?? 2; e.multHits = a.hits ?? 2; this.fx.push({ ...base, kind: 'mult', dur: 2.5 }); this.emit('note', 0.7); break;
+      case 'multiply': e.multF = a.factor ?? 2; e.multHits = a.hits ?? 2; this.fx.push({ ...base, kind: 'mult', dur: 2.5 }); this.emit('cast', 0.7); break;
       case 'invert': tg.invertT = a.dur ?? 2; tg.vx = -tg.vx; tg.vy = -tg.vy; this.pop(tg.x, tg.y + tg.r + 34, '−1', e.color, 36); this.emit('flip', 0.6); break;
-      case 'drain': this.fx.push({ ...base, kind: 'drain', dur: a.dur ?? 2 }); this.emit('note', 0.5); break;
+      case 'drain': this.fx.push({ ...base, kind: 'drain', dur: a.dur ?? 2 }); this.emit('cast', 0.5); break;
       case 'wall': {
         const segs: Seg[] = [], cnt = a.count ?? 2, len = a.len ?? 180;
         const mx = e.x + (tg.x - e.x) * 0.45, my = e.y + (tg.y - e.y) * 0.45;
@@ -507,15 +539,15 @@ export class MathDuel extends Sim {
     switch (fn) {
       case 'line': f = (x) => x; a = [1, -1, 2, -0.5][Math.floor(r.next() * 4)]; x0 = 0; break;
       case 'parabola': f = (x) => x * x; a = 0.5 * sgn(); x0 = pick(-1.4, 1.4); break;
-      case 'cubic': f = (x) => x * x * x; a = 0.22 * sgn(); x0 = pick(-1.4, 1.4); break;
-      case 'exp': f = Math.exp; a = 0.55 * sgn(); sx = sgn(); x0 = pick(-0.5, 1.3); asym.push({ kind: 'h', at: 0 }); break;
+      case 'cubic': f = (x) => x * x * x; a = 0.2 * sgn(); x0 = pick(-1.4, 1.4); break;
+      case 'exp': f = Math.exp; a = 0.5 * sgn(); sx = sgn(); x0 = pick(-0.5, 1.3); asym.push({ kind: 'h', at: 0 }); break;
       case 'log': f = Math.log; a = 1.2 * sgn(); sx = sgn(); x0 = pick(0.4, 2.2); asym.push({ kind: 'v', at: 0 }); break;
-      case 'sin': f = (x) => Math.sin(x * 1.3); a = 1.7; x0 = pick(-3, 3); break;
-      case 'cos': f = (x) => Math.cos(x * 1.3); a = 1.7; x0 = pick(-3, 3); break;
-      case 'tan': f = (x) => Math.tan(x * 0.6); a = 0.8; x0 = pick(-1.6, 1.6); break;
-      case 'abs': f = Math.abs; a = 1.1 * sgn(); x0 = pick(-1.2, 1.2); break;
-      case 'recip': f = (x) => 1 / x; a = 1.6 * sgn(); x0 = pick(0.45, 1.6) * sgn(); asym.push({ kind: 'v', at: 0 }, { kind: 'h', at: 0 }); break;
-      case 'sqrt': f = Math.sqrt; a = 1.4 * sgn(); sx = sgn(); x0 = pick(0.3, 2.2); break;
+      case 'sin': f = Math.sin; a = 1.5; x0 = pick(-3, 3); break;
+      case 'cos': f = Math.cos; a = 1.5; x0 = pick(-3, 3); break;
+      case 'tan': f = Math.tan; a = 1; x0 = pick(-1, 1); break;
+      case 'abs': f = Math.abs; a = sgn(); x0 = pick(-1.2, 1.2); break;
+      case 'recip': f = (x) => 1 / x; a = 1.5 * sgn(); x0 = pick(0.45, 1.6) * sgn(); asym.push({ kind: 'v', at: 0 }, { kind: 'h', at: 0 }); break;
+      case 'sqrt': f = Math.sqrt; a = 1.5 * sgn(); sx = sgn(); x0 = pick(0.3, 2.2); break;
       case 'step': f = Math.floor; a = 1; x0 = pick(-2, 2) + 0.5; break;
       case 'gauss': f = (x) => 3 * Math.exp(-x * x); a = sgn(); x0 = pick(-1.1, 1.1); break;
       case 'spiral': {
@@ -525,11 +557,13 @@ export class MathDuel extends Sim {
         const rot = Math.atan2(tg.y - e.y, tg.x - e.x) - te;
         const pts: number[] = [];
         for (let th = 0; th <= te + Math.PI * 1.2; th += 0.04) { const rr = r0 * Math.pow(phi, th / (Math.PI / 2)); pts.push(e.x + Math.cos(th + rot) * rr, e.y + Math.sin(th + rot) * rr); }
-        return { pts: [Float32Array.from(pts)], asym: [], formula: FORMULA.spiral, fromLeft: true };
+        return { pts: [Float32Array.from(pts)], asym: [], formula: '', fromLeft: true }; // a rotated polar spiral has no clean y = … form: no label
       }
     }
     // y = a·f(sx·(x − h)) + k through (eu, ev) at local point x0
-    const h = eu - sx * x0, k = ev - a * f(x0);
+    // rounded to one decimal so the label can state the exact equation (moves the curve < 5 px off the target)
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const h = r1(eu - sx * x0), k = r1(ev - a * f(x0));
     const segs: Float32Array[] = [];
     let cur: number[] = [];
     let prevY = NaN, prevFl = NaN;
@@ -548,8 +582,8 @@ export class MathDuel extends Sim {
       if (s.kind === 'h') { const y = fromV(k); if (y > ARY && y < ARY + ARS) lines.push({ ax: ARX, ay: y, bx: ARX + ARS, by: y }); }
       else { const x = fromU(h); if (x > ARX && x < ARX + ARS) lines.push({ ax: x, ay: ARY, bx: x, by: ARY + ARS }); }
     }
-    if (fn === 'tan') for (let m = -6; m <= 6; m++) { const x = fromU(h + (Math.PI / 2 + m * Math.PI) / 0.6 * sx); if (x > ARX && x < ARX + ARS) lines.push({ ax: x, ay: ARY, bx: x, by: ARY + ARS }); }
-    return { pts: segs, asym: lines, formula: formulaFor(fn, a, sx), fromLeft: e.x < tg.x };
+    if (fn === 'tan') for (let m = -6; m <= 6; m++) { const x = fromU(h + (Math.PI / 2 + m * Math.PI) * sx); if (x > ARX && x < ARX + ARS) lines.push({ ax: x, ay: ARY, bx: x, by: ARY + ARS }); }
+    return { pts: segs, asym: lines, formula: formulaFor(fn, a, sx, h, k), fromLeft: e.x < tg.x };
   }
 
   private curveReveal(f: Fx) { return clamp((this.t - f.t0) / 0.4, 0, 1); }
@@ -682,6 +716,7 @@ export class MathDuel extends Sim {
     for (const e of this.ents) if (e.alive && e.owner) this.drawEnt(ctx, e);
     for (const e of this.ents) if (e.alive && !e.owner && !(this.finished && e === this.winnerEnt && this.t - this.finishT > 0.15)) this.drawEnt(ctx, e);
     for (const f of this.fx) this.drawFx(ctx, f, 'over');
+    this.drawEquationLabels(ctx);
     for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
     this.drawPops(ctx);
@@ -720,15 +755,6 @@ export class MathDuel extends Sim {
           }
         }
         ctx.shadowBlur = 0;
-        // the formula, near where the graph starts
-        const s0 = f.pts!.find((s) => s.length >= 8);
-        if (s0) {
-          const n = s0.length / 2, i = f.fromLeft ? Math.min(n - 1, Math.floor(n * 0.12)) : Math.max(0, Math.floor(n * 0.88));
-          const x = clamp(s0[i * 2], ARX + 120, ARX + ARS - 120), y = clamp(s0[i * 2 + 1] - 46, ARY + 40, ARY + ARS - 40);
-          ctx.fillStyle = 'rgba(9,12,19,0.75)';
-          ctx.beginPath(); ctx.roundRect(x - 92, y - 26, 184, 52, 12); ctx.fill();
-          drawMath(ctx, f.formula!, x, y, 34, e.color, 170);
-        }
         break;
       }
       case 'zone': {
@@ -832,6 +858,47 @@ export class MathDuel extends Sim {
     ctx.restore();
   }
 
+  /**
+   * Equation labels of graph moves, drawn over the balls. Each label picks its spot once (along its curve,
+   * above or below it) so it doesn't sit on another label or on a ball.
+   */
+  private drawEquationLabels(ctx: SKRSContext2D) {
+    const placed: { x: number; y: number; bw: number; bh: number }[] = [];
+    const hit = (r: { x: number; y: number; bw: number; bh: number }, o: { x: number; y: number; bw: number; bh: number }) => Math.abs(r.x - o.x) < (r.bw + o.bw) / 2 + 6 && Math.abs(r.y - o.y) < (r.bh + o.bh) / 2 + 6;
+    for (const f of this.fx) {
+      if (f.kind !== 'curve' || !f.formula) continue;
+      const age = this.t - f.t0, fade = clamp((f.dur - age) / 0.3, 0, 1) * clamp((age - 0.15) / 0.2, 0, 1);
+      if (fade <= 0) continue;
+      const lab = (f as any).lab as { x: number; y: number; bw: number; bh: number } | undefined;
+      let L = lab;
+      if (!L) {
+        const m = measureMath(ctx, f.formula, 32), bw = Math.min(480, m.w + 28), bh = Math.max(52, m.h + 18);
+        const s0 = f.pts!.reduce((a, b) => (b.length > a.length ? b : a), f.pts![0]);
+        if (!s0 || s0.length < 8) continue;
+        const n = s0.length / 2;
+        let best: { x: number; y: number; bw: number; bh: number } | undefined, bestScore = Infinity;
+        [0.12, 0.88, 0.3, 0.7, 0.5].forEach((fr, rank) => {
+          const i = Math.floor(n * (f.fromLeft ? fr : 1 - fr));
+          for (const side of [-1, 1]) {
+            const x = clamp(s0[i * 2], ARX + bw / 2 + 10, ARX + ARS - bw / 2 - 10), y = clamp(s0[i * 2 + 1] + side * (bh / 2 + 24), ARY + bh / 2 + 10, ARY + ARS - bh / 2 - 10);
+            const r = { x, y, bw, bh };
+            let sc = rank * 0.5 + (side > 0 ? 0.2 : 0);
+            for (const o of placed) if (hit(r, o)) sc += 20;
+            for (const e of this.ents) if (e.alive && Math.abs(e.x - x) < bw / 2 + e.r && Math.abs(e.y - y) < bh / 2 + e.r) sc += 4;
+            if (sc < bestScore) { bestScore = sc; best = r; }
+          }
+        });
+        L = best!; (f as any).lab = L;
+      }
+      placed.push(L);
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.fillStyle = 'rgba(9,12,19,0.85)'; ctx.strokeStyle = hexA(f.owner.color, 0.5); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(L.x - L.bw / 2, L.y - L.bh / 2, L.bw, L.bh, 12); ctx.fill(); ctx.stroke();
+      drawMath(ctx, f.formula, L.x, L.y, 32, f.owner.color, L.bw - 24);
+      ctx.restore();
+    }
+  }
+
   private drawProj(ctx: SKRSContext2D, p: Proj) {
     ctx.save();
     const c = p.owner.color, s = Math.hypot(p.vx, p.vy) || 1;
@@ -925,31 +992,35 @@ export class MathDuel extends Sim {
 
   private drawPanel(ctx: SKRSContext2D) {
     const ms = this.mains, n = ms.length;
-    const rowH = n <= 2 ? 112 : n <= 4 ? 96 : 80, top = 1448;
+    const rowH = n <= 2 ? 124 : 94, top = 1436;
     ctx.save();
     ms.forEach((e, i) => {
-      const y = top + i * rowH, iconR = n <= 2 ? 34 : 28;
-      this.drawToken(ctx, e.sym, e.color, 100, y + iconR, iconR, { dim: !e.alive });
-      const bx = 160, bw = 720, bh = n <= 2 ? 36 : 30, by = y + iconR - bh / 2 - (n <= 2 ? 8 : 6);
+      const y = top + i * rowH, big = n <= 2;
+      const bx = 160, bw = 720, bh = big ? 34 : 26, by = y + (big ? 40 : 34), iconR = big ? 34 : 27;
+      // what each move does, in a few words, above the bar (owner, Dec 8); the move that is firing lights up
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      const fs = big ? 22 : 18;
+      const parts = (e.ball?.abilities ?? []).map((a) => ({ name: a.name, what: explain(a), lit: this.t - e.labelT < 1.1 && e.label === a.name && e.alive }));
+      if (e.ball?.passive) parts.push({ name: e.ball.passive.name, what: PASSIVE_WHAT[e.ball.passive.type], lit: false });
+      let size = fs, total = 0;
+      const width = (sz: number) => parts.reduce((m, p) => { ctx.font = `800 ${sz}px Inter`; const w1 = ctx.measureText(p.name + ': ').width; ctx.font = `600 ${sz}px Inter`; return m + w1 + ctx.measureText(p.what).width + sz * 1.4; }, 0);
+      while ((total = width(size)) > bw + 140 && size > 13) size--;
+      let x = bx;
+      parts.forEach((p) => {
+        ctx.font = `800 ${size}px Inter`; ctx.fillStyle = !e.alive ? 'rgba(238,242,255,0.3)' : p.lit ? e.color : INK;
+        ctx.fillText(p.name + ': ', x, by - 6); x += ctx.measureText(p.name + ': ').width;
+        ctx.font = `600 ${size}px Inter`; ctx.fillStyle = !e.alive ? 'rgba(238,242,255,0.25)' : p.lit ? e.color : 'rgba(238,242,255,0.6)';
+        ctx.fillText(p.what, x, by - 6); x += ctx.measureText(p.what).width + size * 1.4;
+      });
+      void total;
+      this.drawToken(ctx, e.sym, e.color, 100, by + bh / 2, iconR, { dim: !e.alive });
       ctx.fillStyle = 'rgba(238,242,255,0.08)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill();
       const fr = clamp(e.shownHp / e.maxHp, 0, 1), cr = clamp(e.chipHp / e.maxHp, 0, 1);
       if (cr > 0) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(bh, bw * cr), bh, bh / 2); ctx.fill(); }
       if (fr > 0) { ctx.fillStyle = fr < 0.25 ? '#ff3b5c' : e.color; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(bh, bw * fr), bh, bh / 2); ctx.fill(); }
       if (e.shownHp > e.maxHp + 0.5) { ctx.strokeStyle = '#ffe66d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2); ctx.stroke(); } // healed above max
-      ctx.font = `900 ${n <= 2 ? 32 : 26}px Inter`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = e.alive ? INK : 'rgba(238,242,255,0.3)';
+      ctx.font = `900 ${big ? 32 : 25}px Inter`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = e.alive ? INK : 'rgba(238,242,255,0.3)';
       ctx.fillText(`${Math.max(0, Math.ceil(e.hp))}/${Math.round(e.maxHp)}`, 1020, by + bh / 2);
-      // ability readout: what each move is, lit while it fires
-      ctx.font = `700 ${n <= 2 ? 22 : 19}px Inter`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      let x = bx;
-      e.ball?.abilities.forEach((a, k) => {
-        const firing = this.t - e.labelT < 1.1 && e.label === a.name && e.alive;
-        const ready = e.cds[k] <= 0.15;
-        const text = `[${a.name}]`;
-        ctx.fillStyle = firing ? e.color : ready && e.alive ? 'rgba(238,242,255,0.7)' : 'rgba(238,242,255,0.32)';
-        ctx.fillText(text, x, by + bh + 8);
-        x += ctx.measureText(text).width + 16;
-      });
-      if (e.ball?.passive) { ctx.fillStyle = 'rgba(238,242,255,0.32)'; ctx.fillText(`[${e.ball.passive.name}]`, x, by + bh + 8); }
     });
     ctx.restore();
   }

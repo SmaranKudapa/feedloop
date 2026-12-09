@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY } from '../formats/index.js';
-import { absorbNewBalls, rosterPrompt } from '../math/store.js';
+import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
 import { askJSON } from '../llm.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
@@ -185,7 +185,9 @@ function pickFormat(live: { def: FormatDef; weight: number }[]) {
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
   try {
-    const live = await liveFormats(channel);
+    let live = await liveFormats(channel);
+    // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
+    if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)); }
     const formats = live.map((x) => x.def);
     const strategy = (channel.style as any)?.strategy as { weights?: Record<string, number>; playbook?: any } | undefined;
     const vault = await loadVault(channel).catch(async (e) => { await run.log(`Vault unavailable: ${e.message}`, 'warn'); return []; });

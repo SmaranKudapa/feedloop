@@ -30,7 +30,7 @@ import { QA_MIN, reviewVideo } from '../agents/reviewer.js';
 import { upload } from '../agents/producer.js';
 import { api } from './api.js';
 import { ENGINE_PAUSE } from './engine-recover.js';
-import { codeVersion, currentEngineCode, getFormat, loadRegistry, ownCodeHash, patchedRender, recipeOf, REPAIR_KEY, type FormatDef, type RepairState } from './index.js';
+import { codeVersion, CRUSH_FAMILY, currentEngineCode, getFormat, MATH_FAMILY, loadRegistry, ownCodeHash, patchedRender, recipeOf, REPAIR_KEY, type FormatDef, type RepairState } from './index.js';
 
 export const PER_DAY = 2; // repair attempts per format per day (protects the Claude plan)
 export const RETIRE_AFTER = 4; // failed attempts since the pause before the format is retired
@@ -158,6 +158,8 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
   for (const r of rows) byFormat.set(r.format_id, [...(byFormat.get(r.format_id) ?? []), r]);
 
   for (const [formatId, paused] of byFormat) {
+    // hand-built engines (Crush Labs, Math War) are fixed by hand only (owner, Dec 8)
+    if ([CRUSH_FAMILY, MATH_FAMILY].includes(getFormat(formatId)?.family ?? '')) continue;
     const def = getFormat(formatId);
     const label = def?.label ?? formatId;
     const since = Math.min(...paused.map((r) => new Date(r.status_since).getTime()));

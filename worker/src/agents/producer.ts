@@ -6,7 +6,9 @@ import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
+import { CRUSH_FAMILY, FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
+/** Engines written by hand to the owner's spec: never paused for renderer problems or patched by self-repair. */
+const HAND_BUILT = new Set([CRUSH_FAMILY, MATH_FAMILY]);
 import { prepareMath, recordMath, releaseMath } from '../math/store.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
@@ -124,6 +126,15 @@ export async function produce(channel: Channel, post: Post) {
       // and push this format out of rotation until its renderer is fixed.
       const engineOnly = blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
       if (engineOnly && tries >= 1) {
+        // A format the owner locked in is never paused (owner, Dec 8: "lock them in so they can't be faded"),
+        // and hand-built engines (Crush Labs, Math War) are never patched by self-repair: drop this video, warn,
+        // and keep the format in rotation (every video still has to pass review before it posts).
+        const { data: cf } = await db.from('channel_formats').select('locked').eq('channel_id', channel.id).eq('format_id', spec.template).maybeSingle();
+        if ((cf as any)?.locked || HAND_BUILT.has(format.family ?? '')) {
+          await rv.fail(new Error(`The reviewer thinks the ${format.label} renderer has a drawing problem: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Dropped this video; the format keeps running${(cf as any)?.locked ? ' because it is locked in' : ''}.`));
+          void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: the reviewer rejected a ${format.label} video for how it is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). The format keeps posting; each video still has to pass review.`, `If this keeps happening, ask Claude to check the ${format.label} renderer (or tell the reviewer it's fine with "Not a problem"). Self-repair doesn't touch this format.`);
+          break;
+        }
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
         await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
         void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. The reviewer keeps rejecting them because of a bug in how this format is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Other formats keep posting.`, `Nothing to do yet: self-repair will try to fix the ${format.label} renderer automatically (at most 2 tries a day) and bring it back if its test videos pass. Details in your vault (Lessons learned.md → Engine problems).`);
