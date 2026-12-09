@@ -11,7 +11,7 @@ import { best, reaction, views } from '@/lib/game';
 import { formatFamilyOf, ideasOf, singleFormatOf, strategyOf } from '@/lib/types';
 import { AgentButton } from '@/components/client';
 
-const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_hour_utc: 'Posted (UTC)', theme: 'Idea theme' };
+const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_time: 'Posted at', post_hour_utc: 'Posted (UTC)', theme: 'Idea theme' };
 
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -36,7 +36,7 @@ function build(): DemoState {
       { feature: 'hook_question', value: 'question', n: 14, lift: 0.21, avgViews: 38900 },
       { feature: 'competitors', value: '9-16', n: 11, lift: 0.18, avgViews: 41700 },
       { feature: 'stat', value: 'population', n: 5, lift: 0.15, avgViews: 52300 },
-      { feature: 'post_hour_utc', value: '00-06', n: 8, lift: 0.06, avgViews: 30100 },
+      { feature: 'post_time', value: 'evening (18-24)', n: 8, lift: 0.06, avgViews: 30100 },
       { feature: 'length', value: '30-40s', n: 6, lift: -0.04, avgViews: 22800 },
       { feature: 'format', value: 'elimination_race', n: 4, lift: -0.19, avgViews: 12100 },
       { feature: 'competitors', value: '1-3', n: 3, lift: -0.27, avgViews: 8300 },
