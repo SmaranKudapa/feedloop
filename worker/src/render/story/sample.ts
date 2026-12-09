@@ -1,0 +1,152 @@
+// npm run story:sample [tale|chalisa] [outDir]  -> renders a demo Guru Tales video
+import { SEED_CHARACTERS } from '../../story/characters.js';
+import { sanitizeStory, storyKeys } from '../../story/script.js';
+import { libraryFrom, setLibrary } from './library.js';
+import { cleanCharacter, type CharDesign } from '../../story/characters.js';
+import type { SimSpec } from '../types.js';
+import { renderStory } from './render.js';
+
+export const SAMPLE_STORIES: Record<string, any> = {
+  tale: {
+    title: 'Why did Hanuman ji forget his powers?',
+    mood: 'dusk',
+    beats: [
+      { say: 'Hanuman ji soared across the ocean in a single leap. Yet moments before, he sat on the shore, sure he could not do it.', scene: 'sky', mood: 'dusk', shot: 'wide', fx: ['shake'],
+        cast: [{ c: 'hanuman', at: 'center', pose: 'fly', expr: 'fierce', move: 'fly_across', act: [{ do: 'roar', on: 'leap' }] }] },
+      { say: 'Why did the mightiest vanara forget his own strength?', scene: 'ocean', mood: 'dusk', shot: 'establish', fx: ['dust'], crowd: { all: 'vanaras' },
+        cast: [{ c: 'hanuman', at: 'center', pose: 'think', expr: 'sad' }, { c: 'angada', at: 'left', depth: 'back', pose: 'stand', expr: 'sad', face: 'hanuman' }, { c: 'jambavan', at: 'right', depth: 'mid', pose: 'stand', expr: 'calm', face: 'hanuman' }] },
+      { say: 'As a child, he once saw the rising sun, thought it was a ripe fruit, and leapt into the sky to grab it.', scene: 'sky', mood: 'dawn', shot: 'wide', fx: ['rays'],
+        cast: [{ c: 'bal_hanuman', at: 'left', pose: 'fly', expr: 'smile', move: 'fly_across', act: [{ do: 'reach', on: 'grab' }] }], props: [{ p: 'sun', at: 'right', high: true, size: 1.1 }] },
+      { say: 'Indra struck him with his vajra, and the child fell to the earth.', scene: 'sky', mood: 'storm', shot: 'low', focus: 'indra', event: { kind: 'lightning' }, text: { kind: 'cite', text: 'Valmiki Ramayana · Kishkindha Kanda' },
+        cast: [{ c: 'indra', at: 'center', pose: 'stand', expr: 'angry', hold: { r: 'vajra' }, move: 'float', act: [{ do: 'raise_weapon', on: 'struck' }] }] },
+      { say: 'Seeing his son hurt, the wind god Vayu stopped the air in all three worlds, until the gods healed the boy and blessed him.', scene: 'heaven', mood: 'divine', shot: 'wide', fx: ['sparkles'], event: { kind: 'blessing', from: 'brahma', to: 'bal_hanuman' }, crowd: { all: 'devas' },
+        cast: [{ c: 'vayu', at: 'left', pose: 'stand', expr: 'sad', act: [{ do: 'cry', on: 'hurt' }, { do: 'fist', on: 'stopped' }] }, { c: 'bal_hanuman', at: 'center', depth: 'mid', pose: 'kneel', expr: 'calm' }, { c: 'brahma', at: 'right', pose: 'stand', expr: 'calm', move: 'float', act: [{ do: 'bless', on: 'blessed' }] }] },
+      { say: 'But the young vanara was full of mischief, and he kept disturbing the sages in their meditation.', scene: 'ashram', mood: 'day', shot: 'wide',
+        cast: [{ c: 'sage', at: 'left', depth: 'mid', pose: 'meditate', expr: 'closed' }, { c: 'bal_hanuman', at: 'right', pose: 'stand', expr: 'smile', move: 'enter_right', act: [{ do: 'laugh', on: 'mischief' }, { do: 'wave', on: 'disturbing' }] }] },
+      { say: 'So, the later tellings say, the sages gave him a gentle curse: he would forget his powers, until someone reminded him.', scene: 'ashram', mood: 'mystery', shot: 'close', focus: 'sage', event: { kind: 'burst' },
+        cast: [{ c: 'sage', at: 'left', pose: 'stand', expr: 'calm', speaking: true, act: [{ do: 'point', on: 'curse' }, { do: 'count', on: 'until' }] }] },
+      { say: 'Years later, on the shore of the ocean, the old bear king Jambavan turned to him.', scene: 'ocean', mood: 'night', shot: 'two', focus: 'jambavan', with: 'hanuman',
+        cast: [{ c: 'hanuman', at: 'left', pose: 'think', expr: 'sad' }, { c: 'jambavan', at: 'right', pose: 'stand', expr: 'calm', move: 'approach', act: [{ do: 'turn_to', on: 'turned', to: 'hanuman' }] }] },
+      { say: 'You are the son of the wind. You were born to do this. Remember who you are.', shot: 'close', focus: 'jambavan', text: { kind: 'quote', text: 'Remember who you are' },
+        cast: [{ c: 'jambavan', at: 'right', pose: 'stand', expr: 'calm', speaking: true, face: 'hanuman', act: [{ do: 'point', on: 'son', to: 'hanuman' }, { do: 'fist', on: 'born' }, { do: 'hand_on_heart', on: 'remember' }] }, { c: 'hanuman', at: 'left', pose: 'stand', expr: 'surprised' }] },
+      { say: 'And Hanuman ji remembered.', shot: 'extreme', focus: 'hanuman',
+        cast: [{ c: 'jambavan', at: 'right', pose: 'stand', expr: 'calm' }, { c: 'hanuman', at: 'left', pose: 'stand', expr: 'surprised', act: [{ do: 'look_up', on: 'remembered' }] }] },
+      { say: 'He grew, and grew, as tall as a mountain.', scene: 'ocean', mood: 'divine', shot: 'reveal', focus: 'hanuman', fx: ['embers'], crowd: { all: 'vanaras' },
+        cast: [{ c: 'hanuman', at: 'center', pose: 'hips', expr: 'smile', move: 'grow', size: 2.6, glow: 1 }, { c: 'jambavan', at: 'right', depth: 'back', pose: 'stand', expr: 'surprised', act: [{ do: 'look_up', on: 'grew' }] }] },
+      { say: 'The power was always inside him. He only needed someone to remind him. Who reminds you of yours?', scene: 'temple', mood: 'divine', shot: 'medium', fx: ['dust'], text: { kind: 'question', text: 'Who reminds you?' },
+        cast: [{ c: 'hanuman', at: 'center', pose: 'stand', expr: 'calm', glow: 0.8, act: [{ do: 'namaste', on: 'always' }, { do: 'hand_on_heart', on: 'remind' }] }] },
+    ],
+  },
+  duel: {
+    title: 'The arrow that ended Ravan',
+    mood: 'war',
+    beats: [
+      { say: 'The weapon of Brahma blazed across the battlefield, straight at the king of Lanka.', scene: 'battlefield', mood: 'war', shot: 'wide', fx: ['embers'], crowd: { left: 'vanaras', right: 'rakshasas' }, event: { kind: 'arrow', from: 'rama', to: 'ravana' },
+        cast: [{ c: 'rama', at: 'left', pose: 'stand', expr: 'angry', glow: 0.6, act: [{ do: 'shoot', on: 'blazed', to: 'ravana' }] }, { c: 'ravana', at: 'right', pose: 'fight', expr: 'surprised' }] },
+      { say: 'But for days before this, nothing could touch him.', shot: 'high', fx: ['dust'],
+        cast: [{ c: 'rama', at: 'left', pose: 'bow_draw', expr: 'angry' }, { c: 'lakshmana', at: 'far_left', depth: 'mid', pose: 'fight', expr: 'angry' }, { c: 'hanuman', at: 'left', depth: 'back', pose: 'fight', expr: 'fierce' }, { c: 'ravana', at: 'right', depth: 'mid', pose: 'fight', expr: 'fierce' }] },
+      { say: 'Ravan laughed. Every time a head fell, another grew back.', shot: 'low', focus: 'ravana',
+        cast: [{ c: 'ravana', at: 'right', pose: 'stand', expr: 'fierce', size: 1.2, speaking: true, act: [{ do: 'laugh', on: 'laughed' }, { do: 'raise_weapon', on: 'grew' }] }] },
+      { say: 'Then Vibhishan, Ravan\'s own brother, came to Shri Ram\'s side.', shot: 'two', focus: 'vibhishana', with: 'rama',
+        cast: [{ c: 'rama', at: 'far_left', pose: 'stand', expr: 'calm' }, { c: 'vibhishana', at: 'left', pose: 'namaste', expr: 'sad', move: 'enter_left' }] },
+      { say: 'His life is hidden in his navel, he whispered.', shot: 'close', focus: 'vibhishana',
+        cast: [{ c: 'vibhishana', at: 'left', pose: 'stand', expr: 'sad', speaking: true, face: 'rama', act: [{ do: 'point', on: 'navel' }] }, { c: 'rama', at: 'far_left', pose: 'stand', expr: 'calm' }] },
+      { say: 'Shri Ram closed his eyes, and called on the weapon of Brahma.', shot: 'extreme', focus: 'rama', fx: ['sparkles'],
+        cast: [{ c: 'rama', at: 'far_left', pose: 'stand', expr: 'closed', glow: 0.7, act: [{ do: 'look_down', on: 'closed' }] }] },
+      { say: 'The arrow struck. And the king of Lanka fell.', shot: 'medium', focus: 'ravana', fx: ['shake'],
+        cast: [{ c: 'ravana', at: 'right', pose: 'stand', expr: 'surprised', act: [{ do: 'recoil', on: 'struck' }, { do: 'fall', on: 'fell' }] }] },
+      { say: 'The gods rained flowers, and Shri Ram bowed his head, not in pride, but in sorrow for a great scholar lost.', scene: 'battlefield', mood: 'dawn', shot: 'push_in', focus: 'rama', fx: ['petals'], crowd: { all: 'vanaras' },
+        cast: [{ c: 'rama', at: 'left', pose: 'stand', expr: 'sad', act: [{ do: 'bow', on: 'bowed' }] }, { c: 'lakshmana', at: 'far_left', depth: 'mid', pose: 'stand', expr: 'calm' }, { c: 'hanuman', at: 'center', depth: 'mid', pose: 'namaste', expr: 'calm' }] },
+    ],
+  },
+  chalisa: {
+    title: '',
+    part: 'Hanuman Chalisa · Part 3',
+    mood: 'dawn',
+    beats: [
+      { say: 'महाबीर बिक्रम बजरंगी। कुमति निवार सुमति के संगी॥', lang: 'hi', scene: 'mountain', mood: 'dawn', cast: [{ c: 'hanuman', at: 'center', pose: 'hold_up', expr: 'calm', glow: 0.6 }], shot: 'wide', text: { kind: 'verse', dev: 'महाबीर बिक्रम बजरंगी। कुमति निवार सुमति के संगी॥', roman: 'Mahabir bikram Bajrangi, kumati nivar sumati ke sangi' }, fx: ['rays'] },
+      { say: 'Hanuman ji is a mighty hero, strong as a thunderbolt. He removes wrong thinking, and stands with those who think clearly.', scene: 'mountain', mood: 'storm', cast: [{ c: 'hanuman', at: 'center', pose: 'raise', expr: 'fierce' }], shot: 'medium', fx: ['lightning'], text: { kind: 'define', term: 'Bajrangi', meaning: 'with a body like a thunderbolt' } },
+      { say: 'Vibhishan\'s story shows what that means. He left Lanka, and came to Shri Ram.', scene: 'ocean', mood: 'dawn', cast: [{ c: 'vibhishana', at: 'right', pose: 'namaste', move: 'enter_right' }, { c: 'rama', at: 'left', pose: 'stand', expr: 'calm' }], shot: 'wide', text: { kind: 'cite', text: 'Valmiki Ramayana · Yuddha Kanda' } },
+      { say: 'Sugriv was suspicious. What if Ravan had sent his own brother as a spy?', cast: [{ c: 'sugriva', at: 'left', pose: 'point', expr: 'angry', speaking: true }, { c: 'vibhishana', at: 'right', pose: 'namaste', expr: 'sad' }], shot: 'wide' },
+      { say: 'But Hanuman ji looked at his words and his face, and understood why he had left.', cast: [{ c: 'hanuman', at: 'center', pose: 'cross', expr: 'calm' }], shot: 'close' },
+      { say: 'He advised Shri Ram to accept him. And Shri Ram gave Vibhishan his protection.', cast: [{ c: 'rama', at: 'left', pose: 'bless', expr: 'smile' }, { c: 'hanuman', at: 'center', pose: 'namaste', expr: 'calm' }, { c: 'vibhishana', at: 'right', pose: 'kneel', expr: 'calm' }], shot: 'wide', event: { kind: 'blessing', from: 'rama', to: 'vibhishana' }, fx: ['petals'] },
+      { say: 'He did not judge him by his family. He judged him by his heart. Sumati ke sangi.', scene: 'temple', mood: 'divine', cast: [{ c: 'hanuman', at: 'center', pose: 'meditate', expr: 'closed', glow: 0.7 }], shot: 'wide', fx: ['rays', 'dust'] },
+    ],
+  },
+  // a story that needs things the engine doesn't have: it designs two characters and a set of new assets
+  setu: {
+    title: 'The bridge of floating stones',
+    mood: 'sea_dawn',
+    newCharacters: [
+      { key: 'nala', name: 'Nala', aliases: ['Nal'], from: 'Ramayana', about: 'Vanara engineer, son of Vishwakarma, who built the bridge to Lanka', head: 'vanara', build: 'regular', skin: '#b9824a', fur: '#b07a42', muzzle: '#f1d9b0', face: { eyes: 'round', tilak: 'vaishnava' }, crown: { type: 'band', color: '#e8b84a' }, outfit: { lower: '#3f6aa0', length: 'knee', sash: '#e8b84a' }, jewelry: { necklace: 'mala', armbands: true }, extras: { tail: true }, hold: { r: 'chisel_hammer' } },
+      { key: 'nila', name: 'Nila', aliases: ['Neel', 'Nil'], from: 'Ramayana', about: 'Vanara commander and Nala\'s partner in building the bridge', head: 'vanara', build: 'broad', skin: '#a8703e', fur: '#9f6a3a', muzzle: '#eed3a8', face: { eyes: 'round', brows: 'bold' }, crown: { type: 'band', color: '#c8c8d0' }, outfit: { lower: '#2f7a5a', length: 'knee', sash: '#d8a030' }, jewelry: { necklace: 'collar', armbands: true }, extras: { tail: true } },
+    ],
+    newAssets: {
+      props: [
+        { key: 'ram_stone', about: 'a boulder with Shri Ram\'s name painted on it in red, floating', shapes: [
+          { t: 'poly', pts: [[-260, 0], [-300, -140], [-200, -300], [0, -360], [210, -290], [300, -130], [250, 0]], fill: '#8a8278', anim: { bob: 14 } },
+          { t: 'poly', pts: [[-180, -250], [0, -320], [120, -280], [-40, -230]], fill: '#a8a096', anim: { bob: 14 } },
+          { t: 'line', pts: [[-120, -200], [-120, -90]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[-150, -200], [-30, -200], [-30, -100]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[30, -200], [150, -200], [150, -90]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'line', pts: [[70, -200], [70, -140], [150, -140]], width: 18, line: '#c8231e', anim: { bob: 14 } },
+          { t: 'glow', x: 0, y: -180, r: 260, fill: 'light' } ] },
+      ],
+      items: [
+        { key: 'chisel_hammer', about: 'a stonemason\'s wooden mallet', hand: 'right', shapes: [
+          { t: 'rect', x: -14, y: -320, w: 28, h: 360, fill: '#7a5230' },
+          { t: 'rect', x: -80, y: -420, w: 160, h: 110, fill: '#9a6a3a' },
+          { t: 'rect', x: -80, y: -380, w: 160, h: 18, fill: 'gold' } ] },
+      ],
+      scenes: [
+        { key: 'setu_shore', about: 'the southern shore where the vanaras build the bridge to Lanka', kind: 'outdoor', ground: '#d9b47a', floor: 'sand', backdrop: 'sea', particles: 'spray', objects: [
+          { o: 'tree_palm', x: -2200, z: 1600 }, { o: 'tree_palm', x: 2300, z: 900, flip: true }, { o: 'rock', x: -1500, z: 700 }, { o: 'rock', x: 1700, z: 2200, s: 1.4 },
+          { o: 'ram_stone', x: 0, z: 3400 }, { o: 'ram_stone', x: 60, z: 4600 }, { o: 'ram_stone', x: -40, z: 5900 }, { o: 'ram_stone', x: 40, z: 7400 }, { o: 'ram_stone', x: 0, z: 9200 }, { o: 'ram_stone', x: 30, z: 11500 },
+          { o: 'flag', x: -900, z: 2600 }, { o: 'flag', x: 1000, z: 2900 } ] },
+      ],
+      moods: [ { key: 'sea_dawn', about: 'pink-gold dawn over the sea', skyTop: '#3a2f5a', skyBot: '#f2a88a', far: '#8a6a8a', mid: '#5a4a6a', near: '#3a2f3a', ground: '#c89a6a', light: '#ffe2b8', accent: '#f0b84a', fog: '#f6c8a8', sun: 'sun' } ],
+      poses: [ { key: 'heft_stone', about: 'holding a big stone up above the head with both hands', near: { a: 2.9, e: 0.5, hand: 'open' }, far: { a: 2.95, e: 0.55, hand: 'open' }, crouch: 0.1, head: { nod: -0.15 } } ],
+      acts: [ { key: 'heave', about: 'heaves a stone up and tosses it forward', keys: [[-0.5, { crouch: 0.35, chest: 0.3, near: { a: 0.5, e: 0.6, hand: 'open' }, far: { a: 0.5, e: 0.6, hand: 'open' } }], [-0.15, { crouch: 0.1, near: { a: 2.9, e: 0.6, hand: 'open' }, far: { a: 2.95, e: 0.6, hand: 'open' }, head: { nod: -0.2 } }], [0, { lean: 0.15, near: { a: 1.6, e: 0.1, hand: 'open' }, far: { a: 1.55, e: 0.1, hand: 'open' }, expr: 'fierce' }], [0.5, { lean: 0.05, near: { a: 1.2, e: 0.3, hand: 'open' }, far: { a: 1.15, e: 0.3, hand: 'open' } }]], end: 1.0, hit: 'throw' } ],
+      crowds: [ { key: 'bridge_builders', about: 'vanaras carrying stones to the sea', base: 'vanaras', weapon: 'none' } ],
+    },
+    beats: [
+      { say: 'A stone, as big as a house, thrown into the sea, did not sink. It floated.', scene: 'setu_shore', mood: 'sea_dawn', shot: 'low', focus: 'nila', crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'nila', at: 'left', pose: 'heft_stone', expr: 'fierce', act: [{ do: 'heave', on: 'thrown' }] }], props: [{ p: 'ram_stone', at: 'right', size: 0.7 }] },
+      { say: 'Shri Ram needed to cross the ocean to Lanka, and there was no way across.', shot: 'establish', crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'rama', at: 'left', pose: 'think', expr: 'sad' }, { c: 'lakshmana', at: 'far_left', depth: 'mid', pose: 'stand', expr: 'calm' }, { c: 'sugriva', at: 'center', depth: 'back', pose: 'stand', expr: 'calm' }] },
+      { say: 'Then the vanara Nala stepped forward. I can build a bridge, he said.', shot: 'two', focus: 'nala', with: 'rama',
+        cast: [{ c: 'rama', at: 'left', pose: 'stand', expr: 'calm' }, { c: 'nala', at: 'center', pose: 'stand', expr: 'smile', move: 'enter_right', speaking: true, act: [{ do: 'hand_on_heart', on: 'build' }] }] },
+      { say: 'On every stone, the vanaras wrote one name. Ram.', shot: 'close', focus: 'nala',
+        cast: [{ c: 'nala', at: 'center', pose: 'stand', expr: 'calm', act: [{ do: 'point', on: 'name' }] }], text: { kind: 'name', text: 'राम' } },
+      { say: 'And every stone with that name floated. In five days, the bridge reached Lanka.', shot: 'high', fx: ['rays'], crowd: { left: 'bridge_builders', right: 'bridge_builders' },
+        cast: [{ c: 'nala', at: 'left', pose: 'heft_stone', expr: 'smile' }, { c: 'nila', at: 'right', pose: 'stand', expr: 'smile', act: [{ do: 'heave', on: 'floated' }] }] },
+      { say: 'A name, said with faith, can carry anything across. What would you write on your stone?', scene: 'setu_shore', mood: 'sea_dawn', shot: 'push_in', focus: 'rama', fx: ['petals'], text: { kind: 'question', text: 'What would you write?' },
+        cast: [{ c: 'rama', at: 'center', pose: 'bless', expr: 'smile', glow: 0.7 }] },
+    ],
+  },
+};
+
+/** Make a sample's own designs (characters and assets) usable, as the worker does for a plan. */
+export function sampleSetup(raw: any) {
+  const lib = libraryFrom(raw?.newAssets);
+  setLibrary(lib);
+  const made = ((raw?.newCharacters ?? []) as unknown[]).map(cleanCharacter).filter((c): c is CharDesign => !!c);
+  return { lib, roster: [...SEED_CHARACTERS, ...made] };
+}
+
+const which = process.argv[2] || 'tale';
+const out = process.argv[3] || `out/story-${which}`;
+if (process.argv[1]?.endsWith('sample.ts')) {
+  const raw = SAMPLE_STORIES[which];
+  const { lib, roster } = sampleSetup(raw);
+  const story = sanitizeStory(raw, roster);
+  const cast = roster.filter((c) => storyKeys(story).includes(c.key));
+  const spec: SimSpec = {
+    template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
+    custom: { story, cast, assets: lib }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+  };
+  const t0 = Date.now();
+  renderStory(spec, out, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
+    .then((r) => console.log(`\n${r.videoPath} ${r.durationSec.toFixed(1)}s qa=${JSON.stringify(r.qa.map((q) => [q.key, +q.value.toFixed(3)]))} (${((Date.now() - t0) / 1000).toFixed(0)}s)`))
+    .catch((e) => { console.error(e); process.exit(1); });
+}

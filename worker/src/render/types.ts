@@ -67,7 +67,8 @@ export interface SimSpec {
 
 export interface SoundEvent {
   t: number; // seconds
-  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle' | 'pop' | 'hit' | 'cast';
+  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle' | 'pop' | 'hit' | 'cast'
+    | 'drone' | 'bell' | 'whoosh' | 'boom' | 'shimmer'; // Guru Tales: tanpura drone (dur), temple bell, move, impact, divine shimmer
   strength: number; // 0..1
   midi?: number; // 'note' / 'pop': exact pitch to play
   dur?: number; // 'note': seconds

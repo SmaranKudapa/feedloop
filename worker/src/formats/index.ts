@@ -11,6 +11,7 @@ import { MELODIES } from '../render/melodies.js';
 import { renderSim, type RenderResult } from '../render/render.js';
 import type { SimSpec } from '../render/types.js';
 import { STATS } from '../data/countries.js';
+import { renderStory } from '../render/story/render.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
 
@@ -18,6 +19,8 @@ export interface FormatDef {
   id: string;
   /** Videos of this format may form a series (a run of parts that post in order; worker/src/series.ts). */
   series?: boolean;
+  /** Locked in from the start (channel_formats.locked): results can't fade or retire it (e.g. Guru Tales sagas). */
+  locked?: boolean;
   family: string; // e.g. 'physics-sim'
   label: string; // shown on the dashboard
   pitch: string; // one line for humans
@@ -65,7 +68,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
-const RENDER_VERSIONS: Record<string, string> = { stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
+const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-4', story_why: 'story-4', story_ranking: 'story-4', story_myth: 'story-4', chalisa_verse: 'story-4', ramayana_saga: 'story-4', mahabharata_saga: 'story-4', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
 /** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
@@ -125,6 +128,18 @@ const MATH_DESIGN = [
   '"FIGHT!" flashes over the first second while the balls already move. A knocked-out ball bursts into particles, its icons dim and its HP bar drains to 0. The end: the arena darkens, the winning ball, "WINS" and its win-loss RECORD in big numbers (wins–losses including this fight; by the owner\'s choice instead of HP left), and the video ends ~2.8 s after the knockout.',
 ].join(' ');
 const math = (d: Omit<FormatDef, 'family' | 'render' | 'kind'>): FormatDef => ({ ...d, kind: 'builtin', family: MATH_FAMILY, render: (spec, dir, opts) => renderSim(spec, dir, opts) });
+
+/**
+ * Guru Tales (family 'story', engine render/story/*): narrated 2D puppet-theatre stories from Hinduism with saved
+ * character designs (story/characters.ts, table story_characters). Free narration on the worker (Kokoro TTS).
+ * Four open formats the Format Lab can remix, and three LOCKED sagas that run as series in a fixed order.
+ */
+export const STORY_FAMILY = 'story';
+const story = (d: Omit<FormatDef, 'family' | 'render' | 'kind' | 'minCompetitors' | 'maxCompetitors' | 'tags'> & { tags?: string[] }): FormatDef => ({
+  minCompetitors: 0, maxCompetitors: 0, ...d, tags: ['v1', 'story', ...(d.tags ?? [])], kind: 'builtin', family: STORY_FAMILY,
+  render: (spec, dir, opts) => renderStory(spec, dir, opts),
+});
+const SAGA_DESIGN = 'A part of a series told strictly in order: the series label at the top says which part it is.';
 
 export const FORMATS: FormatDef[] = [
   sim({
@@ -256,6 +271,48 @@ export const FORMATS: FormatDef[] = [
     guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. A tournament is a SERIES: its matches post in order, one at a time, mixed with other videos (never two matches in a row, at most one match per day), so this format is only offered when the next match can be made. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys of balls that already debuted in a published Math duel in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
     design: 'Tournament: a 1v1 match from an 8-ball bracket, with a stage chip above the header (e.g. "QUARTERFINAL · MATCH 3", "SEMIFINAL · MATCH 1", "FINAL"). After the winner screen the bracket replaces the arena: QF → SEMI → FINAL → CHAMP columns, earlier winners filled in, this match\'s winner fading into its next slot, empty slots shown as dashed circles with "?". The video ends on the bracket (~4.6 s after the knockout). ' + MATH_DESIGN,
   }),
+  story({
+    id: 'story_tale', label: 'Tale', series: true,
+    pitch: 'A complete story from the epics or the Puranas in about a minute (or a 2-8 part series).',
+    guide: 'One story, told so it lands in under 75 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 asks the question the story answers or drops the viewer into the moment ("Shani Dev walks with a limp. Here\'s why."). Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
+    design: 'One story told in beats.',
+  }),
+  story({
+    id: 'story_why', label: 'Why?',
+    pitch: 'A famous "why" question from the epics, answered from the texts (the reference channel\'s best performer).',
+    guide: 'The title is a "why" question people actually argue about ("Why didn\'t Parshuram kill Ravan?", "Why did Krishna lift a weapon after promising not to?", "Why did Bhishma tell the Pandavas how to defeat him?"). Beat 1 states the puzzle sharply; then what the texts actually say (cite card), the common explanations, and a clear answer, or, if the texts don\'t settle it, the best-supported view honestly labelled as one view. Use mood "mystery" for the puzzle beats and a story mood for the answer. End by asking viewers what they think.',
+    design: 'A question explained: the puzzle beats are often grey-and-gold (mood "mystery"), the answer in story colours.',
+  }),
+  story({
+    id: 'story_ranking', label: 'Countdown',
+    pitch: 'Rank 3-5 characters, weapons or feats from the epics, counting down to number one.',
+    guide: 'A ranking people will argue about: strongest warriors of the Ramayana, deadliest astras of the Mahabharata, Vishnu\'s avatars by..., the most loyal characters... Beat 1 shows everyone in a lineup (wide shot, 4-5 cast) with the title question. Then one entry per 1-2 beats, from the lowest rank to number 1: a rank card {kind:"rank", n, label} on the entry\'s first beat and ONE concrete feat from the texts as the reason (a cite card when it helps). The last beat shows the lineup again with a question card ("Do you agree?" / "Who is your number one?"). Justify the order with the texts, not opinion.',
+    design: 'A countdown: an opening lineup, one rank medallion per entry counting down to 1, and a closing lineup with a question.',
+  }),
+  story({
+    id: 'story_myth', label: 'Myth vs scripture',
+    pitch: 'Something everyone believes about the epics, checked against what the texts actually say.',
+    guide: 'Start from a popular belief (from TV serials, films or retellings) and show what the original text says: "Everyone thinks Lakshman drew a line around Sita\'s hut. Valmiki never mentions it." Beat 1 states the belief; beat 2 "But in the [text]..."; then the actual story with a cite card; then where the popular version came from (a later retelling) and why it matters. Be fair: later versions are part of the tradition too, never mock them. Only claims you are sure of; when unsure, pick another topic.',
+    design: 'A belief checked against the texts: the belief first, then what the source says (with a source line).',
+  }),
+  story({
+    id: 'chalisa_verse', label: 'Hanuman Chalisa', locked: true, tags: ['saga'],
+    pitch: 'The Hanuman Chalisa explained verse by verse: a 43-part series in order.',
+    guide: 'One part of the 43-part Hanuman Chalisa series (2 opening dohas, 40 chaupais, the closing doha), strictly in order; the SAGA note says which part this is and gives the verse. Structure: beat 1 = the verse itself, recited in Hindi (say = the Devanagari verse exactly, lang "hi", text = a verse card with the transliteration; Hanuman ji on screen, calm, divine or dawn mood); beat 2 = what the words mean in simple English (a define card for the key word); then the Ramayana story that shows the verse (3-8 beats); last beat = the lesson in one line, ending on the verse\'s key phrase ("Sumati ke sangi."). Devotional and warm, never preachy. Health or wealth promises in a verse are faith, never advice.',
+    design: `${SAGA_DESIGN} It opens on the verse: Devanagari text with its transliteration while the verse is recited in Hindi (no karaoke caption during the recitation).`,
+  }),
+  story({
+    id: 'ramayana_saga', label: 'Ramayana series', locked: true, tags: ['saga'],
+    pitch: 'The Ramayana told in order, part by part (30 parts), as a series.',
+    guide: 'One part of the Ramayana series, told in order from Valmiki\'s Ramayana; the SAGA note gives the part and its brief. Tell just that episode: open with a one-line bridge from the previous part ("Ram had broken Shiva\'s bow. But someone heard it crack...") and end on a line that makes people want the next part. Stay with Valmiki; when you add a well-known detail from later tellings (Tulsidas, folk), say so.',
+    design: SAGA_DESIGN,
+  }),
+  story({
+    id: 'mahabharata_saga', label: 'Mahabharata series', locked: true, tags: ['saga'],
+    pitch: 'The Mahabharata told in order, part by part (32 parts), as a series.',
+    guide: 'One part of the Mahabharata series, told in order from Vyasa\'s Mahabharata; the SAGA note gives the part and its brief. Tell just that episode: open with a one-line bridge from the previous part and end on a line that makes people want the next part. Stay with the Mahabharata; when you add a well-known detail from later tellings or folk tradition, say so.',
+    design: SAGA_DESIGN,
+  }),
   sim({
     id: 'territory_war', label: 'Territory war', tags: ['legacy'], minCompetitors: 2, maxCompetitors: 4,
     pitch: 'Teams capture grid cells until one owns the map.',
@@ -284,7 +341,9 @@ export function fromRow(r: FormatRow): FormatDef | null {
     if (!base) return null;
     return {
       id: r.id, family: base.family, label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'variant', engine: base.id,
-      guide: r.guide ?? base.guide, minCompetitors: r.min_competitors ?? base.minCompetitors, maxCompetitors: r.max_competitors ?? base.maxCompetitors, countries: r.countries || base.countries,
+      // story variants keep their base's design (what the reviewer treats as intended)
+      guide: r.guide ?? base.guide, design: base.family === STORY_FAMILY ? base.design : undefined, series: base.family === STORY_FAMILY ? true : undefined,
+      minCompetitors: r.min_competitors ?? base.minCompetitors, maxCompetitors: r.max_competitors ?? base.maxCompetitors, countries: r.countries || base.countries,
       render: (spec, outDir, opts) => base.render(applyRecipe({ ...spec, template: base.id }, r.recipe?.fixed), outDir, opts),
     };
   }

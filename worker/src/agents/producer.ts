@@ -6,7 +6,8 @@ import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
+import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
@@ -61,6 +62,7 @@ export async function produce(channel: Channel, post: Post) {
   spec = await mathReady(channel, spec, post.id);
   // generic series (formats marked series: true): link this post to the series its plan continues or starts
   if (getFormat(spec.template)?.series && !isMath(spec)) await linkPlannedSeries(channel, post.id, spec.template, (spec.custom as any)?.series);
+  spec = await storyReady(channel, spec, post.id);
   const meta = { channelId: channel.id, postId: post.id };
   const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
   let attempt = (prior ?? 0);
@@ -142,7 +144,7 @@ export async function produce(channel: Channel, post: Post) {
       if (engineOnly) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
       const revised = await revise(channel, post, idea, spec, verdict);
       idea = revised.idea;
-      spec = await mathReady(channel, await withStats({ ...revised.spec, brand: brandFor(channel) }), post.id, spec);
+      spec = await storyReady(channel, await mathReady(channel, await withStats({ ...revised.spec, brand: brandFor(channel) }), post.id, spec), post.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
@@ -163,6 +165,12 @@ const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMI
 /** Math War: turns the plan's fighter keys into saved roster balls (and runs tournaments / no-repeat matchups). */
 async function mathReady(channel: Channel, spec: SimSpec, postId: string, prev?: SimSpec) {
   return isMath(spec) ? prepareMath(channel, spec, postId, prev) : spec;
+}
+
+const isStory = (spec: SimSpec) => getFormat(spec.template)?.family === STORY_FAMILY;
+/** Guru Tales: cleans the script against the saved characters, links saga parts, copies the designs and the voice. */
+async function storyReady(channel: Channel, spec: SimSpec, postId: string) {
+  return isStory(spec) ? prepareStory(channel, spec, postId) : spec;
 }
 
 /** The words that used to be on screen live in the caption now: the question + where the data came from. */

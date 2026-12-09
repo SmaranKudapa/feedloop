@@ -9,7 +9,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { getFormat, hasLeaderboard } from '../formats/index.js';
+import { getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
+import { config } from '../config.js';
 import { familyOf } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
@@ -22,6 +23,8 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   crush_contained: { min: 0.99, problem: 'Balls got outside the Crush Labs arena before it burst', rule: 'Crusher physics must keep every ball inside the ring until the explosion' },
   math_contained: { min: 0.99, problem: 'A math ball left the Math War arena', rule: 'Math duel physics must keep every ball inside the graph-paper arena' },
   math_finished: { min: 1, problem: 'The math fight ran out of time instead of ending by knockout', rule: 'Math duels must end by knockout (the engine tunes the fight length)' },
+  story_framed: { min: 0.9, problem: 'A character the shot is about was outside the frame', rule: 'The story camera must keep the focus character\'s face inside the frame in every shot' },
+  story_captions_fit: { min: 1, problem: 'A caption line was too wide for the screen', rule: 'Story captions must break into phrases that fit the screen width' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
 };
 import { askJSON } from '../llm.js';
@@ -124,7 +127,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
     reviewPrompt(channel, { ...args, lessons, allows, strictness }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
-    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images },
+    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(getFormat(spec.template)?.family === STORY_FAMILY ? { model: config.storyModel } : {}) },
   );
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');

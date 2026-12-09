@@ -1,0 +1,689 @@
+import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import type { CharDesign } from '../../story/characters.js';
+import { POS_X, type Beat, type CastSlot, type Story } from '../../story/script.js';
+import type { Competitor, SimSpec, SoundEvent } from '../types.js';
+import { mix, rgba } from './color.js';
+import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './acting.js';
+import { bolt, drawFx } from './fx.js';
+import { drawItem, glowCircle } from './items.js';
+import { caption, drawCard, partChip, phrases, title } from './overlay.js';
+import { drawProp } from './props.js';
+import { drawRig, itemsFor, rigFaceY, rigHeight } from './rig.js';
+import { drawBack, drawFront, layer, PALETTES, view } from './scenes.js';
+import { DEPTH, DIST, frame, glide, H, mixCam, project, pushed, W, type Cam } from './stage.js';
+import { registerStoryFonts } from './fonts.js';
+import { drawCrowd } from './crowd.js';
+
+/**
+ * Guru Tales story engine v2. Plays a narrated script (story/script.ts) as an animated film:
+ *  - characters are rigged puppets (rig.ts) that act (acting.ts): they walk to their marks, turn to whoever they
+ *    talk to, point, gesture, strike, gasp and bow on the words of the narration, blink and breathe;
+ *  - the stage is in perspective (stage.ts): people stand at depths, the camera has a height and a lens, and
+ *    every beat is a SHOT (establishing, two-shot, over-the-shoulder, close, extreme close, low and high angles,
+ *    push-ins, crane reveals, tracking) with a slow push during holds and kicks on impacts;
+ *  - close shots blur the background (depth of field), far things are hazed, grand moments get light columns,
+ *    cosmic swirls and god rays, and the whole frame is graded to the mood.
+ * Each beat lasts exactly as long as its narration. Same scene -> cut (or glide when the shot barely changes),
+ * new scene -> a short crossfade. Implements the small sim interface render.ts expects (t, step, draw, events).
+ */
+type Ctx = SKRSContext2D;
+const TR = 0.45; // crossfade seconds between scenes
+const GLIDE = 0.75; // glide seconds between similar shots
+const FPS = 30;
+export interface Timed { start: number; dur: number; words: [string, number, number][] }
+interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; glideIn: boolean }
+interface Actor {
+  slot: CastSlot; d: CharDesign; x: number; z: number; size0: number; size1: number;
+  plan: ActorPlan; lift: (t: number) => number; xAt: (t: number) => number | null; alpha: (t: number) => number; glow: (t: number) => number;
+  airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number;
+}
+interface Drawn { a: Actor; x: number; z: number; size: number; lift: number; alpha: number; sx: number; sy: number; s: number; f: number }
+
+const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x: number) => { const u = clamp(x); return u * u * (3 - 2 * u); };
+const easeOut = (x: number) => 1 - (1 - clamp(x)) ** 3;
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const norm = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+const RAISED: Stance[] = ['raise', 'hold_up', 'carry', 'fly', 'fight'];
+const TIGHT = new Set(['medium', 'close', 'extreme', 'two', 'track']);
+const SOLO = new Set(['close', 'extreme', 'medium', 'low', 'reveal', 'track']);
+const DOF: Record<string, number> = { close: 7, extreme: 9, medium: 3.5, two: 2.5, track: 3, low: 1.5 };
+
+export class StorySim {
+  t = 0;
+  events: SoundEvent[] = [];
+  finished = false;
+  finishT = Infinity;
+  winner: Competitor | null = null;
+  thumbT: number;
+  private segs: Seg[];
+  private cache: { i: number; canvas: Canvas } | null = null;
+  private back = createCanvas(W / 2, H / 2);
+  private lay = createCanvas(W, H);
+  private qa: { framed: number; captions: number };
+  private hits: { t: number; amp: number }[] = [];
+  private mir: boolean[] = [];
+
+  constructor(public spec: SimSpec, private story: Story, timed: Timed[], private total: number, private roster: Map<string, CharDesign>, private env?: { fps: number; v: Float32Array }) {
+    registerStoryFonts();
+    this.segs = story.beats.map((beat, i) => ({ beat, timed: timed[i], i, a: i === 0 ? 0 : Math.max(0, timed[i].start - 0.2), b: 0, actors: [], evT: 0, glideIn: false }));
+    this.segs.forEach((s, i) => { s.b = i < this.segs.length - 1 ? this.segs[i + 1].a : total; });
+    this.plan();
+    this.thumbT = this.pickThumb();
+    this.buildSound();
+    this.qa = this.measure();
+  }
+
+  outroSec() { return 0; }
+  step(dt: number) {
+    this.t += dt;
+    if (!this.finished && this.t >= this.total - 1e-6) { this.finished = true; this.finishT = this.total; }
+  }
+  qaSummary() {
+    return [
+      { key: 'story_framed', label: 'Characters inside the frame', value: this.qa.framed },
+      { key: 'story_captions_fit', label: 'Caption lines fit the screen', value: this.qa.captions },
+    ];
+  }
+
+  // ------------------------------------------------------------ planning (once): marks, walks, acts on words
+  private x0(s: CastSlot) { return typeof s.at === 'number' ? s.at * 500 : POS_X[s.at ?? 'center']; }
+  /**
+   * Screen direction (the 180° rule): once a character has a side of the screen, it keeps it. A beat that puts the
+   * story's characters on the wrong sides is mirrored as a whole, so Ram never ends up on Ravan's side.
+   */
+  private sidesFor() {
+    const sides = new Map<string, number>(), mir: boolean[] = [];
+    for (const s of this.segs) {
+      const placed = s.beat.cast.map((c) => ({ c: c.c, x: this.x0(c) })).filter((q) => Math.abs(q.x) > 40);
+      let agree = 0, clash = 0;
+      for (const q of placed) { const sd = sides.get(q.c); if (sd) { if (Math.sign(q.x) === sd) agree++; else clash++; } }
+      const m = clash > agree;
+      mir.push(m);
+      for (const q of placed) if (!sides.has(q.c)) sides.set(q.c, Math.sign(q.x) * (m ? -1 : 1));
+    }
+    return mir;
+  }
+  private wordTime(s: Seg, word: string | undefined, used: Set<number>) {
+    if (!word) return null;
+    const w = norm(word);
+    if (!w) return null;
+    const ws = s.timed.words;
+    for (let k = 0; k < ws.length; k++) if (!used.has(k) && (norm(ws[k][0]) === w || norm(ws[k][0]).startsWith(w) || (w.length > 3 && norm(ws[k][0]).includes(w)))) { used.add(k); return ws[k][1]; }
+    return null;
+  }
+
+  private plan() {
+    const lastX = new Map<string, { x: number; scene: string }>();
+    const mirror = this.sidesFor();
+    this.mir = mirror;
+    for (const s of this.segs) {
+      const M = mirror[s.i] ? -1 : 1;
+      const b = s.beat, L = s.b - s.a, T0 = s.timed.start, TD = Math.max(0.5, s.timed.dur);
+      const prev = this.segs[s.i - 1];
+      const sameScene = !!prev && prev.beat.scene === b.scene;
+      // the event (arrow, blessing...) lands on the first matching act of its source, else 30% into the narration
+      const fromSlot = b.cast.find((c) => c.c === b.event?.from);
+      const used = new Set<number>();
+      const hitOf = (slot: CastSlot, k: number, n: number, on?: string) => this.wordTime(s, on, used) ?? T0 + TD * ((k + 1) / (n + 1)) * 0.9;
+      let evT = T0 + TD * 0.3;
+      const ev = b.event?.kind;
+      const evAct: Partial<Record<string, Action>> = { arrow: 'shoot', chakra: 'throw', blessing: 'bless', clash: 'strike', lightning: 'raise_weapon', burst: 'roar' };
+      if (fromSlot?.act?.length) {
+        const a = fromSlot.act.find((x) => ['shoot', 'throw', 'strike', 'bless', 'raise_weapon', 'roar', 'point'].includes(x.do));
+        if (a) evT = this.wordTime(s, a.on, new Set()) ?? evT;
+      }
+      s.evT = Math.max(s.a + 0.9, Math.min(s.b - 0.6, evT));
+      s.actors = [];
+      b.cast.forEach((slot, ci) => {
+        const d = this.roster.get(slot.c);
+        if (!d) return;
+        const z = DEPTH[slot.depth ?? 'front'], x = M * this.x0(slot) * (1 + (z / DIST) * 0.75); // people further back spread wider, so they don't bunch up in the middle
+        // walking in and out happens on the character's OWN side of the screen
+        const mv0 = slot.move;
+        const mv: typeof mv0 = (mv0 === 'enter_left' || mv0 === 'enter_right') && Math.abs(x) > 40 ? (x < 0 ? 'enter_left' : 'enter_right')
+          : (mv0 === 'exit_left' || mv0 === 'exit_right') && Math.abs(x) > 40 ? (x < 0 ? 'exit_left' : 'exit_right')
+          : (mv0 === 'enter_left' || mv0 === 'enter_right' || mv0 === 'exit_left' || mv0 === 'exit_right') && M < 0 ? (({ enter_left: 'enter_right', enter_right: 'enter_left', exit_left: 'exit_right', exit_right: 'exit_left' } as const)[mv0]) : mv0;
+        const acts: { act: Action; at: number }[] = (slot.act ?? []).map((a, k, all) => ({ act: a.do, at: hitOf(slot, k, all.length, a.on) }));
+        // automatic acting so nobody is a statue: event sources perform the event, targets react, speakers gesture
+        if (ev && b.event?.from === slot.c && !acts.length && evAct[ev]) acts.push({ act: ev === 'arrow' && !itemsFor(d).far?.includes('bow') && !itemsFor(d).near?.includes('bow') ? 'throw' : evAct[ev]!, at: s.evT });
+        if (ev && b.event?.to === slot.c && ['arrow', 'chakra', 'clash', 'lightning'].includes(ev) && !acts.some((a) => ['fall', 'recoil'].includes(a.act))) acts.push({ act: 'recoil', at: s.evT + (ev === 'arrow' || ev === 'chakra' ? 0.45 : 0.02) });
+        if (ev === 'blessing' && b.event?.to === slot.c && !acts.length) acts.push({ act: 'namaste', at: s.evT + 0.2 });
+        const stillPose = ['stand', 'hips', 'explain', 'cross'].includes(slot.pose ?? 'stand');
+        if (slot.speaking && !acts.length && stillPose && TD > 1.6) {
+          const ws = s.timed.words, k = Math.min(ws.length - 1, Math.max(0, Math.floor(ws.length * 0.25)));
+          acts.push({ act: TD > 4 && (ci % 2) ? 'count' : 'gesture', at: ws[k]?.[1] ?? T0 + 0.4 });
+        }
+        if (!slot.speaking && !acts.length && stillPose && TD > 3 && b.cast.length > 1 && b.cast.some((c) => c.speaking)) acts.push({ act: ci % 2 ? 'nod' : 'look_down', at: T0 + TD * 0.62 });
+        if (slot.move === 'grow' && !acts.length) acts.push({ act: 'roar', at: T0 + TD * 0.55 });
+        // nobody stands frozen through a long beat: small beats of life every ~2.5 s where nothing else is planned
+        if (stillPose && TD > 2.6 && !['fly_across', 'fly_in'].includes(mv0 ?? '')) {
+          const pool: Action[] = slot.speaking ? ['gesture', 'nod', 'gesture', 'shake_head'] : ['nod', 'look_down', 'nod', 'hand_on_heart'];
+          for (let k = 1, tt = T0 + 1.2; tt < T0 + TD - 0.8; tt += 2.5, k++) if (!acts.some((x) => Math.abs(x.at - tt) < 1.6)) acts.push({ act: pool[(k + ci) % pool.length], at: tt });
+        }
+        acts.sort((p, q) => p.at - q.at);
+        for (const a of acts) if (actHit(a.act) === 'impact' || actHit(a.act) === 'roar') this.hits.push({ t: a.at, amp: actHit(a.act) === 'roar' ? 10 : 16 });
+        // movement
+        let walk: ActorPlan['walk'];
+        const prevSlot = sameScene ? prev.beat.cast.find((c) => c.c === slot.c) : undefined;
+        // a changed mark is walked in wide shots; after a cut to a tight shot the character is simply on the new mark (the cut hides it)
+        const walkable = mv === 'walk_to' || ['wide', 'establish', 'high', 'two', 'track', 'push_in', 'pull_out'].includes(b.shot);
+        const prevX = prevSlot && walkable && (prevSlot.at !== slot.at || prevSlot.depth !== slot.depth || mv === 'walk_to') ? lastX.get(slot.c) : undefined;
+        const stepTime = (dist: number) => Math.min(1.8, Math.max(0.7, dist / 480));
+        let lift = (_t: number) => 0, xAt = (_t: number): number | null => null, airborne = (_t: number) => false, enterT = s.a;
+        if (mv === 'enter_left' || mv === 'enter_right') { const from = x + (mv === 'enter_left' ? -1500 : 1500); walk = { from, to: x, t0: s.a, t1: s.a + stepTime(1500) * 1.1 }; }
+        else if (mv === 'exit_left' || mv === 'exit_right') { const t0 = Math.max(s.a + 0.3, s.b - 1.9); walk = { from: x, to: x + (mv === 'exit_left' ? -1600 : 1600), t0, t1: t0 + 1.8 }; }
+        else if (mv === 'approach') walk = { from: x + (x >= 0 ? 320 : -320), to: x, t0: s.a + 0.1, t1: s.a + 1.3 };
+        else if ((mv === 'walk_to' || (!mv && prevX)) && prevX && Math.abs(prevX.x - x) > 50) walk = { from: prevX.x, to: x, t0: s.a, t1: s.a + stepTime(Math.abs(prevX.x - x)) };
+        else if (mv === 'fly_in') {
+          const t0 = s.a, d1 = 1.5;
+          lift = (t) => lerp(1300, 0, easeOut((t - t0) / d1)); xAt = (t) => lerp(x + 800, x, easeOut((t - t0) / d1)); airborne = (t) => t - t0 < d1 * 0.85;
+        } else if (mv === 'fly_across') {
+          lift = (t) => 380 + Math.sin(t * 2) * 20; xAt = (t) => lerp(-1350, 1350, clamp((t - s.a) / L)); airborne = () => true;
+        } else if (mv === 'rise') lift = (t) => lerp(0, 380, ease((t - s.a) / L));
+        if (walk) this.events.push({ t: walk.t0 + 0.05, kind: 'whoosh', strength: 0.35 });
+        const sz = slot.size ?? 1;
+        const size0 = mv === 'grow' ? 1 : mv === 'shrink' ? 1 : sz;
+        const alpha = mv === 'fade_in' ? (t: number) => clamp((t - s.a) / 0.7) : mv === 'fade_out' ? (t: number) => 1 - clamp((t - (s.b - 1)) / 0.8) : (b.event?.kind === 'reveal' || b.event?.kind === 'light_column') && b.focus === slot.c ? (t: number) => clamp((t - s.a - (b.event?.kind === 'light_column' ? 0.55 : 0.15)) / 0.6) : () => 1;
+        const g0 = slot.glow ?? 0;
+        const glowF = (t: number) => Math.max(g0, mv === 'glow' ? clamp((t - s.a) / 1.2) : 0, ev === 'blessing' && b.event?.to === slot.c ? clamp((t - s.evT) / 1) * 0.8 : 0, ev === 'light_column' && b.focus === slot.c ? 1 : 0, ev === 'cosmic' && b.focus === slot.c ? 0.9 : 0);
+        const plan: ActorPlan = {
+          stance: slot.pose ?? 'stand', expr: slot.expr ?? 'neutral', acts, walk, fly: false, float: mv === 'float', glow: g0,
+          faceX: null, look: null, speaking: !!slot.speaking, phase: (d.key.charCodeAt(0) * 0.37 + ci * 1.3) % 1,
+        };
+        const prevSlot2 = prev?.beat.cast.find((c) => c.c === slot.c);
+        if (prevSlot2?.pose && prevSlot2.pose !== plan.stance) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
+        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? 1 : undefined });
+        lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
+      });
+      // people at the same depth keep a body's width apart (arms reaching out must not cross the other person)
+      for (const zq of new Set(s.actors.map((a) => a.z))) {
+        const row = s.actors.filter((a) => a.z === zq && !['fly_across', 'fly_in'].includes(a.slot.move ?? '')).sort((p, q) => p.x - q.x);
+        for (let k = 1; k < row.length; k++) {
+          const need = 470 * (row[k].size1 + row[k - 1].size1) / 2 * (1 + zq / DIST * 0.5);
+          const gap = row[k].x - row[k - 1].x;
+          if (gap < need) { const push = (need - gap) / 2; row[k - 1].x -= push; row[k].x += push; for (const a of [row[k - 1], row[k]]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
+        }
+      }
+      if (b.shot === 'two') {
+        const f = s.actors.find((a) => a.slot.c === b.focus), w = s.actors.find((a) => a.slot.c === b.with && a !== f);
+        if (f && w) { const mid = (f.x + w.x) / 2, sg = Math.sign(f.x - w.x) || 1; f.x = mid + sg * 215; w.x = mid - sg * 215; for (const a of [f, w]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
+      }
+      // who faces whom: an explicit face, else the speaker / focus, else the nearest other character
+      for (const a of s.actors) {
+        const f = a.slot.face;
+        const other = (k?: string) => s.actors.find((o) => o.slot.c === k && o !== a);
+        let tgt: Actor | undefined;
+        if (f === 'camera') { a.plan.faceX = null; continue; }
+        if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -1000 : 1000) * M; continue; }
+        tgt = other(f) ?? (a.plan.speaking ? other(b.focus) ?? other(b.with) : s.actors.find((o) => o !== a && o.plan.speaking) ?? other(b.focus));
+        const actTo = a.slot.act?.find((x) => x.to)?.to;
+        if (actTo) tgt = other(actTo) ?? tgt;
+        if (!tgt && s.actors.length > 1) tgt = s.actors.filter((o) => o !== a).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+        if (tgt) { a.plan.faceX = tgt.x; a.plan.look = { x: tgt.x, y: 0 }; }
+      }
+      // glide only between similar shots of the same scene (big reframes are cuts, like an editor would)
+      s.glideIn = !!prev && sameScene && prev.beat.mood === b.mood && prev.beat.shot === b.shot && prev.beat.focus === b.focus && !['push_in', 'pull_out', 'reveal'].includes(b.shot);
+    }
+  }
+
+  private pickThumb() {
+    const s = this.segs.find((x) => ['close', 'medium', 'low', 'extreme'].includes(x.beat.shot) && x.actors.length) ?? this.segs[0];
+    return Math.min(this.total - 0.1, s ? (s.timed.start + Math.min(1.6, s.timed.dur * 0.5)) : 1);
+  }
+
+  // ------------------------------------------------------------ sound
+  private buildSound() {
+    const ev = (t: number, kind: SoundEvent['kind'], strength = 0.6, extra: Partial<SoundEvent> = {}) => this.events.push({ t, kind, strength, ...extra });
+    ev(0, 'drone', 1, { dur: this.total, midi: this.spec.sound.root });
+    ev(0.05, 'bell', 0.8);
+    ev(0.02, 'whoosh', 0.9); ev(0.35, 'boom', 0.55); // the opening punch-in
+    for (const s of this.segs) {
+      const prev = this.segs[s.i - 1];
+      if (prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood)) ev(s.a + 0.05, 'bell', 0.45);
+      else if (prev && !s.glideIn) ev(s.a, 'whoosh', 0.18);
+      for (const a of s.actors) {
+        if (a.slot.move === 'fly_in' || a.slot.move === 'fly_across') ev(s.a + 0.1, 'whoosh', 0.7);
+        if (a.slot.move === 'glow' || a.slot.move === 'grow') ev(s.a + 0.2, 'shimmer', 0.6);
+        for (const x of a.plan.acts) {
+          const h = actHit(x.act);
+          if (h === 'impact') ev(x.at, 'boom', 0.75);
+          if (h === 'roar') ev(x.at, 'boom', 0.5);
+          if (h === 'arrow' || h === 'throw') ev(x.at, 'whoosh', 0.8);
+          if (h === 'bless') ev(x.at, 'shimmer', 0.5);
+        }
+      }
+      const e = s.beat.event?.kind, T = s.evT;
+      if (e === 'arrow' || e === 'chakra') { ev(T, 'whoosh', 0.8); ev(T + 0.45, 'boom', 0.6); this.hits.push({ t: T + 0.45, amp: 12 }); }
+      if (e === 'clash' || e === 'lightning' || e === 'burst') { ev(T, 'boom', 1); this.hits.push({ t: T, amp: 22 }); }
+      if (e === 'flash' || e === 'reveal' || e === 'blessing' || e === 'light_column' || e === 'cosmic') ev(e === 'reveal' || e === 'light_column' ? s.a + 0.15 : T, 'shimmer', 0.9);
+      if (s.beat.fx.includes('lightning')) for (let k = Math.ceil(s.a / 3.1); k * 3.1 < s.b; k++) ev(k * 3.1 + 0.02, 'boom', 0.5);
+      if (s.beat.fx.includes('shake')) this.hits.push({ t: s.a + 0.2, amp: 14 });
+    }
+    ev(Math.max(0, this.total - 1.4), 'bell', 0.6);
+    this.events.sort((a, b) => a.t - b.t);
+  }
+
+  // ------------------------------------------------------------ actors at time t
+  private segAt(t: number) { let i = 0; while (i < this.segs.length - 1 && t >= this.segs[i + 1].a) i++; return i; }
+  private sizeAt(a: Actor, s: Seg, t: number) { return a.slot.move === 'grow' || a.slot.move === 'shrink' ? lerp(a.size0, a.size1 === 1 ? (a.slot.move === 'grow' ? 2.2 : 0.45) : a.size1, ease((t - s.a) / ((s.b - s.a) * 0.75))) : a.size1; }
+  private posAt(a: Actor, t: number) {
+    const fx = a.xAt(t);
+    if (fx !== null) return fx;
+    const w = a.plan.walk;
+    if (!w) return a.x;
+    return lerp(w.from, w.to, clamp((t - w.t0) / Math.max(0.01, w.t1 - w.t0)));
+  }
+  /** Framing height of an actor (crown, raised arms) in world units at its size; growing actors count at 55% of the way. */
+  private bodyH(a: Actor, s: Seg, final = false) {
+    const sz = a.slot.move === 'grow' ? lerp(1, a.size1 === 1 ? 2.2 : a.size1, final ? 1 : 0.55) : a.size1;
+    return rigHeight(a.d) * sz * (RAISED.includes(a.plan.stance) ? 1.35 : (a.d.extras?.heads ?? 1) > 1 || a.d.crown?.type === 'tall' ? 1.25 : 1.15);
+  }
+  private staticLift(a: Actor) { return a.slot.move === 'float' ? 120 : a.slot.move === 'rise' ? 380 : a.slot.move === 'fly_across' ? 380 : a.plan.stance === 'fly' ? 260 : 0; }
+
+  private mouth(t: number) {
+    if (this.env) { const i = Math.floor(t * this.env.fps); const v = this.env.v[i] ?? 0; return clamp(v * 2.4); }
+    const s = this.segs[this.segAt(t)];
+    for (let k = 0; k < s.timed.words.length; k++) { const w = s.timed.words[k]; if (t >= w[1] && t < w[2]) return 0.2 + 0.6 * Math.abs(Math.sin((t - w[1]) * 16 + k)); }
+    return 0;
+  }
+
+  // ------------------------------------------------------------ the camera
+  /** The widest lens that keeps a group inside [YT, YB] (feet or knees at YB) and inside the screen width. */
+  private solve(s: Seg, list: Actor[], o: { YT: number; YB: number; hc: number; knee?: boolean; SX?: number }): Cam {
+    if (!list.length) return { x: 0, F: DIST, horizon: 900, hc: o.hc, roll: 0 };
+    const B = list.map((a) => ({ x: a.slot.move === 'fly_across' ? 0 : a.x, z: a.z, h: this.bodyH(a, s), lift: this.staticLift(a), w: 230 * a.size1 }));
+    const xmin = Math.min(...B.map((b) => b.x - b.w)), xmax = Math.max(...B.map((b) => b.x + b.w));
+    const cx = (xmin + xmax) / 2;
+    const horizonFor = (F: number) => o.YB - Math.max(...B.map((b) => (o.hc - (o.knee ? b.h * 0.27 : 0)) * F / (b.z + DIST)));
+    const ok = (F: number) => {
+      const hz = horizonFor(F);
+      for (const b of B) {
+        const sc = F / (b.z + DIST);
+        if (hz + (o.hc - b.h - b.lift) * sc < o.YT) return false;
+        if (Math.max(Math.abs(b.x - b.w - cx), Math.abs(b.x + b.w - cx)) * sc > W / 2 - 40) return false;
+      }
+      return true;
+    };
+    let lo = 250, hi = 14000;
+    for (let k = 0; k < 26; k++) { const m = Math.sqrt(lo * hi); if (ok(m)) lo = m; else hi = m; }
+    const cam: Cam = { x: cx, F: lo, horizon: horizonFor(lo), hc: o.hc, roll: 0 };
+    if (o.SX !== undefined) cam.x = cx - (o.SX - W / 2) / (lo / (B[0].z + DIST));
+    return cam;
+  }
+
+  private shotCam(s: Seg, t: number): Cam {
+    const b = s.beat, u = t - s.a, L = Math.max(0.5, s.b - s.a);
+    const acts = s.actors.filter((a) => !['fly_across', 'exit_left', 'exit_right'].includes(a.slot.move ?? '') || s.actors.length === 1);
+    const focus = acts.find((a) => a.slot.c === b.focus) ?? acts.find((a) => a.plan.speaking) ?? acts[0];
+    const withA = acts.find((a) => a.slot.c === b.with && a !== focus) ?? acts.find((a) => a !== focus);
+    const wide = () => this.solve(s, acts, { YT: 430, YB: 1590, hc: 540 });
+    if (!focus) return b.shot === 'high' ? { ...WIDE_HIGH } : { x: 0, F: DIST * 0.9, horizon: 1050, hc: 600, roll: 0 };
+    const facing = Math.sign((focus.plan.faceX ?? (focus.x > 0 ? -1 : 1) * 1e4) - focus.x) || 1;
+    const fx = focus.slot.move === 'exit_left' || focus.slot.move === 'exit_right' ? focus.x : this.posAt(focus, t), fz = focus.z, h = this.bodyH(focus, s), lift = this.staticLift(focus);
+    const fs = this.sizeAt(focus, s, Math.min(t, s.a + L * 0.55));
+    const faceY = rigFaceY(focus.d) * (focus.slot.move === 'grow' ? lerp(1, focus.size1, 0.55) : fs) - lift, hh = rigHeight(focus.d) * fs;
+    const room = W / 2 - facing * 110;
+    const medium = () => frame(fx, fz, -(h + lift) - 20, 470, -(hh * 0.47 + lift), 1380, hh * 0.72, room);
+    const close = () => frame(fx, fz, faceY - hh * 0.15, 620, faceY + hh * 0.16, 1290, -faceY, room);
+    const extreme = () => frame(fx, fz, faceY - hh * 0.06, 640, faceY + hh * 0.095, 1400, -faceY, W / 2);
+    // a flight across the sky: the camera follows the flyer (a static wide shot would be empty most of the beat)
+    if (focus.slot.move === 'fly_across' && ['wide', 'establish', 'track', 'medium'].includes(b.shot)) {
+      const xf = this.posAt(focus, t);
+      return frame(xf * 0.8, fz, -(hh + 380) - 160, 520, -380 + 120, 1340, 700, W / 2 + Math.sign(xf || 1) * -40);
+    }
+    // a focus that collapses pulls the camera down to the ground with it
+    const fall = focus.plan.acts.find((x) => x.act === 'fall');
+    if (fall && t > fall.at && TIGHT.has(b.shot)) {
+      const base = b.shot === 'close' || b.shot === 'extreme' ? close() : medium();
+      const ground = frame(fx, fz, -hh, 640, 0, 1500, 300, W / 2);
+      return mixCam(base, ground, glide((t - fall.at + 0.1) / 0.5));
+    }
+    switch (b.shot) {
+      case 'establish': return this.solve(s, acts, { YT: 880, YB: 1540, hc: 950 });
+      case 'high': return this.solve(s, acts, { YT: 820, YB: 1520, hc: 2600 });
+      case 'low': return this.solve(s, [focus], { YT: 280, YB: 1760, hc: 70, SX: room });
+      case 'two': return withA ? this.solve(s, [focus, withA], { YT: 430, YB: 1760, hc: 620, knee: true }) : medium();
+      case 'medium': case 'track': return medium();
+      case 'close': return close();
+      case 'extreme': return extreme();
+      case 'push_in': return mixCam(wide(), close(), glide(u / L));
+      case 'pull_out': return mixCam(close(), wide(), glide(u / L));
+      case 'reveal': {
+        const a = frame(fx, fz, -(hh * 0.4 + lift), 560, -lift, 1700, 80, W / 2);
+        const c = frame(fx, fz, -(this.bodyH(focus, s, true) + lift) - 30, 360, -(rigHeight(focus.d) * focus.size1 * 0.45 + lift), 1500, 160, W / 2);
+        return mixCam(a, c, glide((u - 0.2) / (L * 0.8)));
+      }
+      default: return wide();
+    }
+  }
+
+  private camAt(i: number, t: number): Cam {
+    const s = this.segs[i], u = t - s.a;
+    let cam = this.shotCam(s, t);
+    if (!['push_in', 'pull_out', 'reveal', 'track'].includes(s.beat.shot)) cam = pushed(cam, u, s.beat.shot === 'establish' ? 0.012 : 0.028);
+    if (i === 0 && u < 1.5) { const k = 1 - (1 - u / 1.5) ** 3; cam = mixCam({ ...cam, F: cam.F * 0.55, horizon: H * 0.45 + (cam.horizon - H * 0.45) * 0.55, x: cam.x * 0.6 }, cam, k); }
+    if (s.glideIn && u < GLIDE) { const p = this.segs[i - 1]; cam = mixCam(pushed(this.shotCam(p, s.a), s.a - p.a, 0.028), cam, glide(u / GLIDE)); }
+    return cam;
+  }
+
+  /** Impact kick: the frame jumps and alternates sign every frame for ~7 frames, decaying. */
+  private kick(t: number) {
+    let x = 0, y = 0;
+    for (const h of this.hits) {
+      const n = Math.floor((t - h.t) * FPS);
+      if (n < 0 || n >= 8) continue;
+      const a = h.amp * (1 - n / 8), sg = n % 2 ? -1 : 1;
+      x += sg * a; y += -sg * a * 0.6;
+    }
+    return { x, y };
+  }
+
+  // ------------------------------------------------------------ drawing
+  draw(ctx: Ctx) {
+    const t = Math.min(this.t, this.total - 1e-3);
+    const i = this.segAt(t), s = this.segs[i], u = t - s.a, prev = this.segs[i - 1];
+    const fade = !!prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood);
+    this.drawBeat(ctx, i, t);
+    if (fade && u < TR) {
+      if (!this.cache || this.cache.i !== i - 1) {
+        const canvas = this.cache?.canvas ?? createCanvas(W, H);
+        this.drawBeat(canvas.getContext('2d'), i - 1, s.a);
+        this.cache = { i: i - 1, canvas };
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - ease(u / TR); ctx.drawImage(this.cache.canvas, 0, 0); ctx.restore();
+    }
+    if (t < 0.3) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(0,0,0,${1 - t / 0.3})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    this.drawText(ctx, i, t);
+  }
+
+  private drawText(ctx: Ctx, i: number, t: number) {
+    const s = this.segs[i], u = t - s.a;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const fadeIn = clamp((t - 0.1) / 0.5);
+    const titleA = i === 0 && this.story.title ? clamp(u / 0.5) * clamp((s.b - t) / 0.4) : 0;
+    const cardA = s.beat.text ? clamp((u - (s.beat.shot === 'reveal' ? (s.b - s.a) * 0.6 : 0.15)) / 0.35) * clamp((s.b - t) / 0.3) : 0;
+    const scrim = Math.max(titleA, cardA, this.story.part ? 0.5 : 0);
+    if (scrim > 0) { const g = ctx.createLinearGradient(0, 0, 0, 760); g.addColorStop(0, `rgba(8,5,3,${0.55 * scrim})`); g.addColorStop(1, 'rgba(8,5,3,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 760); }
+    if (this.story.part) partChip(ctx, this.story.part.toUpperCase(), fadeIn);
+    title(ctx, this.story.title, titleA, this.story.part ? 320 : 300);
+    if (s.beat.text) drawCard(ctx, s.beat.text, cardA, t, titleA > 0 ? 210 : this.story.part ? 30 : 0);
+    if (this.story.captions && s.beat.lang !== 'hi') { const g = ctx.createLinearGradient(0, 1430, 0, 1760); g.addColorStop(0, 'rgba(8,5,3,0)'); g.addColorStop(0.5, 'rgba(8,5,3,0.35)'); g.addColorStop(1, 'rgba(8,5,3,0)'); ctx.fillStyle = g; ctx.fillRect(0, 1430, W, 330); caption(ctx, s.timed.words, t); }
+  }
+
+  /** Another actor far enough to the side of the focus that it doesn't overlap it on screen (can stay in a medium shot). */
+  private clearOf(d: Drawn, f: Drawn) { return Math.abs(d.sx - f.sx) > 300 * Math.max(d.s, f.s) && Math.abs(d.z - f.z) < 300 && d.sx > -80 && d.sx < W + 80; }
+
+  /** Where each actor is right now, on screen. */
+  private placed(s: Seg, cam: Cam, t: number): Drawn[] {
+    const out: Drawn[] = [];
+    for (const a of s.actors) {
+      const x = this.posAt(a, t), size = this.sizeAt(a, s, t), lift = a.lift(t), alpha = a.alpha(t);
+      const p = project(cam, x, 0, a.z);
+      out.push({ a, x, z: a.z, size, lift, alpha, sx: p.x, sy: p.y, s: p.s * size, f: 1 });
+    }
+    return out;
+  }
+
+  private drawBeat(ctx: Ctx, i: number, t: number) {
+    const s = this.segs[i], b = s.beat, pal = PALETTES[b.mood];
+    let cam = this.camAt(i, t);
+    const k = this.kick(t);
+    const s0 = cam.F / DIST;
+    cam = { ...cam, x: cam.x - k.x / s0, horizon: cam.horizon + k.y };
+    const now = this.placed(s, cam, t);
+    // background (blurred for tight shots: depth of field)
+    const dof = DOF[b.shot] ?? 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (dof > 0) {
+      const bc = this.back.getContext('2d');
+      view.base = 0.5;
+      drawBack(bc, b.scene, b.mood, cam, t);
+      this.drawProps(bc, s, cam, t, true);
+      if (b.crowd) { bc.setTransform(0.5, 0, 0, 0.5, 0, 0); drawCrowd(bc, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
+      view.base = 1;
+      ctx.save(); ctx.filter = `blur(${dof}px)`; ctx.drawImage(this.back, -dof * 2, -dof * 2, W + dof * 4, H + dof * 4); ctx.restore();
+    } else {
+      drawBack(ctx, b.scene, b.mood, cam, t);
+      this.drawProps(ctx, s, cam, t, true);
+      if (b.crowd) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawCrowd(ctx, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
+    }
+    // cosmic form opens behind the focus
+    const focusD = now.find((d) => d.a.slot.c === b.focus) ?? now[0];
+    if (b.event?.kind === 'cosmic' && focusD) this.cosmic(ctx, focusD, t - s.a, pal.accent, pal.light);
+    if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, false);
+    this.drawProps(ctx, s, cam, t, false);
+    // characters, far to near; the focus and speakers in front at equal depth
+    // close shots show ONE person: nobody else half in frame in front of or behind them
+    const solo = SOLO.has(b.shot) && !!focusD;
+    const order = now.filter((d) => !solo || d === focusD || this.clearOf(d, focusD!)).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
+    const zf = focusD?.z ?? 0;
+    for (const d of order) {
+      if (d.alpha <= 0.01) continue;
+      const haze = clamp(d.z / 2400) * 0.55;
+      const blur = TIGHT.has(b.shot) && d !== focusD ? Math.min(6, Math.abs(d.z - zf) / 260 + (b.shot === 'close' || b.shot === 'extreme' ? 3 : 1)) : d.z > 900 ? d.z / 1400 : 0;
+      if (blur <= 0.6 && haze <= 0.05) { ctx.save(); this.drawActor(ctx, s, d, t); ctx.restore(); continue; }
+      // hazed / out-of-focus actors: draw once into a layer, tint it with the air colour, blur the layer (one filter pass)
+      const c = this.lay.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+      c.save(); this.drawActor(c, s, d, t); c.restore();
+      if (haze > 0.05) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = rgba(pal.fog, haze * 0.7); c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if (blur > 0.6) ctx.filter = `blur(${blur.toFixed(1)}px)`; ctx.drawImage(this.lay, 0, 0); ctx.restore();
+    }
+    this.drawEvent(ctx, s, t, now, cam);
+    if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, true);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    view.base = 1;
+    drawFront(ctx, b.scene, b.mood, cam, t);
+    const fsx = focusD?.sx ?? W / 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const f of b.fx) if (f !== 'shake') drawFx(ctx, f, t, clamp((t - s.a) / 0.5) * clamp((s.b - t) / 0.4 + (i < this.segs.length - 1 && this.segs[i + 1].beat.fx.includes(f) ? 1 : 0)), pal, fsx);
+    // god rays from glowing characters
+    for (const d of now) { const g = d.a.glow(t); if (g > 0.45 && d.alpha > 0.3 && (!solo || d === focusD)) this.rays(ctx, d.sx, d.sy - (rigFaceY(d.a.d) * -1 + d.lift) * d.s, d.s, pal.light, (g - 0.45) * d.alpha, t); }
+    this.grade(ctx, pal.light, pal.fog);
+  }
+
+  private rigFor(s: Seg, d: Drawn, t: number) {
+    const a = d.a;
+    const flying = a.airborne(t) || a.plan.stance === 'fly';
+    const canon0 = a.slot.hold ? itemsFor({ ...a.d, hold: { ...a.d.hold, ...a.slot.hold } }) : itemsFor(a.d);
+    const plan = { ...a.plan, fly: flying, glow: a.glow(t), items: { right: !!canon0.near && canon0.near !== 'none', left: !!canon0.far && canon0.far !== 'none' }, flyDir: a.slot.move === 'fly_across' ? Math.sign(a.flyTo ?? 1) || 1 : a.slot.move === 'fly_in' ? -Math.sign(a.flyFrom ?? 1) || -1 : undefined };
+    const { rig } = actorRig(a.d, plan, t, d.x, (tt) => this.mouth(tt), [s.a]);
+    if (a.slot.move === 'fly_across' || a.slot.move === 'fly_in') rig.bob = 0;
+    if (flying && a.slot.move !== 'fly_in' && a.slot.move !== 'fly_across') rig.bob = 240 + Math.sin(t * 2) * 16;
+    if (a.slot.move === 'fly_in' && !flying) rig.pitch = 0;
+    rig.bob += d.lift;
+    // Items belong to a HAND, not to a side of the screen: the weapon hand is the right hand, which is the camera-side
+    // arm when the character faces right and the far arm when it faces left. Items never jump between hands
+    // (the acting moves the arm poses instead, see acting.ts).
+    const canon = canon0;
+    const right = rig.yaw >= 0;
+    const hold = { near: right ? canon.near : canon.far, far: right ? canon.far : canon.near, un: right ? canon.un : canon.uf, uf: right ? canon.uf : canon.un };
+    rig.hold = hold;
+    return rig;
+  }
+
+  private drawActor(ctx: Ctx, s: Seg, d: Drawn, t: number) {
+    const rig = this.rigFor(s, d, t);
+    ctx.setTransform(d.s, 0, 0, d.s, d.sx, d.sy);
+    ctx.globalAlpha = d.alpha;
+    drawRig(ctx, d.a.d, rig);
+    // a prop lifted by this character (pose carry)
+    for (const p of s.beat.props.filter((q) => q.on === d.a.slot.c)) {
+      ctx.save(); ctx.translate(0, -(rigHeight(d.a.d) * 1.08 + rig.bob)); ctx.scale((p.size ?? 1) * 0.8, (p.size ?? 1) * 0.8); drawProp(ctx, p.p, PALETTES[s.beat.mood], t); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private drawProps(ctx: Ctx, s: Seg, cam: Cam, t: number, high: boolean) {
+    const pal = PALETTES[s.beat.mood];
+    for (const p of s.beat.props) {
+      if (p.on || !!p.high !== high) continue;
+      const px = (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']);
+      if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
+      else { layer(ctx, cam, 1); ctx.save(); ctx.translate(px, 0); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // ------------------------------------------------------------ grand effects
+  private cosmic(ctx: Ctx, d: Drawn, u: number, c1: string, c2: string) {
+    const on = clamp(u / 1.2);
+    const cx = d.sx, cy = d.sy - rigHeight(d.a.d) * 0.62 * d.s;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    glowCircle(ctx, cx, cy, 900, mix(c1, '#6a3cff', 0.5), 0.55 * on);
+    const n = 900, rot = u * 0.35;
+    for (let k = 0; k < n; k++) {
+      const arm = k % 4, r = 40 + ((k * 7919) % 1000) / 1000 * 980 * on, ang = arm * Math.PI / 2 + r / 210 + rot + ((k * 104729) % 100) / 400;
+      const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r * 0.85, sz = 1.5 + ((k * 31) % 7) * 0.6;
+      ctx.fillStyle = rgba(k % 3 ? c2 : k % 5 ? '#b9a8ff' : c1, 0.55 * on * (1 - r / 1100));
+      ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private lightColumn(ctx: Ctx, d: Drawn, u: number, c: string, front: boolean) {
+    const on = clamp(u / 0.5) * (1 - 0.55 * clamp((u - 1.4) / 1.5));
+    const w = 330 * d.s * d.size / Math.max(0.3, d.size);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    if (!front) {
+      const g = ctx.createLinearGradient(d.sx - w, 0, d.sx + w, 0);
+      g.addColorStop(0, rgba(c, 0)); g.addColorStop(0.5, rgba('#fff7e0', 0.85 * on)); g.addColorStop(1, rgba(c, 0));
+      ctx.fillStyle = g; ctx.fillRect(d.sx - w, 0, w * 2, d.sy + 20);
+      glowCircle(ctx, d.sx, d.sy, w * 2.2, c, 0.8 * on);
+    } else {
+      for (let k = 0; k < 70; k++) {
+        const p = ((u * 0.4 + k / 70) % 1), x = d.sx + Math.sin(k * 12.9) * w * 0.9, y = d.sy - p * 1600;
+        glowCircle(ctx, x, y, 10 + (k % 4) * 4, '#fff2c0', 0.6 * on * (1 - p));
+      }
+      const flash = 1 - clamp((u - 0.45) / 0.5);
+      if (u > 0.4) { ctx.fillStyle = `rgba(255,248,225,${0.6 * flash})`; ctx.fillRect(0, 0, W, H); }
+    }
+    ctx.restore();
+  }
+
+  private rays(ctx: Ctx, x: number, y: number, s: number, c: string, a: number, t: number) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    const n = 14, R = 1300;
+    for (let k = 0; k < n; k++) {
+      const ang = (k / n) * Math.PI * 2 + t * 0.06, wd = 0.06 + 0.04 * Math.sin(k * 3.1 + t);
+      const g = ctx.createRadialGradient(x, y, 60 * s, x, y, R);
+      g.addColorStop(0, rgba(c, 0.22 * a)); g.addColorStop(1, rgba(c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, ang - wd, ang + wd); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Mood grade + vignette: one warm or cool wash over the whole frame, darker corners to hold the eye. */
+  private grade(ctx: Ctx, light: string, fog: string) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = rgba(light, 0.22); ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    const v = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.3, W / 2, H * 0.46, H * 0.78);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, rgba(mix(fog, '#000000', 0.8), 0.55));
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  private drawEvent(ctx: Ctx, s: Seg, t: number, now: Drawn[], cam: Cam) {
+    const e = s.beat.event;
+    if (!e) return;
+    const T = s.evT, pal = PALETTES[s.beat.mood];
+    const chest = (key?: string, fallback = 0) => { const d = now.find((x) => x.a.slot.c === key) ?? now[fallback]; return d ? { x: d.sx, y: d.sy - (rigHeight(d.a.d) * 0.62 + d.lift) * d.s, s: d.s } : { x: W / 2, y: H * 0.45, s: cam.F / DIST }; };
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    switch (e.kind) {
+      case 'arrow': case 'chakra': {
+        const A = chest(e.from, 0), B = chest(e.to, 1), p = (t - T) / 0.45;
+        if (p > 0 && p < 1) {
+          const x = lerp(A.x, B.x, p), y = lerp(A.y, B.y, p) - Math.sin(p * Math.PI) * 60 * A.s;
+          ctx.globalCompositeOperation = 'lighter';
+          const tail = Math.max(0, p - 0.35), tx = lerp(A.x, B.x, tail), ty = lerp(A.y, B.y, tail) - Math.sin(tail * Math.PI) * 60 * A.s;
+          const g = ctx.createLinearGradient(tx, ty, x, y); g.addColorStop(0, rgba(pal.light, 0)); g.addColorStop(1, rgba('#fff4cc', 0.9));
+          ctx.strokeStyle = g; ctx.lineWidth = 14 * A.s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+          glowCircle(ctx, x, y, 120 * A.s, pal.light, 0.7);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.translate(x, y); ctx.scale(A.s, A.s);
+          if (e.kind === 'arrow') { ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x) + Math.PI / 2); drawItem(ctx, 'arrow', 1.3, t); }
+          else drawItem(ctx, 'chakra', 1.8, t * 3);
+        }
+        if (p >= 1 && p < 1.8) { ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, B.x, B.y, 320 * B.s, '#fff2c8', 0.9 * (1.8 - p) / 0.8); }
+        break;
+      }
+      case 'clash': case 'burst': {
+        const p = (t - T) / 0.6;
+        const A = chest(e.from, 0), B = chest(e.to, 1), F = chest(s.beat.focus);
+        const x = e.kind === 'clash' ? (A.x + B.x) / 2 : F.x, y = e.kind === 'clash' ? (A.y + B.y) / 2 : F.y, sc = e.kind === 'clash' ? A.s : F.s;
+        if (p > 0 && p < 1) {
+          ctx.globalCompositeOperation = 'lighter';
+          glowCircle(ctx, x, y, 520 * sc, '#fff2c8', 0.9 * (1 - p));
+          ctx.strokeStyle = rgba('#fff6dc', 1 - p); ctx.lineWidth = (12 * (1 - p) + 2) * sc; ctx.beginPath(); ctx.arc(x, y, (60 + p * 800) * sc, 0, Math.PI * 2); ctx.stroke();
+          for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2 + k; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 50 * sc, y + Math.sin(a) * 50 * sc); ctx.lineTo(x + Math.cos(a) * (140 + p * 380) * sc, y + Math.sin(a) * (140 + p * 380) * sc); ctx.stroke(); }
+        }
+        break;
+      }
+      case 'blessing': {
+        const A = chest(e.from, 0), B = chest(e.to, 1), on = clamp((t - T) / 0.4) * clamp((s.b - 0.2 - t) / 0.4);
+        if (on > 0) { ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 46; k++) {
+          const p = ((t * 0.6 + k / 46) % 1), x = lerp(A.x, B.x, p) + Math.sin(k * 7 + t * 3) * 34 * A.s, y = lerp(A.y, B.y, p) - Math.sin(p * Math.PI) * 120 * A.s + Math.cos(k * 5 + t * 2) * 30 * A.s;
+          glowCircle(ctx, x, y, 38 * A.s, pal.accent, 0.55 * on);
+        } }
+        break;
+      }
+      case 'reveal': {
+        const u = t - s.a, F = chest(s.beat.focus), p = u / 1.1;
+        if (p < 1) { ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, F.x, F.y, 1000 * (0.3 + p), '#fff4d0', 0.9 * (1 - p)); }
+        break;
+      }
+      case 'lightning': case 'flash': {
+        const p = (t - T) / 0.6;
+        if (p > 0 && p < 1) {
+          if (e.kind === 'lightning') { const tgt = now.find((x) => x.a.slot.c === (e.to ?? s.beat.focus)); bolt(ctx, tgt ? tgt.sx : W / 2, 0, Math.min(H * 0.85, tgt ? tgt.sy - rigHeight(tgt.a.d) * 0.4 * tgt.s : H * 0.7), Math.floor(s.a * 10), 1 - p); }
+          ctx.fillStyle = `rgba(255,250,235,${0.85 * (1 - p)})`; ctx.fillRect(0, 0, W, H);
+        }
+        break;
+      }
+      case 'fire': {
+        const on = clamp((t - s.a - 0.2) / 0.6);
+        ctx.globalCompositeOperation = 'lighter';
+        const gy = cam.horizon + cam.hc * cam.F / DIST;
+        for (let k = 0; k < 18; k++) {
+          const x = k * 64, h = (180 + 110 * Math.abs(Math.sin(t * 3 + k * 1.3))) * on;
+          const gr = ctx.createLinearGradient(0, gy, 0, gy - h * 2); gr.addColorStop(0, 'rgba(255,90,26,0.7)'); gr.addColorStop(1, 'rgba(255,192,74,0)');
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x - 60, gy); ctx.quadraticCurveTo(x - 20, gy - h, x + Math.sin(t * 4 + k) * 24, gy - h * 2); ctx.quadraticCurveTo(x + 20, gy - h, x + 60, gy); ctx.closePath(); ctx.fill();
+        }
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------ QA (measured from the plan, exact)
+  private measure() {
+    let framed = 0, total = 0, captionsOk = 0, captionsN = 0;
+    const scratch = createCanvas(W, 200).getContext('2d');
+    for (const s of this.segs) {
+      const L = s.b - s.a;
+      for (const tt of [s.a + L * 0.5, s.b - 0.05]) {
+        const cam = this.camAt(s.i, tt);
+        for (const d of this.placed(s, cam, tt)) {
+          const mv = d.a.slot.move ?? '';
+          if (['exit_left', 'exit_right', 'fly_across', 'fade_out'].includes(mv)) continue;
+          if (SOLO.has(s.beat.shot) && d.a.slot.c !== s.beat.focus && s.actors.length > 1) continue;
+          total++;
+          const hy = d.sy + (rigFaceY(d.a.d) - d.lift - (d.a.plan.stance === 'fly' ? 240 : 0)) * d.s;
+          const isFocus = s.beat.focus === d.a.slot.c || s.actors.length === 1;
+          const okX = d.sx > 60 && d.sx < W - 60, okY = hy > 120 && hy < 1500;
+          if ((okX && okY) || (!isFocus && TIGHT.has(s.beat.shot))) framed++;
+        }
+      }
+      if (this.story.captions && s.beat.lang !== 'hi') {
+        scratch.font = '600 50px Cinzel';
+        for (const p of phrases(s.timed.words)) { captionsN++; const w = p.reduce((m, x) => m + scratch.measureText(x[0]).width, 0) + 18 * (p.length - 1); if (w <= 870 * 1.35) captionsOk++; }
+      }
+    }
+    return { framed: total ? framed / total : 1, captions: captionsN ? captionsOk / captionsN : 1 };
+  }
+}
+
+const WIDE_HIGH: Cam = { x: 0, F: DIST * 0.8, horizon: -400, hc: 2600, roll: 0 };
+export const storyFocusColor = (pal: string, k: number) => mix(pal, '#ffffff', k);

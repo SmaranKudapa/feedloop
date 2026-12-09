@@ -19,6 +19,8 @@ export const config = {
   anthropicKey: opt('ANTHROPIC_API_KEY'),
   get model() { return process.env.LLM_MODEL || ({ 'claude-code': 'sonnet', openai: 'gpt-6.2-sol', anthropic: 'claude-sonnet-5-5' } as const)[this.llmProvider]; },
   // the Format Lab writes renderer code (runs ~weekly); a stronger model is worth it there
+  // Guru Tales scripts (staging, positions, timing on words) are the hardest planning job: the strongest model
+  get storyModel() { return process.env.LLM_STORY_MODEL || ({ 'claude-code': 'opus', openai: 'gpt-6.2-sol', anthropic: 'claude-opus-5-5' } as const)[this.llmProvider]; },
   get codeModel() { return process.env.LLM_CODE_MODEL || ({ 'claude-code': 'opus', openai: 'gpt-6.2-sol', anthropic: 'claude-opus-5-5' } as const)[this.llmProvider]; },
 
   youtubeApiKey: opt('YOUTUBE_API_KEY'), // trend scouting (public data)

@@ -1,0 +1,27 @@
+/**
+ * How Guru Tales says Sanskrit names: English spelling -> Devanagari. The narrator speaks these words with
+ * Hindi phonemes (scripts/tts.py), so "Lakshman", "Kurukshetra" or "Hanuman ji" sound right in an English
+ * sentence. Captions keep the English spelling. Add names here when a new one is mispronounced.
+ */
+export const NAMES: Record<string, string> = {
+  ram: 'राम', rama: 'राम', shri: 'श्री', sri: 'श्री', shriram: 'श्रीराम', sita: 'सीता', janaki: 'जानकी', hanuman: 'हनुमान', hanumanji: 'हनुमानजी', ji: 'जी',
+  ravan: 'रावण', ravana: 'रावण', lakshman: 'लक्ष्मण', lakshmana: 'लक्ष्मण', laxman: 'लक्ष्मण', lanka: 'लंका', ayodhya: 'अयोध्या', kishkindha: 'किष्किंधा',
+  kumbhakarna: 'कुम्भकर्ण', indrajit: 'इंद्रजीत', indrajeet: 'इंद्रजीत', meghnad: 'मेघनाद', vibhishan: 'विभीषण', vibhishana: 'विभीषण', sugriv: 'सुग्रीव', sugriva: 'सुग्रीव',
+  vali: 'वाली', angad: 'अंगद', jatayu: 'जटायु', shabari: 'शबरी', dashrath: 'दशरथ', dasharatha: 'दशरथ', kaikeyi: 'कैकेयी', bharat: 'भरत', mandodari: 'मंदोदरी',
+  shurpanakha: 'शूर्पणखा', valmiki: 'वाल्मीकि', vishwamitra: 'विश्वामित्र', tulsidas: 'तुलसीदास', chalisa: 'चालीसा', bajrangbali: 'बजरंगबली', sanjeevani: 'संजीवनी',
+  ramayana: 'रामायण', ramayan: 'रामायण', mahabharata: 'महाभारत', mahabharat: 'महाभारत', kurukshetra: 'कुरुक्षेत्र', hastinapur: 'हस्तिनापुर', indraprastha: 'इंद्रप्रस्थ',
+  krishna: 'कृष्ण', arjun: 'अर्जुन', arjuna: 'अर्जुन', karna: 'कर्ण', bhishma: 'भीष्म', drona: 'द्रोण', dronacharya: 'द्रोणाचार्य', duryodhan: 'दुर्योधन', duryodhana: 'दुर्योधन',
+  bhim: 'भीम', bhima: 'भीम', yudhishthir: 'युधिष्ठिर', yudhishthira: 'युधिष्ठिर', nakul: 'नकुल', sahadev: 'सहदेव', draupadi: 'द्रौपदी', kunti: 'कुंती', abhimanyu: 'अभिमन्यु',
+  ashwatthama: 'अश्वत्थामा', shakuni: 'शकुनि', gandhari: 'गांधारी', dhritarashtra: 'धृतराष्ट्र', ekalavya: 'एकलव्य', eklavya: 'एकलव्य', barbarik: 'बर्बरीक',
+  pandava: 'पांडव', pandavas: 'पांडवों', kaurava: 'कौरव', kauravas: 'कौरवों', chakravyuha: 'चक्रव्यूह', gandiva: 'गांडीव', gita: 'गीता',
+  shiva: 'शिव', shiv: 'शिव', mahadev: 'महादेव', bholenath: 'भोलेनाथ', vishnu: 'विष्णु', narayan: 'नारायण', brahma: 'ब्रह्मा', ganesh: 'गणेश', ganesha: 'गणेश', ganpati: 'गणपति',
+  kartikeya: 'कार्तिकेय', parvati: 'पार्वती', lakshmi: 'लक्ष्मी', saraswati: 'सरस्वती', durga: 'दुर्गा', kali: 'काली', indra: 'इंद्र', surya: 'सूर्य', shani: 'शनि',
+  yama: 'यम', yamraj: 'यमराज', narad: 'नारद', narada: 'नारद', parshuram: 'परशुराम', parashurama: 'परशुराम', narasimha: 'नरसिंह', prahlad: 'प्रह्लाद',
+  hiranyakashipu: 'हिरण्यकशिपु', markandeya: 'मार्कंडेय', kalki: 'कल्कि', vamana: 'वामन', garuda: 'गरुड़', kailash: 'कैलाश', vaikunth: 'वैकुंठ',
+  vrindavan: 'वृंदावन', mathura: 'मथुरा', dwarka: 'द्वारका', gokul: 'गोकुल', govardhan: 'गोवर्धन', ganga: 'गंगा', yamuna: 'यमुना',
+  dharma: 'धर्म', adharma: 'अधर्म', karma: 'कर्म', avatar: 'अवतार', rishi: 'ऋषि', muni: 'मुनि', yuga: 'युग', kaliyuga: 'कलियुग', satyuga: 'सतयुग',
+  brahmastra: 'ब्रह्मास्त्र', pashupatastra: 'पाशुपतास्त्र', sudarshan: 'सुदर्शन', chakra: 'चक्र', trishul: 'त्रिशूल', vajra: 'वज्र', gada: 'गदा',
+  purana: 'पुराण', puranas: 'पुराणों', bhagavatam: 'भागवतम्', kanda: 'कांड', parva: 'पर्व', sarga: 'सर्ग', shloka: 'श्लोक', chaupai: 'चौपाई', doha: 'दोहा',
+  om: 'ओम्', jai: 'जय', bhagwan: 'भगवान', prabhu: 'प्रभु', mata: 'माता', maa: 'माँ', raghunandan: 'रघुनंदन', raghav: 'राघव', keshav: 'केशव', madhav: 'माधव',
+  vanara: 'वानर', vanaras: 'वानरों', rakshasa: 'राक्षस', rakshasas: 'राक्षसों', asura: 'असुर', asuras: 'असुरों', deva: 'देव', devas: 'देवों', mantra: 'मंत्र', yagna: 'यज्ञ',
+};

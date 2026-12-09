@@ -1,0 +1,105 @@
+import type { SKRSContext2D } from '@napi-rs/canvas';
+import type { Fx } from '../../story/script.js';
+import { rgba } from './color.js';
+import { glowCircle } from './items.js';
+import type { Pal } from './scenes.js';
+
+type Ctx = SKRSContext2D;
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const hash = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/** Screen-space effects over the whole frame; a = fade (0..1). Deterministic in t. */
+export function drawFx(ctx: Ctx, fx: Fx, t: number, a: number, pal: Pal, focusX = W / 2) {
+  if (a <= 0) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  switch (fx) {
+    case 'rays': {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) {
+        const x = W * 0.5 + (i - 3) * 150 + Math.sin(t * 0.3 + i) * 40, w = 60 + hash(i, 1) * 90;
+        const g = ctx.createLinearGradient(0, 0, 0, H * 0.8); g.addColorStop(0, rgba(pal.light, 0.16 * a)); g.addColorStop(1, rgba(pal.light, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w * 0.3, -50); ctx.lineTo(x + w * 0.3, -50); ctx.lineTo(x + w * 2.2 + (i - 3) * 60, H * 0.8); ctx.lineTo(x - w * 0.8 + (i - 3) * 60, H * 0.8); ctx.closePath(); ctx.fill();
+      }
+      break;
+    }
+    case 'dust': case 'sparkles': {
+      const n = fx === 'dust' ? 60 : 36;
+      for (let i = 0; i < n; i++) {
+        const sp = 8 + hash(i, 2) * 20;
+        const x = fx === 'sparkles' ? focusX + (hash(i, 3) - 0.5) * 520 + Math.sin(t + i) * 20 : (hash(i, 3) * W + Math.sin(t * 0.3 + i) * 30) % W;
+        const y = fx === 'sparkles' ? 500 + hash(i, 4) * 900 - ((t * sp) % 200) : (hash(i, 4) * H - t * sp + H * 4) % H;
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * (1 + hash(i, 5) * 2) + i));
+        const r = fx === 'dust' ? 1.5 + hash(i, 6) * 2.5 : 3 + hash(i, 6) * 4;
+        if (fx === 'sparkles') { glowCircle(ctx, x, y, r * 5, pal.accent, 0.5 * tw * a); ctx.fillStyle = rgba('#fff8e0', tw * a); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 0.5, y); ctx.lineTo(x, y + r * 2); ctx.lineTo(x - r * 0.5, y); ctx.closePath(); ctx.fill(); }
+        else { ctx.fillStyle = rgba(pal.light, 0.45 * tw * a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+      }
+      break;
+    }
+    case 'embers': {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 50; i++) {
+        const sp = 60 + hash(i, 2) * 120, x = (hash(i, 3) * W + Math.sin(t * 1.3 + i) * 40) % W, y = (H - ((t * sp + hash(i, 4) * H) % H));
+        glowCircle(ctx, x, y, 10, '#ff9a3a', 0.8 * a); ctx.fillStyle = rgba('#ffd27a', a); ctx.beginPath(); ctx.arc(x, y, 2.5, 0, TAU); ctx.fill();
+      }
+      break;
+    }
+    case 'petals': {
+      for (let i = 0; i < 40; i++) {
+        const sp = 70 + hash(i, 2) * 90, x = (hash(i, 3) * W + Math.sin(t * 0.9 + i) * 60) % W, y = (t * sp + hash(i, 4) * H) % (H + 100) - 50;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + hash(i, 5)) + i);
+        ctx.fillStyle = rgba(i % 3 ? '#f2a0b4' : '#f5b042', 0.9 * a); ctx.beginPath(); ctx.ellipse(0, 0, 11, 6, 0, 0, TAU); ctx.fill(); ctx.restore();
+      }
+      break;
+    }
+    case 'rain': {
+      ctx.strokeStyle = rgba('#c8d8f0', 0.35 * a); ctx.lineWidth = 2;
+      for (let i = 0; i < 120; i++) { const x = (hash(i, 3) * W * 1.3 + t * 300) % (W * 1.3) - 100, y = (hash(i, 4) * H + t * 1500) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 14, y + 46); ctx.stroke(); }
+      break;
+    }
+    case 'snow': {
+      for (let i = 0; i < 90; i++) { const x = (hash(i, 3) * W + Math.sin(t + i) * 30) % W, y = (hash(i, 4) * H + t * (40 + hash(i, 2) * 50)) % H; ctx.fillStyle = rgba('#ffffff', 0.7 * a); ctx.beginPath(); ctx.arc(x, y, 2 + hash(i, 6) * 3, 0, TAU); ctx.fill(); }
+      break;
+    }
+    case 'fog': case 'smoke': {
+      for (let i = 0; i < 7; i++) {
+        const x = ((hash(i, 3) * W * 2 + t * (12 + i * 4)) % (W * 2)) - W * 0.5, y = (fx === 'fog' ? 1150 : 500) + hash(i, 4) * 700;
+        const g = ctx.createRadialGradient(x, y, 10, x, y, 420); const c = fx === 'fog' ? pal.fog : '#2a2422';
+        g.addColorStop(0, rgba(c, (fx === 'fog' ? 0.22 : 0.35) * a)); g.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, 520, 220, 0, 0, TAU); ctx.fill();
+      }
+      break;
+    }
+    case 'lightning': {
+      const period = 3.1, ph = t % period;
+      if (ph < 0.35) {
+        const k = Math.floor(t / period);
+        ctx.fillStyle = rgba('#dfe8ff', (0.35 - ph) * 1.2 * a); ctx.fillRect(0, 0, W, H);
+        if (ph < 0.2) bolt(ctx, 200 + hash(k, 1) * 680, 0, 1100, k, a);
+      }
+      break;
+    }
+    case 'fire': {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) {
+        const x = i * 72 + 20, h = 160 + 90 * Math.abs(Math.sin(t * 3 + i * 1.7));
+        const g = ctx.createLinearGradient(0, H, 0, H - h * 2.4); g.addColorStop(0, rgba('#ff5a1a', 0.55 * a)); g.addColorStop(1, rgba('#ffc04a', 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 70, H); ctx.quadraticCurveTo(x - 30, H - h, x + Math.sin(t * 4 + i) * 20, H - h * 2.2); ctx.quadraticCurveTo(x + 30, H - h, x + 70, H); ctx.closePath(); ctx.fill();
+      }
+      break;
+    }
+    case 'glow': glowCircle(ctx, focusX, H * 0.45, 700, pal.light, 0.3 * a); break;
+    case 'shake': break; // camera
+  }
+  ctx.restore();
+}
+
+export function bolt(ctx: Ctx, x: number, y0: number, y1: number, seed: number, a: number) {
+  ctx.save();
+  ctx.strokeStyle = rgba('#eef4ff', a); ctx.lineWidth = 6; ctx.shadowColor = 'rgba(160,190,255,0.9)'; ctx.shadowBlur = 30;
+  ctx.beginPath(); ctx.moveTo(x, y0);
+  let cx = x;
+  for (let i = 1; i <= 12; i++) { cx += (hash(seed, i) - 0.5) * 120; ctx.lineTo(cx, y0 + ((y1 - y0) * i) / 12); }
+  ctx.stroke();
+  ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
