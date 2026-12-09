@@ -15,12 +15,65 @@
  */
 import { db, type Channel } from '../db.js';
 import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
+import { askJSON } from '../llm.js';
 
 /**
  * Which family of built-in formats a channel uses (channels.style.format_family). Fun Sims and any channel
- * without it use 'physics-sim'; Crush Labs uses 'crush-sim'. A channel never gets another family's built-ins.
+ * without it use 'physics-sim'; Crush Labs uses 'crush-sim'; Math War 'math-duel'. A channel never gets another
+ * family's built-ins. The owner never sets it (owner, Dec 8): resolveFamily picks it every run.
  */
 export const channelFamily = (channel: Channel) => ((channel.style as any)?.format_family as string | undefined) || 'physics-sim';
+
+const FAMILY_ABOUT: Record<string, string> = {
+  'physics-sim': '2D physics simulations built on real data: races, stat fights, songs, "will it fit" puzzles, countries (Fun Sims)',
+  'crush-sim': 'one ball in a round arena, a steel crushing machine, crushed balls multiply until the arena explodes (Crush Labs)',
+  'math-duel': 'math balls (functions, constants, operators) battle with abilities based on what they do in math (Math War)',
+};
+
+/**
+ * Sets channels.style.format_family by itself, so the Format Lab and the ideator always work in the right kind of
+ * video. 1) The one format of a Solo channel decides. 2) Otherwise the built-in formats the channel already uses
+ * (not retired) decide, by majority: this corrects a wrong family (Math War was stuck on crushers, Dec 8).
+ * 3) A brand-new channel with no formats: Claude reads its niche + twist and picks the closest family, once.
+ * Returns the channel with the family it should use. Never throws: on any error the channel is unchanged.
+ */
+export async function resolveFamily(channel: Channel, askAI = true): Promise<Channel> {
+  try {
+    const style = (channel.style ?? {}) as Record<string, any>;
+    const stored = typeof style.format_family === 'string' && style.format_family ? style.format_family : null;
+    const familyOf = (id: string) => FORMATS.find((f) => f.id === id)?.family;
+    let pick: string | undefined;
+    const single = typeof style.single_format === 'string' && style.single_format ? style.single_format : null;
+    if (single) pick = familyOf(single);
+    if (!pick) {
+      const { data } = await db.from('channel_formats').select('format_id,status').eq('channel_id', channel.id);
+      const votes = new Map<string, number>();
+      for (const r of (data ?? []) as { format_id: string; status: Status }[]) {
+        const fam = r.status !== 'retired' ? familyOf(r.format_id) : undefined;
+        if (fam) votes.set(fam, (votes.get(fam) ?? 0) + 1);
+      }
+      const top = [...votes].sort((a, b) => b[1] - a[1]);
+      if (top.length && (top.length === 1 || top[0][1] > top[1][1])) pick = top[0][0];
+      else if (!top.length && !stored && askAI) {
+        const fams = Object.keys(FAMILY_ABOUT);
+        const out = await askJSON<{ family: string }>(
+          `A short-video channel needs one kind of video engine.\nCHANNEL: ${channel.name}\nNICHE: ${channel.niche}\nTWIST: ${channel.twist ?? '-'}\n\nENGINES:\n${fams.map((f) => `- ${f}: ${FAMILY_ABOUT[f]}`).join('\n')}\n\nPick the engine that fits this channel best (the closest one if none fits exactly).`,
+          { type: 'object', properties: { family: { type: 'string', enum: fams } }, required: ['family'] },
+          undefined, 200, { channelId: channel.id, agent: 'strategist' });
+        if (fams.includes(out.family)) pick = out.family;
+      }
+    }
+    if (!pick || pick === stored) return channel;
+    const { data: fresh } = await db.from('channels').select('style').eq('id', channel.id).single();
+    const next = { ...((fresh as any)?.style ?? style), format_family: pick };
+    await db.from('channels').update({ style: next }).eq('id', channel.id);
+    console.log(`format family for ${channel.name}: ${stored ?? '(none)'} -> ${pick}`);
+    return { ...channel, style: next } as Channel;
+  } catch (e) {
+    console.error('resolveFamily failed', channel.name, e instanceof Error ? e.message : e);
+    return channel;
+  }
+}
 /** Built-ins of another family are not this channel's (invented formats are per channel, so they always count). */
 const ownFamily = (channel: Channel, def: FormatDef | undefined) => !!def && (def.kind !== 'builtin' || def.family === channelFamily(channel));
 
