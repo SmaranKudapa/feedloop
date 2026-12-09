@@ -10,9 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- No random mid-video events (no speed-ups, gravity flips, chaos, splits or arena/funnel shrinking twists). The outcome must come from the setup and the real data alone. **(owner)** _(caught 13×)_
-  - e.g. Owner feedback on the first videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 113×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 114×)_
   - e.g. merged from earlier reviews
 - Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 89×)_
   - e.g. merged from earlier reviews
@@ -24,10 +22,6 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
 - Never put the answer's flag emoji, name or any hint in the title or caption for a guess-the-shape video. _(caught 1×)_
   - e.g. The title "Can 12 Wooden Pieces Fill This Mystery Country? 🇮🇹" ends with the Italian flag emoji. That reveals the answer before the viewer can guess, which defeats the on-screen hook "Which country is this shape?" and the caption's "Did you guess it?"
-
-## Elimination race
-- The marble in first place must be on screen the whole time; the camera follows the leader and the leader is never hidden off-screen or behind the leaderboard or hook. **(owner)** _(caught 12×)_
-  - e.g. Owner feedback on the first race videos
 
 ## Will it fit?
 - Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 28×)_
