@@ -10,8 +10,11 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## Math duel
-- The title, caption and hook must describe exactly the competitors on screen. Don't promise a number of opponents or name fighters that aren't in the video. _(caught 1×)_
+- The title, caption and hook must describe exactly the competitors on screen. Don't promise a number of opponents or name fighters that aren't in the video. _(caught 2×)_
   - e.g. The title ('eˣ vs the 3 things that can stop it'), the hook ('survive 3 at once?') and the caption (ln, d/dx or ∫) promise three opponents. The video is a single 1v1 against lim, and ln, d/dx and ∫ never appear. Viewers will feel baited.
+- Caption, title and hook may only name the competitors on screen, or a bracket that is actually shown. _(caught 1×)_
+  - e.g. The caption asks "Who should win the whole bracket: π, e, i or φ?". This names i and φ, which never appear in the video. The end card also shows no bracket.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Math duel] Move-name chips, multiplier labels and damage numbers need collision avoidance. Stagger or offset them so they never overlap each other or the balls. _(seen 1×)_
+- [Math duel] Graph moves must draw the exact labelled function (correct orientation and growth direction, no random mirroring or rotation), with the formula label matching the curve. _(seen 1×)_
