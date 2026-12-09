@@ -50,6 +50,21 @@ function nextMatch(t: Tournament): { round: 'qf' | 'sf' | 'f'; index: number; si
 }
 const ROUND_LABEL = { qf: 'QUARTERFINAL', sf: 'SEMIFINAL', f: 'FINAL' } as const;
 
+/**
+ * Which Math War formats can run right now (owner rule: a ball debuts in a 1v1 first). The ideator only
+ * picks from these, so a plan never promises a boss fight or a bracket that the video can't show.
+ */
+export async function mathAvailable(channel: Channel): Promise<Set<string>> {
+  const roster = await loadRoster(channel);
+  const st = stateOf(channel);
+  const debuted = new Set([...roster.filter((r) => r.uses > 0).map((r) => r.key), ...st.matchups.filter((m) => m.startsWith('duel:')).flatMap((m) => m.slice(5).split('|'))]);
+  const ok = new Set(['math_duel']);
+  if (debuted.size >= 3) { ok.add('math_boss'); ok.add('math_ffa'); }
+  const t = st.tournament;
+  if (t && !t.done ? !!nextMatch(t) : debuted.size >= 8) ok.add('math_tournament');
+  return ok;
+}
+
 /** The roster block for the ideator's prompt: every ball with its abilities and record, plus the rules. */
 export async function rosterPrompt(channel: Channel): Promise<string> {
   const roster = await loadRoster(channel);
@@ -186,9 +201,11 @@ export async function recordMath(channel: Channel, spec: SimSpec, winner: string
   if (!keys.length) return;
   const wi = winner ? balls.findIndex((b) => plainMath(b.symbol).slice(0, 14) === winner) : -1;
   const { data } = await db.from('math_balls').select('key,wins,losses,uses').eq('channel_id', channel.id).in('key', keys);
+  // Boss fight: the challengers are one team, so if any of them wins they all get the win
+  const won = (i: number) => (spec.template === 'math_boss' && wi > 0 ? i > 0 : i === wi);
   for (const r of (data ?? []) as any[]) {
     const i = keys.indexOf(r.key);
-    await db.from('math_balls').update({ uses: r.uses + 1, wins: r.wins + (i === wi ? 1 : 0), losses: r.losses + (wi >= 0 && i !== wi ? 1 : 0), updated_at: new Date().toISOString() }).eq('channel_id', channel.id).eq('key', r.key);
+    await db.from('math_balls').update({ uses: r.uses + 1, wins: r.wins + (won(i) ? 1 : 0), losses: r.losses + (wi >= 0 && !won(i) ? 1 : 0), updated_at: new Date().toISOString() }).eq('channel_id', channel.id).eq('key', r.key);
   }
   const st = stateOf(channel);
   const t = st.tournament;

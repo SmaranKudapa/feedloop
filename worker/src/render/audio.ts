@@ -64,6 +64,15 @@ export function synthesize(events: SoundEvent[], durationSec: number, spec: SimS
       // crusher pop: a short bright blip plus a tiny crunch (Crush Labs)
       tone(e.t, freq(e.midi), 0.09, 0.1 + 0.08 * e.strength, 0.2);
       crunch(e.t, 0.05, 0.12 + 0.1 * e.strength);
+    } else if (e.kind === 'hit') {
+      // damage hit (Math War): a punchy thump + crack, bigger hits are lower and louder
+      tone(e.t, freq(spec.sound.root - 12 + Math.round((1 - e.strength) * 12)), 0.16, 0.3 + 0.25 * e.strength, 0.3);
+      crunch(e.t, 0.08 + 0.1 * e.strength, 0.3 + 0.35 * e.strength);
+    } else if (e.kind === 'cast') {
+      // a move being cast (Math War): a short rising two-note whoosh
+      tone(e.t, freq(spec.sound.root + 12), 0.12, 0.12 + 0.08 * e.strength, 0.3);
+      tone(e.t + 0.05, freq(spec.sound.root + 19), 0.16, 0.1 + 0.08 * e.strength, 0.3);
+      crunch(e.t, 0.06, 0.06);
     } else if (e.kind === 'thunk') {
       tone(e.t, freq(spec.sound.root - 24 + Math.round(e.strength * 7)), 0.25, 0.4, 0.1);
       crunch(e.t, 0.12, 0.35);

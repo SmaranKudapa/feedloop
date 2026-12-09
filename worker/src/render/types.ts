@@ -67,7 +67,7 @@ export interface SimSpec {
 
 export interface SoundEvent {
   t: number; // seconds
-  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle' | 'pop';
+  kind: 'bounce' | 'break' | 'death' | 'flip' | 'twist' | 'win' | 'note' | 'thunk' | 'jingle' | 'pop' | 'hit' | 'cast';
   strength: number; // 0..1
   midi?: number; // 'note' / 'pop': exact pitch to play
   dur?: number; // 'note': seconds
