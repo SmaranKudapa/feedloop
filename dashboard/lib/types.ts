@@ -32,6 +32,7 @@ export interface Post {
   error: string | null; created_at: string; publications?: Publication[];
   perf?: Perf | null;
   reviewed_at?: string | null; review?: { score: number; summary: string; minor?: string[]; attempts?: number } | null; iterations?: Iteration[];
+  series_id?: string | null; episode?: number | null; series?: { title: string; total_episodes: number | null } | null;
 }
 export interface AgentRun {
   id: string; channel_id: string | null; post_id: string | null; agent: AgentName; status: 'running' | 'succeeded' | 'failed';

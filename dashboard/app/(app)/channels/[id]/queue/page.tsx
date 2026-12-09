@@ -16,6 +16,7 @@ function PostRow({ p, tz, plan, tokens }: { p: Post; tz: string; plan?: number |
         <div className="row" style={{ gap: 8 }}>
           <StatusTag status={p.status} />
           {p.origin === 'user' && <span className="tag you">Your brief</span>}
+          {p.series && <span className="tag test" title="Part of a series: episodes post in order">{p.series.title} · part {p.episode ?? '?'}{p.series.total_episodes ? ` of ${p.series.total_episodes}` : ''}</span>}
           {p.spec?.template && <span className="muted" style={{ fontSize: 13 }}>{templateName(p.spec.template)}</span>}
           {p.predicted_score != null && <span className="muted num" style={{ fontSize: 13 }}>· predicted {Math.round(p.predicted_score)}/100</span>}
           {tokens != null && <span className="muted num" style={{ fontSize: 13 }} title="Claude used to make this video, revisions included (plan % is an estimate)">· {usageLabel(plan ?? null, tokens)}</span>}

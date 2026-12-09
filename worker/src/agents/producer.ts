@@ -8,6 +8,7 @@ import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
 import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion } from '../formats/index.js';
 import { prepareMath, recordMath } from '../math/store.js';
+import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
 import { reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
@@ -58,6 +59,8 @@ export async function produce(channel: Channel, post: Post) {
   let { idea, spec: rawSpec } = await ideate(channel, post);
   let spec: SimSpec = await withStats({ ...rawSpec, brand: brandFor(channel) });
   spec = await mathReady(channel, spec, post.id);
+  // generic series (formats marked series: true): link this post to the series its plan continues or starts
+  if (getFormat(spec.template)?.series && !isMath(spec)) await linkPlannedSeries(channel, post.id, spec.template, (spec.custom as any)?.series);
   const meta = { channelId: channel.id, postId: post.id };
   const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
   let attempt = (prior ?? 0);

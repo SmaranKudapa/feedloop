@@ -3,6 +3,7 @@ import type { SimSpec } from '../render/types.js';
 import { plainMath } from '../render/math-glyph.js';
 import type { Bracket } from '../render/math-duel.js';
 import { ABILITY_TYPES, abilityLine, cleanBall, SEED_BALLS, slugKey, type MathBall } from './roster.js';
+import { activeSeries, attachEpisode, canContinue, finishSeries, startSeries, type Series } from '../series.js';
 
 /**
  * Math War roster storage (table math_balls) and the rules around it.
@@ -15,24 +16,18 @@ import { ABILITY_TYPES, abilityLine, cleanBall, SEED_BALLS, slugKey, type MathBa
  *   Math duel videos (owner, Dec 7/8);
  * - a matchup never repeats (any post that isn't failed reserves it);
  * - records = results of videos that passed review and weren't removed (scheduled or published);
- * - tournaments: 8 balls, QF -> SF -> Final, one match per video; the bracket (style.math.tournament) only
- *   stores the seeding, results come from the posts.
+ * - tournaments: a series (worker/src/series.ts, kind 'tournament'): 8 balls, QF -> SF -> Final, one match
+ *   per video, posted in order and mixed with other videos; the series stores the seeding, results come
+ *   from the posts.
  */
 export interface RosterRow { key: string; ball: MathBall; wins: number; losses: number; uses: number; created_by: string }
-interface TournamentSeed { id: number; slots: string[]; done?: boolean; champion?: string }
-interface MathState { tournament?: TournamentSeed | null; tournaments?: number }
 type Round = 'qf' | 'sf' | 'f';
-interface Past { id: string; status: string; template: string; keys: string[]; labels: string[]; result: string | null; tour?: { id: number; round: Round; index: number } }
-
-const stateOf = (channel: Channel): MathState => {
-  const m = (channel.style as any)?.math ?? {};
-  return { tournament: m.tournament?.slots ? { id: m.tournament.id, slots: m.tournament.slots, done: m.tournament.done, champion: m.tournament.champion } : null, tournaments: Number(m.tournaments ?? 0) };
-};
-async function saveState(channel: Channel, st: MathState) {
-  const { data } = await db.from('channels').select('style').eq('id', channel.id).single();
-  const style = { ...((data as any)?.style ?? channel.style ?? {}), math: st };
-  await db.from('channels').update({ style }).eq('id', channel.id);
-  channel.style = style;
+interface Past { id: string; status: string; template: string; keys: string[]; labels: string[]; result: string | null; tour?: { id: string; round: Round; index: number } }
+/** A Math War tournament is a series (worker/src/series.ts, kind 'tournament'); data.slots = the 8 seeds. */
+type Tour = { id: string; title: string; slots: string[] };
+async function runningTournament(channel: Channel): Promise<(Tour & { s: Series }) | null> {
+  const s = (await activeSeries(channel, 'tournament'))[0];
+  return s && Array.isArray(s.data?.slots) ? { id: s.id, title: s.title, slots: s.data.slots, s } : null;
 }
 
 export async function loadRoster(channel: Channel): Promise<RosterRow[]> {
@@ -90,7 +85,7 @@ async function syncCounters(channel: Channel, roster: RosterRow[], rec: Map<stri
 }
 
 /** The tournament's results so far (from the posts) and the next match that can be played now. */
-export function tournamentNow(t: TournamentSeed, past: Past[]) {
+export function tournamentNow(t: { id: string; slots: string[] }, past: Past[]) {
   const results: Bracket['results'] = { qf: [null, null, null, null], sf: [null, null], f: null };
   const busy = new Set<string>();
   for (const p of past) {
@@ -124,11 +119,11 @@ export function tournamentNow(t: TournamentSeed, past: Past[]) {
 export async function mathAvailable(channel: Channel): Promise<Set<string>> {
   const past = await pastFights(channel);
   const { debuted } = summarize(past);
-  const st = stateOf(channel);
   const ok = new Set(['math_duel']);
   if (debuted.size >= 3) { ok.add('math_boss'); ok.add('math_ffa'); }
-  const t = st.tournament && !st.tournament.done ? st.tournament : null;
-  if (t ? !!tournamentNow(t, past).next : debuted.size >= 8) ok.add('math_tournament');
+  // a running tournament continues one match at a time, never back to back (series rules)
+  const t = await runningTournament(channel);
+  if (t ? !!tournamentNow(t, past).next && (await canContinue(channel, t.s)).ok : debuted.size >= 8) ok.add('math_tournament');
   return ok;
 }
 
@@ -138,15 +133,15 @@ export async function rosterPrompt(channel: Channel): Promise<string> {
   const past = await pastFights(channel);
   const { debuted, matchups, rec } = summarize(past);
   await syncCounters(channel, roster, rec);
-  const st = stateOf(channel);
-  const t = st.tournament;
-  const nm = t && !t.done ? tournamentNow(t, past).next : null;
+  const t = await runningTournament(channel);
+  const nm = t ? tournamentNow(t, past).next : null;
+  const can = t ? await canContinue(channel, t.s) : { ok: true, why: '' };
   const byKey = new Map(roster.map((r) => [r.key, r.ball]));
   const nameOf = (k: string) => (byKey.get(k) ? `${plainMath(byKey.get(k)!.symbol)} (${k})` : k);
-  const tour = !t || t.done
-    ? `TOURNAMENT: none running. To START one (Tournament format), set custom.fighters to 8 roster keys that already had their 1v1 debut, in seeding order (1v8 style: strong vs weak, rivals in different halves); this video plays quarterfinal 1 (fighters[0] vs fighters[1]).${t?.champion ? ` Last champion: ${nameOf(t.champion)}.` : ''}`
-    : nm ? `TOURNAMENT #${t.id} IN PROGRESS: next match is ${ROUND_LABEL[nm.round]} ${nm.round === 'f' ? '' : `${nm.index + 1} `}- ${nameOf(nm.sides[0])} vs ${nameOf(nm.sides[1])}. A Tournament video plays this match (fighters are filled in automatically): write its title about this exact match.`
-      : `TOURNAMENT #${t.id} IN PROGRESS but its next match is waiting for an earlier match's result: don't pick the Tournament format now.`;
+  const tour = !t
+    ? `TOURNAMENT: none running. To START one (Tournament format), set custom.fighters to 8 roster keys of balls that already debuted, in seeding order (1v8 style: strong vs weak, rivals in different halves); this video plays quarterfinal 1 (fighters[0] vs fighters[1]). A tournament is a series: its matches post in order, one at a time, mixed with other videos.`
+    : nm && can.ok ? `${t.title.toUpperCase()} IN PROGRESS (a series: matches post in order, one at a time): next match is ${ROUND_LABEL[nm.round]}${nm.round === 'f' ? '' : ` ${nm.index + 1}`} - ${nameOf(nm.sides[0])} vs ${nameOf(nm.sides[1])}. A Tournament video plays this match (fighters are filled in automatically): write its title about this exact match.`
+      : `${t.title.toUpperCase()} IN PROGRESS, but its next match can't be made yet (${nm ? can.why : 'waiting on an earlier match'}): don't pick the Tournament format now.`;
   const lines = roster.sort((a, b) => b.uses - a.uses || a.key.localeCompare(b.key)).map((r) => `- ${r.key}: ${plainMath(r.ball.symbol)} = ${r.ball.name} [${r.ball.field}] ${debuted.has(r.key) ? `${r.wins}W-${r.losses}L, ${r.uses} videos` : 'NEW (no published Math duel yet: it may ONLY appear in a Math duel)'}. ${abilityLine(r.ball)}`);
   return `MATH BALL ROSTER (saved; reuse these by key in custom.fighters):
 ${lines.join('\n')}
@@ -200,7 +195,6 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   const past = await pastFights(channel, postId);
   const { debuted, matchups, rec } = summarize(past);
   await syncCounters(channel, roster, rec);
-  const st = stateOf(channel);
   const c: any = { ...(prev?.custom ?? {}), ...(spec.custom ?? {}) };
   delete c.balls; delete c.bracket; delete c.stage; delete c.records; delete c.result; delete c.tour; delete c.mode; delete c.tournament;
   const mode: string = MODE_BY_FORMAT[spec.template] ?? 'duel';
@@ -211,18 +205,21 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   let bracket: Bracket | undefined, stage = '', tour: Past['tour'] | undefined;
 
   if (mode === 'tournament') {
-    let t = st.tournament && !st.tournament.done ? st.tournament : null;
+    let t = await runningTournament(channel);
     if (!t) {
       if (veterans.length < 8) throw new Error('A tournament needs 8 balls that already had their published 1v1 debut.');
       const pick = keys.filter((k) => debuted.has(k)).slice(0, 8);
       while (pick.length < 8) pick.push(pickFrom(veterans, pick)!);
-      t = { id: (st.tournaments ?? 0) + 1, slots: pick };
-      st.tournament = t; st.tournaments = t.id;
-      await saveState(channel, st);
-      await log?.(`New tournament #${t.id}: ${pick.map((k) => plainMath(byKey.get(k)!.ball.symbol)).join(', ')}`);
+      const { count } = await db.from('series').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).eq('kind', 'tournament');
+      const s = await startSeries(channel, { kind: 'tournament', title: `Tournament #${(count ?? 0) + 1}`, format_id: 'math_tournament', total_episodes: 7, data: { slots: pick } });
+      t = { id: s.id, title: s.title, slots: pick, s };
+      await log?.(`New ${s.title}: ${pick.map((k) => plainMath(byKey.get(k)!.ball.symbol)).join(', ')}`);
     }
     const now = tournamentNow(t, past);
     if (!now.next) throw new Error('The tournament\'s next match is waiting on an earlier match.');
+    const can = await canContinue(channel, t.s, postId);
+    if (!can.ok) throw new Error(`${t.title} can't continue right now (${can.why}).`);
+    await attachEpisode(postId, t.id);
     keys = [...now.next.sides];
     tour = { id: t.id, round: now.next.round, index: now.next.index };
     stage = now.next.round === 'f' ? 'FINAL' : `${ROUND_LABEL[now.next.round]} · MATCH ${now.next.index + 1}`;
@@ -262,9 +259,9 @@ export async function recordMath(channel: Channel, spec: SimSpec, winner: string
   await db.from('posts').update({ spec: { ...spec, custom: { ...(spec.custom ?? {}), result: winner } } }).eq('id', postId);
   const past = await pastFights(channel);
   await syncCounters(channel, await loadRoster(channel), summarize(past).rec);
-  const st = stateOf(channel);
-  if (st.tournament && !st.tournament.done) {
-    const { champion } = tournamentNow(st.tournament, past);
-    if (champion) { st.tournament = { ...st.tournament, done: true, champion }; await saveState(channel, st); }
+  const t = await runningTournament(channel);
+  if (t) {
+    const { champion } = tournamentNow(t, past);
+    if (champion) await finishSeries(t.id, { ...t.s.data, champion });
   }
 }

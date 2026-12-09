@@ -16,6 +16,8 @@ export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => 
 
 export interface FormatDef {
   id: string;
+  /** Videos of this format may form a series (a run of parts that post in order; worker/src/series.ts). */
+  series?: boolean;
   family: string; // e.g. 'physics-sim'
   label: string; // shown on the dashboard
   pitch: string; // one line for humans
@@ -251,7 +253,7 @@ export const FORMATS: FormatDef[] = [
   math({
     id: 'math_tournament', label: 'Tournament', tags: ['v1', 'math'], minCompetitors: 0, maxCompetitors: 0,
     pitch: 'An 8-ball bracket played one 1v1 match per video, ending on the bracket.',
-    guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys of balls that already debuted in a published Math duel in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
+    guide: `${MATH_COMMON} One match of an 8-ball bracket per video (quarterfinals, semifinals, final), shown with a stage label and the bracket at the end. A tournament is a SERIES: its matches post in order, one at a time, mixed with other videos (never two matches in a row), so this format is only offered when the next match can be made. See the TOURNAMENT note under the roster: the match is picked automatically; to start a new tournament give custom.fighters 8 keys of balls that already debuted in a published Math duel in seeding order. Write the title about the exact match and stage, e.g. "Quarterfinal 3: π vs i".`,
     design: 'Tournament: a 1v1 match from an 8-ball bracket, with a stage chip above the header (e.g. "QUARTERFINAL · MATCH 3", "SEMIFINAL · MATCH 1", "FINAL"). After the winner screen the bracket replaces the arena: QF → SEMI → FINAL → CHAMP columns, earlier winners filled in, this match\'s winner fading into its next slot, empty slots shown as dashed circles with "?". The video ends on the bracket (~4.6 s after the knockout). ' + MATH_DESIGN,
   }),
   sim({

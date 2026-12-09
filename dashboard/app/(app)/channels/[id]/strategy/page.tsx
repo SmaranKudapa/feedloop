@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getChannel, getChannelFormats, getFormats, getLessons, getPosts, getRoster } from '@/lib/data';
+import { getChannel, getChannelFormats, getFormats, getLessons, getPosts, getRoster, getSeries } from '@/lib/data';
+import { SeriesPanel } from '@/components/series-panel';
 import { RosterPanel } from '@/components/roster-panel';
 import { LessonAdd, LessonAllow, LessonRemove, Strictness } from '@/components/client';
 import { FormatsPanel } from '@/components/formats-panel';
@@ -24,6 +25,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const single = singleFormatOf(channel);
   const ideas = ideasOf(channel);
   const roster = formatFamilyOf(channel) === 'math-duel' ? await getRoster(id) : null;
+  const series = await getSeries(id);
   const featureName = (k: string) => FEATURE[k] ?? (k.startsWith('tag:') ? ideas.dims.find((d) => `tag:${d.key}` === k)?.label ?? k.slice(4) : k);
   const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : v;
   const published = posts.filter((p) => p.status === 'published');
@@ -45,6 +47,8 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
       </section>
 
       {single ? <ThemesPanel channelId={id} formatLabel={formatLabel(single, formats)} themes={ideas.themes} dims={ideas.dims} /> : <FormatsPanel channelId={id} rows={cfs} />}
+
+      {(series.length > 0 || roster) && <SeriesPanel rows={series} tz={channel.timezone} />}
 
       {roster && <RosterPanel rows={roster} />}
 
