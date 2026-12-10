@@ -303,7 +303,7 @@ export function sampleSpec(which: string): SimSpec {
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   return {
     template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
-    custom: { story, cast, assets: lib, ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+    custom: { story, cast, assets: lib, ...(which === 'chalisa' ? { series: { n: 3, label: 'Hanuman Chalisa', title: 'Mahabir bikram Bajrangi' } } : which === 'duel' ? { series: { n: 27, label: 'Ramayana', title: 'Ram and Ravan' } } : {}), ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
 }
 

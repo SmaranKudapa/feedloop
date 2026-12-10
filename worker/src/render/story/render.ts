@@ -9,6 +9,7 @@ import type { Sim } from '../sims.js';
 import type { SimSpec } from '../types.js';
 import { StorySim } from './engine.js';
 import { registerStoryFonts } from './fonts.js';
+import { drawSeriesThumb, type SeriesThumb } from './thumb.js';
 
 /**
  * Renders a Guru Tales video: narrate the script (Kokoro TTS on the worker), time every beat to its narration,
@@ -34,7 +35,13 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   const env = voiceEnvelope(narration.wav, 30);
   const factory = (sp: SimSpec) => new StorySim(sp, story, narration.beats, narration.total, roster, env ?? undefined) as unknown as Sim;
   const pre = simulate(s2, factory);
-  return encode(s2, pre, frameStream(s2, pre.duration, factory), outDir, { voicePath: narration.wav, voiceDelayMs: 0, voiceVolume: 1.0, quality: 'high', onProgress: opts.onProgress });
+  const res = await encode(s2, pre, frameStream(s2, pre.duration, factory), outDir, { voicePath: narration.wav, voiceDelayMs: 0, voiceVolume: 1.0, quality: 'high', onProgress: opts.onProgress });
+  // a series part's thumbnail says which part of which series it is (custom.series = { n, label, title })
+  const series = custom.series as SeriesThumb | undefined;
+  if (series?.n && series.label) {
+    try { await drawSeriesThumb(res.thumbPath, res.thumbPath, series); } catch (e) { console.error('series thumbnail failed', e instanceof Error ? e.message : e); }
+  }
+  return res;
 }
 
 /** Loudness of the narration per video frame (0..~0.5), for lip sync. Reads 16-bit or float WAV. */
