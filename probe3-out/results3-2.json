@@ -1,0 +1,340 @@
+[
+ {
+  "name": "avatar",
+  "cand": "Ahvtaar",
+  "target": "əvtar",
+  "heard": [
+   "avda",
+   "avtə",
+   "dau"
+  ],
+  "score": 38.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "avatar",
+  "cand": "Avatar",
+  "target": "əvtar",
+  "heard": [
+   "Æbərtə",
+   "Ævəta",
+   "Ævəta"
+  ],
+  "score": 52.1,
+  "oo": 0.0,
+  "ae": 1.0
+ },
+ {
+  "name": "bholenath",
+  "cand": "Bhohlaynaat",
+  "target": "bholenath",
+  "heard": [
+   "bolinat",
+   "boulainat",
+   "boulainə"
+  ],
+  "score": 62.9,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "bholenath",
+  "cand": "Bholenath",
+  "target": "bholenath",
+  "heard": [
+   "bələnaθ",
+   "boulənat",
+   "boulənat"
+  ],
+  "score": 63.7,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "kailash",
+  "cand": "Kailaash",
+  "target": "kelaʃ",
+  "heard": [
+   "kəlaiəʃ",
+   "kəlÆʃ",
+   "kailaʃ"
+  ],
+  "score": 66.5,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "kailash",
+  "cand": "Kailash",
+  "target": "kelaʃ",
+  "heard": [
+   "kailəʃ",
+   "kailÆʃ",
+   "kailəʃ"
+  ],
+  "score": 54.5,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "mahabali",
+  "cand": "Mahaablee",
+  "target": "məhabli",
+  "heard": [
+   "məhaiəbli",
+   "məhaibli",
+   "məhabli"
+  ],
+  "score": 93.6,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "mahabali",
+  "cand": "Mahabali",
+  "target": "məhabli",
+  "heard": [
+   "məhəbəli",
+   "məhəbəli",
+   "məhabəli"
+  ],
+  "score": 84.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "narayan",
+  "cand": "Naaraayan",
+  "target": "narajən",
+  "heard": [
+   "narain",
+   "naraiən",
+   "nədaiən"
+  ],
+  "score": 73.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "narayan",
+  "cand": "Narayan",
+  "target": "narajən",
+  "heard": [
+   "nəraiən",
+   "narion",
+   "nadaiən"
+  ],
+  "score": 68.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "rakshasas",
+  "cand": "Raakshasas",
+  "target": "rakʃəso",
+  "heard": [
+   "raksəs",
+   "rakʃÆsərz",
+   "raxsasas"
+  ],
+  "score": 59.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "rakshasas",
+  "cand": "Rakshasas",
+  "target": "rakʃəso",
+  "heard": [
+   "rəʃasəs",
+   "rÆkʃasᵻz",
+   "rÆkʃəzas"
+  ],
+  "score": 59.0,
+  "oo": 0.0,
+  "ae": 0.6666666666666666
+ },
+ {
+  "name": "sugriva",
+  "cand": "Soogreev",
+  "target": "sugriv",
+  "heard": [
+   "sougriv",
+   "sugərrif",
+   "sugleiv"
+  ],
+  "score": 80.2,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "sugriva",
+  "cand": "Sugriva",
+  "target": "sugriv",
+  "heard": [
+   "sugrivə",
+   "sugrivə",
+   "səgrivər"
+  ],
+  "score": 85.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "vali",
+  "cand": "Vaalee",
+  "target": "vali",
+  "heard": [
+   "aili",
+   "vali",
+   "vaili"
+  ],
+  "score": 88.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vali",
+  "cand": "Vali",
+  "target": "vali",
+  "heard": [
+   "vÆli",
+   "vÆli",
+   "vali"
+  ],
+  "score": 83.3,
+  "oo": 0.0,
+  "ae": 0.6666666666666666
+ },
+ {
+  "name": "yagna",
+  "cand": "Yagya",
+  "target": "jəgj",
+  "heard": [
+   "jaga",
+   "jadə",
+   "jagiə"
+  ],
+  "score": 48.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "yagna",
+  "cand": "Yagna",
+  "target": "jəgj",
+  "heard": [
+   "jəngər",
+   "jÆnə",
+   "jÆnə"
+  ],
+  "score": 53.3,
+  "oo": 0.0,
+  "ae": 0.6666666666666666
+ },
+ {
+  "name": "chakra",
+  "cand": "Chakra",
+  "target": "cəkrə",
+  "heard": [
+   "cakrə",
+   "cakrə",
+   "cakrə"
+  ],
+  "score": 80.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bhagiratha",
+  "cand": "Bhageerat",
+  "target": "bhəgirəth",
+  "heard": [
+   "bəgeirət",
+   "bəgirat",
+   "bagirat"
+  ],
+  "score": 73.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bhagiratha",
+  "cand": "Bhagiratha",
+  "target": "bhəgirəth",
+  "heard": [
+   "bəgiratə",
+   "bajilÆtə",
+   "bəgilaθə"
+  ],
+  "score": 54.9,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "ayodhya",
+  "cand": "Ayohdyaa",
+  "target": "əjodhja",
+  "heard": [
+   "aioudiə",
+   "aijoudə",
+   "aioudiə"
+  ],
+  "score": 33.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "ayodhya",
+  "cand": "Ayodhya",
+  "target": "əjodhja",
+  "heard": [
+   "aioudə",
+   "aijoudiər",
+   "aijoudər"
+  ],
+  "score": 36.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "dasharatha",
+  "cand": "Dahshrat",
+  "target": "dəʃərəth",
+  "heard": [
+   "daʃrat",
+   "daʃrat",
+   "dÆʃrat"
+  ],
+  "score": 57.1,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "dasharatha",
+  "cand": "Dasharatha",
+  "target": "dəʃərəth",
+  "heard": [
+   "deʃadətə",
+   "daʃadatə",
+   "dÆʃədatə"
+  ],
+  "score": 45.8,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "dasharatha",
+  "cand": "Dushrat",
+  "target": "dəʃərəth",
+  "heard": [
+   "duʃrÆt",
+   "duʃrÆt",
+   "duʃrÆt"
+  ],
+  "score": 57.1,
+  "oo": 1.0,
+  "ae": 0.0
+ }
+]
