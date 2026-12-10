@@ -298,12 +298,12 @@ export function sampleSpec(which: string): SimSpec {
   const { lib, roster } = sampleSetup(raw);
   const story = sanitizeStory(raw, roster);
   // series samples open like a real series part: "Day N of ..." (Chalisa verse 3, Ramayana part 27: Ram and Ravan)
-  const day = which === 'chalisa' ? dayLine(3, sagaOf('chalisa_verse')!.day) : which === 'duel' ? dayLine(27, sagaOf('ramayana_saga')!.day) : '';
+  const day = which === 'chalisa' ? dayLine(3, sagaOf('chalisa_verse')!.day) : '';
   if (day) openWithDay(story, day);
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   return {
-    template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
-    custom: { story, cast, assets: lib, ...(which === 'chalisa' ? { series: { n: 3, label: 'Hanuman Chalisa', title: 'Mahabir bikram Bajrangi' } } : which === 'duel' ? { series: { n: 27, label: 'Ramayana', title: 'Ram and Ravan' } } : {}), ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+    template: which === 'chalisa' ? 'chalisa_verse' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
+    custom: { story, cast, assets: lib, ...(which === 'chalisa' ? { series: { n: 3, label: 'Hanuman Chalisa', title: 'Mahabir bikram Bajrangi' } } : {}), ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
 }
 

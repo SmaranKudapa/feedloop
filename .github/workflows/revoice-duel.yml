@@ -1,0 +1,42 @@
+# TEMPORARY (branch revoice-duel only, never merged): re-renders the queued Ravan duel as a standalone tale
+# (no "Day 27 of the Ramayana" line or label) and swaps it into its queue slot on Guru Tales.
+name: revoice-duel
+on: { push: { branches: [revoice-duel] } }
+permissions: { contents: read }
+jobs:
+  duel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - name: render until the narration checks clean (max 3 tries)
+        env: { STORY_VOICE: storyteller }
+        run: |
+          for try in 1 2 3; do
+            npx tsx src/render/story/sample.ts duel 2>&1 | tail -2
+            python3 scripts/probe/check.py out/story-duel/voice > out/story-duel/check.txt 2>/dev/null; cat out/story-duel/check.txt
+            first=$(head -1 out/story-duel/check.txt | awk '{print $1}'); mean=$(grep -o 'MEAN [0-9]*' out/story-duel/check.txt | cut -d' ' -f2)
+            echo "try $try: first beat $first, mean $mean"
+            if [ "${first:-0}" -ge 95 ] && [ "${mean:-0}" -ge 94 ]; then break; fi
+          done
+          ffmpeg -loglevel error -y -i out/story-duel/video.mp4 -c:v libx264 -preset slow -crf 22 -tune animation -pix_fmt yuv420p -c:a copy -movflags +faststart out/duel.mp4
+          ls -la out/duel.mp4
+      - run: npx tsx scripts/probe/swap_duel.ts out/duel.mp4
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duel
+          path: |
+            worker/out/duel.mp4
+            worker/out/story-duel/check.txt
