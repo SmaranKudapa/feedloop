@@ -1,5 +1,6 @@
 import type { StoryAssetRow, StoryCharacterRow } from '@/lib/data';
 import SEED from '@/lib/seed-characters.json';
+import { CastImage } from '@/components/cast-image';
 
 export const videosText = (n: number) => `In ${n} video${n === 1 ? '' : 's'}`;
 
@@ -12,8 +13,8 @@ const KIND_LABEL: Record<string, string> = { items: 'Objects and weapons', props
 export function CharactersPanel({ rows, assets }: { rows: StoryCharacterRow[]; assets: StoryAssetRow[] }) {
   const saved = rows.length > 0;
   const list = saved
-    ? rows.map((r) => ({ key: r.key, name: r.character?.name ?? r.key, from: r.character?.from, about: r.character?.about, img: r.portrait_url ?? (SEED.some((s) => s.key === r.key) ? `/characters/${r.key}.png` : null), isNew: r.created_by !== 'seed', uses: r.uses }))
-    : SEED.map((s) => ({ key: s.key, name: s.name, from: s.from, about: s.about, img: `/characters/${s.key}.png`, isNew: false, uses: 0 }));
+    ? rows.map((r) => ({ key: r.key, name: r.character?.name ?? r.key, from: r.character?.from, about: r.character?.about, img: r.portrait_url ?? (SEED.some((s) => s.key === r.key) ? `/characters/${r.key}.png` : null), anim: r.portrait_url ? r.portrait_url.replace(/\.png(\?|$)/, '.webp$1') : null, isNew: r.created_by !== 'seed', uses: r.uses }))
+    : SEED.map((s) => ({ key: s.key, name: s.name, from: s.from, about: s.about, img: `/characters/${s.key}.png`, anim: null as string | null, isNew: false, uses: 0 }));
   const invented = list.filter((c) => c.isNew).length;
   const byKind = Object.entries(KIND_LABEL).map(([k, label]) => [label, assets.filter((a) => a.kind === k)] as const).filter(([, a]) => a.length);
   return (
@@ -23,12 +24,12 @@ export function CharactersPanel({ rows, assets }: { rows: StoryCharacterRow[]; a
         <span className="muted" style={{ fontSize: 13 }}>{list.length} characters{invented ? ` · ${invented} designed by the agents` : ''}</span>
       </div>
       <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>
-        Every character is a saved design, drawn the same way in every video. When a story needs someone who isn&apos;t here, the ideator designs them and they&apos;re added to this list for later stories.{saved ? '' : ' This is the starting cast; it’s saved the first time a story is planned.'}
+        Every character is a saved design, drawn the same way in every video. Hover over one to see it move. When a story needs someone who isn&apos;t here, the ideator designs them and they&apos;re added to this list for later stories.{saved ? '' : ' This is the starting cast; it’s saved the first time a story is planned.'}
       </p>
       <ul className="cast-grid">
         {list.map((c) => (
           <li key={c.key} title={c.about}>
-            <div className="cast-img">{c.img ? <img src={c.img} alt={`${c.name}, as drawn in the videos`} loading="lazy" /> : <span aria-hidden="true">{c.name.slice(0, 1)}</span>}</div>
+            {c.img ? <CastImage src={c.img} anim={c.anim} alt={`${c.name}, as drawn in the videos`} /> : <div className="cast-img"><span aria-hidden="true">{c.name.slice(0, 1)}</span></div>}
             <div className="row" style={{ gap: 6, justifyContent: 'center' }}><b style={{ fontSize: 13.5 }}>{c.name}</b>{c.isNew && <span className="tag test">New</span>}</div>
             <p className="faint" style={{ fontSize: 12, marginTop: 2 }}>{videosText(c.uses)}</p>
           </li>
