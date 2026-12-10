@@ -129,7 +129,7 @@ joinVocabulary('acts', (k, d) => { (ACTIONS as Record<string, string>)[k] = d.ab
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back });
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back, fs: lerp(a.fs ?? 1, b.fs ?? 1, k) });
 
 export interface ActorPlan {
   stance: Stance; expr: Expr;
