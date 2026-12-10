@@ -133,3 +133,6 @@ export const storyVoiceOf = (c: Pick<Channel, 'style'>): StoryVoice => {
   const v = ((c.style as { story?: Partial<StoryVoice> })?.story ?? {}) as Partial<StoryVoice>;
   return { voice: v.voice ?? 'hm_omega', verse_voice: v.verse_voice ?? 'hm_omega', speed: typeof v.speed === 'number' ? v.speed : 0.95 };
 };
+
+/** Is the reviewer on for this channel? (style.reviewer.enabled, on unless turned off) */
+export const reviewerOn = (c: Pick<Channel, 'style'>) => (c.style as { reviewer?: { enabled?: boolean } })?.reviewer?.enabled !== false;

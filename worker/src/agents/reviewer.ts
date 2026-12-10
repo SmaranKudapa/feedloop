@@ -32,6 +32,8 @@ import type { SimSpec } from '../render/types.js';
 
 export interface Issue { problem: string; severity: 'blocker' | 'minor'; rule: string; applies_to: 'this_format' | 'all'; fix_in: 'plan' | 'engine' }
 export type Strictness = 'relaxed' | 'normal' | 'strict';
+/** The owner can turn the reviewer off for a channel (dashboard → Settings → Reviewer): videos are then queued unchecked. */
+export const reviewerOn = (ch: Channel) => (ch as any).style?.reviewer?.enabled !== false;
 export const strictnessOf = (ch: Channel): Strictness => (['relaxed', 'normal', 'strict'].includes((ch as any).style?.reviewer?.strictness) ? (ch as any).style.reviewer.strictness : 'normal');
 const STRICT_NOTE: Record<Strictness, string> = {
   relaxed: 'Only mark a blocker if a viewer would be confused or feel cheated. Polish issues are minor. A simple, clear video passes.',
