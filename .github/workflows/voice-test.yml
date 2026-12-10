@@ -1,0 +1,29 @@
+# TEMPORARY (branch voice-test only, never merged): renders the Vamana sample in the cloned voice on a GitHub
+# runner (Hugging Face is reachable there) and commits the video back to this branch for review.
+name: voice-test
+on: { push: { branches: [voice-test] } }
+permissions: { contents: write }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip voice-test]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - run: pip list 2>/dev/null | grep -iE "numpy|onnx|torch|chatterbox|kokoro"
+      - run: python3 -c "import kokoro_onnx, chatterbox; print('imports ok')"
+      - run: (time npx tsx src/render/story/sample.ts vamana) 2>&1 | tail -60 | tee voice-test.log
+        env: { STORY_VOICE: storyteller }
+      - run: |
+          mkdir -p ../voice-test-out && cp out/story-vamana/video.mp4 ../voice-test-out/vamana-storyteller.mp4 && cp voice-test.log ../voice-test-out/ && cp out/story-vamana/voice/narration.wav ../voice-test-out/ || true
+          cd .. && git config user.name "voice-test" && git config user.email "voice-test@users.noreply.github.com"
+          git add voice-test-out && git commit -m "voice-test output [skip voice-test]" && git push
