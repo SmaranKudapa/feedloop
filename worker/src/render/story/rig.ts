@@ -54,7 +54,7 @@ export interface Rig {
 export const restRig = (t = 0): Rig => ({
   t, yaw: 0.55, lean: 0, bob: 0, crouch: 0, seat: 'stand', chest: 0, head: { tilt: 0, nod: 0, turn: 0 },
   near: { a: 0.12, e: 0.22, hand: 'relaxed' }, far: { a: 0.1, e: 0.25, hand: 'relaxed' },
-  upper: [{ a: 2.2, e: 0.5, hand: 'grip' }, { a: 2.3, e: 0.4, hand: 'grip' }],
+  upper: [{ a: -2.25, e: -0.45, hand: 'grip' }, { a: 2.3, e: 0.4, hand: 'grip' }], // two hands on each side: the near raised pair goes up and back, the far one up and forward
   feet: { near: [0, 0], far: [0, 0] }, expr: 'neutral', brow: 0, look: [0.4, 0], mouth: 0, blink: 0, tear: 0, glow: 0,
 });
 
@@ -120,7 +120,7 @@ function frameOf(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' | 'chest'
 }
 
 /** Where the hands (and mouth) ended up in the last drawRig call, in canvas pixels: thrown or eaten things start/end here. */
-export const HANDS = { near: { x: 0, y: 0 }, far: { x: 0, y: 0 }, both: { x: 0, y: 0 }, mouth: { x: 0, y: 0 }, chest: { x: 0, y: 0 }, scale: 1 };
+export const HANDS = { near: { x: 0, y: 0 }, far: { x: 0, y: 0 }, both: { x: 0, y: 0 }, mouth: { x: 0, y: 0 }, chest: { x: 0, y: 0 }, crown: { x: 0, y: 0 }, scale: 1 };
 const toCanvas = (ctx: Ctx, x: number, y: number) => { const m = ctx.getTransform(); return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; };
 /** Forward kinematics of one arm: elbow, wrist, the palm centre and the forearm angle (same maths the drawing uses). */
 function armFK(g: G, s: { x: number; y: number }, a: ArmRig, f: number, t: number, behind: boolean) {
@@ -253,7 +253,8 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
       ctx.save(); ctx.translate(cx, cy); ctx.scale(regrow, regrow); ctx.translate(-cx, -cy); head3q(ctx, g, d, r, f, hyaw, headX, 1); ctx.restore();
     } else { ctx.fillStyle = '#7a1414'; ctx.beginPath(); ctx.ellipse(headX, g.shY - 6 + drop, g.neckW * 1.15, g.neckW * 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
   } else head3q(ctx, g, d, r, f, hyaw, headX, 1);
-  HANDS.mouth = toCanvas(ctx, headX + hf * hay * g.faceW * 0.3, g.headY + g.faceH * 0.62 + drop);
+  HANDS.mouth = toCanvas(ctx, headX + hf * hay * g.faceW * 0.3, g.headY + g.faceH * 0.62); // (the seat drop is already in the transform)
+  HANDS.crown = toCanvas(ctx, headX, g.headY - g.faceH * 0.45); // the top of the head (a river pouring into Shiva's hair)
   ctx.restore();
   ctx.restore();
 

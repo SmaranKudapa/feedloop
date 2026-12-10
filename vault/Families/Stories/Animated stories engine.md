@@ -13,6 +13,11 @@ The engine behind Guru Tales (`worker/src/render/story/`, family `story` in `wor
 - Characters walk to new marks (feet planted, bob, arm swing), turn to whoever they talk to, breathe and shift their weight. Event sources perform the event (an archer shoots the arrow), targets recoil, speakers gesture if the plan gave them nothing.
 - Hands that touch the body (namaste, hips, heart, chin, face, crossed arms) are placed with IK, so they really meet it in any turn or build. When the far hand crosses over the body (a hand on the chest, a two-handed grip, a reach across), its forearm and hand are drawn in front of the body; only the upper arm stays behind (Smaran, Dec 9: forearms disappearing behind the body).
 - Archery: the bow arm points straight at the target, the drawing hand pulls the string back to the jaw with the elbow high and back, the arrow is nocked along the string; on the release the string snaps forward and the hand flies open.
+- Four-armed gods keep two hands on each side of the body: the raised near hand goes up and back, the raised far hand up and forward.
+- act step: ONE stride (the body travels one step, the camera follows), so "one step" in the narration is one step on screen, never a walk.
+- event torrent: a river pours from the sky onto someone's head (Ganga into Shiva's hair), or (from) a gentle stream flows out of their hair, arcing down to the earth.
+- Animals and vehicles are library props with moving parts (legs swaying in alternate phase); a beat prop with move left/right walks or gallops across the shot. A crowd with march up rises into the sky one by one.
+- Seated or kneeling people are framed where their face really is (close and medium shots).
 - Powers: act regrow cuts a head off a many-headed demon (it spins away and falls) and a new head grows from the neck in a flash of light.
 - Items belong to a HAND (the weapon hand is the right hand) and never jump between hands; when a gesture needs a hand that holds a weapon, the gesture moves to the free hand instead.
 - Hair, crown and the hair behind the head move with the head in one transform, and the arms move with the chest (no gaps when bowing or nodding). Vanaras have an outlined oval muzzle around the mouth.

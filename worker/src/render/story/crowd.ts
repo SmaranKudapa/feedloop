@@ -20,13 +20,13 @@ export const CROWDS: Record<CrowdKind, string> = {
 joinVocabulary('crowds', (k, d) => { (CROWDS as Record<string, string>)[k] = d.about || k; }, (k) => { delete (CROWDS as Record<string, string>)[k]; });
 export interface CrowdSpec {
   left?: CrowdKind; right?: CrowdKind; all?: CrowdKind;
-  march?: 'left' | 'right' | 'away' | 'toward'; // the whole crowd moves (an army on the march, vanaras crossing a bridge)
+  march?: 'left' | 'right' | 'away' | 'toward' | 'up'; // up: rising into the sky one by one (souls freed, gods ascending) // the whole crowd moves (an army on the march, vanaras crossing a bridge)
   path?: number; // march in a column along a road / bridge running into the distance, centred at this x (world units)
 }
 
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1) {
+export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1, t0 = 0) {
   const kind0 = spec.all ?? spec.left ?? spec.right;
   ctx.save();
   // a column along a road or bridge into the distance: figures spread over a long stretch of depth, moving
@@ -71,7 +71,8 @@ export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: P
         if (sx < -120 || sx > W + 120) continue;
         const s = sc * (0.68 + rnd(id, 2) * 0.12);
         const face = spec.march === 'left' ? -mirror : spec.march === 'right' ? mirror : xx < 0 ? 1 : -1;
-        figure(ctx, kind, sx, gy + (rnd(id, 3) - 0.5) * 30 * sc, s, (drift ? t * 1.6 : t) + rnd(id, 4) * 9, id, pal, haze, face);
+        const rise = spec.march === 'up' ? Math.max(0, t - t0 - 0.6 - rnd(id, 5) * 2.5) ** 1.4 * 260 * sc : 0;
+        figure(ctx, kind, sx, gy + (rnd(id, 3) - 0.5) * 30 * sc - rise, s, (drift ? t * 1.6 : t) + rnd(id, 4) * 9, id, pal, haze, face);
       }
     }
   }

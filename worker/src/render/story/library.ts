@@ -94,7 +94,7 @@ function cleanShapes(raw: unknown, lim = 3000): Shape[] {
     const t = oneOf(s?.t ?? s?.type, ['rect', 'ellipse', 'poly', 'line', 'glow', 'flame'] as const, 'poly');
     const pts = Array.isArray(s?.pts) ? s.pts.slice(0, 32).map((p: any) => [P(p?.[0] ?? p?.x), P(p?.[1] ?? p?.y)] as [number, number]) : undefined;
     if ((t === 'poly' || t === 'line') && (!pts || pts.length < 2)) return null;
-    const anim = s?.anim && typeof s.anim === 'object' ? { spin: num(s.anim.spin, -6, 6, 0) || undefined, sway: num(s.anim.sway, 0, 0.6, 0) || undefined, bob: num(s.anim.bob, 0, 120, 0) || undefined, flicker: !!s.anim.flicker || undefined, px: P(s.anim.px), py: P(s.anim.py) } : undefined;
+    const anim = s?.anim && typeof s.anim === 'object' ? { spin: num(s.anim.spin, -6, 6, 0) || undefined, sway: num(s.anim.sway, -0.6, 0.6, 0) || undefined, bob: num(s.anim.bob, 0, 120, 0) || undefined, flicker: !!s.anim.flicker || undefined, px: P(s.anim.px), py: P(s.anim.py) } : undefined;
     return {
       t, x: P(s?.x), y: P(s?.y), w: num(s?.w, 0, lim * 2, 100), h: num(s?.h, 0, lim * 2, 100), rx: num(s?.rx ?? s?.r, 0, lim, 50), ry: num(s?.ry ?? s?.r, 0, lim, 50), r: num(s?.r, 0, lim, 50), rot: num(s?.rot, -7, 7, 0),
       pts, fill: col(s?.fill, t === 'line' ? 'none' : '#8a6a4a'), line: col(s?.line, t === 'line' ? '#24151c' : 'none'), width: num(s?.width, 0, 120, t === 'line' ? 10 : 0), open: !!s?.open, anim,

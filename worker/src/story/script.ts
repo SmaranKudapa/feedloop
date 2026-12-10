@@ -35,12 +35,13 @@ export const FXS: Record<Fx, string> = {
   rays: 'god rays from above', dust: 'floating dust motes', embers: 'rising sparks', petals: 'falling flower petals (blessings, victory)', rain: 'rain', snow: 'snow', fog: 'drifting mist',
   lightning: 'lightning flashes', fire: 'flames along the ground (burning Lanka, yagna)', sparkles: 'twinkles around the focus character', glow: 'a warm glow in the centre', smoke: 'drifting smoke', shake: 'the camera shakes',
 };
-export type EventKind = 'arrow' | 'chakra' | 'clash' | 'flash' | 'lightning' | 'blessing' | 'reveal' | 'burst' | 'fire' | 'light_column' | 'cosmic';
+export type EventKind = 'arrow' | 'chakra' | 'clash' | 'flash' | 'lightning' | 'blessing' | 'reveal' | 'burst' | 'fire' | 'light_column' | 'cosmic' | 'torrent';
 export const EVENTS: Record<EventKind, string> = {
   arrow: 'a glowing arrow flies from one character to another', chakra: 'the spinning Sudarshan discus flies from one character to another', clash: 'two characters\' blows meet with a flash and a boom',
   flash: 'a white flash', lightning: 'a lightning bolt strikes', blessing: 'golden light streams from one character to another', reveal: 'a burst of light and the focus character appears',
   burst: 'a ring of energy bursts from the focus character', fire: 'flames burst up', light_column: 'a column of divine light descends and the focus appears inside it (a god arriving)',
   cosmic: 'a swirling galaxy opens behind the focus (a cosmic form, a vision)',
+  torrent: 'a mighty river pours down from the sky (on the word): with to = a character it crashes onto their head (Ganga falling into Shiva\'s hair); with from = a character a thin stream flows out of their hair down to the earth (Shiva releasing Ganga)',
 };
 export type Prop = 'mountain' | 'shivling' | 'chariot' | 'tree' | 'yagna' | 'diyas' | 'sun' | 'moon' | 'planets' | 'kundli' | 'bridge' | 'deer' | 'ring' | 'sandals' | 'big_bow' | 'lotus' | 'cow' | 'horse' | 'serpent' | 'kalash' | 'boulder' | 'book' | 'throne';
 // library props join the vocabulary while their library is active (story library)
@@ -62,7 +63,7 @@ export interface ActSlot { do: Action; on?: string; to?: string; obj?: string }
 /** Something a character holds at the start of the beat: an item or a prop, in one hand or both. */
 export interface HoldSlot { o: string; hand: 'right' | 'left' | 'both'; size: number }
 export interface CastSlot { c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item } }
-export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean }
+export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean; flip?: boolean; move?: 'left' | 'right'; speed?: 'walk' | 'run' }
 export type Card =
   | { kind: 'rank'; n: number; label: string }
   | { kind: 'cite'; text: string }
@@ -153,7 +154,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     const fx = (Array.isArray(b?.fx) ? b.fx : []).map((f: unknown) => oneOf(f, FXS, 'dust')).filter((f: Fx, i: number, a: Fx[]) => a.indexOf(f) === i).slice(0, 3);
     const props: PropSlot[] = (Array.isArray(b?.props) ? b.props : []).slice(0, 3).map((p: any) => ({
       p: oneOf(p?.p ?? p?.prop, PROPS, 'boulder'), at: typeof p?.at === 'number' ? num(p.at, -1, 1, 0) : oneOf<Pos>(p?.at, POS_X, 'center'),
-      size: num(p?.size, 0.3, 3, 1), on: p?.on ? resolveKey(String(p.on), roster) ?? undefined : undefined, high: !!p?.high,
+      size: num(p?.size, 0.3, 3, 1), on: p?.on ? resolveKey(String(p.on), roster) ?? undefined : undefined, high: !!p?.high, flip: !!p?.flip, move: p?.move === 'left' || p?.move === 'right' ? p.move : undefined, speed: p?.speed === 'run' ? 'run' : p?.move ? 'walk' : undefined,
     }));
     const text = card(b?.text);
     const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined } : undefined;
@@ -163,7 +164,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     if (b?.crowd !== undefined) {
       const c = b.crowd;
       crowd = typeof c === 'string' ? (c === 'none' ? undefined : ck(c) ? { all: ck(c) } : undefined)
-        : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all), march: ['left', 'right', 'away', 'toward'].includes(c.march) ? c.march : undefined, path: typeof c.path === 'number' ? num(c.path, -3000, 3000, 0) : undefined } : undefined;
+        : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all), march: ['left', 'right', 'away', 'toward', 'up'].includes(c.march) ? c.march : undefined, path: typeof c.path === 'number' ? num(c.path, -3000, 3000, 0) : undefined } : undefined;
     }
     if (!crowd && (scene as Scene) === 'battlefield') crowd = { all: 'soldiers' }; // a battle always has armies behind it
     beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd, water });
@@ -221,11 +222,11 @@ export const storySchema = () => ({
           shot: { type: 'string', enum: Object.keys(SHOTS) },
           focus: { type: 'string', description: 'character key the camera frames' }, with: { type: 'string', description: 'the second character for a two shot' },
           fx: { type: 'array', items: { type: 'string', enum: Object.keys(FXS) } },
-          props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' } }, required: ['p'] } },
+          props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' }, flip: { type: 'boolean', description: 'mirror it (an animal facing the other way)' }, move: { type: 'string', enum: ['left', 'right'], description: 'it travels across the shot that way through the beat (a horse, a chariot, a bird, a boat)' }, speed: { type: 'string', enum: ['walk', 'run'] } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
           event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
           water: { type: 'string', enum: ['left', 'right', 'back'], description: 'shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
-          crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; march makes it move (left, right, away, toward); path (an x position) lines it up in a column along a road or bridge running into the distance; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) }, march: { type: 'string', enum: ['left', 'right', 'away', 'toward'] }, path: { type: 'number' } } },
+          crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; march makes it move (left, right, away, toward; up = they rise into the sky one by one: souls freed, gods ascending); path (an x position) lines it up in a column along a road or bridge running into the distance; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) }, march: { type: 'string', enum: ['left', 'right', 'away', 'toward', 'up'] }, path: { type: 'number' } } },
         },
         required: ['say'],
       },

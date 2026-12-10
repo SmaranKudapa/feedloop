@@ -41,7 +41,7 @@ interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actor
 interface Actor {
   slot: CastSlot; d: CharDesign; x: number; z: number; size0: number; size1: number;
   plan: ActorPlan; lift: (t: number) => number; xAt: (t: number) => number | null; alpha: (t: number) => number; glow: (t: number) => number;
-  airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number;
+  airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number; stepTo?: number;
 }
 interface Drawn { a: Actor; x: number; z: number; size: number; lift: number; alpha: number; sx: number; sy: number; s: number; f: number }
 
@@ -187,6 +187,7 @@ export class StorySim {
         const stepTime = (dist: number) => Math.min(1.8, Math.max(0.7, dist / 480));
         let lift = (_t: number) => 0, xAt = (_t: number): number | null => null, airborne = (_t: number) => false, enterT = s.a;
         const flyDir = slot.face === 'left' ? -M : slot.face === 'right' ? M : this.waterSide(s) || 1;
+        let leapDir: number | undefined, stepDir: number | undefined;
         if (mv === 'enter_left' || mv === 'enter_right') { const from = x + (mv === 'enter_left' ? -1500 : 1500); walk = { from, to: x, t0: s.a, t1: s.a + stepTime(1500) * 1.1 }; }
         else if (mv === 'exit_left' || mv === 'exit_right') { const t0 = Math.max(s.a + 0.3, s.b - 1.9); walk = { from: x, to: x + (mv === 'exit_left' ? -1600 : 1600), t0, t1: t0 + 1.8 }; }
         else if (mv === 'cross_left' || mv === 'cross_right') { const d = mv === 'cross_left' ? -1 : 1; walk = { from: x - d * 520, to: x + d * 520, t0: s.a, t1: s.b }; }
@@ -207,8 +208,14 @@ export class StorySim {
           airborne = (t) => t >= tStart + 0.12;
           for (const x2 of acts) if (x2.act === 'roar' && leapAt === undefined) x2.act = 'fist'; // no wind-up crouch in mid-air
         } else if (mv === 'rise') lift = (t) => lerp(0, 380, ease((t - s.a) / L));
+        // single strides: the body travels one step forward with each, in time with the lifted foot
+        const steps = acts.filter((x) => x.act === 'step').map((x) => x.at);
+        if (steps.length && !['fly_across', 'fly_in', 'cross_left', 'cross_right'].includes(mv ?? '')) {
+          const dir = slot.face === 'left' ? -M : slot.face === 'right' ? M : this.waterSide(s) || Math.sign(-x) || 1, len = 420 * (slot.size ?? 1);
+          const baseX = xAt; xAt = (t) => { const b0 = baseX(t) ?? x; return b0 + dir * len * steps.reduce((n, at) => n + ease(Math.max(0, Math.min(1, (t - at - 0.1) / 0.7))), 0); };
+          stepDir = dir;
+        }
         // a leap on its own (no flying move): crouch, spring, and SOAR up and away out of the shot, all the way through
-        let leapDir: number | undefined;
         const leapSolo = acts.find((x) => x.act === 'leap')?.at;
         if (leapSolo !== undefined && !['fly_across', 'fly_in'].includes(mv ?? '')) {
           leapDir = flyDir;
@@ -239,7 +246,7 @@ export class StorySim {
         // and never out of a flight or a fall
         const sameShot = !!prev && prev.beat.scene === b.scene && prev.beat.shot === b.shot && prev.beat.focus === b.focus;
         if (sameShot && prevSlot2?.pose && prevSlot2.pose !== plan.stance && !['fly', 'lie'].includes(prevSlot2.pose) && !['fly_across', 'fly_in', 'rise'].includes(prevSlot2.move ?? '')) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
-        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir });
+        s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir, stepTo: stepDir });
         lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
       });
       // people at the same depth keep a body's width apart (arms reaching out must not cross the other person)
@@ -274,7 +281,8 @@ export class StorySim {
         const f = a.slot.face;
         const other = (k?: string) => s.actors.find((o) => o.slot.c === k && o !== a);
         let tgt: Actor | undefined;
-        if (a.slot.move === 'fly_across' || a.flyTo !== undefined) { a.plan.faceX = a.x + (a.flyTo ?? 1) * 1000; continue; } // a flyer (and a leaper before take-off) faces where he is going
+        if (a.slot.move === 'fly_across' || a.flyTo !== undefined) { a.plan.faceX = a.x + (a.flyTo ?? 1) * 1000; continue; }
+        if (a.stepTo !== undefined) { a.plan.faceX = a.x + a.stepTo * 1000; continue; } // striding: facing the way he steps // a flyer (and a leaper before take-off) faces where he is going
         // an act aimed at a PLACE (throwing into the sea, pointing at the sky over the left) turns them to that side
         const placeTo = a.slot.act?.find((x) => x.to && (PLACES as string[]).includes(x.to))?.to;
         if (placeTo && f !== 'camera') {
@@ -344,6 +352,7 @@ export class StorySim {
       const e = s.beat.event?.kind, T = s.evT;
       if (e === 'arrow' || e === 'chakra') { ev(T, 'whoosh', 0.8); ev(T + s.projDur, 'boom', 0.8); this.hits.push({ t: T + s.projDur, amp: 18 }); }
       if (e === 'clash' || e === 'lightning' || e === 'burst') { ev(T, 'boom', 1); this.hits.push({ t: T, amp: 22 }); }
+      if (e === 'torrent') { ev(T, 'boom', 0.7); this.hits.push({ t: T + 0.7, amp: 10 }); }
       if (e === 'flash' || e === 'reveal' || e === 'blessing' || e === 'light_column' || e === 'cosmic') ev(e === 'reveal' || e === 'light_column' ? s.a + 0.15 : T, 'shimmer', 0.9);
       if (s.beat.fx.includes('lightning')) for (let k = Math.ceil(s.a / 3.1); k * 3.1 < s.b; k++) ev(k * 3.1 + 0.02, 'boom', 0.5);
       if (s.beat.fx.includes('shake')) this.hits.push({ t: s.a + 0.2, amp: 14 });
@@ -402,7 +411,10 @@ export class StorySim {
 
   /** A leap that soars out of the shot is followed: the camera picks the leaper up in the air and flies with him. */
   private shotCam(s: Seg, t: number): Cam {
-    const base = this.shotCamBase(s, t);
+    let base = this.shotCamBase(s, t);
+    // a focus walking or running across the beat is followed in the wide shots (he must not run out of the picture)
+    const fc = s.actors.find((a) => a.slot.c === s.beat.focus);
+    if (fc && (fc.slot.move === 'cross_left' || fc.slot.move === 'cross_right' || fc.stepTo !== undefined) && ['wide', 'establish', 'high', 'two', 'medium_two', 'low'].includes(s.beat.shot)) base = { ...base, x: base.x + this.posAt(fc, t) - fc.x };
     const lp = s.actors.find((a) => a.flyTo !== undefined && a.slot.move !== 'fly_across' && (a.slot.c === s.beat.focus || s.actors.length === 1));
     const tl = lp?.plan.acts.find((x) => x.act === 'leap')?.at;
     if (!lp || tl === undefined || t < tl + 0.2) return base;
@@ -421,11 +433,13 @@ export class StorySim {
     const pathX = b.crowd?.path !== undefined ? b.crowd.path * (this.mir[this.segs.indexOf(s)] ? -1 : 1) : 0;
     if (!focus) return b.shot === 'flyover' ? { x: pathX * 0.8, F: DIST * 0.8, horizon: 560, hc: 1250 - 350 * glide(u / L), roll: 0, z: 5200 * glide(u / L) } : b.shot === 'high' ? { ...WIDE_HIGH } : { x: 0, F: DIST * 0.9, horizon: 1050, hc: 600, roll: 0 };
     const facing = Math.sign((focus.plan.faceX ?? (focus.x > 0 ? -1 : 1) * 1e4) - focus.x) || 1;
-    const fx = focus.slot.move === 'exit_left' || focus.slot.move === 'exit_right' ? focus.x : this.posAt(focus, t), fz = focus.z, h = this.bodyH(focus, s), lift = this.staticLift(focus);
+    const fx = focus.slot.move === 'exit_left' || focus.slot.move === 'exit_right' ? focus.x : this.posAt(focus, t), fz = focus.z, h = this.bodyH(focus, s) * (['meditate', 'sit'].includes(focus.plan.stance) ? 0.62 : 1), lift = this.staticLift(focus);
     const fs = this.sizeAt(focus, s, Math.min(t, s.a + L * 0.55));
-    const faceY = rigFaceY(focus.d) * (focus.slot.move === 'grow' ? lerp(1, focus.size1, 0.55) : fs) - lift, hh = rigHeight(focus.d) * fs;
+    // seated / kneeling people have their face lower: frame where it really is
+    const seatDrop = ['meditate', 'sit'].includes(focus.plan.stance) ? 0.4 : focus.plan.stance === 'kneel' ? 0.18 : 0;
+    const faceY = rigFaceY(focus.d) * (focus.slot.move === 'grow' ? lerp(1, focus.size1, 0.55) : fs) - lift + seatDrop * rigHeight(focus.d) * fs, hh = rigHeight(focus.d) * fs;
     const room = W / 2 - facing * 110;
-    const medium = () => frame(fx, fz, -(h + lift) - 20, 470, -(hh * 0.47 + lift), 1380, hh * 0.72, room);
+    const medium = () => frame(fx, fz, -(h + lift) - 20, 470, seatDrop >= 0.4 ? -lift + 40 : -(hh * 0.47 + lift), 1380, hh * 0.72, room);
     const close = () => frame(fx, fz, faceY - hh * 0.15, 620, faceY + hh * 0.16, 1290, -faceY, room);
     const extreme = () => frame(fx, fz, faceY - hh * 0.06, 640, faceY + hh * 0.095, 1400, -faceY, W / 2);
     // an arrow / discus: hold on the archer, whip along with the shot, land on the target as it hits
@@ -588,13 +602,13 @@ export class StorySim {
       view.base = 0.5;
       drawBack(bc, b.scene, b.mood, cam, t);
       this.drawProps(bc, s, cam, t, true);
-      if (b.crowd) { bc.setTransform(0.5, 0, 0, 0.5, 0, 0); drawCrowd(bc, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
+      if (b.crowd) { bc.setTransform(0.5, 0, 0, 0.5, 0, 0); drawCrowd(bc, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1, s.a); }
       view.base = 1;
       ctx.save(); ctx.filter = `blur(${dof}px)`; ctx.drawImage(this.back, -dof * 2, -dof * 2, W + dof * 4, H + dof * 4); ctx.restore();
     } else {
       drawBack(ctx, b.scene, b.mood, cam, t);
       this.drawProps(ctx, s, cam, t, true);
-      if (b.crowd) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawCrowd(ctx, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1); }
+      if (b.crowd) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawCrowd(ctx, b.crowd, cam, t, pal, this.mir[i] ? -1 : 1, s.a); }
     }
     // cosmic form opens behind the focus
     const focusD = now.find((d) => d.a.slot.c === b.focus) ?? now[0];
@@ -627,6 +641,7 @@ export class StorySim {
     this.drawObjects(ctx, s, t, now, cam);
     this.drawEvent(ctx, s, t, now, cam);
     if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, true);
+    if (b.event?.kind === 'torrent') this.torrent(ctx, s, t, now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     view.base = 1;
     drawFront(ctx, b.scene, b.mood, cam, t);
@@ -749,9 +764,12 @@ export class StorySim {
     const pal = PALETTES[s.beat.mood];
     for (const [i, p] of s.beat.props.entries()) {
       if (p.on || !!p.high !== high || this.propHidden(s, i, t)) continue;
-      const px = (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']);
-      if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
-      else { layer(ctx, cam, 1); ctx.save(); ctx.translate(px, 0); ctx.scale(p.size ?? 1, p.size ?? 1); drawProp(ctx, p.p, pal, t); ctx.restore(); }
+      const M = this.mir[s.i] ? -1 : 1, dir = p.move ? (p.move === 'left' ? -1 : 1) * M : 0;
+      // a moving prop (a horse, a chariot, a bird) travels across the shot, centred on its mark mid-beat
+      const px = M * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']) + dir * (p.speed === 'run' ? 950 : 380) * (t - (s.a + s.b) / 2);
+      const fl = (p.flip ? -1 : 1) * (dir ? dir : M), sz = p.size ?? 1, bob = dir ? Math.abs(Math.sin(t * (p.speed === 'run' ? 14 : 7))) * (p.speed === 'run' ? 22 : 8) : 0;
+      if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150 - bob); ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
+      else { layer(ctx, cam, 1); ctx.save(); ctx.translate(px, -bob); ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -772,6 +790,54 @@ export class StorySim {
     ctx.restore();
   }
 
+  /** A river from the sky: crashing onto someone's head (to), or a thin stream let out of someone's hair (from). */
+  private torrent(ctx: Ctx, s: Seg, t: number, now: Drawn[]) {
+    const e = s.beat.event!, prev = this.segs[s.i - 1]?.beat.event;
+    const cont = !!e.to && prev?.kind === 'torrent' && prev.to === e.to;
+    const u = cont ? 5 : t - (s.a + 0.25), who = e.to ?? e.from ?? s.beat.focus, h = who ? this.hands.get(who) : undefined, d = now.find((q) => q.a.slot.c === who);
+    if (u < 0 || !d) return;
+    const out = !e.to && !!e.from, sc = d.s * d.size; // rig units -> screen px
+    const tall = d.a.d.hair?.style === 'jata' || d.a.d.crown?.type === 'tall' || d.a.d.crown?.type === 'jata_moon';
+    const hx = h?.crown.x ?? d.sx, hy = (h?.crown.y ?? d.sy - 800 * sc) - (tall ? 150 : 40) * sc; // the very top of the head / hair
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // a tapered band of water along a path (wide at the start or end), with falling streaks and dark edges
+    const stream = (pts: [number, number][], w0: number, w1: number, a: number) => {
+      const n = pts.length, L: number[] = [0];
+      for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const left: [number, number][] = [], right: [number, number][] = [];
+      for (let i = 0; i < n; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(n - 1, i + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1;
+        const k = L[i] / (L[n - 1] || 1), w = lerp(w0, w1, k) * (1 + 0.04 * Math.sin(L[i] * 0.03 - t * 10));
+        left.push([pts[i][0] - dy / l * w / 2, pts[i][1] + dx / l * w / 2]); right.push([pts[i][0] + dy / l * w / 2, pts[i][1] - dx / l * w / 2]);
+      }
+      ctx.beginPath(); left.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); for (let i = n - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]); ctx.closePath();
+      ctx.fillStyle = rgba('#3a7fc2', 0.9 * a); ctx.fill();
+      ctx.save(); ctx.clip();
+      for (let j = 0; j < 3; j++) { ctx.strokeStyle = rgba(j === 1 ? '#e6f5ff' : '#9fd0f2', (j === 1 ? 0.9 : 0.6) * a); ctx.lineWidth = Math.max(w0, w1) * (j === 1 ? 0.22 : 0.12); ctx.beginPath(); pts.forEach(([x, y], i) => { const o = (j - 1) * Math.max(w0, w1) * 0.25; i ? ctx.lineTo(x + o, y) : ctx.moveTo(x + o, y); }); ctx.stroke(); }
+      ctx.strokeStyle = rgba('#ffffff', 0.7 * a); ctx.lineWidth = 3;
+      for (let k = 0; k < 40; k++) { const p = (t * 1.8 + k * 0.618) % 1, i = Math.min(n - 2, Math.floor(p * (n - 1))), f = p * (n - 1) - i, x = lerp(pts[i][0], pts[i + 1][0], f) + (Math.sin(k * 7.1) * 0.4) * lerp(w0, w1, p), y = lerp(pts[i][1], pts[i + 1][1], f); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (pts[i + 1][0] - pts[i][0]) * 0.08, y + (pts[i + 1][1] - pts[i][1]) * 0.08 + 30); ctx.stroke(); }
+      ctx.restore();
+      ctx.strokeStyle = rgba('#1d4a78', 0.8 * a); ctx.lineWidth = 4; ctx.beginPath(); left.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.beginPath(); right.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    };
+    if (!out) {
+      const front = ease(clamp(u / 0.6)), yEnd = lerp(-40, hy, front), N = 12;
+      const pts: [number, number][] = Array.from({ length: N + 1 }, (_, i) => [hx + Math.sin(i * 0.9 + t * 3) * 6, lerp(-60, yEnd, i / N)]);
+      stream(pts, 300 * sc + 120, 150 * sc + 30, 1);
+      if (front >= 1) { // foam where it pours into the hair, spray flying out
+        glowCircle(ctx, hx, hy, 220 * sc + 50, '#eaf6ff', 0.6);
+        for (let k = 0; k < 36; k++) { const a = k * 2.4, p = ((t * 1.6 + k / 36) % 1); ctx.fillStyle = rgba('#f4fbff', 0.85 * (1 - p)); ctx.beginPath(); ctx.arc(hx + Math.cos(a) * p * 380 * sc, hy - Math.abs(Math.sin(a)) * p * 160 * sc + p * p * 260 * sc, 5 + (k % 3) * 4, 0, Math.PI * 2); ctx.fill(); }
+      }
+    } else {
+      // out of the side of the hair, arcing away from the face, falling to the earth and flowing off
+      const grow = ease(clamp(u / 1.4)), dir = d.sx > W / 2 ? -1 : 1, N = 18;
+      const p0: [number, number] = [hx + dir * 90 * sc, hy + 70 * sc], p1: [number, number] = [hx + dir * 380 * sc, hy + 120 * sc], p2: [number, number] = [hx + dir * 560 * sc, d.sy + 40];
+      const all: [number, number][] = Array.from({ length: N + 1 }, (_, i) => { const k = i / N; return [(1 - k) ** 2 * p0[0] + 2 * (1 - k) * k * p1[0] + k * k * p2[0], (1 - k) ** 2 * p0[1] + 2 * (1 - k) * k * p1[1] + k * k * p2[1]]; });
+      const m = Math.max(2, Math.round(grow * N) + 1), pts = all.slice(0, m);
+      if (m === N + 1) pts.push([p2[0] + dir * 900 * sc * clamp(grow * 2 - 1), d.sy + 60]);
+      stream(pts, 40 * sc + 12, 160 * sc + 30, 1);
+    }
+    ctx.restore();
+  }
   private lightColumn(ctx: Ctx, d: Drawn, u: number, c: string, front: boolean) {
     const on = clamp(u / 0.5) * (1 - 0.55 * clamp((u - 1.4) / 1.5));
     const w = 330 * d.s * d.size / Math.max(0.3, d.size);
