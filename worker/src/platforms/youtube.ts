@@ -35,7 +35,24 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     media: { body: createReadStream(file) },
   });
   const id = res.data.id!;
+  // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
+  if (post.spec?.custom?.series && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
   return { externalId: id, url: `https://youtube.com/shorts/${id}` };
+}
+
+/** Custom thumbnail for a Short: YouTube applies it only after processing has finished, so wait for that first
+ *  (up to ~3 minutes). Needs a phone-verified channel; if YouTube refuses, the video keeps its own frame. */
+async function setThumbnail(yt: ReturnType<typeof client>, id: string, url: string) {
+  for (let i = 0; i < 18; i++) {
+    const v = await yt.videos.list({ part: ['processingDetails'], id: [id] });
+    const st = v.data.items?.[0]?.processingDetails?.processingStatus;
+    if (st === 'succeeded' || st === 'failed' || st === 'terminated') break;
+    await new Promise((r) => setTimeout(r, 10_000));
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`couldn't fetch the thumbnail (${r.status})`);
+  const { Readable } = await import('node:stream');
+  await yt.thumbnails.set({ videoId: id, media: { mimeType: 'image/png', body: Readable.from(Buffer.from(await r.arrayBuffer())) } });
 }
 
 export async function statsYouTube(acct: PlatformAccount, videoIds: string[]): Promise<StatsResult> {

@@ -122,6 +122,7 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   if (story.beats.length < 3) throw new Error('The story plan had fewer than 3 usable beats');
   const saga = sagaOf(spec.template);
   let title: string | undefined; // a series part's title is fixed: "Day N of ..."
+  let series: { n: number; label: string; title?: string } | undefined; // for the thumbnail (render/story/thumb.ts)
   if (saga) {
     let s = await sagaSeries(channel, saga);
     const nx = await nextSagaEpisode(channel, saga, postId);
@@ -137,11 +138,12 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
     }
     title = dayLine(n, saga.day);
     openWithDay(story, title);
+    series = { n, label: saga.label, title: ep?.title };
   } else {
     const { data: p } = await db.from('posts').select('series_id,episode').eq('id', postId).maybeSingle();
     if ((p as any)?.series_id) {
       const { data: s } = await db.from('series').select('title,total_episodes').eq('id', (p as any).series_id).maybeSingle();
-      if (s) { title = dayLine((p as any).episode, (s as any).title); openWithDay(story, title); }
+      if (s) { title = dayLine((p as any).episode, (s as any).title); openWithDay(story, title); series = { n: (p as any).episode, label: (s as any).title, title: story.title || undefined }; }
     }
   }
   const keys = storyKeys(story);
@@ -152,7 +154,7 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; female_voice?: string; speed?: number; captions?: boolean };
   story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
-  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, female: st.female_voice ?? DEFAULT_FEMALE_VOICE, speed: st.speed ?? 0.95 } } };
+  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), ...(series ? { series } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, female: st.female_voice ?? DEFAULT_FEMALE_VOICE, speed: st.speed ?? 0.95 } } };
 }
 
 // ---------------------------------------------------------------- the story library (migration 0011)

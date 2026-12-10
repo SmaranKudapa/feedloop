@@ -68,7 +68,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
-const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-10', story_why: 'story-10', story_ranking: 'story-10', story_myth: 'story-10', chalisa_verse: 'story-10', ramayana_saga: 'story-10', mahabharata_saga: 'story-10', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
+const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-10', story_why: 'story-10', story_ranking: 'story-10', story_myth: 'story-10', chalisa_verse: 'story-10', gita_verse: 'story-10', story_festival: 'story-10', story_origin: 'story-10', ramayana_saga: 'story-10', mahabharata_saga: 'story-10', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
 /** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
@@ -296,10 +296,28 @@ export const FORMATS: FormatDef[] = [
     design: 'A belief checked against the texts: the belief first, then what the source says (with a source line).',
   }),
   story({
+    id: 'story_origin', label: 'Origin',
+    pitch: 'How a god or hero got their power, form, weapon or name, in under a minute.',
+    guide: 'The title is the "how did..." question people have seen but never had explained: "How did Ganesha get an elephant head?", "Why is Shiva\'s throat blue?", "How did Hanuman get his name?", "Where did Vishnu\'s Sudarshan Chakra come from?", "Why does Kartikeya have six faces?". Beat 1 shows the thing (the elephant head, the blue throat, the chakra) and asks the question; then the story that explains it, told from the texts (cite card), building to the moment the power, form or name appears, shown big (reveal, glow, light_column or burst). If tellings differ, use the best-known one and say so in a line. The last beat ties the origin to what the deity stands for.',
+    design: 'An origin: the opening shows the power, form or object in question, and the story builds to the moment it appears.',
+  }),
+  story({
+    id: 'story_festival', label: 'Festival story',
+    pitch: 'The story behind the next big Hindu festival, posted in the days before it.',
+    guide: 'Pick the next major Hindu festival that falls 3-21 days from today (Makar Sankranti, Maha Shivratri, Holi, Ram Navami, Hanuman Jayanti, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri, Dussehra, Diwali, Kartik Purnima...) and tell the story behind it: why Holi has a bonfire (Prahlad and Holika), why Diwali has lamps (Ram coming home to Ayodhya), why Dussehra burns Ravan, why Navratri has nine nights (Durga and Mahishasura). Only use a date you are sure of for this year (Hindu festivals move with the lunar calendar); if unsure, say "this week" or leave the date out. Beat 1 names the festival and the question ("Why do we light lamps on Diwali?"); then the story with its grand moment shown big; the last beat connects the story to what people do on the festival today. If no major festival is 3-21 days away, pick another format.',
+    design: 'The story behind a festival: it opens on the festival\'s question and ends on what people do to celebrate it today.',
+  }),
+  story({
     id: 'chalisa_verse', label: 'Hanuman Chalisa', locked: true, tags: ['saga'],
     pitch: 'The Hanuman Chalisa explained verse by verse: a 43-part series in order.',
     guide: 'One part of the 43-part Hanuman Chalisa series (2 opening dohas, 40 chaupais, the closing doha), strictly in order; the SAGA note says which part this is and gives the verse. Structure: beat 1 = the verse itself, recited in Hindi (say = the Devanagari verse exactly, lang "hi", text = a verse card with the transliteration; Hanuman ji on screen, calm, divine or dawn mood); beat 2 = what the words mean in simple English (a define card for the key word); then the Ramayana story that shows the verse (3-8 beats); last beat = the lesson in one line, ending on the verse\'s key phrase ("Sumati ke sangi."). Devotional and warm, never preachy. Health or wealth promises in a verse are faith, never advice.',
     design: `${SAGA_DESIGN} It opens on the verse: Devanagari text with its transliteration while the verse is recited in Hindi (no karaoke caption during the recitation).`,
+  }),
+  story({
+    id: 'gita_verse', label: 'Bhagavad Gita', locked: true, tags: ['saga'],
+    pitch: 'The Bhagavad Gita explained chapter by chapter, one key verse each: an 18-part series in order.',
+    guide: 'One part of the 18-part Bhagavad Gita series, one per chapter, strictly in order; the SAGA note says which part this is and gives the verse. Structure: beat 1 = the verse itself, recited (say = the Devanagari verse exactly, lang "hi", text = a verse card with the transliteration; Krishna on screen on the chariot at Kurukshetra, calm, divine or dawn mood); beat 2 = what it means in simple English (a define card for the key word); then show it: Krishna and Arjuna on the chariot between the armies for the teaching, and a story from the epics or Puranas that makes the verse concrete (3-8 beats); last beat = the lesson in one line for everyday life. Calm and clear, never preachy; explain the idea, don\'t argue for one school of interpretation.',
+    design: `${SAGA_DESIGN} It opens on the verse: Devanagari text with its transliteration while the verse is recited (no karaoke caption during the recitation). Krishna and Arjuna on the chariot at Kurukshetra recur through the series.`,
   }),
   story({
     id: 'ramayana_saga', label: 'Ramayana series', locked: true, tags: ['saga'],
