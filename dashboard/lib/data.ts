@@ -315,3 +315,40 @@ export async function getPromptPreview(channelId: string): Promise<Record<string
   const { data } = await db().from('worker_state').select('value').eq('key', `prompts:${channelId}`).maybeSingle();
   return (data?.value as Record<string, string> | undefined) ?? null;
 }
+
+/** Guru Tales characters (table story_characters) with their dashboard portraits (worker/src/story/portraits.ts). */
+export interface StoryCharacterRow { key: string; uses: number; created_by: string; created_at: string; portrait_url: string | null; character: { name: string; from?: string; about?: string } }
+export async function getStoryCharacters(channelId: string): Promise<StoryCharacterRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('story_characters').select('key,uses,created_by,created_at,portrait_url,character').eq('channel_id', channelId).eq('active', true).order('created_at');
+  return (data ?? []) as StoryCharacterRow[];
+}
+/** The story library (table story_assets): things stories needed that the engine didn't have, saved for reuse. */
+export interface StoryAssetRow { kind: string; key: string; uses: number; created_at: string; asset: { about?: string; name?: string } }
+export async function getStoryAssets(channelId: string): Promise<StoryAssetRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('story_assets').select('kind,key,uses,created_at,asset').eq('channel_id', channelId).eq('active', true).order('created_at', { ascending: false });
+  return (data ?? []) as StoryAssetRow[];
+}
+
+/** Country balls of a country-sim channel (Fun Sims): every country that has competed, with how many made videos it was in. */
+export interface CountryBallRow { code: string; label: string; color: string; videos: number }
+export async function getCountryBalls(channelId: string): Promise<CountryBallRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('posts').select('status,competitors:spec->competitors').eq('channel_id', channelId).in('status', ['published', 'scheduled']).limit(2000);
+  const m = new Map<string, CountryBallRow>();
+  for (const p of (data ?? []) as { competitors: { code?: string; label?: string; color?: string }[] | null }[]) {
+    const seen = new Set<string>();
+    for (const c of p.competitors ?? []) {
+      const code = (c?.code ?? '').toLowerCase();
+      if (!/^[a-z]{2}$/.test(code) || seen.has(code)) continue;
+      seen.add(code);
+      const r = m.get(code) ?? { code, label: c.label ?? code.toUpperCase(), color: c.color ?? '#888', videos: 0 };
+      r.videos++; m.set(code, r);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.videos - a.videos || a.label.localeCompare(b.label));
+}
