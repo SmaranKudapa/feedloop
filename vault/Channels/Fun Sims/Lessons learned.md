@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 127×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 128×)_
   - e.g. merged from earlier reviews
-- Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 95×)_
+- Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 96×)_
   - e.g. merged from earlier reviews
 - In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
@@ -38,6 +38,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The final order does not follow the stat. Japan, with 1 language, wins. India (3) is 2nd, France (1) is 3rd, and Zimbabwe (15) is 7th. The value column looks random, and the 1-language marbles (Japan, France, Russia) are spread across 1st, 3rd and 8th. The hook is a question, but nothing explains wh
 - Pick a stat and setup where the race placing follows the stat ordering, or make the reason for the difference obvious. Don't run a pure-luck physics race and then show the numbers beside it. _(caught 1×)_
   - e.g. The final leaderboard order (Argentina 2.78M, Brazil 8.5M, India 3.3M, Canada 9.98M, Australia 7.7M, Russia 17.1M) has no relation to the land-area values. The smallest country wins and the biggest is last. The hook is a question, but the value column looks random and the result feels arbitrary.
+
+## Data showdown
+- Pick a stat and setup where the winner clearly follows from the data, or where the outcome is plausible. The biggest should usually win, or the hook should clearly frame an upset. _(caught 1×)_
+  - e.g. The winner doesn't follow from the stat. Egypt (1,002,450 km²) beats Russia (17M) and Brazil (8.5M), which are visibly much larger and stronger. The leaderboard then lists Egypt 1st, Russia 2nd, Brazil 3rd, with values out of order. This looks like luck or a rigged result, not data-driven.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
