@@ -38,11 +38,14 @@ export const NAMES: Record<string, string> = {
  * "a", "uck" (Luck-) and a doubled consonant after u (Shubb-) were heard right.
  */
 export const SAY: Record<string, string> = {
-  amrit: 'amrit', bali: 'Bali', bhagirath: 'Bhageerath', brahma: 'Brahma', chalisa: 'Chalisa', draupadi: 'Drawpdee',
-  ganga: 'Gahngaa', guru: 'gooroo', hanuman: 'Huh-noo-maan', indra: 'Indra', jambavan: 'Jaamba-vaan', ji: 'ji',
-  ke: 'ke', kurukshetra: 'Kurukshetra', lakshman: 'Luckshman', lanka: 'Lahnka', laxman: 'Luckshman', nala: 'Nal',
-  onam: 'Onum', ram: 'Raam', rama: 'Raam', ramayan: 'Ramayan', ramayana: 'Ramayan', ravan: 'Raavan',
-  ravana: 'Raavan', sangi: 'sangi', shabari: 'Shubbree', shiv: 'Sheev', shiva: 'Sheev', shri: 'Shree',
-  sita: 'Seetaa', sri: 'Shree', sugriv: 'Soo-greev', sumati: 'Sumati', vamana: 'Vaaman', vanara: 'vaa-nuhr',
-  vayu: 'Vaayoo', vibhishan: 'Vibbeeshun', vishnu: 'Vishnoo',
+  amrit: 'amrit', angad: 'Angad', angada: 'Angad', arjun: 'Ur-joon', arjuna: 'Ur-joon', asura: 'Asura',
+  avatar: 'avatar', ayodhya: 'Uh-yoh-dyaa', bali: 'Bali', bhagirath: 'Bhageerath', bhagiratha: 'Bhageerath',
+  brahma: 'Brahma', chalisa: 'Chalisa', devas: 'Dayvas', draupadi: 'Drawpdee', ganga: 'Gahngaa', guru: 'gooroo',
+  hanuman: 'Huh-noo-maan', indra: 'Indra', jambavan: 'Jaamba-vaan', ji: 'ji', ke: 'ke', krishna: 'Krishna',
+  kurukshetra: 'Kurukshetra', lakshman: 'Luckshman', lanka: 'Lahnka', laxman: 'Luckshman', maa: 'Maa', nala: 'Nal', onam: 'Onum',
+  puranas: 'Puranas', rakshasas: 'Raakshasas', ram: 'Raam', rama: 'Raam', ramayan: 'Ramayan', ramayana: 'Ramayan',
+  ravan: 'Raavan', ravana: 'Raavan', sangi: 'sangi', shabari: 'Shubbree', shiv: 'Sheev', shiva: 'Sheev',
+  shri: 'Shree', shriram: 'Shree Raam', sita: 'Seetaa', sri: 'Shree', sugriv: 'Soo-greev', sugriva: 'Sugriva',
+  sumati: 'Sumati', vamana: 'Vaaman', vanara: 'vaa-nuhr', vanaras: 'Vaanars', vayu: 'Vaayoo',
+  vibhishan: 'Vibbeeshun', vishnu: 'Vishnoo',
 };
