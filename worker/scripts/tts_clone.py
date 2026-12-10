@@ -40,10 +40,16 @@ def main():
     out = sys.argv[2]
     import torch
     torch.set_num_threads(max(1, torch.get_num_threads()))
-    from chatterbox.tts import ChatterboxTTS
     t_load = time.time()
-    model = ChatterboxTTS.from_pretrained(device='cpu')
-    model.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
+    turbo = job.get('engine', 'turbo') == 'turbo'
+    if turbo:  # Chatterbox Turbo (350M, one-step decoder): several times faster on a CPU
+        from chatterbox.tts_turbo import ChatterboxTurboTTS
+        model = ChatterboxTurboTTS.from_pretrained(device='cpu')
+        model.prepare_conditionals(job['ref'])
+    else:
+        from chatterbox.tts import ChatterboxTTS
+        model = ChatterboxTTS.from_pretrained(device='cpu')
+        model.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
     print(f'loaded in {time.time() - t_load:.0f}s', file=sys.stderr, flush=True)
     kokoro = None
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
@@ -67,7 +73,7 @@ def main():
             audio, sr = kokoro.create(text, voice=job.get('verse_voice', 'hm_omega'), speed=0.85, lang='hi')
             audio = resample(np.asarray(audio, dtype=np.float32), sr)
         else:
-            wav = model.generate(text, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
+            wav = model.generate(text) if turbo else model.generate(text, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
             audio = resample(wav.squeeze(0).cpu().numpy(), model.sr)
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)

@@ -21,9 +21,9 @@ jobs:
       - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
       - run: pip list 2>/dev/null | grep -iE "numpy|onnx|torch|chatterbox|kokoro"
       - run: python3 -c "import kokoro_onnx, chatterbox; print('imports ok')"
-      - run: (time npx tsx src/render/story/sample.ts vamana) 2>&1 | tail -60 | tee voice-test.log
+      - run: (time npx tsx src/render/story/sample.ts vamana) > voice-test.log 2>&1; tail -40 voice-test.log
         env: { STORY_VOICE: storyteller }
       - run: |
-          mkdir -p ../voice-test-out && cp out/story-vamana/video.mp4 ../voice-test-out/vamana-storyteller.mp4 && cp voice-test.log ../voice-test-out/ && cp out/story-vamana/voice/narration.wav ../voice-test-out/ || true
+          mkdir -p ../voice-test-out && cp out/story-vamana/video.mp4 ../voice-test-out/vamana-turbo.mp4 && cp voice-test.log ../voice-test-out/turbo.log || true
           cd .. && git config user.name "voice-test" && git config user.email "voice-test@users.noreply.github.com"
           git add voice-test-out && git commit -m "voice-test output [skip voice-test]" && git push

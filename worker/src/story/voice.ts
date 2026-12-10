@@ -62,7 +62,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   };
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];
-  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, exaggeration: 0.55, cfg: 0.45 } : job));
+  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, engine: process.env.CLONE_ENGINE || 'turbo', exaggeration: 0.55, cfg: 0.45 } : job));
   // a cloned voice runs Chatterbox on the CPU: slower than Kokoro (minutes for a one-minute story)
   const out = await run(process.env.PYTHON || 'python3', [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (ref ? 30 : 8) * 60_000);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
