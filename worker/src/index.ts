@@ -197,7 +197,9 @@ async function tick(): Promise<boolean> {
   await cleanupStorage();
 
   // story channels: every character has a portrait on the dashboard (new and changed designs are drawn here)
-  for (const ch of chans) {
+  // paused channels too: drawing needs no AI, and the owner looks at the cast while a channel is paused
+  const { data: allChans } = await db.from('channels').select('*');
+  for (const ch of ((allChans as Channel[] | null) ?? chans)) {
     if ((ch.style as { format_family?: string })?.format_family !== 'story') continue;
     try { const n = await syncPortraits(ch); if (n) console.log(`drew ${n} character portrait(s) for ${ch.name}`); } catch (e) { console.error('portraits failed', e); }
   }
