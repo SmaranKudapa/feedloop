@@ -332,3 +332,23 @@ export async function getStoryAssets(channelId: string): Promise<StoryAssetRow[]
   const { data } = await db().from('story_assets').select('kind,key,uses,created_at,asset').eq('channel_id', channelId).eq('active', true).order('created_at', { ascending: false });
   return (data ?? []) as StoryAssetRow[];
 }
+
+/** Country balls of a country-sim channel (Fun Sims): every country that has competed, with how many made videos it was in. */
+export interface CountryBallRow { code: string; label: string; color: string; videos: number }
+export async function getCountryBalls(channelId: string): Promise<CountryBallRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('posts').select('status,competitors:spec->competitors').eq('channel_id', channelId).in('status', ['published', 'scheduled']).limit(2000);
+  const m = new Map<string, CountryBallRow>();
+  for (const p of (data ?? []) as { competitors: { code?: string; label?: string; color?: string }[] | null }[]) {
+    const seen = new Set<string>();
+    for (const c of p.competitors ?? []) {
+      const code = (c?.code ?? '').toLowerCase();
+      if (!/^[a-z]{2}$/.test(code) || seen.has(code)) continue;
+      seen.add(code);
+      const r = m.get(code) ?? { code, label: c.label ?? code.toUpperCase(), color: c.color ?? '#888', videos: 0 };
+      r.videos++; m.set(code, r);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.videos - a.videos || a.label.localeCompare(b.label));
+}

@@ -1,6 +1,8 @@
 import type { StoryAssetRow, StoryCharacterRow } from '@/lib/data';
 import SEED from '@/lib/seed-characters.json';
 
+export const videosText = (n: number) => `In ${n} video${n === 1 ? '' : 's'}`;
+
 const KIND_LABEL: Record<string, string> = { items: 'Objects and weapons', props: 'Props, animals and vehicles', scenes: 'Places', moods: 'Colour moods', poses: 'Poses', acts: 'Animations', crowds: 'Crowds' };
 
 /**
@@ -28,7 +30,7 @@ export function CharactersPanel({ rows, assets }: { rows: StoryCharacterRow[]; a
           <li key={c.key} title={c.about}>
             <div className="cast-img">{c.img ? <img src={c.img} alt={`${c.name}, as drawn in the videos`} loading="lazy" /> : <span aria-hidden="true">{c.name.slice(0, 1)}</span>}</div>
             <div className="row" style={{ gap: 6, justifyContent: 'center' }}><b style={{ fontSize: 13.5 }}>{c.name}</b>{c.isNew && <span className="tag test">New</span>}</div>
-            <p className="faint" style={{ fontSize: 12, marginTop: 2 }}>{c.from}{saved ? ` · ${c.uses ? `in ${c.uses} video${c.uses === 1 ? '' : 's'}` : 'unused'}` : ''}</p>
+            <p className="faint" style={{ fontSize: 12, marginTop: 2 }}>{videosText(c.uses)}</p>
           </li>
         ))}
       </ul>

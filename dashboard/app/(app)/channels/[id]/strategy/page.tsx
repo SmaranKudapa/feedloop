@@ -1,8 +1,6 @@
 import Link from 'next/link';
-import { getChannel, getChannelFormats, getFormats, getLessons, getPosts, getRoster, getSeries, getStoryAssets, getStoryCharacters } from '@/lib/data';
+import { getChannel, getChannelFormats, getFormats, getLessons, getPosts, getSeries } from '@/lib/data';
 import { SeriesPanel } from '@/components/series-panel';
-import { RosterPanel } from '@/components/roster-panel';
-import { CharactersPanel } from '@/components/characters-panel';
 import { LessonAdd, LessonAllow, LessonRemove, Strictness } from '@/components/client';
 import { FormatsPanel } from '@/components/formats-panel';
 import { formatLabel } from '@/lib/formats';
@@ -25,8 +23,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const s = strategyOf(channel);
   const single = singleFormatOf(channel);
   const ideas = ideasOf(channel);
-  const roster = formatFamilyOf(channel) === 'math-duel' ? await getRoster(id) : null;
-  const story = formatFamilyOf(channel) === 'story' ? await Promise.all([getStoryCharacters(id), getStoryAssets(id)]) : null;
+  const sagas = ['math-duel', 'story'].includes(formatFamilyOf(channel)); // channels whose videos come in series
   const series = await getSeries(id);
   const featureName = (k: string) => FEATURE[k] ?? (k.startsWith('tag:') ? ideas.dims.find((d) => `tag:${d.key}` === k)?.label ?? k.slice(4) : k);
   const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : v;
@@ -50,11 +47,8 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
 
       {single ? <ThemesPanel channelId={id} formatLabel={formatLabel(single, formats)} themes={ideas.themes} dims={ideas.dims} /> : <FormatsPanel channelId={id} rows={cfs} />}
 
-      {(series.length > 0 || roster || story) && <SeriesPanel rows={series} tz={channel.timezone} />}
+      {(series.length > 0 || sagas) && <SeriesPanel rows={series} tz={channel.timezone} />}
 
-      {roster && <RosterPanel rows={roster} />}
-
-      {story && <CharactersPanel rows={story[0]} assets={story[1]} />}
 
       <section className="panel" aria-labelledby="les-h">
         <div className="panel-head"><h2 id="les-h">Lessons learned</h2><span className="muted" style={{ fontSize: 13 }}>Every idea and every review must follow these · also saved in your vault</span></div>
