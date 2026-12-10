@@ -10,13 +10,13 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 121×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 122×)_
   - e.g. merged from earlier reviews
 - Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 93×)_
   - e.g. merged from earlier reviews
 - In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 45×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 23×)_
+- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 24×)_
   - e.g. merged from earlier reviews
 
 ## Will it fit?
