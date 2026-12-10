@@ -1,0 +1,19 @@
+100    8.2s  SAID: Day 27 of Explaining the story of the Ramayana. This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: Day 27 of explaining the story of the Ramayana This is the tale of the one arrow that could kill a ten-headed king
+ 93    4.5s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: Tree Ram's army had fought the demon king Rauborn for days and nothing could kill him.
+ 99    5.4s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: Shriram cut off his heads, one by one, but each time a new one grew back.
+ 93    5.8s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then vidbehashun, Ravon's own brother switched sides and came to Sriram.
+100    4.3s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: Aim for his navel, he whispered. That is where his life is hidden.
+ 97   10.4s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Bruma had given Ravun a pot of Amrit, the Nectar of Immortality, and Ravun kept it inside his navel. While it was there, he could not die.
+ 85    4.4s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: She round-conned on his most powerful weapon, the Arrow of Bruma.
+ 97    5.5s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: The arrow struck raven in the navel. The amrid dried up and the demon king fell.
+ 99   10.4s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: Sriram bowed his head, sad for the great scholar Ravon had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+MEAN 95.9  total 64.3s

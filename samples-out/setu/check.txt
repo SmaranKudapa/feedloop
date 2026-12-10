@@ -1,0 +1,19 @@
+ 94    2.8s  SAID: This is the tale of a bridge made of floating stones.
+            HEARD: This is the turn of a bridge made of floating stones.
+100    2.4s  SAID: The stone did not sink. It floated.
+            HEARD: The stone did not sink. It floated.
+ 96    6.4s  SAID: Shri Ram had to cross the ocean to Lanka to rescue his wife, Sita. But there was no way across.
+            HEARD: Sri Ram had to cross the ocean to long had to rescue his wife Sita, but there was no way across.
+ 92    5.7s  SAID: Then Nala, a vanara builder, stepped forward. I can build a bridge, he said.
+            HEARD: Then Null, a vinyl builder, stepped forward. I can build a bridge, he said.
+ 99    5.4s  SAID: On every stone, they wrote Shri Ram's name, and with his name on them, the stones floated.
+            HEARD: On every stone they wrote Shriram's name, and with his name on them, the stones floated.
+100    1.8s  SAID: The whole army joined in.
+            HEARD: The whole army joined in.
+100    2.3s  SAID: In just five days, the bridge reached Lanka.
+            HEARD: In just five days, the bridge reached Lanka.
+ 99    2.4s  SAID: And Shri Ram's army crossed the sea.
+            HEARD: and Sri Ram's army crossed the sea.
+ 95    6.1s  SAID: In Hinduism, the name of God is itself a bridge, carrying the faithful across the ocean of life.
+            HEARD: In Hinduism, the name of God is itself a bridge, telling the faithful across the ocean of life.
+MEAN 97.2  total 40.7s

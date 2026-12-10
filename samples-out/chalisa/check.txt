@@ -1,0 +1,17 @@
+ 89    3.7s  SAID: Day 3 of Explaining every verse of Hanuman Chalisa.
+            HEARD: Day 3 of Explaining a Reverse of Hanuman Jalisa
+ 90    5.1s  SAID: महाबीर बिक्रम बजरंगी। कुमति निवार सुमति के संगी॥
+            HEARD: महाभीर बिक्रम, बजरंगी, कुम्ती निवार सुमाती के संगी
+ 92    7.8s  SAID: Hanuman ji is a mighty hero, strong as a thunderbolt. He removes wrong thinking, and stands with those who think clearly.
+            HEARD: 101G is a mighty hero. Strong as a thunderbolt. Hero moves wrong thinking and stands with those who think clearly.
+ 97    5.8s  SAID: Vibhishan's story shows what that means. He left Lanka, and came to Shri Ram.
+            HEARD: Vibhishan's story shows what that means, he left Lunkar and came to Sriram.
+ 89    5.9s  SAID: Sugriv was suspicious. What if Ravan had sent his own brother as a spy?
+            HEARD: Through grief or suspicious, what if Ravan had sent his own brother as a spy?
+ 99    4.6s  SAID: But Hanuman ji looked at his words and his face, and understood why he had left.
+            HEARD: But Hanumanji looked at his words and his face and understood why he had left.
+ 96    5.5s  SAID: He advised Shri Ram to accept him. And Shri Ram gave Vibhishan his protection.
+            HEARD: He advised Sriram to accept him, and Sriram gave Vaibhisha his protection.
+100    5.8s  SAID: He did not judge him by his family. He judged him by his heart. Sumati ke sangi.
+            HEARD: He did not judge him by his family, he judged him by his heart, Sumati Ke Sangi.
+MEAN 94.0  total 49.2s
