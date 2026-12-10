@@ -16,21 +16,23 @@ type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
 const INK = '#24151c';
 export const setView = { base: 1 };
+/** Shore geography for this frame: which side the water is on (-1 left, 1 right, 0 behind/none). Set by the engine. */
+export const setOpts = { waterSide: 0 };
 
 const rnd = (i: number, k = 0) => { const x = Math.sin(i * 127.1 + k * 311.7 + 0.5) * 43758.5453; return x - Math.floor(x); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Stand an object on the ground at (x, z): returns its scale, or 0 if it is behind the camera / off screen. */
 function put(ctx: Ctx, cam: Cam, x: number, z: number, halfW = 1500, y = 0) {
-  if (z + DIST < 60) return 0;
-  const s = cam.F / (z + DIST), b = setView.base;
+  if (z - (cam.z ?? 0) + DIST < 700) return 0;
+  const s = cam.F / (z - (cam.z ?? 0) + DIST), b = setView.base;
   const sx = W / 2 + (x - cam.x) * s, sy = cam.horizon + (cam.hc + y) * s;
   if (sx + halfW * s < -50 || sx - halfW * s > W + 50) return 0;
   ctx.setTransform(s * b, 0, 0, s * b, sx * b, sy * b);
   return s;
 }
 const screenT = (ctx: Ctx) => ctx.setTransform(setView.base, 0, 0, setView.base, 0, 0);
-const groundY = (cam: Cam, z: number) => cam.horizon + cam.hc * cam.F / (z + DIST);
+const groundY = (cam: Cam, z: number) => cam.horizon + cam.hc * cam.F / (z - (cam.z ?? 0) + DIST);
 /** Colour faded into the air with distance (aerial perspective). */
 const air = (p: Pal, c: string, z: number) => mix(c, mix(p.fog, p.skyBot, 0.5), Math.max(0, Math.min(0.6, (z - 300) / 6500)));
 const inkW = (z: number) => Math.max(2.5, 5 + z / 600);
@@ -116,7 +118,7 @@ function stones(ctx: Ctx, cam: Cam, p: Pal, color: string, n = 40, seed = 9) {
 /** A path or carpet running straight back from the camera to the horizon. */
 function runner(ctx: Ctx, cam: Cam, color: string, border: string | null, half: number, z0 = -1600, z1 = 6000) {
   screenT(ctx);
-  const at = (x: number, z: number) => { const s = cam.F / (z + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s] as const; };
+  const at = (x: number, z: number) => { const s = cam.F / (z - (cam.z ?? 0) + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s] as const; };
   const [a1, ay1] = at(-half, z1), [b1] = at(half, z1), [a0, ay0] = at(-half, z0), [b0] = at(half, z0);
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(a1, ay1); ctx.lineTo(b1, ay1); ctx.lineTo(b0, ay0); ctx.lineTo(a0, ay0); ctx.closePath(); ctx.fill();
   if (border) { ctx.strokeStyle = border; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(a1, ay1); ctx.lineTo(a0, ay0); ctx.moveTo(b1, ay1); ctx.lineTo(b0, ay0); ctx.stroke(); }
@@ -298,6 +300,7 @@ function arrowsInGround(ctx: Ctx, cam: Cam, p: Pal, n: number, seed: number) {
 // ------------------------------------------------------------------ water, mountains, clouds
 function sea(ctx: Ctx, cam: Cam, p: Pal, t: number, zNear: number, river = false) {
   screenT(ctx);
+  zNear = Math.max(zNear, (cam.z ?? 0) - DIST + 200);
   const yh = cam.horizon, yn = Math.min(H + 10, groundY(cam, zNear));
   if (yn <= yh) return;
   const deep = mix(river ? '#2a6a7a' : '#1f4a7a', p.skyBot, 0.35), shallow = mix(deep, p.light, 0.25);
@@ -307,13 +310,39 @@ function sea(ctx: Ctx, cam: Cam, p: Pal, t: number, zNear: number, river = false
   ctx.lineCap = 'round';
   for (let i = 0; i < 70; i++) {
     const zz = zNear + ((rnd(i, 1) * 9000 - t * 220 * (river ? 0.4 : 1)) % 9000 + 9000) % 9000;
-    const s = cam.F / (zz + DIST), y = yh + cam.hc * s; if (y < yh || y > yn) continue;
+    const s = cam.F / (zz - (cam.z ?? 0) + DIST), y = yh + cam.hc * s; if (y < yh || y > yn) continue;
     const x = W / 2 + ((rnd(i, 2) - 0.5) * 9000 + (river ? t * 300 : 0) % 1200 - cam.x) * s;
     ctx.strokeStyle = rgba(shallow, 0.5); ctx.lineWidth = Math.max(1.5, 7 * s);
     ctx.beginPath(); ctx.moveTo(x - 260 * s, y); ctx.quadraticCurveTo(x, y - 18 * s, x + 260 * s, y); ctx.stroke();
   }
   // light path on the water from the sun / moon
   if (p.sun !== 'none') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 26; i++) { const y = yh + (yn - yh) * (i / 26) ** 1.6, w = 30 + i * 9; ctx.fillStyle = rgba(p.light, 0.16 * (1 - i / 30)); ctx.fillRect(W * 0.5 - cam.x * 0.02 + Math.sin(t * 2 + i) * 18 - w / 2, y, w, 4 + i * 0.5); } ctx.restore(); }
+}
+/** The sea on one SIDE of the screen: a shoreline runs from the camera to the horizon, water beyond it, land on the other side. */
+function seaSide(ctx: Ctx, cam: Cam, p: Pal, t: number, side: number, river = false) {
+  screenT(ctx);
+  const edge = side * 650, pts: [number, number][] = [];
+  const cz = cam.z ?? 0;
+  for (let z = Math.max(-1500, cz - DIST + 200); z <= 16000 + cz; z += z - cz < 2000 ? 250 : 1000) {
+    const sc = cam.F / (z - cz + DIST), wob = Math.sin(z * 0.002 + t * 0.6) * 60;
+    pts.push([W / 2 + (edge + wob * side - cam.x) * sc, cam.horizon + cam.hc * sc]);
+  }
+  pts.push([pts[pts.length - 1][0], cam.horizon]);
+  const far = pts[pts.length - 1];
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(pts[0][0], Math.max(H + 10, pts[0][1]));
+  for (const [x, y] of pts) ctx.lineTo(x, y);
+  ctx.lineTo(side > 0 ? W + 10 : -10, far[1]); ctx.lineTo(side > 0 ? W + 10 : -10, H + 10); ctx.closePath();
+  ctx.clip();
+  sea(ctx, cam, p, t, -1500, river);
+  ctx.restore();
+  // foam along the shoreline, rolling in and out
+  ctx.save(); screenT(ctx);
+  for (let k = 0; k < 2; k++) {
+    ctx.strokeStyle = rgba('#f6f2e8', 0.7 - k * 0.3); ctx.lineWidth = 8 - k * 3;
+    ctx.beginPath(); pts.forEach(([x, y], i) => { const sc = Math.max(0.05, (y - cam.horizon) / Math.max(1, cam.hc)); const dx = side * (18 + k * 26 + Math.sin(t * 1.4 + i * 0.7) * 14) * sc; if (i) ctx.lineTo(x + dx, y); else ctx.moveTo(x + dx, y); }); ctx.stroke();
+  }
+  ctx.restore();
 }
 function shore(ctx: Ctx, cam: Cam, p: Pal, t: number, z: number) {
   screenT(ctx);
@@ -420,11 +449,14 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
       break;
     }
     case 'ocean': {
-      sea(ctx, cam, p, t, 1300);
+      const ws = setOpts.waterSide;
+      if (ws) seaSide(ctx, cam, p, t, ws); else sea(ctx, cam, p, t, 1300);
       for (let i = 0; i < 3; i++) if (put(ctx, cam, (i - 1) * 4000 + 1200, 9000, 2500)) { ctx.fillStyle = air(p, p.far, 9000); ctx.beginPath(); ctx.moveTo(-1500, 0); ctx.quadraticCurveTo(0, -500 - i * 100, 1500, 0); ctx.closePath(); ctx.fill(); }
-      shore(ctx, cam, p, t, 1300);
-      for (const [x, z, w] of [[-1400, 900, 360], [1500, 500, 420], [-1900, 200, 520], [2100, 1100, 300]] as const) if (put(ctx, cam, x, z, 600)) rock(ctx, p, z, w, x);
-      for (const [x, z] of [[-2100, 1500], [2300, 800]] as const) if (put(ctx, cam, x, z, 900)) tree(ctx, p, z, 3, 2200, t, x, mix(p.near, '#3f6a2a', 0.5));
+      if (!ws) shore(ctx, cam, p, t, 1300);
+      const land = (x: number) => !ws || Math.sign(x) !== ws;
+      for (const [x, z, w] of [[-1400, 900, 360], [1500, 500, 420], [-1900, 200, 520], [2100, 1100, 300], [-2600, 2600, 400], [2700, 2400, 380]] as const) if (land(x) && put(ctx, cam, x, z, 600)) rock(ctx, p, z, w, x);
+      for (const [x, z] of [[-2100, 1500], [2300, 800], [-2900, 3200], [3000, 3600]] as const) if (land(x) && put(ctx, cam, x, z, 900)) tree(ctx, p, z, 3, 2200, t, x, mix(p.near, '#3f6a2a', 0.5));
+      if (ws) for (const [x, z] of [[ws * 1500, 3000], [ws * 2600, 1800]] as const) if (put(ctx, cam, x, z, 600)) rock(ctx, p, z, 260, x);
       stones(ctx, cam, p, mix(p.ground, '#e0c48a', 0.4), 40);
       birds(ctx, cam, p, t, 6);
       break;
@@ -461,8 +493,7 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
     case 'river': {
       for (let i = 0; i < 5; i++) if (put(ctx, cam, (i - 2) * 1500, 6500, 900)) shikhara(ctx, p, 6500, 0.55 + rnd(i, 1) * 0.3, t);
       for (let i = 0; i < 14; i++) if (put(ctx, cam, (i - 7) * 700, 6000, 700)) tree(ctx, p, 6000, (i * 3) % 3, 1500, t, i, '#3f6a32');
-      sea(ctx, cam, p, t, 1800, true);
-      shore(ctx, cam, p, t * 0.4, 1800);
+      if (setOpts.waterSide) seaSide(ctx, cam, p, t, setOpts.waterSide, true); else { sea(ctx, cam, p, t, 1800, true); shore(ctx, cam, p, t * 0.4, 1800); }
       if (put(ctx, cam, 1200, 3600, 700)) { ctx.fillStyle = air(p, '#6a4424', 3600); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.translate(0, Math.sin(t * 1.2) * 12); ctx.beginPath(); ctx.moveTo(-420, -40); ctx.quadraticCurveTo(0, 60, 420, -40); ctx.lineTo(360, -110); ctx.lineTo(-360, -110); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = air(p, '#e8dcc0', 3600); ctx.beginPath(); ctx.moveTo(0, -110); ctx.lineTo(0, -520); ctx.lineTo(260, -160); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       for (let k = 0; k < 7; k++) { const z = 1700 - k * 260; if (put(ctx, cam, -1500 - k * 40, z, 900)) { ctx.fillStyle = air(p, shade('#c8a87a', -k * 0.04), z); ctx.strokeStyle = air(p, INK, z); ctx.lineWidth = inkW(z) * 0.6; ctx.fillRect(-900, -k * 0 - 90, 1200, 90); ctx.strokeRect(-900, -90, 1200, 90); } }
       if (night) for (let i = 0; i < 18; i++) { const z = 2200 + (i * 400 + t * 120) % 4000; if (put(ctx, cam, (rnd(i, 2) - 0.5) * 3000 + t * 30 % 400, z, 60)) { ctx.fillStyle = '#b8642a'; ctx.beginPath(); ctx.ellipse(0, -6, 40, 14, 0, 0, TAU); ctx.fill(); flame(ctx, 0, -14, 0.8, t + i); } }
@@ -504,7 +535,7 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
     case 'underworld': {
       for (let i = 0; i < 7; i++) if (put(ctx, cam, (i - 3) * 1900, 6000, 1600)) peak(ctx, { ...p, far: '#3a1008' }, 6000, 1400, 2000 + rnd(i, 1) * 1400, false, i);
       screenT(ctx);
-      for (let i = 0; i < 6; i++) { const zz = 600 + i * 700; const y = groundY(cam, zz); if (y > H || y < 0) continue; const s = cam.F / (zz + DIST); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rgba('#ff5a1a', 0.35); ctx.beginPath(); ctx.ellipse(W / 2 + Math.sin(i * 2.1) * 900 * s - cam.x * s, y, 900 * s, 60 * s, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+      for (let i = 0; i < 6; i++) { const zz = 600 + i * 700; const y = groundY(cam, zz); if (y > H || y < 0) continue; const s = cam.F / (zz - (cam.z ?? 0) + DIST); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rgba('#ff5a1a', 0.35); ctx.beginPath(); ctx.ellipse(W / 2 + Math.sin(i * 2.1) * 900 * s - cam.x * s, y, 900 * s, 60 * s, 0, 0, TAU); ctx.fill(); ctx.restore(); }
       for (let i = 0; i < 5; i++) { const z = 1800 + i * 500, x = (i - 2) * 1300; if (put(ctx, cam, x, z, 400)) { fire(ctx, t, 120, i); smoke(ctx, p, z, t, i, true, 2600); } }
       for (const [x, z, w] of [[-1400, 700, 420], [1300, 1100, 380]] as const) if (put(ctx, cam, x, z, 600)) rock(ctx, p, z, w, x, '#3a1a14');
       break;
@@ -558,7 +589,7 @@ export function drawLibSet(ctx: Ctx, def: SceneDef, p: Pal, cam: Cam, t: number)
   ctx.save();
   switch (def.backdrop) {
     case 'peaks': for (let i = 0; i < 6; i++) if (put(ctx, cam, (i - 2.5) * 3000, 9000, 3000)) peak(ctx, p, 9000, 1800 + rnd(i, 1) * 800, 2200 + rnd(i, 2) * 1400, i % 2 === 0, i + 3); break;
-    case 'sea': sea(ctx, cam, p, t, def.floor === 'water' ? 600 : 3200); break;
+    case 'sea': if (setOpts.waterSide) seaSide(ctx, cam, p, t, setOpts.waterSide); else sea(ctx, cam, p, t, def.floor === 'water' ? 600 : 3200); break;
     case 'forest': for (let i = 0; i < 26; i++) { const x = (i - 13) * 380; if (put(ctx, cam, x, 4200, 600)) tree(ctx, p, 4200, (i * 7) % 3, 1700 + rnd(i, 1) * 500, t, i, mix(p.near, '#4f7a32', 0.5)); } break;
     case 'clouds': for (let i = 0; i < 6; i++) if (put(ctx, cam, (i - 2.5) * 2400, 7000, 2000)) cloudBank(ctx, p, 7000, 3000, t, i, true); break;
     case 'city': for (let i = 0; i < 11; i++) if (put(ctx, cam, (i - 5) * 700, 7500, 600)) goldTower(ctx, p, 7500, 1000 + (5 - Math.abs(i - 5)) * 200, 160, t, false); break;
@@ -569,8 +600,68 @@ export function drawLibSet(ctx: Ctx, def: SceneDef, p: Pal, cam: Cam, t: number)
   if (def.floor === 'water' && def.backdrop !== 'sea') sea(ctx, cam, p, t, 600);
   if (def.floor === 'grass') tufts(ctx, cam, p, t, mix(p.near, '#6a8a3a', 0.5), 100, 3, 3200);
   if (def.floor === 'sand' || def.floor === 'snow' || def.floor === 'plain') stones(ctx, cam, p, def.floor === 'snow' ? '#d8dee8' : mix(def.ground, '#8a7a6a', 0.3), 36);
-  [...def.objects].sort((a, b) => b.z - a.z).forEach((o, i) => sceneObject(ctx, cam, p, o, t, i + 1));
+  if (def.bridge) { if (setOpts.waterSide) causewaySide(ctx, cam, p, def.bridge, setOpts.waterSide, t); else causeway(ctx, cam, p, def.bridge, t); }
+  // land objects stay on the land side when the water is on one side (things on the water, like stones, may be anywhere)
+  [...def.objects].sort((a, b) => b.z - a.z).forEach((o, i) => { const onWater = LIB.props.has(o.o) || o.o === 'boat'; const x = setOpts.waterSide && !onWater && Math.sign(o.x) === setOpts.waterSide ? -o.x : o.x; sceneObject(ctx, cam, p, { ...o, x }, t, i + 1); });
   ctx.restore();
+}
+
+/** A causeway from the near ground to the horizon: rows of stone blocks in perspective (the bridge to Lanka, a royal road). */
+function causeway(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; color: string; mark?: string }, t: number) {
+  screenT(ctx);
+  const cz = cam.z ?? 0, z0 = Math.max(-1500, cz - DIST + 220), step = 260;
+  const P = (x: number, z: number) => { const s = cam.F / (z - cz + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s, s] as const; };
+  const x = setOpts.waterSide && Math.sign(b.x) !== setOpts.waterSide ? -b.x : b.x;
+  // the deck, side faces in the water, then the block joints, far to near
+  const zs: number[] = []; for (let z = Math.ceil(z0 / step) * step; z < 30000 + cz; z += z - cz < 4000 ? step : step * 3) zs.push(z);
+  for (let i = zs.length - 2; i >= 0; i--) {
+    const za = zs[i], zb = zs[i + 1];
+    const [lxa, ya, sa] = P(x - b.w / 2, za), [rxa] = P(x + b.w / 2, za), [lxb, yb, sb] = P(x - b.w / 2, zb), [rxb] = P(x + b.w / 2, zb);
+    if (ya < cam.horizon - 1 || yb > H + 400) continue;
+    const k = rnd(i + Math.floor(za / step), 7), fade = Math.max(0, Math.min(0.55, (za - cz) / 24000));
+    const top = mix(mix(b.color, i % 2 ? '#b8ab9a' : b.color, 0.25 + k * 0.2), mix(p.fog, p.skyBot, 0.5), fade);
+    const sideH = 60;
+    ctx.fillStyle = mix(shade(b.color, -0.35), p.fog, fade);
+    ctx.beginPath(); ctx.moveTo(lxa, ya); ctx.lineTo(lxb, yb); ctx.lineTo(lxb, yb + sideH * sb); ctx.lineTo(lxa, ya + sideH * sa); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(rxa, ya); ctx.lineTo(rxb, yb); ctx.lineTo(rxb, yb + sideH * sb); ctx.lineTo(rxa, ya + sideH * sa); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = top; ctx.beginPath(); ctx.moveTo(lxa, ya); ctx.lineTo(rxa, ya); ctx.lineTo(rxb, yb); ctx.lineTo(lxb, yb); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = rgba(INK, 0.55 * (1 - fade)); ctx.lineWidth = Math.max(1, 5 * sa);
+    ctx.beginPath(); ctx.moveTo(lxa, ya); ctx.lineTo(rxa, ya); ctx.stroke();
+    // a seam down the middle on alternate rows (staggered blocks), and the carved name on some
+    const mx = (lxa + rxa) / 2 + (i % 2 ? -1 : 1) * (rxa - lxa) * 0.18, mxb = (lxb + rxb) / 2 + (i % 2 ? -1 : 1) * (rxb - lxb) * 0.18;
+    ctx.beginPath(); ctx.moveTo(mx, ya); ctx.lineTo(mxb, yb); ctx.stroke();
+    if (b.mark && sa > 0.25 && k > 0.45) { ctx.fillStyle = rgba('#b8322a', 0.8 * (1 - fade)); ctx.font = `bold ${Math.round(80 * sa)}px serif`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((lxa + rxa) / 2 - (mx - (lxa + rxa) / 2), (ya + yb) / 2 + 20 * sa); ctx.scale(1, Math.max(0.25, (ya - yb) / Math.max(1, 90 * sa))); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
+  }
+  // foam where the deck meets the water
+  ctx.strokeStyle = rgba('#f6f2e8', 0.55); ctx.lineWidth = 4;
+  for (const sx of [-1, 1]) { ctx.beginPath(); zs.forEach((z, i) => { if (z - cz > 9000) return; const [px, py, s] = P(x + sx * (b.w / 2 + 30), z); const yy = py + (60 + Math.sin(t * 2 + i) * 10) * s; if (i) ctx.lineTo(px, yy); else ctx.moveTo(px, yy); }); ctx.stroke(); }
+}
+
+/** The same causeway seen from the beach with the sea on one SIDE: it leaves the shore and runs out across the water toward
+ *  that side (a bridge always goes from the land INTO the sea, never along the shore). */
+function causewaySide(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; color: string; mark?: string }, side: number, t: number) {
+  screenT(ctx);
+  const cz = cam.z ?? 0, zb = 2300 + Math.abs(b.x) * 0.4, z0 = zb - b.w / 2, z1 = zb + b.w / 2, sideH = 70;
+  if (z0 - cz + DIST < 300) return;
+  const P = (x: number, z: number) => { const s = cam.F / (z - cz + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s, s] as const; };
+  const start = side * 520, step = 320;
+  for (let i = 60; i >= 0; i--) {
+    const xa = start + side * i * step, xb = xa + side * step;
+    const [ax0, ay0, s0] = P(xa, z0), [bx0, by0] = P(xb, z0), [ax1, ay1] = P(xa, z1), [bx1, by1] = P(xb, z1);
+    if (Math.min(ax0, bx0) > W + 200 || Math.max(ax0, bx0) < -200) continue;
+    const k = rnd(i, 9), fade = Math.max(0, Math.min(0.5, Math.abs(xa - cam.x) / 30000));
+    ctx.fillStyle = mix(shade(b.color, -0.35), p.fog, fade);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(bx0, by0); ctx.lineTo(bx0, by0 + sideH * s0); ctx.lineTo(ax0, ay0 + sideH * s0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = mix(mix(b.color, i % 2 ? '#b8ab9a' : b.color, 0.25 + k * 0.2), p.fog, fade);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.lineTo(ax1, ay1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = rgba(INK, 0.5); ctx.lineWidth = Math.max(1, 4 * s0);
+    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay1); ctx.stroke();
+    if (b.mark && k > 0.5) { ctx.fillStyle = rgba('#b8322a', 0.75); ctx.font = `bold ${Math.round(60 * s0)}px serif`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((ax0 + bx1) / 2, (ay0 + by1) / 2 + 8 * s0); ctx.scale(1, 0.4); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
+  }
+  // foam along the near side
+  ctx.strokeStyle = rgba('#f6f2e8', 0.6); ctx.lineWidth = 4; ctx.beginPath();
+  for (let i = 0; i <= 40; i++) { const [px, py, s0] = P(start + side * i * step, z0 - 20); const yy = py + (sideH + Math.sin(t * 2 + i) * 8) * s0; if (i) ctx.lineTo(px, yy); else ctx.moveTo(px, yy); }
+  ctx.stroke();
 }
 
 /** Things drifting in front of everything: leaves, petals, snow, embers, dust in the light, fireflies, spray. */

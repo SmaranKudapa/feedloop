@@ -18,35 +18,63 @@ export const CROWDS: Record<CrowdKind, string> = {
   kauravas: 'the Kaurava army (red banners)', pandavas: 'the Pandava army (saffron banners, Hanuman on Arjun\'s flag)',
 };
 joinVocabulary('crowds', (k, d) => { (CROWDS as Record<string, string>)[k] = d.about || k; }, (k) => { delete (CROWDS as Record<string, string>)[k]; });
-export interface CrowdSpec { left?: CrowdKind; right?: CrowdKind; all?: CrowdKind }
+export interface CrowdSpec {
+  left?: CrowdKind; right?: CrowdKind; all?: CrowdKind;
+  march?: 'left' | 'right' | 'away' | 'toward' | 'up'; // up: rising into the sky one by one (souls freed, gods ascending) // the whole crowd moves (an army on the march, vanaras crossing a bridge)
+  path?: number; // march in a column along a road / bridge running into the distance, centred at this x (world units)
+}
 
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1) {
+export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: Pal, mirror = 1, t0 = 0) {
+  const kind0 = spec.all ?? spec.left ?? spec.right;
+  ctx.save();
+  // a column along a road or bridge into the distance: figures spread over a long stretch of depth, moving
+  if (spec.path !== undefined && kind0) {
+    const px = spec.path * mirror, speed = spec.march === 'toward' ? -900 : 900, list: { z: number; x: number; id: number }[] = [];
+    const base = Math.max(300, (cam.z ?? 0) - DIST + 500);
+    for (let i = 0; i < 140; i++) {
+      const span = 16000, z0 = base + ((rnd(i, 7) * span + (spec.march === 'away' || spec.march === 'toward' ? t * speed : 0)) % span + span) % span;
+      list.push({ z: z0, x: px + (rnd(i, 8) - 0.5) * 460, id: i * 31 + 7 });
+    }
+    list.sort((p, q) => q.z - p.z);
+    for (const f of list) {
+      const sc = cam.F / Math.max(1, f.z - (cam.z ?? 0) + DIST); if (f.z - (cam.z ?? 0) + DIST < 1100) continue;
+      const sx = W / 2 + (f.x - cam.x) * sc, gy = cam.horizon + cam.hc * sc;
+      if (sx < -120 || sx > W + 120 || gy < -50) continue;
+      figure(ctx, kind0, sx, gy, sc * 0.72, t * 1.6 + rnd(f.id, 4) * 9, f.id, pal, Math.min(0.75, 0.15 + f.z / 12000), spec.march === 'toward' ? 1 : -1);
+    }
+    ctx.restore();
+    return;
+  }
   const groups: [CrowdKind, number, number][] = [];
   if (spec.all) groups.push([spec.all, -3400, 3400]);
   const gap = spec.left && spec.left === spec.right ? 700 : 260;
   if (spec.left) groups.push([spec.left, mirror > 0 ? -3600 : gap, mirror > 0 ? -gap : 3600]);
   if (spec.right) groups.push([spec.right, mirror > 0 ? gap : -3600, mirror > 0 ? 3600 : -gap]);
-  ctx.save();
+  // marching sideways: everyone drifts across (wrapping round), bobbing faster
+  const drift = spec.march === 'left' ? -520 * t * mirror : spec.march === 'right' ? 520 * t * mirror : 0;
   for (let row = 3; row >= 0; row--) {
-    const z = 1500 + row * 520;
-    const sc = cam.F / (z + DIST);
+    const z = 1500 + row * 520 + (spec.march === 'away' ? ((t * 300) % 520) : spec.march === 'toward' ? -((t * 300) % 520) : 0);
+    const sc = cam.F / (z - (cam.z ?? 0) + DIST);
     const gy = cam.horizon + cam.hc * sc;
     if (gy < -50) continue;
     const haze = 0.25 + row * 0.13;
     for (const [kind, x0, x1] of groups) {
       const step = kind === 'devas' ? 330 : kind === 'sages' || kind === 'devotees' || kind === 'villagers' ? 190 : 150;
+      const w = x1 - x0;
       for (let x = x0 + (row % 2) * step * 0.5, i = 0; x < x1; x += step, i++) {
         const id = row * 997 + i * 13 + (kind.length * 31);
         const jx = (rnd(id, 1) - 0.5) * step * 0.6;
-        const sx = W / 2 + (x + jx - cam.x) * sc;
+        const xx = drift ? x0 + ((((x - x0) + drift) % w) + w) % w : x;
+        const sx = W / 2 + (xx + jx - cam.x) * sc;
         if (sx < -120 || sx > W + 120) continue;
         const s = sc * (0.68 + rnd(id, 2) * 0.12);
-        figure(ctx, kind, sx, gy + (rnd(id, 3) - 0.5) * 30 * sc, s, t + rnd(id, 4) * 9, id, pal, haze, x < 0 ? 1 : -1);
+        const face = spec.march === 'left' ? -mirror : spec.march === 'right' ? mirror : xx < 0 ? 1 : -1;
+        const rise = spec.march === 'up' ? Math.max(0, t - t0 - 0.6 - rnd(id, 5) * 2.5) ** 1.4 * 260 * sc : 0;
+        figure(ctx, kind, sx, gy + (rnd(id, 3) - 0.5) * 30 * sc - rise, s, (drift ? t * 1.6 : t) + rnd(id, 4) * 9, id, pal, haze, face);
       }
     }
-    // dust and banners over battle rows
   }
   ctx.restore();
 }

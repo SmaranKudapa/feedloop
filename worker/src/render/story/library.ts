@@ -42,6 +42,8 @@ export interface SceneDef {
   backdrop: 'hills' | 'peaks' | 'sea' | 'forest' | 'clouds' | 'city' | 'none';
   wall?: { color: string; windows: boolean }; objects: SceneObj[];
   particles?: 'leaf' | 'petal' | 'snow' | 'ember' | 'dust' | 'firefly' | 'spray' | 'none';
+  /** A causeway / road running from the near ground to the horizon at world x (e.g. a bridge of stones over the sea). */
+  bridge?: { x: number; w: number; color: string; mark?: string };
 }
 export interface MoodDef { key: string; about: string; skyTop: string; skyBot: string; far: string; mid: string; near: string; ground: string; light: string; accent: string; fog: string; sun: 'sun' | 'moon' | 'none' }
 export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid';
@@ -92,7 +94,7 @@ function cleanShapes(raw: unknown, lim = 3000): Shape[] {
     const t = oneOf(s?.t ?? s?.type, ['rect', 'ellipse', 'poly', 'line', 'glow', 'flame'] as const, 'poly');
     const pts = Array.isArray(s?.pts) ? s.pts.slice(0, 32).map((p: any) => [P(p?.[0] ?? p?.x), P(p?.[1] ?? p?.y)] as [number, number]) : undefined;
     if ((t === 'poly' || t === 'line') && (!pts || pts.length < 2)) return null;
-    const anim = s?.anim && typeof s.anim === 'object' ? { spin: num(s.anim.spin, -6, 6, 0) || undefined, sway: num(s.anim.sway, 0, 0.6, 0) || undefined, bob: num(s.anim.bob, 0, 120, 0) || undefined, flicker: !!s.anim.flicker || undefined, px: P(s.anim.px), py: P(s.anim.py) } : undefined;
+    const anim = s?.anim && typeof s.anim === 'object' ? { spin: num(s.anim.spin, -6, 6, 0) || undefined, sway: num(s.anim.sway, -0.6, 0.6, 0) || undefined, bob: num(s.anim.bob, 0, 120, 0) || undefined, flicker: !!s.anim.flicker || undefined, px: P(s.anim.px), py: P(s.anim.py) } : undefined;
     return {
       t, x: P(s?.x), y: P(s?.y), w: num(s?.w, 0, lim * 2, 100), h: num(s?.h, 0, lim * 2, 100), rx: num(s?.rx ?? s?.r, 0, lim, 50), ry: num(s?.ry ?? s?.r, 0, lim, 50), r: num(s?.r, 0, lim, 50), rot: num(s?.rot, -7, 7, 0),
       pts, fill: col(s?.fill, t === 'line' ? 'none' : '#8a6a4a'), line: col(s?.line, t === 'line' ? '#24151c' : 'none'), width: num(s?.width, 0, 120, t === 'line' ? 10 : 0), open: !!s?.open, anim,
@@ -137,6 +139,7 @@ export function cleanAsset(kind: AssetKind, raw: any, propKeys: string[] = []): 
         floor: oneOf(raw.floor, ['plain', 'tiles', 'path', 'water', 'sand', 'snow', 'grass'] as const, 'plain'), backdrop: oneOf(raw.backdrop, ['hills', 'peaks', 'sea', 'forest', 'clouds', 'city', 'none'] as const, 'hills'),
         wall: raw.wall && typeof raw.wall === 'object' ? { color: hex(raw.wall.color, '#a8845a'), windows: raw.wall.windows !== false } : undefined, objects,
         particles: oneOf(raw.particles, ['leaf', 'petal', 'snow', 'ember', 'dust', 'firefly', 'spray', 'none'] as const, 'none'),
+        bridge: raw.bridge && typeof raw.bridge === 'object' ? { x: num(raw.bridge.x, -4000, 4000, 1500), w: num(raw.bridge.w, 200, 1600, 600), color: hex(raw.bridge.color, '#9a8f84'), mark: typeof raw.bridge.mark === 'string' ? raw.bridge.mark.slice(0, 6) : undefined } : undefined,
       } satisfies SceneDef;
     }
     case 'moods': return { key, about, skyTop: hex(raw.skyTop, '#33241f'), skyBot: hex(raw.skyBot, '#d8915a'), far: hex(raw.far, '#7a5440'), mid: hex(raw.mid, '#4f3628'), near: hex(raw.near, '#3a271d'), ground: hex(raw.ground, '#2b1d16'), light: hex(raw.light, '#ffd9a0'), accent: hex(raw.accent, '#e8b84a'), fog: hex(raw.fog, '#e8b88a'), sun: oneOf(raw.sun, ['sun', 'moon', 'none'] as const, 'none') } satisfies MoodDef;

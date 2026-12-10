@@ -66,7 +66,7 @@ export const view = { base: 1 };
  * enlarges everything alike) and slides less than the stage when the camera pans.
  */
 export function layer(ctx: Ctx, cam: Cam, p: number) {
-  const z = DIST * (1 / Math.max(0.02, p) - 1), sz = cam.F / (z + DIST), zoom = cam.F / DIST, b = view.base;
+  const z = DIST * (1 / Math.max(0.02, p) - 1), cz = cam.z ?? 0, sz = cam.F / Math.max(1, z - cz + DIST), zoom = cam.F / DIST * (z + DIST) / Math.max(1, z - cz + DIST), b = view.base;
   ctx.setTransform(zoom * b, 0, 0, zoom * b, (W / 2 - cam.x * sz) * b, (cam.horizon + cam.hc * sz) * b);
 }
 export function worldToScreen(cam: Cam, x: number, y: number) { const s = cam.F / DIST; return { x: W / 2 + (x - cam.x) * s, y: cam.horizon + (cam.hc + y) * s }; }
@@ -182,13 +182,13 @@ function curtains(ctx: Ctx, p: Pal, t: number) {
 /** A tiled floor in true perspective: rows get closer toward the horizon, columns meet at the vanishing point. */
 function floorTiles(ctx: Ctx, cam: Cam, p: Pal, c: string, zBack = 2600) {
   screen(ctx);
-  const at = (x: number, z: number) => { const s = cam.F / (z + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s] as const; };
+  const at = (x: number, z: number) => { const s = cam.F / (z - (cam.z ?? 0) + DIST); return [W / 2 + (x - cam.x) * s, cam.horizon + cam.hc * s] as const; };
   const [, yb] = at(0, zBack);
   ctx.fillStyle = shade(c, 0.04); ctx.fillRect(0, Math.max(0, yb), W, H);
   ctx.strokeStyle = rgba(p.accent, 0.16); ctx.lineWidth = 2;
   for (let z = -1200; z <= zBack; z += 260) { const [, y] = at(0, z); if (y < H + 50 && y > -50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); } }
   for (let x = -3900; x <= 3900; x += 300) { const [x1, y1] = at(x, zBack), [x2, y2] = at(x, -1700); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-  for (let z = -1100; z <= zBack; z += 520) for (let x = -3600; x <= 3600; x += 600) { const [mx, my] = at(x + 150 * ((z / 520) % 2 ? 1 : 0), z + 130), s = cam.F / (z + 130 + DIST); if (my > yb && my < H) { ctx.strokeStyle = rgba(p.accent, 0.14); ctx.beginPath(); ctx.ellipse(mx, my, 70 * s, 18 * s, 0, 0, TAU); ctx.stroke(); } }
+  for (let z = -1100; z <= zBack; z += 520) for (let x = -3600; x <= 3600; x += 600) { const [mx, my] = at(x + 150 * ((z / 520) % 2 ? 1 : 0), z + 130), s = cam.F / (z + 130 - (cam.z ?? 0) + DIST); if (my > yb && my < H) { ctx.strokeStyle = rgba(p.accent, 0.14); ctx.beginPath(); ctx.ellipse(mx, my, 70 * s, 18 * s, 0, 0, TAU); ctx.stroke(); } }
   const g = ctx.createLinearGradient(0, yb, 0, H); g.addColorStop(0, rgba(p.skyBot, 0.25)); g.addColorStop(1, 'rgba(0,0,0,0.35)');
   ctx.fillStyle = g; ctx.fillRect(0, Math.max(0, yb), W, H);
 }
