@@ -1,10 +1,10 @@
 # TEMPORARY (branch voice-probe3 only, never merged): which spelling makes the cloned voice say each name right.
 name: voice-probe3
 on: { push: { branches: [voice-probe3] } }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
   gen:
-    if: "!contains(github.event.head_commit.message, '[skip]')"
+    if: "false"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5] } }
@@ -20,8 +20,7 @@ jobs:
           name: clips-${{ matrix.shard }}
           path: clips3
   score:
-    needs: gen
-    if: "always() && !contains(github.event.head_commit.message, '[skip]')"
+    if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: worker } }
@@ -36,7 +35,9 @@ jobs:
           for f in kokoro-v1.0.fp16.onnx voices-v1.0.bin; do curl -sSL -o $f https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f; done
       - uses: actions/download-artifact@v4
         with:
-          path: ../probe3-out/clips
+          path: probe3-out/clips
+          run-id: 48659839344
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: python3 scripts/probe3/score3.py ../probe3-out/clips 2>&1 | grep -v Warning | tail -100
       - if: always()
         run: |
