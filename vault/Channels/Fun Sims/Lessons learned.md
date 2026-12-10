@@ -10,11 +10,11 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 124×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 125×)_
   - e.g. merged from earlier reviews
 - Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 95×)_
   - e.g. merged from earlier reviews
-- In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 45×)_
+- In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 24×)_
   - e.g. merged from earlier reviews
@@ -28,10 +28,12 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 8×)_
+- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 9×)_
   - e.g. merged from earlier reviews
-- Choose a stat where the race order matches the stat ordering, or make the reason for the difference obvious. Don't use a stat with many ties (three countries with 1 language). _(caught 4×)_
+- Choose a stat where the race order matches the stat ordering, or make the reason for the difference obvious. Don't use a stat with many ties (three countries with 1 language). _(caught 5×)_
   - e.g. The final order does not follow the stat. Japan, with 1 language, wins. India (3) is 2nd, France (1) is 3rd, and Zimbabwe (15) is 7th. The value column looks random, and the 1-language marbles (Japan, France, Russia) are spread across 1st, 3rd and 8th. The hook is a question, but nothing explains wh
+- Pick a stat and setup where the race placing follows the stat ordering, or make the reason for the difference obvious. Don't run a pure-luck physics race and then show the numbers beside it. _(caught 1×)_
+  - e.g. The final leaderboard order (Argentina 2.78M, Brazil 8.5M, India 3.3M, Canada 9.98M, Australia 7.7M, Russia 17.1M) has no relation to the land-area values. The smallest country wins and the biggest is last. The hook is a question, but the value column looks random and the result feels arbitrary.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
