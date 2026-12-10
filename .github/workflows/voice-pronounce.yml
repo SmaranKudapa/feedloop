@@ -1,0 +1,29 @@
+# TEMPORARY (branch voice-pronounce only, never merged): pronunciation probe for the cloned Storyteller voice.
+# Commits the clips and Whisper scores back to this branch.
+name: voice-pronounce
+on: { push: { branches: [voice-pronounce] } }
+permissions: { contents: write }
+jobs:
+  probe:
+    if: "!contains(github.event.head_commit.message, '[skip probe]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile rapidfuzz faster-whisper yt-dlp
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - run: |
+          mkdir -p ~/.cache/feedloop/kokoro && cd ~/.cache/feedloop/kokoro
+          for f in kokoro-v1.0.fp16.onnx voices-v1.0.bin; do curl -sSL -o $f https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f; done
+      - name: reference video audio
+        continue-on-error: true
+        run: mkdir -p ../probe-out && yt-dlp -q -f 'bestaudio[ext=m4a]/bestaudio' -x --audio-format m4a -o '../probe-out/reference.%(ext)s' 'https://www.youtube.com/shorts/jgNNXc_-b7A' 2>&1 | tail -5
+      - run: mkdir -p ../probe-out && python3 scripts/probe/probe.py ../probe-out 2>&1 | grep -v Warning | tail -400
+      - if: always()
+        run: |
+          cd .. && git config user.name "voice-pronounce" && git config user.email "voice-pronounce@users.noreply.github.com"
+          git add probe-out && git commit -m "probe results [skip probe]" && git pull --rebase -q && git push
