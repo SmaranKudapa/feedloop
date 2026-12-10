@@ -10,6 +10,8 @@ Chatterbox Turbo only reads English, so Sanskrit names in English beats are resp
 job.names / job.say): "Lanka" is read as "Lunkaa", "Ram" as "Raam". Captions and word times keep the original words.
 Hindi verse beats (lang "hi") are spoken by Kokoro (job.model / job.voices / job.verse_voice), or in the cloned
 voice by Chatterbox Multilingual when job.verse_voice is "clone".
+A beat with its own "voice" (a female character's line, e.g. "hf_beta") is spoken by that Kokoro voice with the
+names in Hindi phonemes, its loudness matched to the narrator.
 
 Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.
@@ -20,6 +22,7 @@ import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from respell import speakable  # noqa: E402
+from tts import kokoro_line, match_levels  # noqa: E402
 
 SR = 24000
 PUNCT_PAUSE = {',': 0.6, ';': 0.8, ':': 0.8, '.': 1.4, '!': 1.4, '?': 1.4, '…': 1.4, '—': 0.8, '॥': 1.6, '।': 1.2}
@@ -63,7 +66,7 @@ def main():
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
-    beats = []
+    beats, parts = [], []
     for i, b in enumerate(job['beats']):
         text = (b.get('text') or '').strip()
         hi = b.get('lang') == 'hi'
@@ -81,6 +84,11 @@ def main():
                 mtl.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
             wav = mtl.generate(text, language_id='hi', exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('verse_cfg', 0.3)))
             audio = resample(wav.squeeze(0).cpu().numpy(), mtl.sr)
+        elif b.get('voice'):
+            if kokoro is None:
+                from kokoro_onnx import Kokoro
+                kokoro = Kokoro(job['model'], job['voices'])
+            audio, _ = kokoro_line(kokoro, text, 'en-us', b['voice'], float(job.get('voice_speed', 0.92)), {k.lower(): v for k, v in names.items()})
         elif hi:
             if kokoro is None:
                 from kokoro_onnx import Kokoro
@@ -94,7 +102,7 @@ def main():
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
-        said = words if hi else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
+        said = words if hi or b.get('voice') else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
         if len(said) != len(words):
             said = words
         weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in said]
@@ -108,12 +116,14 @@ def main():
             acc += wgt
             wt.append([w, round(t + a, 3), round(t + s0 + (s1 - s0) * acc / total_w, 3)])
         dur = len(audio) / SR
+        parts.append((len(track), bool(b.get('voice'))))
         track.append(audio)
         beats.append({'start': round(t, 3), 'dur': round(dur, 3), 'words': wt})
         t += dur
         pause = gap + float(b.get('pause') or 0)
         track.append(np.zeros(int(SR * pause), dtype=np.float32))
         t += pause
+    match_levels(track, parts)
     track.append(np.zeros(int(SR * tail), dtype=np.float32))
     full = np.concatenate(track)
     peak = float(np.abs(full).max() or 1)

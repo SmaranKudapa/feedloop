@@ -28,8 +28,12 @@ export const VOICES: Record<string, string> = {
 };
 export const DEFAULT_VOICE = 'hm_omega';
 export const DEFAULT_VERSE_VOICE = 'hm_omega';
+/** The voice for female characters' own lines (beats with a female speaker). Built-in voices only. */
+export const DEFAULT_FEMALE_VOICE = 'hf_beta';
+export const FEMALE_VOICES = ['hf_beta', 'hf_alpha', 'af_heart'];
 
-export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number }
+/** voice: a character's own line in a built-in voice (a female character speaking), instead of the narrator. */
+export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number; voice?: string }
 export interface Narration { wav: string; total: number; beats: { start: number; dur: number; words: [string, number, number][] }[] }
 
 async function download(url: string, to: string) {
@@ -58,7 +62,8 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   mkdirSync(dir, { recursive: true });
   const job = {
     ...files, voice: VOICES[opts.voice ?? ''] ? opts.voice : DEFAULT_VOICE, verse_voice: VOICES[opts.verseVoice ?? ''] ? opts.verseVoice : DEFAULT_VERSE_VOICE,
-    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, beats, names: NAMES, say: SAY,
+    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: NAMES, say: SAY,
+    beats: beats.map((b) => (b.voice && VOICES[b.voice] && !CLONED[b.voice] ? b : { ...b, voice: undefined })),
   };
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];

@@ -159,8 +159,10 @@ export const SAMPLE_STORIES: Record<string, any> = {
         cast: [{ c: 'ganga', at: 'center', pose: 'stand', expr: 'calm', move: 'float', glow: 0.6 }] },
       { say: 'So their grandson\'s grandson, King Bhagirath, prayed to her for a thousand years.', scene: 'mountain', mood: 'dawn', shot: 'wide', focus: 'bhagiratha', fx: ['snow'],
         cast: [{ c: 'bhagiratha', at: 'center', pose: 'meditate', expr: 'closed' }] },
-      { say: 'Ganga agreed to come. But she warned him: if I fall from heaven, I will shatter the earth.', scene: 'heaven', mood: 'divine', shot: 'close', focus: 'ganga',
-        cast: [{ c: 'ganga', at: 'center', pose: 'stand', expr: 'calm', speaking: true, move: 'float', act: [{ do: 'nod', on: 'agreed' }, { do: 'point', on: 'shatter' }] }] },
+      { say: 'Ganga agreed to come. But she gave him a warning.', scene: 'heaven', mood: 'divine', shot: 'medium', focus: 'ganga',
+        cast: [{ c: 'ganga', at: 'center', pose: 'stand', expr: 'calm', move: 'float', act: [{ do: 'nod', on: 'agreed' }] }] },
+      { say: 'If I fall from heaven, my force will shatter the earth.', speaker: 'ganga', shot: 'close', focus: 'ganga',
+        cast: [{ c: 'ganga', at: 'center', pose: 'stand', expr: 'fierce', move: 'float', act: [{ do: 'point', on: 'shatter', to: 'down' }] }] },
       { say: 'Only one god was strong enough to catch her. Bhagirath begged Lord Shiva for help.', scene: 'kailash', mood: 'night', shot: 'wide', focus: 'shiva', event: { kind: 'light_column' },
         cast: [{ c: 'bhagiratha', at: 'left', pose: 'namaste', expr: 'sad', act: [{ do: 'kneel_down', on: 'begged' }] }, { c: 'shiva', at: 'right', pose: 'bless', expr: 'calm' }] },
       { say: 'Shiva stood on top of the world, and loosened his hair.', shot: 'low', focus: 'shiva', fx: ['dust'],
@@ -235,6 +237,51 @@ export const SAMPLE_STORIES: Record<string, any> = {
         cast: [{ c: 'rama', at: 'left', pose: 'bless', expr: 'smile', glow: 0.7, face: 'right' }, { c: 'lakshmana', at: 'far_left', depth: 'mid', pose: 'namaste', expr: 'calm' }] },
     ],
   },
+  // a female character speaking in her own voice (beats with speaker: 'shabari')
+  shabari: {
+    title: 'Why did Ram eat bitten berries?',
+    mood: 'dawn',
+    newAssets: {
+      props: [
+        { key: 'berry_basket', about: 'a small woven basket full of red forest berries (ber)', shapes: [
+          { t: 'ellipse', x: 0, y: -150, rx: 260, ry: 60, fill: '#5a2a1e' },
+          { t: 'ellipse', x: -150, y: -185, rx: 46, ry: 42, fill: '#c8352a' }, { t: 'ellipse', x: -60, y: -205, rx: 46, ry: 42, fill: '#d8452e' },
+          { t: 'ellipse', x: 40, y: -200, rx: 46, ry: 42, fill: '#b82a24' }, { t: 'ellipse', x: 140, y: -185, rx: 46, ry: 42, fill: '#d24a30' },
+          { t: 'ellipse', x: -10, y: -245, rx: 44, ry: 40, fill: '#e05a34' }, { t: 'ellipse', x: 95, y: -240, rx: 42, ry: 38, fill: '#c8352a' },
+          { t: 'poly', pts: [[-270, -160], [270, -160], [220, 0], [-220, 0]], fill: '#a8783e' },
+          { t: 'line', pts: [[-250, -110], [250, -110]], width: 10, line: '#7a5228' }, { t: 'line', pts: [[-235, -60], [235, -60]], width: 10, line: '#7a5228' },
+          { t: 'line', pts: [[-260, -160], [260, -160]], width: 18, line: '#8a5e2e' } ] },
+      ],
+    },
+    beats: [
+      { say: 'Shri Ram once ate berries that someone had already bitten. Here is why.', scene: 'forest', mood: 'dawn', shot: 'two', focus: 'rama', with: 'shabari',
+        cast: [{ c: 'rama', at: 'right', pose: 'stand', expr: 'smile', face: 'shabari', act: [{ do: 'eat', on: 'berries', obj: 'berry_basket' }] }, { c: 'shabari', at: 'left', pose: 'stand', expr: 'smile', holds: [{ o: 'berry_basket', hand: 'both', size: 0.32 }] }] },
+      { say: 'Shabari was a poor forest woman who served the sage Matang in his ashram.', scene: 'ashram', mood: 'day', shot: 'establish', focus: 'shabari',
+        cast: [{ c: 'sage', at: 'left', pose: 'meditate', expr: 'closed' }, { c: 'shabari', at: 'right', pose: 'stand', expr: 'calm', act: [{ do: 'namaste', on: 'served' }] }] },
+      { say: 'Before he died, the sage told her: Shri Ram will come here one day. Wait for him.', shot: 'two', focus: 'sage', with: 'shabari',
+        cast: [{ c: 'sage', at: 'left', pose: 'bless', expr: 'calm', speaking: true, face: 'shabari', act: [{ do: 'bless', on: 'Wait' }] }, { c: 'shabari', at: 'right', pose: 'kneel', expr: 'sad', face: 'sage' }] },
+      { say: 'So she waited. Every morning, for years, she swept the path and picked fresh berries.', scene: 'forest', mood: 'dawn', shot: 'wide', focus: 'shabari', fx: ['dust'],
+        cast: [{ c: 'shabari', at: 'left', pose: 'stand', expr: 'calm', move: 'cross_right', holds: [{ o: 'berry_basket', hand: 'both', size: 0.32 }], act: [{ do: 'look_down', on: 'swept' }] }] },
+      { say: 'And she tasted each one first, so that only the sweetest would be kept for him.', shot: 'close', focus: 'shabari',
+        cast: [{ c: 'shabari', at: 'center', pose: 'stand', expr: 'smile', holds: [{ o: 'berry_basket', hand: 'left', size: 0.28 }], act: [{ do: 'eat', on: 'tasted', obj: 'berry_basket' }, { do: 'nod', on: 'sweetest' }] }] },
+      { say: 'She grew old. Her hair turned white. And still, she waited.', mood: 'dusk', shot: 'high', focus: 'shabari', fx: ['dust'],
+        cast: [{ c: 'shabari', at: 'center', pose: 'stand', expr: 'sad', act: [{ do: 'look_up', on: 'still' }] }] },
+      { say: 'Then one morning, two princes walked up the path. Shri Ram and Lakshman.', mood: 'dawn', shot: 'establish', focus: 'rama', fx: ['rays'],
+        cast: [{ c: 'rama', at: 'right', pose: 'stand', expr: 'calm', move: 'enter_right', glow: 0.4 }, { c: 'lakshmana', at: 'far_right', depth: 'mid', pose: 'stand', expr: 'calm', move: 'enter_right' }, { c: 'shabari', at: 'left', pose: 'stand', expr: 'surprised', face: 'rama', act: [{ do: 'gasp', on: 'princes' }] }] },
+      { say: 'My Lord, you came. I have waited my whole life for you.', speaker: 'shabari', shot: 'close', focus: 'shabari',
+        cast: [{ c: 'shabari', at: 'left', pose: 'namaste', expr: 'smile', face: 'rama', act: [{ do: 'kneel_down', on: 'came' }, { do: 'cry', on: 'life' }] }, { c: 'rama', at: 'right', pose: 'stand', expr: 'smile' }] },
+      { say: 'She sat them down, and offered Shri Ram her basket of berries.', shot: 'two', focus: 'shabari', with: 'rama',
+        cast: [{ c: 'shabari', at: 'left', pose: 'kneel', expr: 'smile', face: 'rama', holds: [{ o: 'berry_basket', hand: 'both', size: 0.32 }], act: [{ do: 'offer', on: 'offered', obj: 'berry_basket', to: 'rama' }] }, { c: 'rama', at: 'right', pose: 'stand', expr: 'smile', face: 'shabari' }] },
+      { say: 'I tasted every one, so that only the sweet ones reach you.', speaker: 'shabari', shot: 'medium', focus: 'shabari',
+        cast: [{ c: 'shabari', at: 'left', pose: 'kneel', expr: 'smile', face: 'rama', holds: [{ o: 'berry_basket', hand: 'both', size: 0.32 }], act: [{ do: 'hand_on_heart', on: 'tasted' }] }, { c: 'rama', at: 'right', pose: 'stand', expr: 'smile' }] },
+      { say: 'Lakshman was shocked. The berries had already been bitten.', shot: 'medium', focus: 'lakshmana',
+        cast: [{ c: 'lakshmana', at: 'center', pose: 'stand', expr: 'surprised', act: [{ do: 'gasp', on: 'shocked' }, { do: 'shake_head', on: 'bitten' }] }] },
+      { say: 'But Shri Ram ate every single one, smiling. No feast in any palace ever tasted sweeter to him.', shot: 'close', focus: 'rama',
+        cast: [{ c: 'rama', at: 'right', pose: 'stand', expr: 'smile', act: [{ do: 'eat', on: 'ate', obj: 'berry_basket' }, { do: 'hand_on_heart', on: 'sweeter' }] }] },
+      { say: 'In Hinduism, Shabari shows that God sees the love in an offering, not the offering itself.', shot: 'wide', focus: 'rama', fx: ['petals'], event: { kind: 'blessing', from: 'rama', to: 'shabari' },
+        cast: [{ c: 'rama', at: 'right', pose: 'bless', expr: 'smile', glow: 0.6, face: 'shabari' }, { c: 'shabari', at: 'left', pose: 'namaste', expr: 'smile', face: 'rama' }, { c: 'lakshmana', at: 'far_right', depth: 'mid', pose: 'namaste', expr: 'calm' }] },
+    ],
+  },
 };
 
 /** Make a sample's own designs (characters and assets) usable, as the worker does for a plan. */
@@ -245,9 +292,8 @@ export function sampleSetup(raw: any) {
   return { lib, roster: [...SEED_CHARACTERS, ...made] };
 }
 
-const which = process.argv[2] || 'tale';
-const out = process.argv[3] || `out/story-${which}`;
-if (process.argv[1]?.endsWith('sample.ts')) {
+/** The render spec of a sample story, as the worker would build it (series samples open with their "Day N" line). */
+export function sampleSpec(which: string): SimSpec {
   const raw = SAMPLE_STORIES[which];
   const { lib, roster } = sampleSetup(raw);
   const story = sanitizeStory(raw, roster);
@@ -255,10 +301,16 @@ if (process.argv[1]?.endsWith('sample.ts')) {
   const day = which === 'chalisa' ? dayLine(3, sagaOf('chalisa_verse')!.day) : which === 'duel' ? dayLine(27, sagaOf('ramayana_saga')!.day) : '';
   if (day) openWithDay(story, day);
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
-  const spec: SimSpec = {
+  return {
     template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
     custom: { story, cast, assets: lib, ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
+}
+
+const which = process.argv[2] || 'tale';
+const out = process.argv[3] || `out/story-${which}`;
+if (process.argv[1]?.endsWith('sample.ts')) {
+  const spec = sampleSpec(which);
   const t0 = Date.now();
   renderStory(spec, out, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
     .then((r) => console.log(`\n${r.videoPath} ${r.durationSec.toFixed(1)}s qa=${JSON.stringify(r.qa.map((q) => [q.key, +q.value.toFixed(3)]))} (${((Date.now() - t0) / 1000).toFixed(0)}s)`))

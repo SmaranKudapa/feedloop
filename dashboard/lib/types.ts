@@ -128,10 +128,12 @@ export const STORY_VOICES: { id: string; label: string; cloned?: boolean }[] = [
   { id: 'af_heart', label: 'US female (clearest)' },
 ];
 export const VERSE_VOICES = STORY_VOICES.filter((v) => !v.cloned); // Hindi verse lines are spoken by the built-in voices
-export interface StoryVoice { voice: string; verse_voice: string; speed: number }
+/** Who speaks a female character's own lines (worker voice.ts FEMALE_VOICES). */
+export const FEMALE_VOICES = STORY_VOICES.filter((v) => ['hf_beta', 'hf_alpha', 'af_heart'].includes(v.id));
+export interface StoryVoice { voice: string; verse_voice: string; female_voice: string; speed: number }
 export const storyVoiceOf = (c: Pick<Channel, 'style'>): StoryVoice => {
   const v = ((c.style as { story?: Partial<StoryVoice> })?.story ?? {}) as Partial<StoryVoice>;
-  return { voice: v.voice ?? 'hm_omega', verse_voice: v.verse_voice ?? 'hm_omega', speed: typeof v.speed === 'number' ? v.speed : 0.95 };
+  return { voice: v.voice ?? 'hm_omega', verse_voice: v.verse_voice ?? 'hm_omega', female_voice: v.female_voice ?? 'hf_beta', speed: typeof v.speed === 'number' ? v.speed : 0.95 };
 };
 
 /** Is the reviewer on for this channel? (style.reviewer.enabled, on unless turned off) */
