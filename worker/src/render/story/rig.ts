@@ -265,12 +265,7 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
     const inward = f * pF.hx < f * sFar.x - g.hand * 0.35 && pF.hy > g.shY - 40 + drop && pF.hy < g.waistY + 220 + drop;
     const onBody = !!r.far.body;
     if (!r.far.back && (inward || onBody || !!hold.both)) {
-      const ux = pF.e.x - sFar.x, uy = pF.e.y - sFar.y, L = Math.hypot(ux, uy) || 1, nx = ux / L, ny = uy / L;
-      const cx = sFar.x + ux * 0.8, cy = sFar.y + uy * 0.8, R = 4000;
-      ctx.save(); ctx.beginPath();
-      ctx.moveTo(cx - ny * R, cy + nx * R); ctx.lineTo(cx - ny * R + nx * R, cy + nx * R + ny * R); ctx.lineTo(cx + ny * R + nx * R, cy - nx * R + ny * R); ctx.lineTo(cx + ny * R, cy - nx * R); ctx.closePath(); ctx.clip();
-      arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'));
-      ctx.restore();
+      arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'), true);
     }
   }
   // --- one object held in BOTH hands sits between them, in front of the body, under the near hand
@@ -463,26 +458,27 @@ function legs(ctx: Ctx, g: G, d: CharDesign, r: Rig, f: number, ay: number, drop
   ctx.save(); ctx.translate(0, drop); belt(ctx, g, d, gold); ctx.restore();
 }
 
-function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmRig, f: number, item: Item | undefined, behind: boolean, t: number, rot = 0, noString = false) {
+function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmRig, f: number, item: Item | undefined, behind: boolean, t: number, rot = 0, noString = false, foreOnly = false) {
   const skin = d.skin, gold = d.jewelry?.gold ?? GOLD;
   const { th1, th2, e, wr } = armFK(g, s, a, f, t, behind);
   const T = g.armT * (behind ? 0.94 : 1);
   const col = behind ? shade(skin, -0.14) : skin;
   // upper arm with a biceps bulge, then the forearm, outlined as ONE shape: every part is stroked thick first,
   // then all parts are filled, so the inner seams (biceps, elbow) disappear and only the silhouette is inked
-  const parts: Path2D[] = [limbPath(s.x, s.y, T * 1.02, e.x, e.y, T * 0.8), limbPath(e.x, e.y, T * 0.8, wr.x, wr.y, T * 0.6)];
+  // foreOnly: just the forearm and hand (the far forearm brought in front of the body; the upper arm stays behind)
+  const parts: Path2D[] = foreOnly ? [limbPath(e.x, e.y, T * 0.8, wr.x, wr.y, T * 0.6)] : [limbPath(s.x, s.y, T * 1.02, e.x, e.y, T * 0.8), limbPath(e.x, e.y, T * 0.8, wr.x, wr.y, T * 0.6)];
   const bx = s.x + (e.x - s.x) * 0.45, by = s.y + (e.y - s.y) * 0.45, perp = th1 + Math.PI / 2 * f;
-  if (!g.female && !g.child) { const p = new Path2D(); p.ellipse(bx + Math.sin(perp) * T * 0.18, by + Math.cos(perp) * T * 0.18, T * 1.02, T * 0.6, -th1 + Math.PI / 2, 0, TAU); parts.push(p); }
+  if (!foreOnly && !g.female && !g.child) { const p = new Path2D(); p.ellipse(bx + Math.sin(perp) * T * 0.18, by + Math.cos(perp) * T * 0.18, T * 1.02, T * 0.6, -th1 + Math.PI / 2, 0, TAU); parts.push(p); }
   ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = ink.width * 2; ctx.lineJoin = 'round';
   if (!ink.suspend) for (const p of parts) ctx.stroke(p);
   ctx.fillStyle = col; for (const p of parts) ctx.fill(p);
   // a soft highlight down the arm reads as roundness
-  noInk(() => { ctx.strokeStyle = rgba('#ffffff', 0.12); ctx.lineWidth = T * 0.35; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x - Math.cos(th1) * T * 0.35 * f, s.y + Math.sin(th1) * T * 0.35 * f); ctx.lineTo(e.x - Math.cos(th1) * T * 0.3 * f, e.y + Math.sin(th1) * T * 0.3 * f); ctx.stroke(); });
+  if (!foreOnly) noInk(() => { ctx.strokeStyle = rgba('#ffffff', 0.12); ctx.lineWidth = T * 0.35; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x - Math.cos(th1) * T * 0.35 * f, s.y + Math.sin(th1) * T * 0.35 * f); ctx.lineTo(e.x - Math.cos(th1) * T * 0.3 * f, e.y + Math.sin(th1) * T * 0.3 * f); ctx.stroke(); });
   ctx.restore();
   noInk(() => {
     // elbow crease + armband + bracelet
     ctx.strokeStyle = rgba(shade(skin, -0.5), 0.35); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(e.x, e.y, T * 0.5, th1 - 0.5, th1 + 0.5); ctx.stroke();
-    if (d.jewelry?.armbands !== false) { const ux = s.x + (e.x - s.x) * 0.3, uy = s.y + (e.y - s.y) * 0.3; ctx.save(); ctx.translate(ux, uy); ctx.rotate(-th1); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T - 2, -7, (T + 2) * 2, 14); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-T - 2, -7, (T + 2) * 2, 14); ctx.restore(); }
+    if (!foreOnly && d.jewelry?.armbands !== false) { const ux = s.x + (e.x - s.x) * 0.3, uy = s.y + (e.y - s.y) * 0.3; ctx.save(); ctx.translate(ux, uy); ctx.rotate(-th1); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T - 2, -7, (T + 2) * 2, 14); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(-T - 2, -7, (T + 2) * 2, 14); ctx.restore(); }
     ctx.save(); ctx.translate(wr.x - Math.sin(th2) * 10, wr.y - Math.cos(th2) * 10); ctx.rotate(-th2); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T * 0.7, -5, T * 1.4, 10); ctx.restore();
   });
   const { ang, hx, hy } = armFK(g, s, a, f, t, behind);
