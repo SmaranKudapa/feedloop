@@ -1,0 +1,23 @@
+---
+type: "channel-instructions"
+channel: "Crush Labs"
+updated: "2026-12-10"
+tags: ["instructions"]
+---
+# Channel instructions (Crush Labs)
+
+The owner's rules for this channel. Every agent follows them first (the reviewer too). **Edit them on the dashboard** (channel → Settings → Channel instructions); this note is a copy and is overwritten.
+
+## House rules
+- Keep on-screen text minimal: nothing above the arena and no end card. The only text is the live counter under the arena (one count per colour in team modes), plus one tagline line in hero videos.
+- Every format looks like the same channel: one background, one neon ring, one font (Inter Black), the same glossy balls and generation colours, the same counter spot and the same explosion.
+- No random mid-video events: the machine moves on a fixed rhythm and chance decides who gets caught.
+- The ending is the explosion: only when the balls overstuff the arena to about 125% (the ring bulges and reddens), then it explodes instantly and the video ends about 1.8 s later.
+- Spawned balls fly off in random directions. Machines move faster than the balls.
+- No mascot and no catchphrase.
+
+## Ideator (plans videos)
+Use hero mode (the first ball gets a name and a one-line tagline, e.g. "This green ball is Prime Messi") in about half of the zero-gravity videos. Names must be trending AND make sense to viewers today (memes, athlete eras, people in the news, relatable phrases); never reuse a recent one; no politicians and no victims of tragedies.
+
+## Format Lab (invents formats)
+Experiment with as many kinds of crushers as possible: new machines, not copies of the references, always in the house style.
