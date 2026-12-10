@@ -72,8 +72,8 @@ export async function episodeReady(channel: Channel, post: Post & { series_id?: 
   if (!post.episode) return true;
   const { data } = await db.from('posts').select('id').eq('series_id', post.series_id).lt('episode', post.episode).not('status', 'in', '(failed,rejected,published)').limit(1);
   if ((data ?? []).length) return false;
-  // story series never skip a part (Smaran, Dec 9: "Part 2 shouldn't be published until Part 1 is"): every earlier
-  // part must actually be live. (Tournaments re-render around a missing match instead, so they keep the rule above.)
+  // no series ever skips a part (Smaran, Dec 10: "part 2 basically shouldn't be posted without part 1, that's it"):
+  // every earlier part must actually be live
   if (await strictSeries(post.series_id)) {
     const { data: pub } = await db.from('posts').select('episode').eq('series_id', post.series_id).eq('status', 'published').lt('episode', post.episode);
     const live = new Set(((pub ?? []) as { episode: number | null }[]).map((e) => e.episode));
@@ -82,11 +82,9 @@ export async function episodeReady(channel: Channel, post: Post & { series_id?: 
   return true;
 }
 
-/** Series whose parts must all go out, in order, with none skipped: every kind except Math War tournaments. */
+/** Every series (sagas, story series, Math War tournaments): all parts go out, in order, none skipped. */
 export async function strictSeries(seriesId: string | null | undefined): Promise<boolean> {
-  if (!seriesId) return false;
-  const { data } = await db.from('series').select('kind').eq('id', seriesId).maybeSingle();
-  return !!data && (data as { kind: string }).kind !== 'tournament';
+  return !!seriesId;
 }
 
 /**
