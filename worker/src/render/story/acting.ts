@@ -39,7 +39,7 @@ interface Partial2 { footN?: [number, number]; nock?: number; pitch?: number; ne
 export function stance(s: Stance): Partial2 {
   switch (s) {
     case 'hips': return { near: T('hip', 'fist'), far: T('hip', 'fist') };
-    case 'namaste': return { near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2) };
+    case 'namaste': return { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) };
     case 'bless': return { far: A(0.75, 1.75, 'palm', -0.3), near: RELAX_N };
     case 'point': return { far: A(1.45, 0.08, 'point'), near: RELAX_N };
     case 'raise': return { near: A(2.75, 0.2, 'fist'), far: RELAX_F };
@@ -47,7 +47,7 @@ export function stance(s: Stance): Partial2 {
     case 'bow_draw': return { far: A(1.56, 0, 'grip'), near: { ...T('draw', 'grip'), up: true }, nock: 1, head: { tilt: -0.04 } }; // bow arm straight at the target, string drawn to the jaw
     case 'cross': return { near: T('elbow_opp', 'grip'), far: T('shoulder_opp', 'grip', 0, 70) };
     case 'meditate': return { seat: 'sit', near: A(0.25, 0.75, 'mudra'), far: A(0.25, 0.75, 'mudra'), head: { nod: 0.2 }, expr: 'closed' };
-    case 'kneel': return { seat: 'kneel', near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2), head: { nod: 0.3 } };
+    case 'kneel': return { seat: 'kneel', near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10), head: { nod: 0.3 } };
     case 'fly': return { near: A(3.0, 0.06, 'fist'), far: A(0.3, 0.2, 'open'), pitch: 1 }; // tipped to horizontal, one fist leading
     case 'carry': return { near: A(2.95, 0.25, 'open'), far: A(3.0, 0.3, 'open') };
     case 'explain': return { far: A(0.8, 0.95, 'palm', 0.4), near: RELAX_N };
@@ -76,8 +76,8 @@ const ACTS: Record<Action, ActDef> = {
   shake_head: { keys: [[-0.15, {}], [0, { head: { turn: -0.35 } }], [0.2, { head: { turn: 0.35 } }], [0.4, { head: { turn: -0.3 } }], [0.6, { head: { turn: 0.2 } }], [0.75, { head: { turn: 0 } }]], end: 0.9 },
   turn_away: { keys: [[-0.3, {}], [0, { yawK: -1, head: { nod: 0.15 } }], [1.6, { yawK: -1 }]], end: 99 },
   turn_to: { keys: [[-0.3, {}], [0, { yawK: 1 }]], end: 99 },
-  bow: { keys: [[-0.4, {}], [0, { near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2), chest: 0.45, head: { nod: 0.5 }, expr: 'closed' }], [1.4, { near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2), chest: 0.45, head: { nod: 0.5 } }]], end: 1.9 },
-  namaste: { keys: [[-0.35, {}], [0, { near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2), head: { nod: 0.15 }, expr: 'calm' }], [1.8, { near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2) }]], end: 2.2 },
+  bow: { keys: [[-0.4, {}], [0, { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10), chest: 0.45, head: { nod: 0.5 }, expr: 'closed' }], [1.4, { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10), chest: 0.45, head: { nod: 0.5 } }]], end: 1.9 },
+  namaste: { keys: [[-0.35, {}], [0, { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10), head: { nod: 0.15 }, expr: 'calm' }], [1.8, { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) }]], end: 2.2 },
   gasp: { keys: [[-0.12, {}], [0, { near: T('mouth', 'open', 0, 25), far: T('chin', 'open', 20, 40), expr: 'surprised', lean: -0.06, head: { nod: -0.15 } }], [1.1, { near: T('mouth', 'open', 0, 25), far: T('chin', 'open', 20, 40), expr: 'surprised' }]], end: 1.5 },
   laugh: { keys: [[-0.1, {}], [0, { expr: 'smile', mouth: 0.7, head: { nod: -0.25 }, bob: 6 }], [0.15, { mouth: 0.3, bob: 0 }], [0.3, { mouth: 0.7, bob: 6, head: { nod: -0.25 } }], [0.45, { mouth: 0.3, bob: 0 }], [0.6, { mouth: 0.6, bob: 5 }], [0.9, { expr: 'smile' }]], end: 1.2 },
   cry: { keys: [[-0.3, {}], [0, { near: T('face', 'open'), expr: 'sad', tear: 1, head: { nod: 0.35 } }], [2.0, { near: T('face', 'open'), expr: 'sad', tear: 1, head: { nod: 0.4 } }]], end: 2.4 },
@@ -102,7 +102,7 @@ const ACTS: Record<Action, ActDef> = {
   raise_weapon: { keys: [[-0.4, {}], [0, { near: A(2.85, 0.25, 'grip'), expr: 'fierce', head: { nod: -0.15 } }], [1.5, { near: A(2.85, 0.25, 'grip') }]], end: 2.0 },
   look_up: { keys: [[-0.3, {}], [0, { head: { nod: -0.45 } }], [1.6, { head: { nod: -0.45 } }]], end: 2.0 },
   look_down: { keys: [[-0.3, {}], [0, { head: { nod: 0.45 } }], [1.6, { head: { nod: 0.45 } }]], end: 2.0 },
-  kneel_down: { keys: [[-0.3, {}], [0, { seat: 'kneel', near: T('sternum', 'flat', -4, 0, 0.2), far: T('sternum', 'flat', 4, 0, -0.2) }]], end: 99 },
+  kneel_down: { keys: [[-0.3, {}], [0, { seat: 'kneel', near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) }]], end: 99 },
   stand_up: { keys: [[-0.3, { seat: 'kneel' }], [0, { seat: 'stand' }]], end: 99 },
   jump: { keys: [[-0.3, {}], [-0.12, { crouch: 0.45 }], [0, { bob: 60, crouch: 0 }], [0.25, { bob: 180, near: A(2.6, 0.3, 'fist'), far: A(2.5, 0.4, 'open') }], [0.5, { bob: 60 }], [0.62, { bob: 0, crouch: 0.35 }], [0.85, { crouch: 0 }]], end: 1.0 },
   fall: { keys: [[-0.25, { expr: 'surprised' }], [0, { lie: 0.4, expr: 'surprised' }], [0.35, { lie: 1, expr: 'closed' }]], end: 99, hit: 'impact' },
@@ -129,7 +129,7 @@ joinVocabulary('acts', (k, d) => { (ACTIONS as Record<string, string>)[k] = d.ab
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back });
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back, fs: lerp(a.fs ?? 1, b.fs ?? 1, k) });
 
 export interface ActorPlan {
   stance: Stance; expr: Expr;

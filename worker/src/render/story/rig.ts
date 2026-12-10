@@ -24,10 +24,10 @@ type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
 const GOLD = '#e8b84a';
 
-export type Hand = 'relaxed' | 'open' | 'fist' | 'point' | 'grip' | 'palm' | 'flat' | 'count1' | 'count2' | 'count3' | 'mudra';
+export type Hand = 'relaxed' | 'open' | 'fist' | 'point' | 'grip' | 'palm' | 'flat' | 'count1' | 'count2' | 'count3' | 'mudra' | 'pray';
 /** Body points a hand can reach for (solved with IK so hands really meet the body: namaste, hips, heart, chin...). */
 export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid' | 'draw';
-export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number; /** this far-side hand really is behind the body (hands behind the back) */ back?: boolean; /** IK elbow high and back (drawing a bowstring) */ up?: boolean; /** set by IK: the hand rests on the body / in front of it */ body?: boolean }
+export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number; /** this far-side hand really is behind the body (hands behind the back) */ back?: boolean; /** IK elbow high and back (drawing a bowstring) */ up?: boolean; /** set by IK: the hand rests on the body / in front of it */ body?: boolean; /** depth foreshortening of the whole arm (an arm reaching toward the camera looks shorter) */ fs?: number }
 export interface Rig {
   t: number;
   yaw: number; // -1..1: − faces screen-left, + faces screen-right
@@ -72,11 +72,23 @@ export function itemsFor(d: CharDesign): NonNullable<Rig['hold']> {
 const CURL: Record<Hand, [number[], number, number]> = { // finger curls (index..pinky), thumb curl, spread
   relaxed: [[0.35, 0.42, 0.48, 0.55], 0.35, 0.9], open: [[0, 0, 0, 0], 0, 1.35], fist: [[1, 1, 1, 1], 0.85, 0.8], point: [[0, 1, 1, 1], 0.85, 0.9],
   grip: [[0.82, 0.85, 0.88, 0.9], 0.7, 0.85], palm: [[0, 0, 0, 0], 0.1, 0.95], flat: [[0, 0, 0, 0], 0.05, 0.45], count1: [[0, 1, 1, 1], 0.9, 0.95],
-  count2: [[0, 0, 1, 1], 0.9, 1.1], count3: [[0, 0, 0, 1], 0.9, 1.1], mudra: [[0.95, 0, 0, 0], 0.65, 1.0],
+  count2: [[0, 0, 1, 1], 0.9, 1.1], count3: [[0, 0, 0, 1], 0.9, 1.1], mudra: [[0.95, 0, 0, 0], 0.65, 1.0], pray: [[0, 0, 0, 0], 0.15, 0.2],
 };
 /** A hand at (x, y) pointing along `ang` (screen radians), s = hand size; side picks the thumb side. */
 export function drawHand(ctx: Ctx, x: number, y: number, ang: number, s: number, shape: Hand, side: 1 | -1, skin: string) {
   const [curls, tc, spread] = CURL[shape];
+  if (shape === 'pray') {
+    // namaste: both palms pressed together, fingers pointing up, seen from the side as one slim leaf-shaped hand
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-side * 0.12);
+    const fill = shade(skin, 0.02), lw = Math.max(1.6, s * 0.09), w = s * 0.34, h = s * 1.55;
+    ctx.fillStyle = fill; ctx.strokeStyle = INK; ctx.lineWidth = lw * 1.2;
+    ctx.beginPath(); ctx.moveTo(-w, s * 0.15); ctx.bezierCurveTo(-w * 1.05, -h * 0.45, -w * 0.5, -h * 0.85, 0, -h); ctx.bezierCurveTo(w * 0.5, -h * 0.85, w * 1.05, -h * 0.45, w, s * 0.15);
+    ctx.quadraticCurveTo(0, s * 0.35, -w, s * 0.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = lw * 0.8; ctx.strokeStyle = rgba(INK, 0.7); // the seam between the palms and the thumbs
+    ctx.beginPath(); ctx.moveTo(0, -h * 0.95); ctx.lineTo(side * w * 0.12, s * 0.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(side * w * 0.95, -h * 0.05); ctx.quadraticCurveTo(side * w * 1.25, -h * 0.3, side * w * 0.55, -h * 0.42); ctx.stroke();
+    ctx.restore(); return;
+  }
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang - Math.PI / 2); // local +y = along the forearm
   const fill = shade(skin, 0.02), lw = Math.max(1.6, s * 0.09);
   const finger = (vx: number, base: number, len: number, w: number, c: number, splay: number) => {
@@ -126,8 +138,9 @@ const toCanvas = (ctx: Ctx, x: number, y: number) => { const m = ctx.getTransfor
 function armFK(g: G, s: { x: number; y: number }, a: ArmRig, f: number, t: number, behind: boolean) {
   const sway = Math.sin(t * 1.3 + (behind ? 1 : 0)) * 0.02;
   const th1 = f * (a.a + sway), th2 = th1 + f * a.e;
-  const e = { x: s.x + Math.sin(th1) * g.armU, y: s.y + Math.cos(th1) * g.armU };
-  const wr = { x: e.x + Math.sin(th2) * g.armF, y: e.y + Math.cos(th2) * g.armF };
+  const fs = a.fs ?? 1;
+  const e = { x: s.x + Math.sin(th1) * g.armU * fs, y: s.y + Math.cos(th1) * g.armU * fs };
+  const wr = { x: e.x + Math.sin(th2) * g.armF * fs, y: e.y + Math.cos(th2) * g.armF * fs };
   const ang = Math.atan2(wr.y - e.y, wr.x - e.x) + (a.w ?? 0) * f;
   const hx = wr.x + Math.cos(ang) * g.hand * 0.2, hy = wr.y + Math.sin(ang) * g.hand * 0.2;
   return { th1, th2, e, wr, ang, hx, hy, gx: hx + Math.cos(ang) * g.hand * 0.6, gy: hy + Math.sin(ang) * g.hand * 0.6 };
@@ -157,7 +170,10 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   };
   const [tx, ty0] = P[arm.to];
   const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
-  const L1 = g.armU, L2 = g.armF;
+  const side0 = which === 'near' ? -f : f; void side0;
+  // namaste: the far arm comes forward around the chest, so it is foreshortened (otherwise its elbow sticks out like a wing)
+  const fsh = arm.hand === 'pray' && which === 'far' ? 0.72 : 1;
+  const L1 = g.armU * fsh, L2 = g.armF * fsh;
   const vx = px - s.x, vy = py - s.y;
   const D = Math.max(Math.abs(L1 - L2) + 2, Math.min(L1 + L2 - 1, Math.hypot(vx, vy)));
   const thT = Math.atan2(vx, vy), al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
@@ -165,9 +181,9 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   for (const th1 of [thT + al, thT - al]) {
     const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
     const th2 = Math.atan2(px - ex, py - ey);
-    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 0.6 + Math.abs(ex) * 1.0; // elbows hang low and away from the body (or high and back, for a bowstring)
+    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 1.0 + side * ex * 0.6; // elbows hang low and out to their OWN side (or high and back, for a bowstring)
     let e = (th2 - th1) * f; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
-    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined, body: arm.to !== 'hip' }; }
+    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined, body: arm.to !== 'hip', fs: fsh }; }
   }
   return best!;
 }
@@ -482,6 +498,8 @@ function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmR
     ctx.save(); ctx.translate(wr.x - Math.sin(th2) * 10, wr.y - Math.cos(th2) * 10); ctx.rotate(-th2); ctx.fillStyle = goldFill(ctx, -T, 0, T, 0, gold); ctx.fillRect(-T * 0.7, -5, T * 1.4, 10); ctx.restore();
   });
   const { ang, hx, hy } = armFK(g, s, a, f, t, behind);
+  // hands joined in namaste put down whatever they held (a weapon across the chest or the face reads as a mistake)
+  if (a.hand === 'pray') item = undefined;
   const hand = item && item !== 'none' && a.hand !== 'fist' ? 'grip' : a.hand;
   if (item && item !== 'none') {
     ctx.save(); ctx.translate(hx + Math.cos(ang) * g.hand * 0.6, hy + Math.sin(ang) * g.hand * 0.6);
