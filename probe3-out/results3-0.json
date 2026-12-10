@@ -1,0 +1,366 @@
+[
+ {
+  "name": "angad",
+  "cand": "Ahngad",
+  "target": "əngəd",
+  "heard": [
+   "angad",
+   "akəngad",
+   "arhəngad"
+  ],
+  "score": 62.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "angad",
+  "cand": "Angad",
+  "target": "əngəd",
+  "heard": [
+   "əngad",
+   "əngad",
+   "angad"
+  ],
+  "score": 73.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bajrangbali",
+  "cand": "Bahjrahngahblee",
+  "target": "bəɟərəngəbli",
+  "heard": [
+   "majrənkəbli",
+   "bajrəhungabli",
+   "bxjaxkangəbli"
+  ],
+  "score": 60.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bajrangbali",
+  "cand": "Bajrangbali",
+  "target": "bəɟərəngəbli",
+  "heard": [
+   "baʒvanbali",
+   "baʒgrənbəli",
+   "bajrənbali"
+  ],
+  "score": 56.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bajrangbali",
+  "cand": "Bujjrunngubblee",
+  "target": "bəɟərəngəbli",
+  "heard": [
+   "bujrungəbli",
+   "bujilungubli",
+   "boupeijrəngəmbə"
+  ],
+  "score": 57.1,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "gada",
+  "cand": "Gadaa",
+  "target": "gəda",
+  "heard": [
+   "gadə",
+   "gadər",
+   "gadə"
+  ],
+  "score": 48.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "gada",
+  "cand": "Gada",
+  "target": "gəda",
+  "heard": [
+   "gadə",
+   "gadə",
+   "gadər"
+  ],
+  "score": 48.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "kanda",
+  "cand": "Kaand",
+  "target": "kad",
+  "heard": [
+   "kaind",
+   "kand",
+   "kəndər"
+  ],
+  "score": 68.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "kanda",
+  "cand": "Kanda",
+  "target": "kad",
+  "heard": [
+   "kandə",
+   "kandə",
+   "kÆnda"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "mahadev",
+  "cand": "Mahaadayv",
+  "target": "mahadev",
+  "heard": [
+   "mahədaiv",
+   "məhadiv",
+   "məhadei"
+  ],
+  "score": 69.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "mahadev",
+  "cand": "Mahadev",
+  "target": "mahadev",
+  "heard": [
+   "mahədiv",
+   "mahədiv",
+   "məhədev"
+  ],
+  "score": 71.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "raghav",
+  "cand": "Raaghav",
+  "target": "raghəv",
+  "heard": [
+   "vrajᵻbrə",
+   "ragəv",
+   "rəgəv"
+  ],
+  "score": 68.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "raghav",
+  "cand": "Raghav",
+  "target": "raghəv",
+  "heard": [
+   "rəgəb",
+   "rÆgav",
+   "rakav"
+  ],
+  "score": 54.5,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "rishi",
+  "cand": "Rishee",
+  "target": "riʃi",
+  "heard": [
+   "riʃi",
+   "riʃi",
+   "riʃi"
+  ],
+  "score": 100.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "rishi",
+  "cand": "Rishi",
+  "target": "riʃi",
+  "heard": [
+   "riʃi",
+   "riʃi",
+   "riʃi"
+  ],
+  "score": 100.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "trishul",
+  "cand": "Trishool",
+  "target": "triʃul",
+  "heard": [
+   "triʃu",
+   "traiʃu",
+   "triʃu"
+  ],
+  "score": 88.4,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "trishul",
+  "cand": "Trishul",
+  "target": "triʃul",
+  "heard": [
+   "triʃəl",
+   "triʃu",
+   "triʃou"
+  ],
+  "score": 85.9,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "valmiki",
+  "cand": "Vaalmeekee",
+  "target": "valmiki",
+  "heard": [
+   "valməki",
+   "valəmiki",
+   "balmiki"
+  ],
+  "score": 88.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "valmiki",
+  "cand": "Valmiki",
+  "target": "valmiki",
+  "heard": [
+   "vÆnmiki",
+   "vÆlmiki",
+   "vəlembiki"
+  ],
+  "score": 77.4,
+  "oo": 0.0,
+  "ae": 0.6666666666666666
+ },
+ {
+  "name": "devas",
+  "cand": "Dayvas",
+  "target": "devo",
+  "heard": [
+   "deibəs",
+   "deivaiz",
+   "deibas"
+  ],
+  "score": 44.8,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "devas",
+  "cand": "Devas",
+  "target": "devo",
+  "heard": [
+   "divəs",
+   "debəs",
+   "debəs"
+  ],
+  "score": 44.4,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "puranas",
+  "cand": "Pooraanas",
+  "target": "purano",
+  "heard": [
+   "budanəs",
+   "budanas",
+   "bodanəz"
+  ],
+  "score": 41.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "puranas",
+  "cand": "Puranas",
+  "target": "purano",
+  "heard": [
+   "budonas",
+   "buranəz",
+   "pranas"
+  ],
+  "score": 53.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "vibhishana",
+  "cand": "Vibbeeshan",
+  "target": "vibhiʃən",
+  "heard": [
+   "vibiʃan",
+   "vibiʃan",
+   "vibiʃən"
+  ],
+  "score": 84.4,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "vibhishana",
+  "cand": "Vibhishana",
+  "target": "vibhiʃən",
+  "heard": [
+   "viviʃanər",
+   "viphiʃana",
+   "ribiʃanə"
+  ],
+  "score": 64.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "arjun",
+  "cand": "Ahrjoon",
+  "target": "ərɟun",
+  "heard": [
+   "adjun",
+   "ajun",
+   "arjin"
+  ],
+  "score": 41.5,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "arjun",
+  "cand": "Arjun",
+  "target": "ərɟun",
+  "heard": [
+   "adjun",
+   "ajən",
+   "arrjin"
+  ],
+  "score": 40.3,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "bharat",
+  "cand": "Bharat",
+  "target": "bhərət",
+  "heard": [
+   "badat",
+   "badat",
+   "barlərt"
+  ],
+  "score": 44.8,
+  "oo": 0.0,
+  "ae": 0.0
+ }
+]
