@@ -40,7 +40,7 @@ export function stance(s: Stance): Partial2 {
   switch (s) {
     case 'hips': return { near: T('hip', 'fist'), far: T('hip', 'fist') };
     case 'namaste': return { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) };
-    case 'bless': return { far: A(0.75, 1.75, 'palm', -0.3), near: RELAX_N };
+    case 'bless': return { far: A(0.4, 2.45, 'palm', -0.3), near: RELAX_N };
     case 'point': return { far: A(1.45, 0.08, 'point'), near: RELAX_N };
     case 'raise': return { near: A(2.75, 0.2, 'fist'), far: RELAX_F };
     case 'fight': return { near: A(2.4, 0.6, 'grip'), far: A(1.1, 0.7, 'fist'), crouch: 0.25, lean: 0.06 };
@@ -68,7 +68,7 @@ const ACTS: Record<Action, ActDef> = {
   point: { keys: [[-0.35, {}], [-0.12, { far: A(1.1, 0.5, 'point') }], [0, { far: A(1.5, 0.05, 'point'), lean: 0.04, chest: 0.05 }], [1.3, { far: A(1.46, 0.08, 'point') }]], end: 1.75 },
   gesture: { keys: [[-0.3, {}], [0, { far: A(0.85, 0.95, 'palm', 0.5), head: { tilt: 0.05 } }], [0.5, { far: A(1.0, 0.65, 'open', 0.3) }], [1.0, { far: A(0.75, 1.05, 'palm', 0.4) }]], end: 1.4 },
   count: { keys: [[-0.3, {}], [0, { near: A(0.75, 1.75, 'count1') }], [0.55, { near: A(0.78, 1.75, 'count2') }], [1.1, { near: A(0.8, 1.75, 'count3') }], [1.7, { near: A(0.8, 1.75, 'count3') }]], end: 2.1 },
-  bless: { keys: [[-0.4, {}], [0, { far: A(0.8, 1.75, 'palm', -0.3), glow: 0.8, expr: 'calm' }], [1.6, { far: A(0.8, 1.75, 'palm', -0.3), glow: 0.8 }]], end: 2.0, hit: 'bless' },
+  bless: { keys: [[-0.4, {}], [0, { far: A(0.4, 2.45, 'palm', -0.3), glow: 0.8, expr: 'calm' }], [1.6, { far: A(0.4, 2.45, 'palm', -0.3), glow: 0.8 }]], end: 2.0, hit: 'bless' },
   fist: { keys: [[-0.3, {}], [0, { near: A(1.0, 2.0, 'fist'), expr: 'angry', brow: 1 }], [0.18, { near: A(1.1, 1.8, 'fist') }], [0.36, { near: A(0.95, 2.05, 'fist') }], [0.54, { near: A(1.1, 1.8, 'fist') }], [0.9, { near: A(1.0, 1.95, 'fist') }]], end: 1.3 },
   reach: { keys: [[-0.35, {}], [0, { far: A(1.4, 0.2, 'open'), near: A(0.9, 0.5, 'open'), lean: 0.08, chest: 0.1 }], [1.2, { far: A(1.42, 0.18, 'open'), lean: 0.08 }]], end: 1.6 },
   offer: { keys: [[-0.35, {}], [0, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5), chest: 0.08 }], [1.4, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5) }]], end: 1.8 },

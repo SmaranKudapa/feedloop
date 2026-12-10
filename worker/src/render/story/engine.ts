@@ -122,6 +122,7 @@ export class StorySim {
 
   private plan() {
     const lastX = new Map<string, { x: number; scene: string }>();
+    const lastFace = new Map<string, { dir: number; scene: string }>(); // which way each character faced at the end of the last beat
     const mirror = this.sidesFor();
     this.mir = mirror;
     for (const s of this.segs) {
@@ -276,30 +277,39 @@ export class StorySim {
         const f = s.actors.find((a) => a.slot.c === b.focus), w = s.actors.find((a) => a.slot.c === b.with && a !== f);
         if (f && w) { const mid = (f.x + w.x) / 2, sg = Math.sign(f.x - w.x) || 1; f.x = mid + sg * 215; w.x = mid - sg * 215; for (const a of [f, w]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
       }
-      // who faces whom: an explicit face, else the speaker / focus, else the nearest other character
+      // who faces whom: an explicit face, else the speaker / focus, else the nearest other character.
+      // A facing DIRECTION is a point FAR away (FAR): a nearby point gets overtaken by a stride, leap or flight and the
+      // character would turn round mid-move (Vishnu's giant steps did exactly that)
+      const FAR = 1e6;
       for (const a of s.actors) {
         const f = a.slot.face;
         const other = (k?: string) => s.actors.find((o) => o.slot.c === k && o !== a);
         let tgt: Actor | undefined;
-        if (a.slot.move === 'fly_across' || a.flyTo !== undefined) { a.plan.faceX = a.x + (a.flyTo ?? 1) * 1000; continue; }
-        if (a.stepTo !== undefined) { a.plan.faceX = a.x + a.stepTo * 1000; continue; } // striding: facing the way he steps // a flyer (and a leaper before take-off) faces where he is going
+        if (a.slot.move === 'fly_across' || a.flyTo !== undefined) { a.plan.faceX = a.x + (a.flyTo ?? 1) * FAR; continue; }
+        if (a.stepTo !== undefined) { a.plan.faceX = a.x + a.stepTo * FAR; continue; } // striding: facing the way he steps // a flyer (and a leaper before take-off) faces where he is going
         // an act aimed at a PLACE (throwing into the sea, pointing at the sky over the left) turns them to that side
         const placeTo = a.slot.act?.find((x) => x.to && (PLACES as string[]).includes(x.to))?.to;
         if (placeTo && f !== 'camera') {
           const ws = this.waterSide(s), dir = placeTo === 'sea' ? ws : placeTo === 'left' ? -M : placeTo === 'right' ? M : 0;
-          if (dir) { a.plan.faceX = a.x + dir * 1000; a.plan.look = { x: a.x + dir * 1000, y: 0 }; continue; }
+          if (dir) { a.plan.faceX = a.x + dir * FAR; a.plan.look = { x: a.x + dir * FAR, y: 0 }; continue; }
         }
         if (f === 'camera') { a.plan.faceX = null; continue; }
-        if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -1000 : 1000) * M; continue; }
+        if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -FAR : FAR) * M; continue; }
         // whom to face: the person spoken to (or the speaker); otherwise the nearest person across the screen
         // (the other side: the opponent in a battle), never an ally standing beside you
         const across = s.actors.filter((o) => o !== a && Math.abs(o.x) > 40 && Math.abs(a.x) > 40 && Math.sign(o.x) !== Math.sign(a.x)).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
-        tgt = other(f) ?? (a.plan.speaking ? other(b.focus) ?? other(b.with) : s.actors.find((o) => o !== a && o.plan.speaking) ?? across ?? other(b.focus));
         const actTo = a.slot.act?.find((x) => x.to)?.to;
+        // nothing in this beat gives them a reason to turn (they don't speak, nobody speaks to them, they don't act,
+        // move or take part in the event): they keep facing the way they faced in the last beat of this scene
+        const spk = s.actors.find((o) => o !== a && o.plan.speaking);
+        const reason = !!other(f) || a.plan.speaking || !!spk || !!actTo || !!a.slot.act?.length || !!a.plan.walk || b.event?.from === a.slot.c || b.event?.to === a.slot.c;
+        const kept = lastFace.get(a.slot.c);
+        if (!reason && kept && kept.scene === b.scene) { a.plan.faceX = a.x + kept.dir * M * FAR; continue; }
+        tgt = other(f) ?? (a.plan.speaking ? other(b.focus) ?? other(b.with) : spk ?? across ?? other(b.focus));
         if (actTo) tgt = other(actTo) ?? tgt;
         if (!tgt && s.actors.length > 1) tgt = across ?? s.actors.filter((o) => o !== a).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
         if (tgt) { a.plan.faceX = tgt.x; a.plan.look = { x: tgt.x, y: 0 }; }
-        else if (this.waterSide(s)) a.plan.faceX = a.x + this.waterSide(s) * 1000; // alone on a shore: looking out to sea
+        else if (this.waterSide(s)) a.plan.faceX = a.x + this.waterSide(s) * FAR; // alone on a shore: looking out to sea
       }
       // a foot set down on someone (Vamana's third step): the one stepped on kneels right where the foot comes down
       for (const a of s.actors) {
@@ -310,6 +320,7 @@ export class StorySim {
         tg.x = a.x + dir * 330 * a.size1; tg.z = a.z; tg.plan.walk = undefined;
         a.plan.faceX = tg.x; a.plan.look = { x: tg.x, y: 0 };
       }
+      for (const a of s.actors) { if (a.plan.faceX === null) lastFace.delete(a.slot.c); else lastFace.set(a.slot.c, { dir: (Math.sign(a.plan.faceX - (a.plan.walk?.to ?? a.x)) || 1) * M, scene: b.scene }); } // in story sides (M), as a beat may be mirrored
       // objects: who holds what, and what gets grabbed, thrown, given, eaten, lifted or dropped (objects.ts)
       const refs = s.actors.map((a) => ({ key: a.slot.c, x: a.x, z: a.z, face: Math.sign((a.plan.faceX ?? (a.x > 0 ? -1e4 : 1e4)) - a.x) || 1, acts: a.plan.acts, holds: a.slot.holds ?? [] }));
       const built = buildTracks(b, refs, s.a, (who, pl) => this.placeOf(s, who, pl));
