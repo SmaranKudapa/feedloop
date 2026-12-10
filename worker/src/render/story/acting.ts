@@ -1,7 +1,8 @@
 import type { CharDesign } from '../../story/characters.js';
 import type { Expr } from './puppet.js';
 import { joinVocabulary, LIB, type ArmSpec, type PosePart } from './library.js';
-import { restRig, solveArm, type Anchor, type ArmRig, type Hand, type Rig } from './rig.js';
+import { armPoints, restRig, solveArm, type Anchor, type ArmRig, type Hand, type Rig } from './rig.js';
+import { geom } from './puppet.js';
 
 /**
  * Acting for the Guru Tales rig (owner, Dec 8: "the characters should be moving around, their limbs, in frame").
@@ -69,7 +70,7 @@ const ACTS: Record<Action, ActDef> = {
   gesture: { keys: [[-0.3, {}], [0, { far: A(0.85, 0.95, 'palm', 0.5), head: { tilt: 0.05 } }], [0.5, { far: A(1.0, 0.65, 'open', 0.3) }], [1.0, { far: A(0.75, 1.05, 'palm', 0.4) }]], end: 1.4 },
   count: { keys: [[-0.3, {}], [0, { near: A(0.75, 1.75, 'count1') }], [0.55, { near: A(0.78, 1.75, 'count2') }], [1.1, { near: A(0.8, 1.75, 'count3') }], [1.7, { near: A(0.8, 1.75, 'count3') }]], end: 2.1 },
   bless: { keys: [[-0.4, {}], [0, { far: A(0.4, 2.45, 'palm', -0.3), glow: 0.8, expr: 'calm' }], [1.6, { far: A(0.4, 2.45, 'palm', -0.3), glow: 0.8 }]], end: 2.0, hit: 'bless' },
-  fist: { keys: [[-0.3, {}], [0, { near: A(1.0, 2.0, 'fist'), expr: 'angry', brow: 1 }], [0.18, { near: A(1.1, 1.8, 'fist') }], [0.36, { near: A(0.95, 2.05, 'fist') }], [0.54, { near: A(1.1, 1.8, 'fist') }], [0.9, { near: A(1.0, 1.95, 'fist') }]], end: 1.3 },
+  fist: { keys: [[-0.3, {}], [0, { near: A(0.75, 1.8, 'fist'), expr: 'angry', brow: 1 }], [0.18, { near: A(0.85, 1.6, 'fist') }], [0.36, { near: A(0.72, 1.85, 'fist') }], [0.54, { near: A(0.85, 1.6, 'fist') }], [0.9, { near: A(0.75, 1.75, 'fist') }]], end: 1.3 }, // the fist at shoulder height, beside the face, not in front of it
   reach: { keys: [[-0.35, {}], [0, { far: A(1.4, 0.2, 'open'), near: A(0.9, 0.5, 'open'), lean: 0.08, chest: 0.1 }], [1.2, { far: A(1.42, 0.18, 'open'), lean: 0.08 }]], end: 1.6 },
   offer: { keys: [[-0.35, {}], [0, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5), chest: 0.08 }], [1.4, { near: A(0.9, 0.9, 'open', -0.5), far: A(0.85, 0.95, 'open', -0.5) }]], end: 1.8 },
   nod: { keys: [[-0.15, {}], [0, { head: { nod: 0.35 } }], [0.2, { head: { nod: -0.05 } }], [0.4, { head: { nod: 0.3 } }], [0.6, { head: { nod: 0 } }]], end: 0.7 },
@@ -129,7 +130,14 @@ joinVocabulary('acts', (k, d) => { (ACTIONS as Record<string, string>)[k] = d.ab
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const u = clamp(x); return u * u * u * (u * (6 * u - 15) + 10); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({ a: lerp(a.a, b.a, k), e: lerp(a.e, b.e, k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back, fs: lerp(a.fs ?? 1, b.fs ?? 1, k) });
+/** The angle b, unwrapped to within half a turn of a: blends always take the short way round (an arm never swings
+ *  up over the head on its way from the side to the mouth). */
+const near = (a: number, b: number) => { while (b - a > Math.PI) b -= 2 * Math.PI; while (b - a < -Math.PI) b += 2 * Math.PI; return b; };
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({
+  a: lerp(a.a, near(a.a, b.a), k), e: lerp(a.e, near(a.e, b.e), k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back,
+  up: k < 0.5 ? a.up : b.up, anchored: k < 0.5 ? a.anchored : b.anchored,
+  fu: lerp(a.fu ?? a.fs ?? 1, b.fu ?? b.fs ?? 1, k), ff: lerp(a.ff ?? a.fs ?? 1, b.ff ?? b.fs ?? 1, k),
+});
 
 export interface ActorPlan {
   stance: Stance; expr: Expr;
@@ -176,13 +184,19 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   // a weapon move goes to the hand with the weapon. Decided before the IK, so each hand is solved from its own shoulder.
   const holdN = r.yaw >= 0 ? !!p.items?.right : !!p.items?.left, holdF = r.yaw >= 0 ? !!p.items?.left : !!p.items?.right;
   // how much a pose needs an empty hand: 2 = a gesture or a hand at the face/chest, 1 = a hand resting on the belly/hip/arm
-  const gest = (x?: ArmRig) => !x ? 0 : ['chin', 'mouth', 'face', 'brow', 'heart', 'sternum'].includes(x.to ?? '') || (!x.to && ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(x.hand)) ? 2 : x.to && !x.to.startsWith('front') ? 1 : 0;
+  const gest = (x?: ArmRig) => !x ? 0 : ['chin', 'mouth', 'face', 'brow', 'heart', 'sternum'].includes(x.to ?? '') || (!x.to && ['point', 'palm', 'flat', 'open', 'count1', 'count2', 'count3', 'mudra'].includes(x.hand)) || (!x.to && x.hand === 'fist' && x.e > 1.2) ? 2 : x.to && !x.to.startsWith('front') ? 1 : 0; // a bent fist (shaking it) is a free-hand gesture too
   const wmove = (x?: ArmRig) => !!x && !x.to && (x.hand === 'grip' || x.hand === 'fist') && (x.a > 1.6 || (x.a > 1.15 && x.e < 0.45));
   const swapArms = (q: Partial2): Partial2 => {
     const n = q.near, f = q.far;
     if (!n && !f) return q;
     const sw = (holdN && !holdF && gest(n) > gest(f)) || (holdF && !holdN && gest(f) > gest(n)) || (!holdN && wmove(n) && holdF && !wmove(f)) || (!holdF && wmove(f) && holdN && !wmove(n));
-    return sw ? { ...q, near: f ?? (n ? RELAX_N : undefined), far: n ?? (f ? RELAX_F : undefined) } : q;
+    const out = sw ? { ...q, near: f ?? (n ? RELAX_N : undefined), far: n ?? (f ? RELAX_F : undefined) } : q;
+    // a hand that still holds a weapon, bow or staff stays down by its side instead of joining a gesture at the face or
+    // chest (a bow across the face reads as a mistake); a two-handed carry and namaste have their own rules
+    const atBody = (x?: ArmRig) => !!x?.to && ['chin', 'mouth', 'face', 'brow', 'heart', 'sternum', 'belly', 'shoulder_opp', 'elbow_opp'].includes(x.to) && x.hand !== 'pray';
+    if (!p.bothHold && holdN && atBody(out.near)) out.near = RELAX_N;
+    if (!p.bothHold && holdF && atBody(out.far)) out.far = RELAX_F;
+    return out;
   };
   const res = (q0: Partial2): Partial2 => {
     const q = swapArms(q0);
@@ -208,8 +222,9 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
     r.feet.far = [-step * (run ? 110 : 60), Math.max(0, -Math.cos(ph)) * (run ? 70 : 28)];
     r.bob = Math.abs(Math.cos(ph)) * (run ? 40 : 22);
     r.lean = run ? 0.22 : 0.05;
-    if (run) { r.near = A(0.2 - step * 0.9, 1.5, 'fist'); r.far = A(0.2 + step * 0.9, 1.5, 'fist'); }
-    else if (p.stance === 'stand') { r.near = A(0.12 - step * 0.32, 0.3, 'relaxed'); r.far = A(0.1 + step * 0.32, 0.3, 'relaxed'); }
+    // carrying something in both hands, the arms keep holding it while walking or running (no swing: it would float)
+    if (run && !p.bothHold) { r.near = A(0.2 - step * 0.9, 1.5, 'fist'); r.far = A(0.2 + step * 0.9, 1.5, 'fist'); }
+    else if (p.stance === 'stand' && !p.bothHold) { r.near = A(0.12 - step * 0.32, 0.3, 'relaxed'); r.far = A(0.1 + step * 0.32, 0.3, 'relaxed'); }
   }
   if (p.fly) { apply(r, stance('fly'), 1); r.bob = 260 + Math.sin(t * 2) * 18; r.feet.near = [-30, 10]; r.feet.far = [-60, 30]; }
   if (p.float) r.bob = Math.max(r.bob, 110 + Math.sin(t * 1.6) * 16);
@@ -249,7 +264,35 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   if (p.look) { const dx = p.look.x - x; r.look = [clamp(dx / 300, -1, 1), clamp(p.look.y / 900, -0.6, 0.6)]; }
   r.blink = Math.max(r.blink, blinkAt(t, p.phase * 13.7 + 1, swaps));
   if (p.speaking) r.mouth = Math.max(r.mouth, mouthEnv(t));
+  bodyLimits(d, r);
   return { rig: r, x };
+}
+
+/**
+ * What a body can do, enforced on every frame whatever the pose came from (built-in, the story library or a blend):
+ *  - a free arm's elbow only bends forward (0 to ~155 degrees) and the shoulder doesn't twist round;
+ *  - a raised near arm never crosses the face: it swings up beside the head instead (the near arm is drawn over the face).
+ * Arms placed by the body-point solver (hand on the mouth, chest, hip) already are natural and keep their shape.
+ */
+export function bodyLimits(d: CharDesign, r: Rig) {
+  if ((r.lie ?? 0) > 0.3 || (r.pitch ?? 0) > 0.3) return;
+  for (const k of ['near', 'far'] as const) {
+    const arm = r[k];
+    if (arm.up) continue; // a bowstring draw: elbow high and back, by design
+    let a = arm.a; while (a > Math.PI * 1.25) a -= 2 * Math.PI; while (a < -Math.PI * 0.75) a += 2 * Math.PI;
+    arm.a = clamp(a, -1.3, 3.35);
+    if (!arm.anchored && !arm.up) arm.e = clamp(arm.e, 0, 2.7);
+  }
+  const g = geom(d.build ?? 'regular');
+  for (let i = 0; i < 14 && !r.near.anchored && r.near.a > 1.7; i++) {
+    const { F, near } = armPoints(d, r);
+    const fx = F.headX, fy = g.headY + F.drop + r.head.nod * 14, rx = g.faceW * 1.05, ry = g.faceH * 1.05;
+    const hit = [0.35, 0.6, 0.85, 1].some((q) => { const x = near.s.x + (near.e.x - near.s.x) * q, y = near.s.y + (near.e.y - near.s.y) * q; return ((x - fx) / rx) ** 2 + ((y - fy) / ry) ** 2 < 1; })
+      || [0.2, 0.5].some((q) => { const x = near.e.x + (near.wr.x - near.e.x) * q, y = near.e.y + (near.wr.y - near.e.y) * q; return ((x - fx) / rx) ** 2 + ((y - fy) / ry) ** 2 < 1; });
+    if (!hit) break;
+    r.near.a = Math.min(3.35, r.near.a + 0.06); // more upright, out beside the head
+    r.near.e = Math.max(0, r.near.e - 0.04);
+  }
 }
 
 function blendPartial(a: Partial2, b: Partial2, k: number, cur: Rig): Partial2 {

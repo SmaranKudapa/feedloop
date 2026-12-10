@@ -63,9 +63,19 @@ export function buildTracks(beat: Beat, actors: ActorRef[], t0: number, place: P
         if (cur.k !== 'held' || cur.who !== ev.a.key) tr.phases.push({ t0: ev.at - 0.3, k: 'move', from: fromPt(), to: { who: ev.a.key, part: 'both' }, dur: 0.25, arc: 0, spin: 0 });
         tr.phases.push({ t0: ev.at - 0.05, k: 'held', who: ev.a.key, hand: 'both' });
         break;
-      case 'eat':
+      case 'eat': {
+        // eating FROM something (a basket of berries, a pot of sweets, a fruit someone else holds): one bite-sized piece
+        // goes to the mouth and the thing itself stays where it is (owner, Dec 10: a basket must never fly into a mouth).
+        // The piece comes out of the eater's own container, or from their hand when the container is someone else's.
+        const container = BIG(o, tr.size) || (cur.k === 'held' && cur.who !== ev.a.key) || (cur.k === 'held' && cur.hand === 'both') || (!isItem(o) && tr.size >= 0.25 && /basket|pot|bowl|plate|tray|jar|sack|kalash/.test(o));
+        if (container) {
+          const mine = cur.k === 'held' && cur.who === ev.a.key;
+          tracks.push({ o: `__piece:${o}`, size: 1, phases: [{ t0: -1, k: 'gone' }, { t0: ev.at - 0.18, k: 'move', from: mine ? fromPt() : { who: ev.a.key, part: 'right' }, to: { who: ev.a.key, part: 'mouth' }, dur: 0.3, arc: 0, spin: 0, shrink: true }, { t0: ev.at + 0.12, k: 'gone' }] });
+          break;
+        }
         tr.phases.push({ t0: ev.at - 0.1, k: 'move', from: fromPt(), to: { who: ev.a.key, part: 'mouth' }, dur: cur.k === 'held' ? 0.35 : 0.7, arc: 0, spin: 0, shrink: true }, { t0: ev.at + (cur.k === 'held' ? 0.25 : 0.6), k: 'gone' });
         break;
+      }
       case 'give': {
         const to = actors.find((x) => x.key === ev.to);
         if (!to) break;
@@ -111,10 +121,22 @@ export function phaseAt(tr: Track, t: number): { p: Phase; u: number } {
 /** Draw a free object (flying, handed over, lying in the world) centred at a screen point. */
 export function drawObject(ctx: Ctx, o: string, x: number, y: number, scale: number, rot: number, t: number, alpha = 1) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(rot);
+  if (o.startsWith('__piece:')) { pieceOf(ctx, o.slice(8), scale); ctx.restore(); return; }
   if (isItem(o)) { ctx.translate(0, 120 * scale); drawItem(ctx, o as never, scale, t); }
   else heldDraw.prop?.(ctx, o, scale, t);
   ctx.restore();
 }
+/** One bite-sized piece of a container's contents (a berry from the basket): coloured like the smallest round part of
+ *  the container's own drawing, which for a basket of fruit is the fruit. */
+function pieceOf(ctx: Ctx, container: string, scale: number) {
+  const shapes = (LIB.props.get(container) as { shapes?: { t: string; rx?: number; ry?: number; r?: number; fill?: string }[] } | undefined)?.shapes ?? [];
+  const round = shapes.filter((q) => (q.t === 'ellipse' || q.t === 'circle') && q.fill && q.fill.startsWith('#')).sort((a, b) => (a.rx ?? a.r ?? 0) * (a.ry ?? a.r ?? 0) - (b.rx ?? b.r ?? 0) * (b.ry ?? b.r ?? 0));
+  const fill = round[0]?.fill ?? '#c8352a', r = 34 * scale + 2;
+  ctx.fillStyle = fill; ctx.strokeStyle = '#1c1612'; ctx.lineWidth = Math.max(1.5, 5 * scale);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.35, r * 0.3, 0, Math.PI * 2); ctx.fill();
+}
+
 /** A splash on the water where something lands. */
 export function splash(ctx: Ctx, x: number, y: number, s: number, u: number) {
   if (u <= 0 || u >= 1) return;

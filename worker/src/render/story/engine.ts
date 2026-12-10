@@ -7,6 +7,7 @@ import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './ac
 import { bolt, drawFx } from './fx.js';
 import { drawItem, glowCircle } from './items.js';
 import { caption, drawCard, partChip, phrases, title } from './overlay.js';
+import { checkPose } from './posecheck.js';
 import { drawProp } from './props.js';
 import { drawRig, itemsFor, rigFaceY, rigHeight } from './rig.js';
 import { drawBack, drawFront, layer, PALETTES, view } from './scenes.js';
@@ -65,9 +66,10 @@ export class StorySim {
   thumbT: number;
   private segs: Seg[];
   private cache: { i: number; canvas: Canvas } | null = null;
+  private poseLog: string[] = [];
   private back = createCanvas(W / 2, H / 2);
   private lay = createCanvas(W, H);
-  private qa: { framed: number; captions: number };
+  private qa: { framed: number; captions: number; pose: number };
   private hits: { t: number; amp: number }[] = [];
   private mir: boolean[] = [];
 
@@ -90,6 +92,7 @@ export class StorySim {
     return [
       { key: 'story_framed', label: 'Characters inside the frame', value: this.qa.framed },
       { key: 'story_captions_fit', label: 'Caption lines fit the screen', value: this.qa.captions },
+      { key: 'story_pose_ok', label: 'Character frames with physically possible poses and held objects in hand', value: this.qa.pose },
     ];
   }
 
@@ -966,7 +969,7 @@ export class StorySim {
 
   // ------------------------------------------------------------ QA (measured from the plan, exact)
   private measure() {
-    let framed = 0, total = 0, captionsOk = 0, captionsN = 0;
+    let framed = 0, total = 0, captionsOk = 0, captionsN = 0, poseN = 0, poseBad = 0;
     const scratch = createCanvas(W, 200).getContext('2d');
     for (const s of this.segs) {
       const L = s.b - s.a;
@@ -983,12 +986,22 @@ export class StorySim {
           if ((okX && okY) || (!isFocus && TIGHT.has(s.beat.shot))) framed++;
         }
       }
+      // the pose check on every character every 0.2 s (owner, Dec 10: no physically impossible arms, no floating objects)
+      for (let tt = s.a + 0.05; tt < s.b; tt += 0.2) {
+        const cam = this.camAt(s.i, tt);
+        for (const d of this.placed(s, cam, tt)) {
+          poseN++;
+          const bad = checkPose(d.a.d, this.rigFor(s, d, tt));
+          if (bad.length) { poseBad++; if (this.poseLog.length < 12) this.poseLog.push(`${tt.toFixed(1)}s ${d.a.slot.c}: ${bad.join('; ')}`); }
+        }
+      }
       if (this.story.captions && s.beat.lang !== 'hi') {
         scratch.font = '600 50px Cinzel';
         for (const p of phrases(s.timed.words)) { captionsN++; const w = p.reduce((m, x) => m + scratch.measureText(x[0]).width, 0) + 18 * (p.length - 1); if (w <= 870 * 1.35) captionsOk++; }
       }
     }
-    return { framed: total ? framed / total : 1, captions: captionsN ? captionsOk / captionsN : 1 };
+    if (this.poseLog.length) console.warn(`pose check: ${poseBad} of ${poseN} character frames have a problem\n  ${this.poseLog.join('\n  ')}`);
+    return { framed: total ? framed / total : 1, captions: captionsN ? captionsOk / captionsN : 1, pose: poseN ? 1 - poseBad / poseN : 1 };
   }
 }
 
