@@ -11,7 +11,7 @@ import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
-import { reviewVideo } from './reviewer.js';
+import { reviewerOn, reviewVideo } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import { report } from '../health.js';
@@ -91,10 +91,12 @@ export async function produce(channel: Channel, post: Post) {
       void report('render', 'Rendering', 'ok', `Last video rendered fine (${format.label}).`);
       await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, spec });
 
-      // ---- review
-      const rv = await Run.start('reviewer', channel.id, post.id, `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
+      // ---- review (skipped when the owner turned the reviewer off for this channel: queued unchecked)
+      const off = !reviewerOn(channel);
+      const rv = await Run.start('reviewer', channel.id, post.id, off ? `Reviewer is off: queuing "${idea.title}" unchecked` : `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
       let verdict;
-      try {
+      if (off) verdict = { pass: true, score: 0, summary: 'Not reviewed (the reviewer is off for this channel).', issues: [] as Awaited<ReturnType<typeof reviewVideo>>['issues'], violated: [] as Awaited<ReturnType<typeof reviewVideo>>['violated'], fix: '' };
+      else try {
         verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, qa: res.qa ?? [], spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id });
       } catch (e) {
         // reviewer unavailable (e.g. AI limit): don't post unreviewed videos; retry the whole post later
@@ -102,7 +104,7 @@ export async function produce(channel: Channel, post: Post) {
         if ((e as any)?.name === 'PlanLimitError') throw e;
         throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
       }
-      const added = await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
+      const added = off ? 0 : await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
       const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
 
       if (verdict.pass) {
@@ -115,9 +117,9 @@ export async function produce(channel: Channel, post: Post) {
         const sid = (link as any)?.series_id ?? null;
         const nowOk = post.post_now && (!sid || !(await seriesDays(channel, sid, post.id)).has(localDay(Date.now(), channel.timezone)));
         const scheduled_for = nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString();
-        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
-        await rv.ok(`Approved (${verdict.score}/10): ${verdict.summary} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
+        await rv.ok(`${off ? 'Queued without a review (the reviewer is off for this channel).' : `Approved (${verdict.score}/10): ${verdict.summary}`} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
         return;
       }
 

@@ -15,7 +15,8 @@ export function InstructionsForm({ channelId, value }: { channelId: string; valu
         <p className="hint">Every agent follows these first, the reviewer included. They beat format guides, engine notes and learned lessons.</p>
       </div>
       <details className="field" open={Object.keys(value.agents).length > 0}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Notes for one agent only</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Extra instructions for a single agent (optional)</summary>
+        <p className="hint" style={{ marginTop: 8 }}>For rules that only matter to one job, like how the ideator should plan and write videos, or what the reviewer should let pass. Only that agent sees them. Most channels don’t need any.</p>
         {AGENT_KEYS.map((k) => (
           <div className="field" key={k}>
             <label htmlFor={`agent_${k}`}>{AGENT_LABEL[k]}</label>

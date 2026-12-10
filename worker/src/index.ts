@@ -18,7 +18,7 @@ import { ideaLab, singleFormatId } from './agents/themes.js';
 import { diagnose, flushAlerts, report } from './health.js';
 import { formatChanges, sendAlerts } from './alerts.js';
 import { checkToken } from './platforms/index.js';
-import { reviewVideo } from './agents/reviewer.js';
+import { reviewerOn, reviewVideo } from './agents/reviewer.js';
 import { consolidate, recordLessons } from './lessons.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -158,6 +158,7 @@ async function tick(): Promise<boolean> {
 
   // reviewer calibration: if it turns down almost everything, tell the owner how to loosen it
   for (const ch of chans) {
+    if (!reviewerOn(ch)) continue; // the owner turned the reviewer off for this channel
     const { data: rv } = await db.from('agent_runs').select('summary').eq('agent', 'reviewer').eq('channel_id', ch.id).eq('status', 'succeeded').gte('started_at', new Date(Date.now() - 24 * 3600_000).toISOString()).order('started_at', { ascending: false }).limit(12);
     const verdicts = (rv ?? []).map((r: any) => String(r.summary)).filter((x) => /^(Approved|Rejected)/.test(x));
     const rejected = verdicts.filter((x) => x.startsWith('Rejected')).length;
@@ -212,7 +213,8 @@ async function tick(): Promise<boolean> {
 const backlogFailed = new Set<string>(); // videos whose review failed during this run: not retried until the next run
 async function reviewBacklog(byId: Map<string, Channel>): Promise<boolean> {
   const { data } = await db.from('posts').select('*').eq('status', 'scheduled').is('reviewed_at', null).not('video_url', 'is', null).order('scheduled_for').limit(10);
-  const p = ((data as Post[] | null) ?? []).find((x) => !backlogFailed.has(x.id));
+  // channels with the reviewer off are skipped (their videos stay queued unchecked)
+  const p = ((data as Post[] | null) ?? []).find((x) => !backlogFailed.has(x.id) && (!byId.get(x.channel_id) || reviewerOn(byId.get(x.channel_id)!)));
   const ch = p && byId.get(p.channel_id);
   if (!p || !ch) return false;
   const dir = join(config.workDir, `review-${p.id}`);

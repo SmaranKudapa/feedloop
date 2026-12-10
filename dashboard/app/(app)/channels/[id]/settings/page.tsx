@@ -1,11 +1,11 @@
 import { getChannel, getChannelFormats, getFormats, getPromptPreview } from '@/lib/data';
-import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf, storyVoiceOf } from '@/lib/types';
+import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf, storyVoiceOf, reviewerOn } from '@/lib/types';
 import { VoiceForm } from '@/components/voice-form';
 import { InstructionsForm } from '@/components/instructions-form';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ChannelForm } from '@/components/channel-form';
-import { DeleteChannel, FlagSwitch, FormatMode } from '@/components/client';
+import { DeleteChannel, FlagSwitch, FormatMode, ReviewerSwitch } from '@/components/client';
 
 export default async function Settings({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -63,6 +63,11 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
         <h2 id="q-h" style={{ marginBottom: 8 }}>Autopilot</h2>
         <p className="muted" style={{ marginBottom: 12, fontSize: 14 }}>On: the agents make and post videos on the schedule above with no approval step. Off: only videos you ask for get made.</p>
         <FlagSwitch channelId={id} flag="autopilot" value={channel.autopilot} label="Autopilot" />
+      </section>
+      <section className="panel" aria-labelledby="r-h">
+        <h2 id="r-h" style={{ marginBottom: 8 }}>Reviewer</h2>
+        <p className="muted" style={{ marginBottom: 12, fontSize: 14, maxWidth: '75ch' }}>On: an AI reviewer watches every video before it’s queued, rejects ones with problems and has them remade (how picky it is: Strategy tab). Off: finished videos go straight to the queue without being checked, and no new lessons are learned.</p>
+        <ReviewerSwitch channelId={id} value={reviewerOn(channel)} />
       </section>
       <section className="panel" aria-labelledby="d-h">
         <h2 id="d-h" style={{ marginBottom: 8 }}>Delete channel</h2>

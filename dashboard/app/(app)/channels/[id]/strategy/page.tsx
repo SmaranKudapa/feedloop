@@ -7,7 +7,7 @@ import { formatLabel } from '@/lib/formats';
 import { ThemesPanel } from '@/components/themes-panel';
 import { ago, compact } from '@/lib/format';
 import { best, reaction, views } from '@/lib/game';
-import { formatFamilyOf, ideasOf, singleFormatOf, strategyOf } from '@/lib/types';
+import { formatFamilyOf, ideasOf, reviewerOn, singleFormatOf, strategyOf } from '@/lib/types';
 import { AgentButton } from '@/components/client';
 
 const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_time: 'Posted at', post_hour_utc: 'Posted (UTC)', theme: 'Idea theme' };
@@ -56,6 +56,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
         <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13.5, fontWeight: 600 }}>Reviewer strictness</span>
           <Strictness channelId={id} value={strict} />
+          {!reviewerOn(channel) && <span className="tag test" title="Turn it back on in Settings">The reviewer is off for this channel (Settings)</span>}
           <span className="faint" style={{ fontSize: 12.5 }}>{strict === 'relaxed' ? 'Passes any clear video; only real confusion is rejected.' : strict === 'strict' ? 'High bar: anything unpolished is rejected.' : 'Rejects what would make viewers scroll away.'}</span>
         </div>
         {rules.length ? (

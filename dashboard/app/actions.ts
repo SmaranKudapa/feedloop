@@ -294,6 +294,16 @@ export async function setStrictness(channelId: string, level: 'relaxed' | 'norma
   refresh();
 }
 
+/** Turns the reviewer on or off for a channel. Off: finished videos go straight to the queue, unchecked. */
+export async function setReviewer(channelId: string, enabled: boolean) {
+  await guard();
+  if (isDemo) { refresh(); return; }
+  const { data } = await db().from('channels').select('style').eq('id', channelId).single();
+  const style = ((data as { style: Record<string, unknown> } | null)?.style ?? {}) as Record<string, any>;
+  must(await db().from('channels').update({ style: { ...style, reviewer: { ...(style.reviewer ?? {}), enabled } } }).eq('id', channelId));
+  refresh();
+}
+
 /**
  * "Use this one": post a rejected iteration anyway. The reviewer's complaints about it are saved as
  * "fine by the owner", so it won't reject the same thing again.

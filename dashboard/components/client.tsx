@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat, setReviewer } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -25,6 +25,20 @@ export function FlagSwitch({ channelId, flag, value, label }: { channelId: strin
     >
       <span className="track" aria-hidden="true" />
       {label}
+    </button>
+  );
+}
+
+/** Reviewer on/off for a channel (style.reviewer.enabled). */
+export function ReviewerSwitch({ channelId, value }: { channelId: string; value: boolean }) {
+  const [optimistic, setOptimistic] = useState(value);
+  const [pending, start] = useTransition();
+  useEffect(() => setOptimistic(value), [value]);
+  return (
+    <button type="button" role="switch" aria-checked={optimistic} className="switch" disabled={pending}
+      onClick={() => { const next = !optimistic; setOptimistic(next); start(() => setReviewer(channelId, next)); }}>
+      <span className="track" aria-hidden="true" />
+      Reviewer
     </button>
   );
 }

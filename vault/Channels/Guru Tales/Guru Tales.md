@@ -25,6 +25,7 @@ Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the P
 **Research:** [[Guru Tales niche research]]
 **Characters:** [[Characters]]
 **Lessons from reviews:** [[Lessons learned]] (the worker writes it)
+**Reviewer:** off (Smaran, Dec 9 2026). Finished videos go straight to the queue unchecked and no new lessons are learned; turn it back on in the dashboard (channel → Settings → Reviewer).
 
 ## What's in this folder
 - `Decisions/`: the current strategy.
