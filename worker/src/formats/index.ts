@@ -139,7 +139,7 @@ const story = (d: Omit<FormatDef, 'family' | 'render' | 'kind' | 'minCompetitors
   minCompetitors: 0, maxCompetitors: 0, ...d, tags: ['v1', 'story', ...(d.tags ?? [])], kind: 'builtin', family: STORY_FAMILY,
   render: (spec, dir, opts) => renderStory(spec, dir, opts),
 });
-const SAGA_DESIGN = 'A part of a series told strictly in order: the series label at the top says which part it is.';
+const SAGA_DESIGN = 'A part of a series told strictly in order: it opens by saying "Day N of <series>" (e.g. "Day 3 of Explaining the story of the Ramayana") and the same words are the small label at the top and the title.';
 
 export const FORMATS: FormatDef[] = [
   sim({

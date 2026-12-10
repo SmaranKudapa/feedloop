@@ -1,5 +1,6 @@
 // npm run story:sample [tale|chalisa] [outDir]  -> renders a demo Guru Tales video
 import { SEED_CHARACTERS } from '../../story/characters.js';
+import { dayLine, openWithDay, sagaOf } from '../../story/sagas.js';
 import { sanitizeStory, storyKeys } from '../../story/script.js';
 import { libraryFrom, setLibrary } from './library.js';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
@@ -250,6 +251,9 @@ if (process.argv[1]?.endsWith('sample.ts')) {
   const raw = SAMPLE_STORIES[which];
   const { lib, roster } = sampleSetup(raw);
   const story = sanitizeStory(raw, roster);
+  // series samples open like a real series part: "Day N of ..." (Chalisa verse 3, Ramayana part 27: Ram and Ravan)
+  const day = which === 'chalisa' ? dayLine(3, sagaOf('chalisa_verse')!.day) : which === 'duel' ? dayLine(27, sagaOf('ramayana_saga')!.day) : '';
+  if (day) openWithDay(story, day);
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   const spec: SimSpec = {
     template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],

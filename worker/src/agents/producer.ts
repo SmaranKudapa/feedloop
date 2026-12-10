@@ -71,7 +71,7 @@ export async function produce(channel: Channel, post: Post) {
   for (let tries = 0; tries < MAX_ATTEMPTS; tries++) {
     attempt++;
     must(await db.from('posts').update({
-      status: 'rendering', title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
+      status: 'rendering', title: (spec.custom as any)?.title ?? idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
       idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template, theme: idea.theme, tags: idea.tags }, spec: hasLeaderboard(spec.template) ? { ...spec, ending: renderVersion(spec.template) } : spec, predicted_score: idea.predicted_score,
     }).eq('id', post.id));
 
