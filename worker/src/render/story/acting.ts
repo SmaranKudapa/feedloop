@@ -42,7 +42,7 @@ export function stance(s: Stance): Partial2 {
     case 'namaste': return { near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) };
     case 'bless': return { far: A(0.4, 2.45, 'palm', -0.3), near: RELAX_N };
     case 'point': return { far: A(1.45, 0.08, 'point'), near: RELAX_N };
-    case 'raise': return { near: A(2.75, 0.2, 'fist'), far: RELAX_F };
+    case 'raise': return { near: A(2.95, 0.1, 'fist'), far: RELAX_F };
     case 'fight': return { near: A(2.4, 0.6, 'grip'), far: A(1.1, 0.7, 'fist'), crouch: 0.25, lean: 0.06 };
     case 'bow_draw': return { far: A(1.56, 0, 'grip'), near: { ...T('draw', 'grip'), up: true }, nock: 1, head: { tilt: -0.04 } }; // bow arm straight at the target, string drawn to the jaw
     case 'cross': return { near: T('elbow_opp', 'grip'), far: T('shoulder_opp', 'grip', 0, 70) };
@@ -51,7 +51,7 @@ export function stance(s: Stance): Partial2 {
     case 'fly': return { near: A(3.0, 0.06, 'fist'), far: A(0.3, 0.2, 'open'), pitch: 1 }; // tipped to horizontal, one fist leading
     case 'carry': return { near: A(2.95, 0.25, 'open'), far: A(3.0, 0.3, 'open') };
     case 'explain': return { far: A(0.8, 0.95, 'palm', 0.4), near: RELAX_N };
-    case 'hold_up': return { near: A(2.2, 0.6, 'grip'), far: RELAX_F };
+    case 'hold_up': return { near: A(2.95, 0.15, 'grip'), far: RELAX_F };
     case 'mourn': return { near: T('face', 'open'), far: T('face', 'open'), head: { nod: 0.45 }, expr: 'sad' };
     case 'think': return { near: T('chin', 'fist'), far: T('belly', 'grip', -10), head: { tilt: 0.08 } };
     case 'chest': return { near: T('heart', 'flat'), far: RELAX_F };

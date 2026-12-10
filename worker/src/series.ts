@@ -71,7 +71,22 @@ export async function episodeReady(channel: Channel, post: Post & { series_id?: 
   if ((await seriesDays(channel, post.series_id, post.id)).has(localDay(Date.now(), channel.timezone))) return false;
   if (!post.episode) return true;
   const { data } = await db.from('posts').select('id').eq('series_id', post.series_id).lt('episode', post.episode).not('status', 'in', '(failed,rejected,published)').limit(1);
-  return !(data ?? []).length;
+  if ((data ?? []).length) return false;
+  // story series never skip a part (Smaran, Dec 9: "Part 2 shouldn't be published until Part 1 is"): every earlier
+  // part must actually be live. (Tournaments re-render around a missing match instead, so they keep the rule above.)
+  if (await strictSeries(post.series_id)) {
+    const { data: pub } = await db.from('posts').select('episode').eq('series_id', post.series_id).eq('status', 'published').lt('episode', post.episode);
+    const live = new Set(((pub ?? []) as { episode: number | null }[]).map((e) => e.episode));
+    for (let n = 1; n < post.episode; n++) if (!live.has(n)) return false;
+  }
+  return true;
+}
+
+/** Series whose parts must all go out, in order, with none skipped: every kind except Math War tournaments. */
+export async function strictSeries(seriesId: string | null | undefined): Promise<boolean> {
+  if (!seriesId) return false;
+  const { data } = await db.from('series').select('kind').eq('id', seriesId).maybeSingle();
+  return !!data && (data as { kind: string }).kind !== 'tournament';
 }
 
 /**
@@ -89,7 +104,7 @@ export async function seriesPrompt(channel: Channel, formatId: string): Promise<
   }
   return `SERIES (a run of videos that post in order; they alternate with normal videos, never back to back):
 ${lines.join('\n') || '(none running)'}
-To continue one, set custom.series = { "continue": "<id>" } and title it as the next part. To start a new one (only if it's worth several parts), set custom.series = { "start": { "title": "...", "total_episodes": 2-8 } } and make this video part 1. Most videos are stand-alone: leave custom.series out.`;
+To continue one, set custom.series = { "continue": "<id>" } (its title is set for you: "Day N of <series title>", and the narration opens with it). To start a new one (only if it's worth several parts), set custom.series = { "start": { "title": "...", "total_episodes": 2-8 } } and make this video part 1; the series title must read naturally after "Day 1 of", e.g. "Explaining the churning of the ocean". Most videos are stand-alone: leave custom.series out.`;
 }
 
 /** After planning: links a post to the series its plan asked for (generic formats only). */

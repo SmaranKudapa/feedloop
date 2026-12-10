@@ -9,6 +9,7 @@ import { getFormat, MATH_FAMILY } from '../formats/index.js';
 import { mathBeforePublish, mathPublished } from '../math/store.js';
 import type { SimSpec } from '../render/types.js';
 import { upload } from './producer.js';
+import { strictSeries } from '../series.js';
 
 const warned = new Map<string, number>();
 
@@ -74,18 +75,30 @@ export async function publish(channel: Channel, post: Post, retry = false) {
       else await run.fail(new Error('Retry failed again'));
       return;
     }
+    // a part of a story series that failed everywhere is NOT dropped: it stays queued and tries again later, and the
+    // later parts wait for it (series.ts episodeReady), so no part of a series is ever skipped
+    if (!ok && await strictSeries((post as any).series_id)) { await holdSeriesPart(channel, post, 'Every platform failed'); await run.fail(new Error('Every platform failed; this series part stays queued and tries again in 2 hours')); return; }
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
+    if (ok && (post as any).series_id && (post as any).error?.startsWith("Couldn't post")) void report(`series-hold:${post.id}`, 'Platforms', 'ok', `${channel.name}: "${post.title ?? 'the series part'}" went out after all.`, undefined, channel.id);
     // Math War: wins/losses, debuts and the tournament only move once a video is actually live
     if (ok && math) await mathPublished(channel).catch((e) => run.log(`Couldn't update the Math War records: ${e instanceof Error ? e.message : e}`, 'warn'));
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
     // Telegram ping per published video
     if (links.length) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" is live.\n\n${links.join('\n')}`);
   } catch (e) {
+    if (!retry && await strictSeries((post as any).series_id).catch(() => false)) { await holdSeriesPart(channel, post, e instanceof Error ? e.message : String(e)); await run.fail(e); return; }
     await db.from('posts').update({ status: retry ? 'published' : 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);
     await run.fail(e);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** A series part that couldn't post goes back in the queue for another try in 2 hours (and the owner is told). */
+async function holdSeriesPart(channel: Channel, post: Post, why: string) {
+  const at = new Date(Date.now() + 2 * 3600_000).toISOString();
+  await db.from('posts').update({ status: 'scheduled', scheduled_for: at, post_now: false, error: `Couldn't post (${why.slice(0, 200)}); trying again ${at}. Later parts of the series wait for it.`, locked_by: null }).eq('id', post.id);
+  void report(`series-hold:${post.id}`, 'Platforms', 'warn', `${channel.name}: "${post.title ?? 'a series part'}" couldn't post, so it stays in the queue and tries again in 2 hours. The next parts of the series wait for it, so none is skipped.`, 'Check the platform error on the Activity tab (often an account needs reconnecting on the Accounts tab).', channel.id);
 }
 
 /** Re-renders a Math War video with corrected on-screen numbers (same seed: same fight) and swaps it in. */

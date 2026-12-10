@@ -2,7 +2,7 @@ import { db, type Channel } from '../db.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, canContinue, episodesOf, startSeries } from '../series.js';
 import { characterLine, cleanCharacter, SEED_CHARACTERS, slugKey, type CharDesign } from './characters.js';
-import { sagaOf, SAGAS, type Saga } from './sagas.js';
+import { dayLine, openWithDay, sagaOf, SAGAS, type Saga } from './sagas.js';
 import { sanitizeStory, storyKeys } from './script.js';
 import { DEFAULT_VERSE_VOICE, DEFAULT_VOICE } from './voice.js';
 import { ASSET_KINDS, cleanAsset, emptyLibrary, libLine, SCENE_OBJECTS, setLibrary, type AssetKind, type Library } from '../render/story/library.js';
@@ -104,7 +104,7 @@ export async function sagaPrompt(channel: Channel, formatId: string): Promise<st
   return `THIS VIDEO IS PART ${nx.n} OF ${saga.episodes.length} OF THE "${saga.title.toUpperCase()}" SERIES (made strictly in order; the series label is drawn for you).
 ${around ? `Previous parts: ${around}\n` : ''}PART ${nx.n}: ${ep.title}
 Brief: ${ep.brief}${ep.dev ? `\nVERSE (Devanagari, recite it exactly as written in the first beat with lang "hi" and a verse card {kind:"verse", dev, roman}): ${ep.dev}\nTransliteration: ${ep.roman}\nMeaning: ${ep.meaning}` : ''}
-Every idea must be this part (vary only the angle and hook). Title it like "${saga.label} Part ${nx.n}: ${ep.title}".`;
+Every idea must be this part (vary only the angle and hook). The title is set for you: "${dayLine(nx.n, saga.day)}". The narration opens with that line (added for you), so the first beat you write follows it.`;
 }
 
 /**
@@ -121,13 +121,13 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const story = sanitizeStory(custom.story, roster);
   if (story.beats.length < 3) throw new Error('The story plan had fewer than 3 usable beats');
   const saga = sagaOf(spec.template);
+  let title: string | undefined; // a series part's title is fixed: "Day N of ..."
   if (saga) {
     let s = await sagaSeries(channel, saga);
     const nx = await nextSagaEpisode(channel, saga, postId);
     if (!nx.ok) throw new Error(`${saga.title}: the next part can't be made right now (${nx.why}).`);
     if (!s) s = await startSeries(channel, { kind: 'saga', title: saga.title, format_id: spec.template, total_episodes: saga.episodes.length, data: { saga: saga.id } });
     const n = await attachEpisode(postId, s.id);
-    story.part = `${saga.label} · Part ${n} of ${saga.episodes.length}`;
     const ep = saga.episodes[n - 1];
     // the verse is always shown and recited exactly as written, whatever the plan did with it
     if (ep?.dev) {
@@ -135,11 +135,13 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
       const verseBeat = { ...(vi >= 0 ? story.beats[vi] : story.beats[0]), say: ep.dev, lang: 'hi' as const, text: { kind: 'verse' as const, dev: ep.dev, roman: ep.roman } };
       if (vi >= 0) story.beats[vi] = verseBeat; else story.beats.unshift(verseBeat);
     }
+    title = dayLine(n, saga.day);
+    openWithDay(story, title);
   } else {
     const { data: p } = await db.from('posts').select('series_id,episode').eq('id', postId).maybeSingle();
     if ((p as any)?.series_id) {
       const { data: s } = await db.from('series').select('title,total_episodes').eq('id', (p as any).series_id).maybeSingle();
-      if (s) story.part = `${(s as any).title} · Part ${(p as any).episode}${(s as any).total_episodes ? ` of ${(s as any).total_episodes}` : ''}`;
+      if (s) { title = dayLine((p as any).episode, (s as any).title); openWithDay(story, title); }
     }
   }
   const keys = storyKeys(story);
@@ -150,7 +152,7 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; speed?: number; captions?: boolean };
   story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
-  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
+  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
 }
 
 // ---------------------------------------------------------------- the story library (migration 0011)

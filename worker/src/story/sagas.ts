@@ -4,8 +4,10 @@
  * in order, one at a time, as a series (worker/src/series.ts: the next part is only made once the previous one is
  * published, and two parts never post back to back). The ideator gets the episode's brief and writes the script.
  */
+import type { Story } from './script.js';
 export interface SagaEpisode { title: string; brief: string; dev?: string; roman?: string; meaning?: string }
-export interface Saga { id: string; format: string; title: string; label: string; source: string; episodes: SagaEpisode[] }
+/** day: what the series does, read after "Day N of" (Smaran, Dec 9: "Day 1 of Explaining every verse of Hanuman Chalisa") */
+export interface Saga { id: string; format: string; title: string; label: string; day: string; source: string; episodes: SagaEpisode[] }
 
 // ---------------------------------------------------------------- Hanuman Chalisa (Goswami Tulsidas, 16th c.)
 // Text in the usual Gita Press spelling. Each part: the verse (recited in Hindi), its meaning, and a story that shows it.
@@ -128,8 +130,22 @@ const MAHABHARATA: SagaEpisode[] = [
 ];
 
 export const SAGAS: Saga[] = [
-  { id: 'chalisa', format: 'chalisa_verse', title: 'Hanuman Chalisa', label: 'Hanuman Chalisa', source: 'Hanuman Chalisa · Goswami Tulsidas', episodes: CHALISA },
-  { id: 'ramayana', format: 'ramayana_saga', title: 'The Ramayana', label: 'Ramayana', source: 'Valmiki Ramayana', episodes: RAMAYANA },
-  { id: 'mahabharata', format: 'mahabharata_saga', title: 'The Mahabharata', label: 'Mahabharata', source: 'Mahabharata of Vyasa', episodes: MAHABHARATA },
+  { id: 'chalisa', format: 'chalisa_verse', title: 'Hanuman Chalisa', label: 'Hanuman Chalisa', day: 'Explaining every verse of Hanuman Chalisa', source: 'Hanuman Chalisa · Goswami Tulsidas', episodes: CHALISA },
+  { id: 'ramayana', format: 'ramayana_saga', title: 'The Ramayana', label: 'Ramayana', day: 'Explaining the story of the Ramayana', source: 'Valmiki Ramayana', episodes: RAMAYANA },
+  { id: 'mahabharata', format: 'mahabharata_saga', title: 'The Mahabharata', label: 'Mahabharata', day: 'Explaining the story of the Mahabharata', source: 'Mahabharata of Vyasa', episodes: MAHABHARATA },
 ];
 export const sagaOf = (formatId: string) => SAGAS.find((s) => s.format === formatId);
+
+/** "Day 3 of Explaining the story of the Ramayana": every part of a series is titled and opened this way (Smaran, Dec 9). */
+export const dayLine = (n: number, what: string) => `Day ${n} of ${what.trim()}`;
+
+/** Series parts: the line is the on-screen label and the first thing the narrator says (before a recited verse). */
+export function openWithDay(story: Story, line: string) {
+  story.part = line.slice(0, 60);
+  const b0 = story.beats[0];
+  if (!b0) return;
+  if (b0.lang === 'hi') {
+    // the verse is recited first: the day line gets its own short beat before it, on the same picture, nobody acting
+    story.beats.unshift({ ...b0, say: `${line}.`, lang: 'en', text: undefined, event: undefined, fx: [], props: b0.props.filter((p) => !p.move), cast: b0.cast.map((c) => ({ ...c, act: [], move: undefined, speaking: false })) });
+  } else if (!b0.say.startsWith(line)) story.beats[0] = { ...b0, say: `${line}. ${b0.say}` };
+}

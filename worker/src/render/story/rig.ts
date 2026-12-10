@@ -172,7 +172,9 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
   const side0 = which === 'near' ? -f : f; void side0;
   // namaste: the far arm comes forward around the chest, so it is foreshortened (otherwise its elbow sticks out like a wing)
-  const fsh = arm.hand === 'pray' && which === 'far' ? 0.72 : 1;
+  // the same for any far hand brought to something in front of the chest (a pot held in both hands, a hand on the heart)
+  const front = (['sternum', 'heart', 'belly', 'front_mid', 'front_low'] as Anchor[]).includes(arm.to);
+  const fsh = which === 'far' && (arm.hand === 'pray' || front) ? 0.72 : 1;
   const L1 = g.armU * fsh, L2 = g.armF * fsh;
   const vx = px - s.x, vy = py - s.y;
   const D = Math.max(Math.abs(L1 - L2) + 2, Math.min(L1 + L2 - 1, Math.hypot(vx, vy)));
@@ -181,7 +183,7 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   for (const th1 of [thT + al, thT - al]) {
     const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
     const th2 = Math.atan2(px - ex, py - ey);
-    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 1.0 + side * ex * 0.6; // elbows hang low and out to their OWN side (or high and back, for a bowstring)
+    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 1.0 + side * ex * (which === 'far' && front ? 0.2 : 0.6); // elbows hang low and out to their OWN side (or high and back, for a bowstring)
     let e = (th2 - th1) * f; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
     if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined, body: arm.to !== 'hip', fs: fsh }; }
   }
