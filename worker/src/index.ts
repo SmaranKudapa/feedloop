@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { cleanupStorage } from './cleanup.js';
+import { syncPortraits } from './story/portraits.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
@@ -193,6 +194,12 @@ async function tick(): Promise<boolean> {
 
   // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
   await cleanupStorage();
+
+  // story channels: every character has a portrait on the dashboard (new and changed designs are drawn here)
+  for (const ch of chans) {
+    if ((ch.style as { format_family?: string })?.format_family !== 'story') continue;
+    try { const n = await syncPortraits(ch); if (n) console.log(`drew ${n} character portrait(s) for ${ch.name}`); } catch (e) { console.error('portraits failed', e); }
+  }
 
   // slow, thoughtful work last, so it never holds up a due post or the next video
   for (const ch of chans) {

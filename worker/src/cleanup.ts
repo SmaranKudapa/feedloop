@@ -6,7 +6,7 @@ import { report } from './health.js';
  *  1. Rejected iterations: files deleted 7 days after they were made (the row, score and issues stay).
  *  2. Published videos: the mp4 is deleted 14 days after it went live everywhere; the thumbnail stays.
  *  3. Leftovers: any file nothing points to (deleted posts, replaced renders) is deleted after a 2-hour grace period.
- * Format samples (formats/) are never touched.
+ * Format samples (formats/) and character portraits (characters/) are never touched.
  */
 const DAY = 86400_000;
 export const ITERATION_DAYS = 7;
@@ -71,7 +71,7 @@ export async function cleanupStorage(force = false) {
     const objects = await allObjects();
     const sizes = new Map(objects.map((o) => [o.name, Number(o.bytes)]));
     for (const o of objects) {
-      if (o.name.startsWith('formats/') || used.has(o.name)) continue;
+      if (o.name.startsWith('formats/') || o.name.startsWith('characters/') || used.has(o.name)) continue;
       if (now - new Date(o.created_at).getTime() > GRACE_MS) toDelete.add(o.name);
     }
     // never delete a file something still uses ("Use this one" copies an iteration's file onto its post)

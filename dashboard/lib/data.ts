@@ -315,3 +315,20 @@ export async function getPromptPreview(channelId: string): Promise<Record<string
   const { data } = await db().from('worker_state').select('value').eq('key', `prompts:${channelId}`).maybeSingle();
   return (data?.value as Record<string, string> | undefined) ?? null;
 }
+
+/** Guru Tales characters (table story_characters) with their dashboard portraits (worker/src/story/portraits.ts). */
+export interface StoryCharacterRow { key: string; uses: number; created_by: string; created_at: string; portrait_url: string | null; character: { name: string; from?: string; about?: string } }
+export async function getStoryCharacters(channelId: string): Promise<StoryCharacterRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('story_characters').select('key,uses,created_by,created_at,portrait_url,character').eq('channel_id', channelId).eq('active', true).order('created_at');
+  return (data ?? []) as StoryCharacterRow[];
+}
+/** The story library (table story_assets): things stories needed that the engine didn't have, saved for reuse. */
+export interface StoryAssetRow { kind: string; key: string; uses: number; created_at: string; asset: { about?: string; name?: string } }
+export async function getStoryAssets(channelId: string): Promise<StoryAssetRow[]> {
+  await connection();
+  if (isDemo) return [];
+  const { data } = await db().from('story_assets').select('kind,key,uses,created_at,asset').eq('channel_id', channelId).eq('active', true).order('created_at', { ascending: false });
+  return (data ?? []) as StoryAssetRow[];
+}
