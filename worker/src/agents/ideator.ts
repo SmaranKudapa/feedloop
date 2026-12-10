@@ -96,7 +96,10 @@ async function context(channel: Channel) {
   const fmtRef = (r: any) => `- "${r.title ?? r.url}" ${r.views ? `${Number(r.views).toLocaleString()} views` : ''} ${r.velocity ? `${r.velocity}/hr` : ''} ${r.score ? `score ${r.score}` : ''}${r.notes ? `\n  owner's note: ${r.notes}` : ''}`;
   const fmtPast = (p: any) => {
     const views = (p.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0);
-    return `- [${p.spec?.template ?? '?'}] "${p.title}" -> ${p.status === 'published' ? `${views.toLocaleString()} views` : p.status}`;
+    // titles often hide the subject ("Mystery Country"), so name it here or the model can't see a repeat
+    const subject = p.spec?.outline?.country ? ` (shape: ${shortName(p.spec.outline.country)})`
+      : (p.spec?.competitors ?? []).length ? ` (${(p.spec.competitors as any[]).map((c) => c.label).filter(Boolean).slice(0, 8).join(', ')})` : '';
+    return `- [${p.spec?.template ?? '?'}] "${p.title}"${subject} -> ${p.status === 'published' ? `${views.toLocaleString()} views` : p.status}`;
   };
   // Crush Labs: trending names for hero taglines / team names, and the ones we used lately (don't repeat)
   const hi = heroIdeas(channel);
@@ -182,6 +185,28 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
   };
 }
 
+/** Recognisable country shapes for Will it fit?, in the order a fallback tries them. */
+export const FIT_SHAPES = ['jp', 'us', 'br', 'in', 'au', 'gb', 'fr', 'es', 'mx', 'ca', 'cl', 'ar', 'gr', 'eg', 'za', 'kr', 'ph', 'nz', 'no', 'it', 'de', 'tr', 'ie', 'is', 'cu', 'pt', 'vn', 'th', 'se', 'fi', 'ua', 'pe', 'co', 'ma', 'ng', 'cn', 'id', 'sa', 'ir', 'pl'];
+
+/** Countries used by this channel's Will it fit? videos (anything not failed), newest first, distinct. */
+async function recentShapes(channel: Channel, postId: string): Promise<string[]> {
+  const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', postId).not('spec', 'is', null)
+    .neq('status', 'failed').order('created_at', { ascending: false }).limit(200);
+  const codes = (data ?? []).filter((r: any) => (getFormat(r.spec?.template)?.engine ?? r.spec?.template) === 'fit_outline')
+    .map((r: any) => String(r.spec?.outline?.country ?? r.spec?.competitors?.[0]?.code ?? '').toLowerCase()).filter(Boolean);
+  // once most shapes are used, let the oldest ones come back
+  return [...new Set(codes)].slice(0, Math.max(1, FIT_SHAPES.length - 10));
+}
+
+/** Point an idea at another country, and fix any text that named the old one. */
+function swapShape(idea: Idea, from: string, to: string): Idea {
+  const oldName = from && country(from) ? shortName(from) : '', newName = shortName(to);
+  const esc = oldName.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+  const fix = (t: string) => (oldName ? t.replace(new RegExp('\\b' + esc + '\\b', 'gi'), newName) : t);
+  const spec: any = { ...idea.spec, outline: { country: to }, competitors: [{ label: newName, code: to, color: '#2a9d8f' }] };
+  return { ...idea, title: fix(idea.title), concept: fix(idea.concept), caption: fix(idea.caption), hashtags: (idea.hashtags ?? []).map(fix), spec };
+}
+
 /** Weighted pick by each format's share (set by the strategist from real results). */
 function pickFormat(live: { def: FormatDef; weight: number }[]) {
   let r = Math.random() * live.reduce((m, x) => m + x.weight, 0);
@@ -229,9 +254,13 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (debut) await run.log(`${debut.label} is a new format with no videos yet, so it gets this slot for its first video.`);
     if (target && used.length) await run.log(`Line-up so far: ${used.map((t) => live.find((x) => x.def.id === t)?.def.label ?? t).join(', ')}. Picked ${target.label} for variety and results.`);
     if (target) await run.log(`Format for this slot: ${target.label} (${Math.round((live.find((x) => x.def === target)?.weight ?? 0) * 100)}% share${live.find((x) => x.def === target)?.row?.status === 'experimental' ? ', experiment' : ''})`);
+    // Will it fit?: the hidden country is the whole video, so a shape is never used twice in a row of recent videos
+    const fitTarget = !!target && (target.engine ?? target.id) === 'fit_outline';
+    const usedShapes = fitTarget ? await recentShapes(channel, post.id) : [];
+    const shapeNote = usedShapes.length ? ` Country shapes we already used (NEVER pick these again; each idea must use a different country from this list and from each other): ${usedShapes.map((c) => shortName(c)).join(', ')}.` : '';
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
-      : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts. Rank honestly with predicted_score.`;
+      : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts.${shapeNote} Rank honestly with predicted_score.`;
     const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
     const seriesNote = (target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '') + (storyCh && target ? (await sagaPrompt(channel, target.id)).replace(/^/, '\n\n') : '');
@@ -246,7 +275,20 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       storyCh ? { model: config.storyModel } : {},
     );
     if (!out.ideas?.length) throw new Error('No ideas returned');
-    const idea = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0))[0];
+    const ranked = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
+    let idea = ranked[0];
+    if (usedShapes.length) {
+      const shapeOf = (i: Idea) => String((i.spec as any)?.outline?.country ?? (i.spec as any)?.competitors?.[0]?.code ?? '').toLowerCase();
+      const fresh = ranked.find((i) => country(shapeOf(i)) && !usedShapes.includes(shapeOf(i)));
+      if (fresh) {
+        if (fresh !== idea) await run.log(`Skipped "${idea.title}": ${shortName(shapeOf(idea)) || 'that country'} was already used for a Will it fit? video.`);
+        idea = fresh;
+      } else {
+        const from = shapeOf(idea), to = FIT_SHAPES.find((c) => !usedShapes.includes(c)) ?? FIT_SHAPES[Math.floor(Math.random() * FIT_SHAPES.length)];
+        idea = swapShape(idea, from, to);
+        await run.log(`Every idea reused a country shape (${shortName(from) || from}), so this one uses ${shortName(to)} instead.`);
+      }
+    }
     if (theme) idea.theme = theme.id;
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));

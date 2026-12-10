@@ -164,7 +164,7 @@ export const FORMATS: FormatDef[] = [
     id: 'fit_outline', label: 'Will it fit?', tags: ['v1', 'countries', 'puzzle'], minCompetitors: 1, maxCompetitors: 1, countries: true,
     pitch: 'Wooden pieces fill a country-shaped hole; the last piece decides it.',
     design: 'Pieces fly in one by one from the edges into a country-shaped hole on a wood background; dots at the bottom count the pieces. The end card names the country with its flag above the finished shape.',
-    guide: 'Wooden pieces slide into a hole shaped like a country; last piece decides it; end card reveals the country + flag. outline.country = ISO alpha-2 of a recognisable shape (it, jp, us, br, in, au, gb, fr, es, mx, ca, cl, ar, gr, eg, za, kr, ph, nz, no...). competitors = [{label, code, color}]. pieces 8-14, params.grid 22-30. The hook asks which country it is; never name it before the end. ~18-24s.',
+    guide: 'Wooden pieces slide into a hole shaped like a country; last piece decides it; end card reveals the country + flag. outline.country = ISO alpha-2 of a recognisable shape (e.g. jp, us, br, in, au, gb, fr, es, mx, ca, cl, ar, gr, eg, za, kr, ph, nz, no, it, tr, ie...); never a country our recent posts already used. competitors = [{label, code, color}]. pieces 8-14, params.grid 22-30. The hook asks which country it is; never name it before the end. ~18-24s.',
   }),
   sim({
     id: 'string_battle', label: 'String battle', tags: ['v1', 'countries'], minCompetitors: 2, maxCompetitors: 12, countries: true,
