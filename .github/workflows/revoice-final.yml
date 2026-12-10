@@ -24,7 +24,7 @@ jobs:
       - name: render until the narration checks clean (max 3 tries)
         env: { STORY_VOICE: storyteller }
         run: |
-          k=${{ matrix.story }}
+          k=${{ matrix.story }}; mkdir -p out
           for try in 1 2 3; do
             npx tsx src/render/story/sample.ts $k 2>&1 | grep -v "%  " | tail -20 | tee out/render-$k.log
             python3 scripts/probe/check.py out/story-$k/voice > out/story-$k/check.txt 2>/dev/null; cat out/story-$k/check.txt
