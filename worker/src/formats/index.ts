@@ -68,7 +68,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
-const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-9', story_why: 'story-9', story_ranking: 'story-9', story_myth: 'story-9', chalisa_verse: 'story-9', ramayana_saga: 'story-9', mahabharata_saga: 'story-9', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
+const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-10', story_why: 'story-10', story_ranking: 'story-10', story_myth: 'story-10', chalisa_verse: 'story-10', ramayana_saga: 'story-10', mahabharata_saga: 'story-10', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
 /** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
