@@ -1,0 +1,977 @@
+[
+ {
+  "name": "Shabari",
+  "cand": "Shubree",
+  "target": "ʃəbri",
+  "heard": [
+   "ʃubri",
+   "ʃubri",
+   "ʃubri"
+  ],
+  "score": 80.0,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Shabari",
+  "cand": "Shuhbree",
+  "target": "ʃəbri",
+  "heard": [
+   "ʃubri",
+   "ʃubri",
+   "ʃupri"
+  ],
+  "score": 73.3,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Shabari",
+  "cand": "Shubbree",
+  "target": "ʃəbri",
+  "heard": [
+   "ʃəbrei",
+   "ʃəbərri",
+   "ʃəbri"
+  ],
+  "score": 91.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Shabari",
+  "cand": "Shabri",
+  "target": "ʃəbri",
+  "heard": [
+   "ʃabri",
+   "ʃabli",
+   "ʃabli"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Shabari",
+  "cand": "Shuh-bree",
+  "target": "ʃəbri",
+  "heard": [
+   "ʃupri",
+   "ʃubri",
+   "ʃubri"
+  ],
+  "score": 73.3,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Lakshman",
+  "cand": "Lukshmun",
+  "target": "ləkʃmən",
+  "heard": [
+   "lykʃmon",
+   "lukʃmun",
+   "lukʃmun"
+  ],
+  "score": 71.4,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Lakshman",
+  "cand": "Luckshmun",
+  "target": "ləkʃmən",
+  "heard": [
+   "laksmən",
+   "ləksmun",
+   "laksmoun"
+  ],
+  "score": 65.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Lakshman",
+  "cand": "Luhkshmuhn",
+  "target": "ləkʃmən",
+  "heard": [
+   "lykʃmon",
+   "lukʃmun",
+   "lukʃmən"
+  ],
+  "score": 76.2,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Lakshman",
+  "cand": "Lakshman",
+  "target": "ləkʃmən",
+  "heard": [
+   "lÆkʃmən",
+   "lÆkcmən",
+   "lÆkʃmən"
+  ],
+  "score": 81.0,
+  "oo": 0.0,
+  "ae": 1.0
+ },
+ {
+  "name": "Lakshman",
+  "cand": "Luck-shmun",
+  "target": "ləkʃmən",
+  "heard": [
+   "lakʃmun",
+   "lakʃmun",
+   "ləkʃmun"
+  ],
+  "score": 76.2,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ravan",
+  "cand": "Raa-vun",
+  "target": "ravən",
+  "heard": [
+   "ravon",
+   "rabun",
+   "rafun"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ravan",
+  "cand": "Raavuhn",
+  "target": "ravən",
+  "heard": [
+   "ravun",
+   "rabun",
+   "lavun"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ravan",
+  "cand": "Raavun",
+  "target": "ravən",
+  "heard": [
+   "ravun",
+   "rabən",
+   "rabən"
+  ],
+  "score": 80.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ravan",
+  "cand": "Ravan",
+  "target": "ravən",
+  "heard": [
+   "ravin",
+   "rabin",
+   "rÆbən"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "Ravan",
+  "cand": "Rah-vuhn",
+  "target": "ravən",
+  "heard": [
+   "ravun",
+   "ravun",
+   "ravun"
+  ],
+  "score": 80.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bhagirath",
+  "cand": "Bhuhgeerut",
+  "target": "bhəgirəth",
+  "heard": [
+   "bugilut",
+   "bugeirut",
+   "bukeilut"
+  ],
+  "score": 48.0,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bhagirath",
+  "cand": "Bhuh-gee-ruht",
+  "target": "bhəgirəth",
+  "heard": [
+   "buʒeirukt",
+   "bujirət",
+   "bucirot"
+  ],
+  "score": 52.3,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bhagirath",
+  "cand": "Bhageerut",
+  "target": "bhəgirəth",
+  "heard": [
+   "bəgirə",
+   "bəgidourt",
+   "bəgerut"
+  ],
+  "score": 69.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bhagirath",
+  "cand": "Bhuggeerut",
+  "target": "bhəgirəth",
+  "heard": [
+   "bugerut",
+   "bugrut",
+   "bugərot"
+  ],
+  "score": 51.1,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bhagirath",
+  "cand": "Bhagirath",
+  "target": "bhəgirəth",
+  "heard": [
+   "bəgilat",
+   "bəgirə",
+   "bəgidas"
+  ],
+  "score": 64.2,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vamana",
+  "cand": "Vaamun",
+  "target": "vamən",
+  "heard": [
+   "vamun",
+   "amun",
+   "vamun"
+  ],
+  "score": 75.6,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vamana",
+  "cand": "Vaamuhn",
+  "target": "vamən",
+  "heard": [
+   "vamun",
+   "vamən",
+   "bamun"
+  ],
+  "score": 80.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vamana",
+  "cand": "Vaa-muhn",
+  "target": "vamən",
+  "heard": [
+   "veiəmun",
+   "vÆmun",
+   "vamudn"
+  ],
+  "score": 60.9,
+  "oo": 0.0,
+  "ae": 0.3333333333333333
+ },
+ {
+  "name": "Vamana",
+  "cand": "Vaaman",
+  "target": "vamən",
+  "heard": [
+   "vamən",
+   "vamənd",
+   "vamən"
+  ],
+  "score": 97.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vamana",
+  "cand": "Vamana",
+  "target": "vamən",
+  "heard": [
+   "vəmanə",
+   "vamənə",
+   "vəmanə"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bali",
+  "cand": "Buhlee",
+  "target": "bəli",
+  "heard": [
+   "buli",
+   "bəhi",
+   "bohi"
+  ],
+  "score": 66.7,
+  "oo": 0.3333333333333333,
+  "ae": 0.0
+ },
+ {
+  "name": "Bali",
+  "cand": "Bullee",
+  "target": "bəli",
+  "heard": [
+   "buli",
+   "buli",
+   "buli"
+  ],
+  "score": 75.0,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bali",
+  "cand": "Buh-lee",
+  "target": "bəli",
+  "heard": [
+   "bulei",
+   "buli",
+   "bəli"
+  ],
+  "score": 80.6,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Bali",
+  "cand": "Bali",
+  "target": "bəli",
+  "heard": [
+   "bali",
+   "bali",
+   "bali"
+  ],
+  "score": 75.0,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Bali",
+  "cand": "Bully",
+  "target": "bəli",
+  "heard": [
+   "buli",
+   "buli",
+   "buli"
+  ],
+  "score": 75.0,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Lanka",
+  "cand": "Lunkaa",
+  "target": "lənka",
+  "heard": [
+   "lunka",
+   "lunka",
+   "lunka"
+  ],
+  "score": 80.0,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Lanka",
+  "cand": "Luhnkaa",
+  "target": "lənka",
+  "heard": [
+   "ləmka",
+   "luka",
+   "ludənka"
+  ],
+  "score": 76.7,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Lanka",
+  "cand": "Lunka",
+  "target": "lənka",
+  "heard": [
+   "lənkə",
+   "lunkə",
+   "linkər"
+  ],
+  "score": 64.8,
+  "oo": 0.3333333333333333,
+  "ae": 0.0
+ },
+ {
+  "name": "Lanka",
+  "cand": "Lanka",
+  "target": "lənka",
+  "heard": [
+   "lÆnkə",
+   "lÆngə",
+   "lÆnkə"
+  ],
+  "score": 53.3,
+  "oo": 0.0,
+  "ae": 1.0
+ },
+ {
+  "name": "Lanka",
+  "cand": "Lung-kaa",
+  "target": "lənka",
+  "heard": [
+   "lungar",
+   "lunka",
+   "lunga"
+  ],
+  "score": 64.8,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Nala",
+  "cand": "Nul",
+  "target": "nəl",
+  "heard": [
+   "nul",
+   "nol",
+   "nul"
+  ],
+  "score": 66.7,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Nala",
+  "cand": "Nuhl",
+  "target": "nəl",
+  "heard": [
+   "nou",
+   "nu",
+   "nul"
+  ],
+  "score": 46.7,
+  "oo": 0.6666666666666666,
+  "ae": 0.0
+ },
+ {
+  "name": "Nala",
+  "cand": "Null",
+  "target": "nəl",
+  "heard": [
+   "nou",
+   "nol",
+   "nəl"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Nala",
+  "cand": "Nal",
+  "target": "nəl",
+  "heard": [
+   "nal",
+   "nal",
+   "nal"
+  ],
+  "score": 66.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Nala",
+  "cand": "Nala",
+  "target": "nəl",
+  "heard": [
+   "nalə",
+   "nalə",
+   "nalə"
+  ],
+  "score": 57.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vanara",
+  "cand": "vaanur",
+  "target": "vanər",
+  "heard": [
+   "vainər",
+   "vanou",
+   "vanu"
+  ],
+  "score": 72.5,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vanara",
+  "cand": "vaanuhr",
+  "target": "vanər",
+  "heard": [
+   "vanduər",
+   "banhə",
+   "vanun"
+  ],
+  "score": 67.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vanara",
+  "cand": "vaa-nuhr",
+  "target": "vanər",
+  "heard": [
+   "varnər",
+   "vana",
+   "vanər"
+  ],
+  "score": 85.9,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vanara",
+  "cand": "vanara",
+  "target": "vanər",
+  "heard": [
+   "vinadə",
+   "vənadə",
+   "ənadə"
+  ],
+  "score": 49.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "vanara",
+  "cand": "vaanar",
+  "target": "vanər",
+  "heard": [
+   "ana",
+   "vanər",
+   "vannar"
+  ],
+  "score": 74.2,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Onam",
+  "cand": "Ohnum",
+  "target": "onəm",
+  "heard": [
+   "onum",
+   "ornum",
+   "onəm"
+  ],
+  "score": 80.6,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Onam",
+  "cand": "Ohnuhm",
+  "target": "onəm",
+  "heard": [
+   "anu",
+   "ounnəm",
+   "undəm"
+  ],
+  "score": 58.4,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Onam",
+  "cand": "Oh-num",
+  "target": "onəm",
+  "heard": [
+   "ounum",
+   "onum",
+   "ounəm"
+  ],
+  "score": 76.9,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Onam",
+  "cand": "Onam",
+  "target": "onəm",
+  "heard": [
+   "onam",
+   "unam",
+   "ounəm"
+  ],
+  "score": 71.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Onam",
+  "cand": "Onum",
+  "target": "onəm",
+  "heard": [
+   "onəm",
+   "ounəm",
+   "onəm"
+  ],
+  "score": 96.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Brahma",
+  "cand": "Bruhmaa",
+  "target": "brəhma",
+  "heard": [
+   "brumə",
+   "brumər",
+   "brumai"
+  ],
+  "score": 57.1,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Brahma",
+  "cand": "Bruhm-haa",
+  "target": "brəhma",
+  "heard": [
+   "brumha",
+   "bruəmha",
+   "brumhə"
+  ],
+  "score": 64.5,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Brahma",
+  "cand": "Brahma",
+  "target": "brəhma",
+  "heard": [
+   "brəmmə",
+   "bramə",
+   "brəmə"
+  ],
+  "score": 64.6,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Brahma",
+  "cand": "Bruh-maa",
+  "target": "brəhma",
+  "heard": [
+   "brumər",
+   "bruma",
+   "bruma"
+  ],
+  "score": 65.2,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Brahma",
+  "cand": "Brumaa",
+  "target": "brəhma",
+  "heard": [
+   "brumə",
+   "bruma",
+   "bruma"
+  ],
+  "score": 66.7,
+  "oo": 1.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ramayana",
+  "cand": "Ramayana",
+  "target": "ramajən",
+  "heard": [
+   "rəmaiənər",
+   "ramianə",
+   "ʒəmainə"
+  ],
+  "score": 58.9,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ramayana",
+  "cand": "Raamaayun",
+  "target": "ramajən",
+  "heard": [
+   "raməjul",
+   "rəmain",
+   "ramain"
+  ],
+  "score": 65.2,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ramayana",
+  "cand": "Raamaayuhn",
+  "target": "ramajən",
+  "heard": [
+   "ramaijun",
+   "raməjun",
+   "rəmaiun"
+  ],
+  "score": 69.5,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ramayana",
+  "cand": "Raa-maa-yuhn",
+  "target": "ramajən",
+  "heard": [
+   "ramaijunən",
+   "raumajunən",
+   "ramaijun"
+  ],
+  "score": 81.6,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Ramayana",
+  "cand": "Ramayan",
+  "target": "ramajən",
+  "heard": [
+   "ramian",
+   "ramaiən",
+   "rəmjan"
+  ],
+  "score": 74.7,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Hanuman",
+  "cand": "Hanuman",
+  "target": "hənuman",
+  "heard": [
+   "hanuman",
+   "hanumən",
+   "hanəmən"
+  ],
+  "score": 71.4,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Hanuman",
+  "cand": "Huhnoomaan",
+  "target": "hənuman",
+  "heard": [
+   "hanunmaiən",
+   "hanuman",
+   "handəlmiən"
+  ],
+  "score": 67.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Hanuman",
+  "cand": "Huh-noo-maan",
+  "target": "hənuman",
+  "heard": [
+   "hənuman",
+   "hannuman",
+   "hənnuman"
+  ],
+  "score": 91.1,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Hanuman",
+  "cand": "Hanumaan",
+  "target": "hənuman",
+  "heard": [
+   "handuman",
+   "hanuman",
+   "hanuman"
+  ],
+  "score": 83.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Hanuman",
+  "cand": "Hunnoomaan",
+  "target": "hənuman",
+  "heard": [
+   "hənunumein",
+   "hanounumai",
+   "honunumeiə"
+  ],
+  "score": 58.8,
+  "oo": 0.0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vibhishan",
+  "cand": "Vi-bhee-shun",
+  "target": "vibhiʃən",
+  "heard": [
+   "viviʃun",
+   "vibiʃun",
+   "vibʃin"
+  ],
+  "score": 72.7,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vibhishan",
+  "cand": "Vibheeshuhn",
+  "target": "vibhiʃən",
+  "heard": [
+   "vaibeiʃən",
+   "ibiʃun",
+   "vaibiʃun"
+  ],
+  "score": 76.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vibhishan",
+  "cand": "Vibhishan",
+  "target": "vibhiʃən",
+  "heard": [
+   "viviʃan",
+   "vipiʃan",
+   "vivhiʃan"
+  ],
+  "score": 69.4,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vibhishan",
+  "cand": "Vi-bhee-shuhn",
+  "target": "vibhiʃən",
+  "heard": [
+   "vibihiʃan",
+   "bibiʃan",
+   "vaibeiʃən"
+  ],
+  "score": 77.1,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Vibhishan",
+  "cand": "Vibbeeshun",
+  "target": "vibhiʃən",
+  "heard": [
+   "vibiʃən",
+   "vibiʃən",
+   "vibiʃən"
+  ],
+  "score": 93.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Sita",
+  "cand": "Sita",
+  "target": "sita",
+  "heard": [
+   "ðisizðə",
+   "sitə",
+   "sirər"
+  ],
+  "score": 51.9,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Sita",
+  "cand": "Seetaa",
+  "target": "sita",
+  "heard": [
+   "sita",
+   "sitə",
+   "sidə"
+  ],
+  "score": 75.0,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Sita",
+  "cand": "See-taa",
+  "target": "sita",
+  "heard": [
+   "sitə",
+   "sita",
+   "sidər"
+  ],
+  "score": 73.1,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Sita",
+  "cand": "Seeta",
+  "target": "sita",
+  "heard": [
+   "sidə",
+   "sirei",
+   "setər"
+  ],
+  "score": 46.3,
+  "oo": 0,
+  "ae": 0.0
+ },
+ {
+  "name": "Sita",
+  "cand": "Seetha",
+  "target": "sita",
+  "heard": [
+   "sidər",
+   "sitə",
+   "sitə"
+  ],
+  "score": 64.8,
+  "oo": 0,
+  "ae": 0.0
+ }
+]
