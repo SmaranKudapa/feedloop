@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { NAMES } from './names.js';
+import { NAMES, SAY } from './names.js';
 
 /**
  * Narration for Guru Tales: Kokoro TTS (free, open source) running on the worker itself, no API (owner,
@@ -58,7 +58,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   mkdirSync(dir, { recursive: true });
   const job = {
     ...files, voice: VOICES[opts.voice ?? ''] ? opts.voice : DEFAULT_VOICE, verse_voice: VOICES[opts.verseVoice ?? ''] ? opts.verseVoice : DEFAULT_VERSE_VOICE,
-    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, beats, names: NAMES,
+    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, beats, names: NAMES, say: SAY,
   };
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];

@@ -1,7 +1,9 @@
 /**
- * How Guru Tales says Sanskrit names: English spelling -> Devanagari. The narrator speaks these words with
- * Hindi phonemes (scripts/tts.py), so "Lakshman", "Kurukshetra" or "Hanuman ji" sound right in an English
- * sentence. Captions keep the English spelling. Add names here when a new one is mispronounced.
+ * How Guru Tales says Sanskrit names: English spelling -> Devanagari. Captions keep the English spelling.
+ * - Built-in voices (Kokoro, scripts/tts.py) speak these words with Hindi phonemes.
+ * - Cloned voices (Chatterbox, scripts/tts_clone.py) only read English, so each name is respelled from its
+ *   Devanagari the way an English reader says it right (scripts/respell.py): Hanuman -> Huh-noo-maan, Ram -> Raam.
+ * Add names here when a new one is mispronounced; if the automatic respelling is still wrong, add it to SAY.
  */
 export const NAMES: Record<string, string> = {
   ram: 'राम', rama: 'राम', shri: 'श्री', sri: 'श्री', shriram: 'श्रीराम', sita: 'सीता', janaki: 'जानकी', hanuman: 'हनुमान', hanumanji: 'हनुमानजी', ji: 'जी',
@@ -23,5 +25,12 @@ export const NAMES: Record<string, string> = {
   brahmastra: 'ब्रह्मास्त्र', pashupatastra: 'पाशुपतास्त्र', sudarshan: 'सुदर्शन', chakra: 'चक्र', trishul: 'त्रिशूल', vajra: 'वज्र', gada: 'गदा',
   purana: 'पुराण', puranas: 'पुराणों', bhagavatam: 'भागवतम्', kanda: 'कांड', parva: 'पर्व', sarga: 'सर्ग', shloka: 'श्लोक', chaupai: 'चौपाई', doha: 'दोहा',
   om: 'ओम्', jai: 'जय', bhagwan: 'भगवान', prabhu: 'प्रभु', mata: 'माता', maa: 'माँ', raghunandan: 'रघुनंदन', raghav: 'राघव', keshav: 'केशव', madhav: 'माधव',
+  bali: 'बलि', mahabali: 'महाबली', jambavan: 'जाम्बवान', jambavanta: 'जाम्बवंत', vayu: 'वायु', amrit: 'अमृत', bhagirath: 'भगीरथ', bhagiratha: 'भगीरथ',
+  nala: 'नल', nila: 'नील', onam: 'ओणम', sumati: 'सुमति', kumati: 'कुमति', sangi: 'संगी', ke: 'के', guru: 'गुरु', angada: 'अंगद', sagar: 'सगर', kapila: 'कपिल',
   vanara: 'वानर', vanaras: 'वानरों', rakshasa: 'राक्षस', rakshasas: 'राक्षसों', asura: 'असुर', asuras: 'असुरों', deva: 'देव', devas: 'देवों', mantra: 'मंत्र', yagna: 'यज्ञ',
+};
+
+/** Hand-written respellings for cloned voices, where the automatic one (scripts/respell.py) is wrong. */
+export const SAY: Record<string, string> = {
+  sumati: 'Soo-muh-tee', kumati: 'Koo-muh-tee', mandodari: 'Mun-doh-duh-ree', shri: 'Shree', sri: 'Shree',
 };
