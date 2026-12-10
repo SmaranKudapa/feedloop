@@ -10,7 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 128×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 129×)_
   - e.g. merged from earlier reviews
 - Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 96×)_
   - e.g. merged from earlier reviews
