@@ -5,6 +5,10 @@ import { db, must, Run, type Channel, type PlatformAccount, type Post } from '..
 import { platforms } from '../platforms/index.js';
 import { diagnose, report } from '../health.js';
 import { notify } from '../alerts.js';
+import { getFormat, MATH_FAMILY } from '../formats/index.js';
+import { mathBeforePublish, mathPublished } from '../math/store.js';
+import type { SimSpec } from '../render/types.js';
+import { upload } from './producer.js';
 
 const warned = new Map<string, number>();
 
@@ -29,7 +33,14 @@ export async function publish(channel: Channel, post: Post, retry = false) {
   const dir = join(config.workDir, `pub-${post.id}`);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'video.mp4');
+  const math = getFormat(post.spec?.template)?.family === MATH_FAMILY;
   try {
+    // Math War: the record / bracket on screen was worked out when the video was made, assuming the videos
+    // queued before it would post. If one of them failed or was removed, re-render it with the real numbers.
+    if (math && !retry) {
+      const fixed = await mathBeforePublish(channel, post.spec as SimSpec, post.id);
+      if (fixed) post = { ...post, ...(await rerenderMath(channel, post, fixed, dir, run)) };
+    }
     const res = await fetch(post.video_url!);
     if (!res.ok) throw new Error(`Could not download rendered video (${res.status})`);
     writeFileSync(file, Buffer.from(await res.arrayBuffer()));
@@ -64,6 +75,8 @@ export async function publish(channel: Channel, post: Post, retry = false) {
       return;
     }
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
+    // Math War: wins/losses, debuts and the tournament only move once a video is actually live
+    if (ok && math) await mathPublished(channel).catch((e) => run.log(`Couldn't update the Math War records: ${e instanceof Error ? e.message : e}`, 'warn'));
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
     // Telegram ping per published video
     if (links.length) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" is live.\n\n${links.join('\n')}`);
@@ -73,4 +86,21 @@ export async function publish(channel: Channel, post: Post, retry = false) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** Re-renders a Math War video with corrected on-screen numbers (same seed: same fight) and swaps it in. */
+async function rerenderMath(channel: Channel, post: Post, spec: SimSpec, dir: string, run: Run) {
+  const fmt = getFormat(spec.template);
+  if (!fmt) throw new Error(`Unknown format ${spec.template}`);
+  await run.log('A video queued before this one never posted, so its win-loss record / bracket is out of date. Re-rendering it with the published results first.');
+  const res = await fmt.render(spec, join(dir, 'rerender'));
+  // same seed, so normally the same winner; if the engine changed since, save what this video actually shows
+  const fixed = { ...spec, custom: { ...(spec.custom ?? {}), result: res.winner ?? (spec.custom as any)?.result ?? null } };
+  const meta = { channelId: channel.id, postId: post.id };
+  const stamp = Date.now().toString(36);
+  const video_url = await upload(res.videoPath, `${channel.id}/${post.id}-${stamp}.mp4`, 'video/mp4', meta);
+  const thumbnail_url = await upload(res.thumbPath, `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
+  must(await db.from('posts').update({ video_url, thumbnail_url, spec: fixed }).eq('id', post.id));
+  await run.log(`Re-rendered (result: ${res.winner ?? 'n/a'}). Posting the corrected video.`, 'info', { video: video_url, previous: post.video_url });
+  return { video_url, thumbnail_url, spec: fixed };
 }
