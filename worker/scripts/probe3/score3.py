@@ -8,6 +8,7 @@ from transformers import AutoProcessor, AutoModelForCTC
 from rapidfuzz import fuzz
 from kokoro_onnx import Kokoro
 HERE = os.path.dirname(os.path.abspath(__file__)); clips = sys.argv[1]
+shard, nsh = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, 1)
 items = json.load(open(f'{HERE}/cands.json'))
 K = os.path.expanduser('~/.cache/feedloop/kokoro'); kok = Kokoro(f'{K}/kokoro-v1.0.fp16.onnx', f'{K}/voices-v1.0.bin')
 PM = 'facebook/wav2vec2-lv-60-espeak-cv-ft'; proc = AutoProcessor.from_pretrained(PM); pm = AutoModelForCTC.from_pretrained(PM).eval(); torch.set_num_threads(os.cpu_count() or 4)
@@ -27,6 +28,7 @@ def first_vowel(s):
     m = re.search(f'[{VOW}]', s); return m.group(0) if m else ''
 res = []
 for i, it in enumerate(items):
+    if i % nsh != shard: continue
     target = simp(kok.tokenizer.phonemize(it['hi'], 'hi')).replace('ː', '')
     tv = first_vowel(target)
     for j, c in enumerate(it['c']):
@@ -38,4 +40,4 @@ for i, it in enumerate(items):
         r = {'name': it['name'], 'cand': c, 'target': target, 'heard': hs, 'score': round(sum(sc) / len(sc), 1),
              'oo': sum(v == 'u' for v in fv) / len(fv) if tv in 'əa' else 0, 'ae': sum(v == 'Æ' for v in fv) / len(fv)}
         res.append(r); print(json.dumps(r, ensure_ascii=False), flush=True)
-json.dump(res, open(f'{clips}/../results3.json', 'w'), ensure_ascii=False, indent=1)
+json.dump(res, open(f'{clips}/../results3-{shard}.json', 'w'), ensure_ascii=False, indent=1)

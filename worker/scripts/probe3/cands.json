@@ -1,14 +1,324 @@
 [
- {"name":"Lakshman","hi":"लक्ष्मण","c":["Luckshman","Lakkshman","Lukkshman","Luckshmun","Luck-shmun"]},
- {"name":"Lanka","hi":"लंका","c":["Lunnka","Lunnkaa","Lahnka","Lonka","Lunka"]},
- {"name":"Ravan","hi":"रावण","c":["Raavan","Rahvan","Raavun","Raa-van","Raavunn"]},
- {"name":"Bhagirath","hi":"भगीरथ","c":["Bhageerut","Bhageerat","Bhageerath","Bhaggeerut","Bha-gee-rut"]},
- {"name":"Jambavan","hi":"जाम्बवान","c":["Jaambavaan","Jaambvaan","Jaam-buh-vaan","Jambavan","Jaamba-vaan"]},
- {"name":"Ram","hi":"राम","c":["Raam","Ram","Rahm","Raahm","Raam ji"]},
- {"name":"Shri Ram","hi":"श्री राम","c":["Shree Raam","Shri Ram","Shree Rahm","Shreeraam","Sri Raam"]},
- {"name":"Ganga","hi":"गंगा","c":["Ganga","Gunnga","Gangaa","Gahngaa","Gunngaa"]},
- {"name":"Ramayana","hi":"रामायण","c":["Ramayan","Raamaayan","Raamaayana","Raamaayn","Ramayana"]},
- {"name":"Shiva","hi":"शिव","c":["Shiv","Shiva","Shivv","Shiv-uh","Sheev"]},
- {"name":"Vishnu","hi":"विष्णु","c":["Vishnoo","Vishnu","Vishnou","Vish-noo","Vishnew"]},
- {"name":"Indra","hi":"इंद्र","c":["Indra","Indruh","Inndra","Indraa","In-druh"]}
+{
+"name": "angad",
+"hi": "अंगद",
+"c": [
+"Ahngad",
+"Angad"
+]
+},
+{
+"name": "angada",
+"hi": "अंगद",
+"c": [
+"Ahngad",
+"Angada"
+]
+},
+{
+"name": "avatar",
+"hi": "अवतार",
+"c": [
+"Ahvtaar",
+"Avatar"
+]
+},
+{
+"name": "bajrangbali",
+"hi": "बजरंगबली",
+"c": [
+"Bahjrahngahblee",
+"Bajrangbali",
+"Bujjrunngubblee"
+]
+},
+{
+"name": "bhim",
+"hi": "भीम",
+"c": [
+"Bheem",
+"Bhim"
+]
+},
+{
+"name": "bholenath",
+"hi": "भोलेनाथ",
+"c": [
+"Bhohlaynaat",
+"Bholenath"
+]
+},
+{
+"name": "gada",
+"hi": "गदा",
+"c": [
+"Gadaa",
+"Gada"
+]
+},
+{
+"name": "hanumanji",
+"hi": "हनुमानजी",
+"c": [
+"Hanoomaanjee",
+"Hanumanji"
+]
+},
+{
+"name": "kailash",
+"hi": "कैलाश",
+"c": [
+"Kailaash",
+"Kailash"
+]
+},
+{
+"name": "kanda",
+"hi": "कांड",
+"c": [
+"Kaand",
+"Kanda"
+]
+},
+{
+"name": "kishkindha",
+"hi": "किष्किंधा",
+"c": [
+"Kishkindaa",
+"Kishkindha"
+]
+},
+{
+"name": "mahabali",
+"hi": "महाबली",
+"c": [
+"Mahaablee",
+"Mahabali"
+]
+},
+{
+"name": "mahadev",
+"hi": "महादेव",
+"c": [
+"Mahaadayv",
+"Mahadev"
+]
+},
+{
+"name": "muni",
+"hi": "मुनि",
+"c": [
+"Moonee",
+"Muni"
+]
+},
+{
+"name": "narayan",
+"hi": "नारायण",
+"c": [
+"Naaraayan",
+"Narayan"
+]
+},
+{
+"name": "raghav",
+"hi": "राघव",
+"c": [
+"Raaghav",
+"Raghav"
+]
+},
+{
+"name": "raghunandan",
+"hi": "रघुनंदन",
+"c": [
+"Raghoonahndan",
+"Raghunandan",
+"Raghoonunndan"
+]
+},
+{
+"name": "rakshasas",
+"hi": "राक्षसों",
+"c": [
+"Raakshasas",
+"Rakshasas"
+]
+},
+{
+"name": "rishi",
+"hi": "ऋषि",
+"c": [
+"Rishee",
+"Rishi"
+]
+},
+{
+"name": "shriram",
+"hi": "श्रीराम",
+"c": [
+"Shreeraam",
+"Shriram"
+]
+},
+{
+"name": "sugriva",
+"hi": "सुग्रीव",
+"c": [
+"Soogreev",
+"Sugriva"
+]
+},
+{
+"name": "trishul",
+"hi": "त्रिशूल",
+"c": [
+"Trishool",
+"Trishul"
+]
+},
+{
+"name": "vajra",
+"hi": "वज्र",
+"c": [
+"Vahjra",
+"Vajra",
+"Vujjra"
+]
+},
+{
+"name": "vali",
+"hi": "वाली",
+"c": [
+"Vaalee",
+"Vali"
+]
+},
+{
+"name": "valmiki",
+"hi": "वाल्मीकि",
+"c": [
+"Vaalmeekee",
+"Valmiki"
+]
+},
+{
+"name": "vanaras",
+"hi": "वानरों",
+"c": [
+"Vaanaras",
+"Vanaras",
+"Vaanars"
+]
+},
+{
+"name": "yagna",
+"hi": "यज्ञ",
+"c": [
+"Yagya",
+"Yagna"
+]
+},
+{
+"name": "devas",
+"hi": "देवों",
+"c": [
+"Dayvas",
+"Devas"
+]
+},
+{
+"name": "asura",
+"hi": "असुर",
+"c": [
+"Asoor",
+"Asura"
+]
+},
+{
+"name": "chakra",
+"hi": "चक्र",
+"c": [
+"Chakra"
+]
+},
+{
+"name": "puranas",
+"hi": "पुराणों",
+"c": [
+"Pooraanas",
+"Puranas"
+]
+},
+{
+"name": "lakshmana",
+"hi": "लक्ष्मण",
+"c": [
+"Luckshman",
+"Lakshmana"
+]
+},
+{
+"name": "bhagiratha",
+"hi": "भगीरथ",
+"c": [
+"Bhageerat",
+"Bhagiratha"
+]
+},
+{
+"name": "vibhishana",
+"hi": "विभीषण",
+"c": [
+"Vibbeeshan",
+"Vibhishana"
+]
+},
+{
+"name": "krishna",
+"hi": "कृष्ण",
+"c": [
+"Krishna"
+]
+},
+{
+"name": "ayodhya",
+"hi": "अयोध्या",
+"c": [
+"Ayohdyaa",
+"Ayodhya"
+]
+},
+{
+"name": "arjun",
+"hi": "अर्जुन",
+"c": [
+"Ahrjoon",
+"Arjun"
+]
+},
+{
+"name": "nila",
+"hi": "नील",
+"c": [
+"Neel",
+"Nila"
+]
+},
+{
+"name": "dasharatha",
+"hi": "दशरथ",
+"c": [
+"Dahshrat",
+"Dasharatha",
+"Dushrat"
+]
+},
+{
+"name": "bharat",
+"hi": "भरत",
+"c": [
+"Bharat"
+]
+}
 ]
