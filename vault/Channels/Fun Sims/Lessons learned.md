@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-09"
+updated: "2026-12-10"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -10,38 +10,28 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width. Flags must be readable on a phone. _(caught 118×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 119×)_
   - e.g. merged from earlier reviews
-- Scale competitor sizes strongly and visibly by the data, so the winner clearly follows from the stat. Choose a stat and setup where the result never contradicts the title or hook. If the biggest might not win, frame the hook as a question, such as 'Does the biggest population win?'. _(caught 92×)_
+- Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 93×)_
   - e.g. merged from earlier reviews
-- Make each elimination a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 45×)_
+- In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 45×)_
   - e.g. merged from earlier reviews
-- Title and caption must name only the competitors and must not hint at a giant/tiny or underdog result. Keep the caption to a single call to action. _(caught 10×)_
-  - e.g. The title says "Giant-vs-Tiny Marble Race", which hints at the underdog outcome. The caption also repeats itself, with two near-identical "which countries should race next" lines.
-- The title and caption must name only the actual competitors and must not hint at the winner or the underdog outcome. For note_staircase, never put the song name or a strong hint in the title or caption. _(caught 10×)_
+- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 23×)_
   - e.g. merged from earlier reviews
-- Never put the answer's flag emoji, name or any hint in the title or caption for a guess-the-shape video. _(caught 1×)_
-  - e.g. The title "Can 12 Wooden Pieces Fill This Mystery Country? 🇮🇹" ends with the Italian flag emoji. That reveals the answer before the viewer can guess, which defeats the on-screen hook "Which country is this shape?" and the caption's "Did you guess it?"
 
 ## Will it fit?
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 28×)_
+- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and the pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 40×)_
   - e.g. merged from earlier reviews
-- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes, use the full vertical canvas, and keep the silhouette recognisable at a glance. _(caught 24×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 28×)_
   - e.g. merged from earlier reviews
 - On the end card, keep the completed shape bright and visible. Place the country label and flag so they don't cover it. _(caught 17×)_
   - e.g. merged from earlier reviews
-- Give the hole and the pieces strong, distinct contrast against the wood background and each other, so every placement reads at a glance on a phone. _(caught 16×)_
-  - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 3×)_
-  - e.g. The final leaderboard puts Russia first at 143.5M, then Brazil 212.8M, Japan 123.4M and Nigeria 237.5M. The values are not in descending order, so the places look random or wrong. The values themselves match the data.
-- Pick a stat and setup where race placing roughly matches the stat ordering, or make it obvious why the order differs (6, 2). _(caught 1×)_
-  - e.g. Placing doesn't follow the stat. Mexico wins, then USA, Brazil, Greece, India and Japan, so the value column on the end card reads 131.9M, 341.8M, 212.8M, 10.4M, 1.46B, 123.4M. India, the biggest, finishes 5th and tiny Greece beats it. The hook is a question, but viewers will still feel the result i
-
-## Name that tune
-- For note_staircase, never put the song name, a themed emoji or any hint at the song in the title or caption. _(caught 1×)_
-  - e.g. The title "Can You Name This Song Before the Last Step? 🎄" has a Christmas tree emoji. That strongly hints the song is a Christmas tune, which spoils the guessing game.
+- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 5×)_
+  - e.g. merged from earlier reviews
+- Choose a stat where the race order matches the stat ordering, or make the reason for the difference obvious. Don't use a stat with many ties (three countries with 1 language). _(caught 1×)_
+  - e.g. The final order does not follow the stat. Japan, with 1 language, wins. India (3) is 2nd, France (1) is 3rd, and Zimbabwe (15) is 7th. The value column looks random, and the 1-language marbles (Japan, France, Russia) are spread across 1st, 3rd and 8th. The hook is a question, but nothing explains wh
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
