@@ -1,5 +1,6 @@
 import { getChannel, getChannelFormats, getFormats, getPromptPreview } from '@/lib/data';
-import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf } from '@/lib/types';
+import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf, storyVoiceOf } from '@/lib/types';
+import { VoiceForm } from '@/components/voice-form';
 import { InstructionsForm } from '@/components/instructions-form';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
@@ -33,6 +34,13 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
           </div>
         ) : <p className="faint" style={{ fontSize: 13 }}>Shows up after the next worker run.</p>}
       </section>
+      {family === 'story' && (
+        <section className="panel" aria-labelledby="v-h">
+          <h2 id="v-h" style={{ marginBottom: 4 }}>Voices</h2>
+          <p className="muted" style={{ marginBottom: 16, fontSize: 14, maxWidth: '75ch' }}>Who narrates this channel’s stories. Play a sample, pick one, save. Videos already made keep their voice.</p>
+          <VoiceForm channelId={id} value={storyVoiceOf(channel)} />
+        </section>
+      )}
       <section className="panel" aria-labelledby="sc-h">
         <h2 id="sc-h" style={{ marginBottom: 12 }}>Posting schedule</h2>
         <ScheduleForm channel={channel} />

@@ -116,3 +116,20 @@ export interface PlanUsage {
   plan: SystemCheck | null; planInfo: { status?: string; kind?: string; resets_at?: string | null; pct?: number | null; at?: string } | null;
   minutesMonth: number; storageBytes: number;
 }
+
+/** Narration voices for story channels. Keep in step with worker/src/story/voice.ts VOICES (and CLONED for the cloned ones). */
+export const STORY_VOICES: { id: string; label: string; cloned?: boolean }[] = [
+  { id: 'storyteller', label: 'Storyteller (your cloned voice)', cloned: true },
+  { id: 'storyteller_clean', label: 'Storyteller, clean reference (your cloned voice)', cloned: true },
+  { id: 'hm_omega', label: 'Indian male' }, { id: 'hm_psi', label: 'Indian male, softer' },
+  { id: 'hf_alpha', label: 'Indian female' }, { id: 'hf_beta', label: 'Indian female, softer' },
+  { id: 'bm_fable', label: 'UK storyteller' }, { id: 'bm_george', label: 'UK male' },
+  { id: 'am_onyx', label: 'Deep US male' }, { id: 'am_michael', label: 'US male' }, { id: 'am_fenrir', label: 'US male, dramatic' },
+  { id: 'af_heart', label: 'US female (clearest)' },
+];
+export const VERSE_VOICES = STORY_VOICES.filter((v) => !v.cloned); // Hindi verse lines are spoken by the built-in voices
+export interface StoryVoice { voice: string; verse_voice: string; speed: number }
+export const storyVoiceOf = (c: Pick<Channel, 'style'>): StoryVoice => {
+  const v = ((c.style as { story?: Partial<StoryVoice> })?.story ?? {}) as Partial<StoryVoice>;
+  return { voice: v.voice ?? 'hm_omega', verse_voice: v.verse_voice ?? 'hm_omega', speed: typeof v.speed === 'number' ? v.speed : 0.95 };
+};

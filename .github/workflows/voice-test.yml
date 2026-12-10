@@ -21,9 +21,22 @@ jobs:
       - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
       - run: pip list 2>/dev/null | grep -iE "numpy|onnx|torch|chatterbox|kokoro"
       - run: python3 -c "import kokoro_onnx, chatterbox; print('imports ok')"
+      - name: voice previews for the dashboard
+        run: |
+          mkdir -p ../dashboard/public/voices
+          python3 - <<'PY'
+          import torch, torchaudio as ta
+          from chatterbox.tts_turbo import ChatterboxTurboTTS
+          m = ChatterboxTurboTTS.from_pretrained(device='cpu')
+          for k in ['storyteller', 'storyteller_clean']:
+              m.prepare_conditionals(f'assets/voices/{k}.wav')
+              w = m.generate('This is the tale of a boy who took the universe back in three steps.')
+              ta.save(f'/tmp/{k}.wav', w, m.sr)
+          PY
+          for k in storyteller storyteller_clean; do ffmpeg -loglevel error -y -i /tmp/$k.wav -ac 1 -b:a 64k ../dashboard/public/voices/$k.mp3; done
       - run: (time npx tsx src/render/story/sample.ts vamana) > voice-test.log 2>&1; tail -40 voice-test.log
-        env: { STORY_VOICE: storyteller }
+        env: { STORY_VOICE: storyteller_clean }
       - run: |
-          mkdir -p ../voice-test-out && cp out/story-vamana/video.mp4 ../voice-test-out/vamana-turbo.mp4 && cp voice-test.log ../voice-test-out/turbo.log || true
+          mkdir -p ../voice-test-out && cp out/story-vamana/video.mp4 ../voice-test-out/vamana-clean.mp4 && cp voice-test.log ../voice-test-out/clean.log || true
           cd .. && git config user.name "voice-test" && git config user.email "voice-test@users.noreply.github.com"
-          git add voice-test-out && git commit -m "voice-test output [skip voice-test]" && git push
+          git add voice-test-out dashboard/public/voices && git commit -m "voice-test output [skip voice-test]" && git push

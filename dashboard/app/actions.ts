@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import { AGENT_KEYS, instructionsOf, type Channel, type ChannelInstructions, type Post, type Ref } from '@/lib/types';
+import { AGENT_KEYS, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -244,6 +244,19 @@ export async function updateBrand(id: string, _: unknown, f: FormData) {
   return { error: null, ok: true };
 }
 
+
+/** The narrator of a story channel: which voice, which voice reads Hindi verses, how fast. New videos use it. */
+export async function updateVoice(id: string, _: unknown, f: FormData) {
+  await guard();
+  const voice = str(f, 'voice'), verse = str(f, 'verse_voice'), speed = Number(str(f, 'speed'));
+  if (!STORY_VOICES.some((v) => v.id === voice) || !VERSE_VOICES.some((v) => v.id === verse)) return { error: 'Pick a voice from the list.', ok: false };
+  if (!(speed >= 0.8 && speed <= 1.2)) return { error: 'Speed goes from 0.8 to 1.2.', ok: false };
+  const ch = isDemo ? demo().channels.find((c) => c.id === id) : (await db().from('channels').select('style').eq('id', id).single()).data;
+  const cur = ((ch as { style?: { story?: Record<string, unknown> } } | null)?.style?.story ?? {}) as Record<string, unknown>;
+  await mergeStyle(id, { story: { ...cur, voice, verse_voice: verse, speed: Math.round(speed * 100) / 100 } });
+  refresh();
+  return { error: null, ok: true };
+}
 
 /** How often and when a channel posts. */
 type ScheduleResult = { error: string | null; ok: boolean; started?: boolean; times?: string[]; moved?: number };
