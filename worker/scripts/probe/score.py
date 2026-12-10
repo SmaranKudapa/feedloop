@@ -24,12 +24,13 @@ def load(p):
 
 
 def tr(p, lang):
-    segs, _ = wm.transcribe(load(p), language=lang, beam_size=5, condition_on_previous_text=False)
+    segs, _ = wm.transcribe(load(p), language=lang, beam_size=2, condition_on_previous_text=False, without_timestamps=True, max_new_tokens=40)
     return ' '.join(s.text.strip() for s in segs)
 
 
 norm = lambda s: unicodedata.normalize('NFC', s).replace('।', ' ').replace('॥', ' ').strip()
 rows = []
+log = open(f'{OUT}/rows.jsonl', 'w', encoding='utf-8')
 for i, it in enumerate(items):
     for var, f in (('raw', 'raw'), ('hyphen', 'hyphen'), ('joined', 'joined'), ('kokoro_hi', 'kokoro')):
         p = f'{OUT}/clips/{i:02d}_{f}.wav'
@@ -38,6 +39,7 @@ for i, it in enumerate(items):
         rows.append({'item': it['en'], 'target': it['hi'], 'variant': var, 'said': said, 'hi_text': h, 'en_text': e,
                      'hi': round(fuzz.partial_ratio(norm(it['hi']), norm(h))), 'en': round(fuzz.partial_ratio(it['en'].lower(), e.lower()))})
         print(json.dumps(rows[-1], ensure_ascii=False), flush=True)
+        log.write(json.dumps(rows[-1], ensure_ascii=False) + '\n'); log.flush()
 verse = {}
 for k in ('kokoro', 'clone_cfg0.3', 'clone_cfg0.5'):
     h = tr(f'{OUT}/clips/verse_{k}.wav', 'hi')
