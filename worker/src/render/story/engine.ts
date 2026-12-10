@@ -92,7 +92,7 @@ export class StorySim {
     return [
       { key: 'story_framed', label: 'Characters inside the frame', value: this.qa.framed },
       { key: 'story_captions_fit', label: 'Caption lines fit the screen', value: this.qa.captions },
-      { key: 'story_pose_ok', label: 'Character frames with physically possible poses and held objects in hand', value: this.qa.pose },
+      { key: 'story_pose_ok', label: 'Character frames with physically possible poses and held objects in hand', value: this.qa.pose, min: 0.97 },
     ];
   }
 

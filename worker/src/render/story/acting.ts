@@ -133,11 +133,20 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** The angle b, unwrapped to within half a turn of a: blends always take the short way round (an arm never swings
  *  up over the head on its way from the side to the mouth). */
 const near = (a: number, b: number) => { while (b - a > Math.PI) b -= 2 * Math.PI; while (b - a < -Math.PI) b += 2 * Math.PI; return b; };
-const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => ({
-  a: lerp(a.a, near(a.a, b.a), k), e: lerp(a.e, near(a.e, b.e), k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back,
-  up: k < 0.5 ? a.up : b.up, anchored: k < 0.5 ? a.anchored : b.anchored,
-  fu: lerp(a.fu ?? a.fs ?? 1, b.fu ?? b.fs ?? 1, k), ff: lerp(a.ff ?? a.fs ?? 1, b.ff ?? b.fs ?? 1, k),
-});
+/** How far an angle is from straight up (0..π). */
+const offUp = (x: number) => Math.abs(near(Math.PI, x) - Math.PI);
+const mixArm = (a: ArmRig, b: ArmRig, k: number): ArmRig => {
+  const bA = near(a.a, b.a), lo = Math.min(a.a, bA), hi = Math.max(a.a, bA);
+  // an arm going from in front to out behind (drawing a bowstring) turns through depth, past the camera: it shortens on
+  // the way instead of sweeping up over the head (which is what blending the 2D angle alone would draw)
+  const overHead = Math.floor((hi - Math.PI) / (2 * Math.PI)) > Math.floor((lo - Math.PI) / (2 * Math.PI)) && offUp(a.a) > 0.6 && offUp(bA) > 0.6;
+  const thru = overHead ? 1 - 0.7 * Math.sin(Math.PI * k) : 1;
+  return {
+    a: lerp(a.a, bA, k), e: lerp(a.e, near(a.e, b.e), k), w: lerp(a.w ?? 0, b.w ?? 0, k), hand: k < 0.5 ? a.hand : b.hand, body: k < 0.5 ? a.body : b.body, back: k < 0.5 ? a.back : b.back,
+    up: k < 0.5 ? a.up : b.up, anchored: k < 0.5 ? a.anchored : b.anchored,
+    fu: lerp(a.fu ?? a.fs ?? 1, b.fu ?? b.fs ?? 1, k) * thru, ff: lerp(a.ff ?? a.fs ?? 1, b.ff ?? b.fs ?? 1, k),
+  };
+};
 
 export interface ActorPlan {
   stance: Stance; expr: Expr;

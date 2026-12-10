@@ -89,6 +89,22 @@ export async function produce(channel: Channel, post: Post) {
       });
       void recordRender((Date.now() - t0) / 1000, meta);
       void report('render', 'Rendering', 'ok', `Last video rendered fine (${format.label}).`);
+      // ---- hard QA floors (measured by the engine, e.g. physically possible poses): checked here so a broken
+      // drawing is never queued, even when the reviewer is off. One re-roll, then the format pauses like an engine bug.
+      const below = (res.qa ?? []).filter((q) => q.min != null && q.value < q.min);
+      if (below.length) {
+        const what = below.map((q) => `${q.label}: ${(q.value * 100).toFixed(1)}% (needs ${(q.min! * 100).toFixed(0)}%)`).join('; ');
+        problems.push(what);
+        if (tries >= 1) {
+          await run.fail(new Error(`The ${format.label} renderer failed its own checks again (${what}). Pausing this format until it's fixed.`));
+          await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (failed its own checks: ${below.map((q) => q.key).join(', ')}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
+          void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. Their renders failed the engine's own checks (${what.slice(0, 200)}). Other formats keep posting.`, `Nothing to do yet: self-repair will try to fix the ${format.label} renderer automatically and bring it back if its test videos pass.`);
+          break;
+        }
+        await run.ok(`Rendered, but it failed the engine's own checks (${what}). Not queued; rendering again.`);
+        spec = { ...spec, seed: Math.floor(Math.random() * 1e9) };
+        continue;
+      }
       await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, spec });
 
       // ---- review (skipped when the owner turned the reviewer off for this channel: queued unchecked)

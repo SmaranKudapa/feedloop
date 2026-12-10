@@ -165,7 +165,10 @@ function farInFront(g: G, F: ReturnType<typeof frameOf>, r: Rig, pF: ReturnType<
   // the far forearm only comes in front when the elbow really bends to bring the hand across the body (owner, Dec 10):
   // an arm swinging back while walking, or hanging straight, stays behind even if its hand passes inside the shoulder
   const inward = f * pF.hx < f * sFar.x - g.hand * 0.35 && pF.hy > g.shY - 40 + drop && pF.hy < g.waistY + 220 + drop && Math.abs(normA(r.far.e)) > 0.55;
-  return !r.far.back && (inward || !!r.far.body || both);
+  // one thing in both hands: the far forearm comes round in front to hold it while the hands are below the shoulders;
+  // lifted overhead, the far arm goes up behind the head (drawn in front, it would cross the face)
+  const carry = both && pF.hy > g.shY - 40 + drop;
+  return !r.far.back && (inward || !!r.far.body || carry);
 }
 const WEAPONS = new Set(['gada', 'sword', 'axe', 'spear', 'trishul', 'vajra', 'goad', 'chakra', 'arrow']);
 /** A held thing: an item (built-in or library) gripped at the hand, or a prop (built-in or library) centred in the hand. */
@@ -206,18 +209,22 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
   const L1 = g.armU, L2 = g.armF;
   if (arm.up) {
-    // bowstring: elbow high and back, the classic two-bone solve
-    const vx = px - s.x, vy = py - s.y;
-    const D = Math.max(Math.abs(L1 - L2) + 2, Math.min(L1 + L2 - 1, Math.hypot(vx, vy)));
-    const thT = Math.atan2(vx, vy), al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
-    let best: ArmRig | null = null, score = -Infinity;
-    for (const th1 of [thT + al, thT - al]) {
-      const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
-      const th2 = Math.atan2(px - ex, py - ey);
-      const sc = -Math.abs(ey - s.y) * 1.2 - f * ex * 1.0; // the drawing elbow at shoulder height, out behind
-      if (sc > score) { score = sc; best = { ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: true, anchored: true }; }
-    }
-    return best!;
+    // bowstring (owner, Dec 10: physically possible arms): the drawing elbow sits out behind the shoulder at about
+    // shoulder height, in line with the arrow; the upper arm points back (foreshortened in this 3/4 view) and the forearm
+    // runs level to the hand at the jaw. A plain two-bone solve put the elbow above the head, with the arm across the face.
+    let ex = s.x - f * 0.55 * L1, ey = s.y - 0.06 * L1;
+    let fx = px - ex, fy = py - ey, FD = Math.hypot(fx, fy);
+    if (FD > L2 * 0.97) { ex = px - (fx / FD) * L2 * 0.97; ey = py - (fy / FD) * L2 * 0.97; }
+    // the upper arm stays visible as a short stub out behind (never folded to nothing, never in front of the shoulder)
+    if ((ex - s.x) * f > -0.3 * L1) ex = s.x - f * 0.3 * L1;
+    if (ey > s.y + 0.15 * L1) ey = s.y + 0.15 * L1;
+    if (ey < s.y - 0.2 * L1) ey = s.y - 0.2 * L1;
+    fx = px - ex; fy = py - ey; FD = Math.hypot(fx, fy);
+    let hx = px, hy = py;
+    if (FD > L2) { hx = ex + (fx / FD) * L2; hy = ey + (fy / FD) * L2; FD = L2; }
+    const U = Math.hypot(ex - s.x, ey - s.y);
+    const th1 = Math.atan2(ex - s.x, ey - s.y), th2 = Math.atan2(hx - ex, hy - ey);
+    return { ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: true, anchored: true, fu: Math.max(0.3, Math.min(1, U / L1)), ff: Math.max(0.25, Math.min(1, FD / L2)) };
   }
   // where a body puts the elbow for this kind of reach
   const kind = (['chin', 'mouth', 'face', 'brow', 'draw'] as Anchor[]).includes(arm.to) ? 'face' : arm.to === 'hip' ? 'hip' : 'body';
