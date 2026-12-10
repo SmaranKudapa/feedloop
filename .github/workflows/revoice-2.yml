@@ -1,0 +1,63 @@
+# TEMPORARY (branch revoice-2 only, never merged): renders the Ganga and Shabari samples with the female character
+# voice, checks the narration with Whisper, then queues 6 samples on Guru Tales (tale, ganga, shabari, vamana, setu,
+# duel; the other four come from branch revoice-samples) and commits the new videos back here.
+name: revoice-2
+on: { push: { branches: [revoice-2] } }
+permissions: { contents: write }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip render]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { story: [ganga, shabari] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - run: npx tsx src/render/story/sample.ts ${{ matrix.story }} 2>&1 | tail -5
+        env: { STORY_VOICE: storyteller }
+      - run: python3 scripts/probe/check.py out/story-${{ matrix.story }}/voice > out/story-${{ matrix.story }}/check.txt 2>/dev/null; cat out/story-${{ matrix.story }}/check.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.story }}
+          path: |
+            worker/out/story-${{ matrix.story }}/video.mp4
+            worker/out/story-${{ matrix.story }}/check.txt
+  queue:
+    needs: render
+    if: "always() && !contains(github.event.head_commit.message, '[skip render]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: cd worker && npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          path: samples-new
+      - name: pick what passed the check
+        run: |
+          git fetch -q --depth=1 origin revoice-samples && git checkout FETCH_HEAD -- samples-out
+          for k in tale vamana setu duel; do mkdir -p samples-new/$k && cp samples-out/$k/video.mp4 samples-new/$k/; done
+          ok=""; for k in tale ganga shabari vamana setu duel; do
+            m=$(grep -o 'MEAN [0-9.]*' samples-new/$k/check.txt 2>/dev/null | cut -d' ' -f2)
+            if [ -f samples-new/$k/video.mp4 ] && { [ -z "$m" ] || [ "${m%.*}" -ge 85 ]; }; then ok="$ok $k"; else echo "$k held back (check $m)"; fi
+          done; echo "queueing:$ok"; echo "OK=$ok" >> $GITHUB_ENV
+      - run: cd worker && npx tsx scripts/probe/queue_samples.ts ../samples-new $OK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: always()
+        run: |
+          git rm -rq --cached samples-out > /dev/null 2>&1 || true; rm -rf samples-out
+          for k in tale vamana setu duel; do rm -f samples-new/$k/video.mp4 samples-new/$k/thumb.png; done
+          git config user.name "revoice-2" && git config user.email "revoice-2@users.noreply.github.com"
+          git add -f samples-new && git commit -qm "new samples [skip render]" && git pull --rebase -q && git push
