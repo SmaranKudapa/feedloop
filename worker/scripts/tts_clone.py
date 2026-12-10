@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""
+Guru Tales narration in a CLONED voice: Chatterbox TTS (MIT, Resemble AI, https://github.com/resemble-ai/chatterbox)
+speaking in the voice of a short reference recording (zero-shot, no training). Same job / output as tts.py:
+
+  python3 tts_clone.py job.json out_dir
+
+job.json = tts.py's job + { "ref": ".../storyteller.wav", "exaggeration": 0.55, "cfg": 0.45 }
+Hindi verse beats (lang "hi") are still spoken by Kokoro (job.model / job.voices / job.verse_voice).
+
+Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
+Word times are estimated from each word's length inside the spoken part of the beat.
+"""
+import json, re, sys, time
+import numpy as np
+import soundfile as sf
+
+SR = 24000
+PUNCT_PAUSE = {',': 0.6, ';': 0.8, ':': 0.8, '.': 1.4, '!': 1.4, '?': 1.4, '…': 1.4, '—': 0.8, '॥': 1.6, '।': 1.2}
+
+
+def resample(a, sr):
+    if sr == SR:
+        return a.astype(np.float32)
+    n = int(round(len(a) * SR / sr))
+    return np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
+
+
+def trim(a, thr=0.012):
+    env = np.abs(a)
+    idx = np.where(env > thr * (env.max() or 1))[0]
+    if not len(idx):
+        return a
+    pad = int(0.06 * SR)
+    return a[max(0, idx[0] - pad): min(len(a), idx[-1] + pad)]
+
+
+def main():
+    job = json.load(open(sys.argv[1], encoding='utf-8'))
+    out = sys.argv[2]
+    import torch
+    torch.set_num_threads(max(1, torch.get_num_threads()))
+    from chatterbox.tts import ChatterboxTTS
+    t_load = time.time()
+    model = ChatterboxTTS.from_pretrained(device='cpu')
+    model.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
+    print(f'loaded in {time.time() - t_load:.0f}s', file=sys.stderr, flush=True)
+    kokoro = None
+    lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
+    track = [np.zeros(int(SR * lead), dtype=np.float32)]
+    t = lead
+    beats = []
+    for i, b in enumerate(job['beats']):
+        text = (b.get('text') or '').strip()
+        hi = b.get('lang') == 'hi'
+        if not text:
+            dur = max(1.2, float(b.get('pause') or 1.5))
+            track.append(np.zeros(int(SR * dur), dtype=np.float32))
+            beats.append({'start': t, 'dur': dur, 'words': []})
+            t += dur
+            continue
+        t0 = time.time()
+        if hi:
+            if kokoro is None:
+                from kokoro_onnx import Kokoro
+                kokoro = Kokoro(job['model'], job['voices'])
+            audio, sr = kokoro.create(text, voice=job.get('verse_voice', 'hm_omega'), speed=0.85, lang='hi')
+            audio = resample(np.asarray(audio, dtype=np.float32), sr)
+        else:
+            wav = model.generate(text, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
+            audio = resample(wav.squeeze(0).cpu().numpy(), model.sr)
+        audio = trim(audio)
+        print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
+        words = text.split()
+        weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in words]
+        env = np.abs(audio)
+        idx = np.where(env > 0.02 * (env.max() or 1))[0]
+        s0, s1 = (idx[0] / SR, idx[-1] / SR) if len(idx) else (0.0, len(audio) / SR)
+        total_w = float(sum(weights)) or 1.0
+        acc, wt = 0.0, []
+        for w, wgt in zip(words, weights):
+            a = s0 + (s1 - s0) * acc / total_w
+            acc += wgt
+            wt.append([w, round(t + a, 3), round(t + s0 + (s1 - s0) * acc / total_w, 3)])
+        dur = len(audio) / SR
+        track.append(audio)
+        beats.append({'start': round(t, 3), 'dur': round(dur, 3), 'words': wt})
+        t += dur
+        pause = gap + float(b.get('pause') or 0)
+        track.append(np.zeros(int(SR * pause), dtype=np.float32))
+        t += pause
+    track.append(np.zeros(int(SR * tail), dtype=np.float32))
+    full = np.concatenate(track)
+    peak = float(np.abs(full).max() or 1)
+    full = (full / peak * 0.89).astype(np.float32)
+    sf.write(f'{out}/narration.wav', full, SR)
+    print(json.dumps({'total': round(len(full) / SR, 3), 'beats': beats}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()
