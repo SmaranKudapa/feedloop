@@ -75,6 +75,7 @@ export type Card =
   | { kind: 'question'; text: string; sub?: string };
 export interface Beat {
   say: string; lang?: 'en' | 'hi';
+  speaker?: string; // a character key: this beat is that character's own line, in their voice (female characters: the channel's female voice)
   scene: Scene; mood: Mood; cast: CastSlot[]; shot: Shot; focus?: string; with?: string;
   fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string };
   crowd?: CrowdSpec; // background crowd (armies, sages, devotees) behind the cast
@@ -112,6 +113,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
   const beats: Beat[] = [];
   for (const b of beatsIn) {
     const say = str(b?.say, 320);
+    const speaker = b?.speaker ? resolveKey(String(b.speaker), roster) ?? undefined : undefined;
     const lang = b?.lang === 'hi' ? 'hi' : 'en';
     if (!say) continue;
     const newScene = b?.scene !== undefined && b.scene !== scene;
@@ -167,7 +169,11 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
         : c && typeof c === 'object' ? { left: ck(c.left), right: ck(c.right), all: ck(c.all), march: ['left', 'right', 'away', 'toward', 'up'].includes(c.march) ? c.march : undefined, path: typeof c.path === 'number' ? num(c.path, -3000, 3000, 0) : undefined } : undefined;
     }
     if (!crowd && (scene as Scene) === 'battlefield') crowd = { all: 'soldiers' }; // a battle always has armies behind it
-    beats.push({ say, lang, scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd, water });
+    if (speaker) {  // the speaker is on screen with lips moving
+      const slot = cast.find((s) => s.c === speaker);
+      if (slot) slot.speaking = true;
+    }
+    beats.push({ say, lang, ...(speaker && lang === 'en' ? { speaker } : {}), scene, mood, cast: cast.map((s) => ({ ...s })), shot, focus, with: withKey, fx, props, text, event: ev, crowd, water });
   }
   return { title: str(raw?.title, 70), part: str(raw?.part, 48) || undefined, captions: raw?.captions !== false, beats }; // subtitles on (owner, Dec 9)
 }
@@ -209,6 +215,7 @@ export const storySchema = () => ({
         properties: {
           say: { type: 'string', description: 'What the narrator says in this beat: 1-2 short sentences, max ~28 words. Plain spoken English (verse beats: the Devanagari verse with lang "hi").' },
           lang: { type: 'string', enum: ['en', 'hi'] },
+          speaker: { type: 'string', description: 'a character key when this beat is that character speaking in their own words (only the quoted line, first person, no "she said"); leave out for narration. Female characters\' lines are spoken in the channel\'s female voice' },
           scene: { type: 'string', enum: Object.keys(SCENES) },
           mood: { type: 'string', enum: Object.keys(MOODS) },
           cast: { type: 'array', description: 'Who is on screen (0-5). Leave out to keep the previous beat\'s cast.', items: { type: 'object', properties: {

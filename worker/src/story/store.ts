@@ -4,7 +4,7 @@ import { activeSeries, attachEpisode, canContinue, episodesOf, startSeries } fro
 import { characterLine, cleanCharacter, SEED_CHARACTERS, slugKey, type CharDesign } from './characters.js';
 import { dayLine, openWithDay, sagaOf, SAGAS, type Saga } from './sagas.js';
 import { sanitizeStory, storyKeys } from './script.js';
-import { DEFAULT_VERSE_VOICE, DEFAULT_VOICE } from './voice.js';
+import { DEFAULT_FEMALE_VOICE, DEFAULT_VERSE_VOICE, DEFAULT_VOICE } from './voice.js';
 import { ASSET_KINDS, cleanAsset, emptyLibrary, libLine, SCENE_OBJECTS, setLibrary, type AssetKind, type Library } from '../render/story/library.js';
 import { SCENES, PALETTES } from '../render/story/scenes.js';
 import { PROPS } from './script.js';
@@ -149,10 +149,10 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const assets = usedAssets(story, cast, lib);
   void bumpUses(channel, assets);
   for (const k of keys) void db.from('story_characters').select('uses').eq('channel_id', channel.id).eq('key', k).maybeSingle().then(({ data }) => data && db.from('story_characters').update({ uses: ((data as any).uses ?? 0) + 1, updated_at: new Date().toISOString() }).eq('channel_id', channel.id).eq('key', k));
-  const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; speed?: number; captions?: boolean };
+  const st = ((channel.style as any)?.story ?? {}) as { voice?: string; verse_voice?: string; female_voice?: string; speed?: number; captions?: boolean };
   story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
-  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, speed: st.speed ?? 0.95 } } };
+  return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, female: st.female_voice ?? DEFAULT_FEMALE_VOICE, speed: st.speed ?? 0.95 } } };
 }
 
 // ---------------------------------------------------------------- the story library (migration 0011)

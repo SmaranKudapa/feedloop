@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import { sanitizeStory, type Story } from '../../story/script.js';
 import { setLibrary } from './library.js';
-import { narrate } from '../../story/voice.js';
+import { DEFAULT_FEMALE_VOICE, narrate } from '../../story/voice.js';
 import { encode, frameStream, simulate, type RenderResult } from '../render.js';
 import type { Sim } from '../sims.js';
 import type { SimSpec } from '../types.js';
@@ -25,7 +25,9 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   if (!story.beats.length) throw new Error('The story has no beats to narrate');
   const roster = new Map(cast.map((c) => [c.key, c]));
   const v = custom.voice ?? {};
-  const narration = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed });
+  // a female character's own line (beat.speaker) is spoken in the channel's female voice; everything else by the narrator
+  const female = (b: Story['beats'][number]) => !!b.speaker && roster.get(b.speaker)?.build === 'female';
+  const narration = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed });
   // the beat timeline, for the reviewer (it reads it next to the video)
   writeFileSync(join(outDir, 'voice', 'timeline.json'), JSON.stringify({ total: narration.total, beats: narration.beats.map((b, i) => ({ start: b.start, dur: b.dur, say: story.beats[i].say })) }));
   const s2: SimSpec = { ...spec, durationSec: narration.total };
