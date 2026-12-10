@@ -12,13 +12,13 @@ Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the P
 - **House rules:** see [[Channel instructions]]. They are edited on the dashboard (channel → Settings → Channel instructions); that note is a copy the worker keeps in sync. Don't write rules here, so there is only one place they live.
 - How it works (system facts, not rules):
   - Story scripts, their fixes and the story review run on the strongest model (`LLM_STORY_MODEL`, default Opus); story videos are encoded at high quality.
-  - Engine: the "Animated stories" family ([[Animated stories engine]], `worker/src/render/story/`). One narrator voice read by Kokoro TTS on the worker (no API); Sanskrit names use Hindi phonemes. A tanpura drone and temple bells play underneath.
+  - Engine: the "Animated stories" family ([[Animated stories engine]], `worker/src/render/story/`). One narrator voice, read on the worker (no API) by Kokoro TTS or, for Smaran's cloned voices, Chatterbox Turbo (MIT, zero-shot from a reference clip in `worker/assets/voices/`); Sanskrit names use Hindi phonemes. A tanpura drone and temple bells play underneath.
   - Characters are saved designs (table `story_characters`). The ideator can design new ones while planning (max 3 per video); they are saved and reused. See [[Characters]].
   - Everything else a story needs that doesn't exist yet (weapons, objects, places, colour moods, poses, animations, crowds) is designed while planning and saved to the channel's story library (table `story_assets`) for reuse. See [[Animated stories engine]].
   - SERIES: the Hanuman Chalisa (43 parts), the Ramayana (30) and the Mahabharata (32) are LOCKED formats that run strictly in order, one part at a time, never back to back, at most one a day (worker/src/series.ts). A Tale can also be a 2-8 part series.
   - The Format Lab invents new story STRUCTURES (variants of the open story formats, never new engine code) and never touches the sagas.
   - Every story opens with "This is the tale of ..." and ends on a simple reflection on what it means in Hinduism, and each story has one epic scene (Smaran, Dec 9; the rule itself is in [[Channel instructions]]).
-  - Karaoke subtitles of the narration are ON (Smaran, Dec 9); `channels.style.story.captions = false` turns them off. Voice: `channels.style.story.voice` (default `hm_omega`, Indian-accented male), verse recitation `verse_voice`, `speed`.
+  - Karaoke subtitles of the narration are ON (Smaran, Dec 9); `channels.style.story.captions = false` turns them off. Voice: picked on the dashboard (channel → Settings → Voices, with a sample to play for each): `channels.style.story.voice` (default `hm_omega`; `storyteller` and `storyteller_clean` are Smaran's cloned voices, Dec 9), verse recitation `verse_voice` (built-in voices only), `speed` (built-in voices only). A cloned voice adds about 7 minutes per video on the runner.
 
 **Current decision:** [[Guru Tales Strategy v1]]
 **Research:** [[Guru Tales niche research]]

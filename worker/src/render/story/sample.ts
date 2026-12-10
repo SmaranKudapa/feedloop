@@ -253,7 +253,7 @@ if (process.argv[1]?.endsWith('sample.ts')) {
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   const spec: SimSpec = {
     template: which === 'chalisa' ? 'chalisa_verse' : which === 'duel' ? 'ramayana_saga' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
-    custom: { story, cast, assets: lib }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+    custom: { story, cast, assets: lib, ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
   const t0 = Date.now();
   renderStory(spec, out, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
