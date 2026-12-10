@@ -18,11 +18,11 @@ export const KOKORO_DIR = process.env.KOKORO_DIR || join(homedir(), '.cache/feed
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = join(ROOT, 'scripts/tts.py'), CLONE_SCRIPT = join(ROOT, 'scripts/tts_clone.py');
 /** Cloned voices (Chatterbox, zero-shot from a short reference recording kept in the repo). */
-export const CLONED: Record<string, string> = { storyteller: join(ROOT, 'assets/voices/storyteller.wav') };
+export const CLONED: Record<string, string> = { storyteller: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_clean: join(ROOT, 'assets/voices/storyteller_clean.wav') };
 
 /** Voices the owner can pick (channels.style.story.voice / verse_voice). */
 export const VOICES: Record<string, string> = {
-  storyteller: 'Storyteller (the owner\'s cloned voice)',
+  storyteller: 'Storyteller (the owner\'s cloned voice)', storyteller_clean: 'Storyteller, clean reference (the owner\'s cloned voice)',
   hm_omega: 'Indian male (Hindi voice reading English)', hm_psi: 'Indian male, softer', hf_alpha: 'Indian female', hf_beta: 'Indian female, softer',
   am_onyx: 'Deep US male', am_michael: 'US male', am_fenrir: 'US male, dramatic', bm_george: 'UK male', bm_fable: 'UK storyteller', af_heart: 'US female (clearest)',
 };
@@ -62,7 +62,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   };
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];
-  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, exaggeration: 0.55, cfg: 0.45 } : job));
+  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, engine: process.env.CLONE_ENGINE || 'turbo', exaggeration: 0.55, cfg: 0.45 } : job));
   // a cloned voice runs Chatterbox on the CPU: slower than Kokoro (minutes for a one-minute story)
   const out = await run(process.env.PYTHON || 'python3', [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (ref ? 30 : 8) * 60_000);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
