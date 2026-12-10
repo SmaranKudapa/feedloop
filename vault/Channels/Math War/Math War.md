@@ -14,6 +14,7 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
   - Every math ball is saved in the roster (`math_balls`, shown on the Strategy tab). The agents can invent new balls while planning.
   - A tournament is a SERIES: matches post in order, one at a time, never two in a row and at most one per day (worker/src/series.ts). Progress shows on the Strategy tab (Series); each match is tagged "Tournament #N · part X of 7" in the Queue.
   - Debuts, used matchups, records and tournament results are read from the posts themselves, so a removed video doesn't count.
+  - Only PUBLISHED videos count: a ball debuts, its win-loss record changes and a tournament moves to the next round only once the video is live. A video that fails to post never counts. Right before posting, a video whose on-screen record or bracket assumed an earlier queued video that then failed is re-rendered (same fight) with the real numbers.
   - Above each HP bar every move is explained in a few words; the firing move lights up and its name pops up above the ball. Every hit has a sound. At the end the loser's bar is empty and the winner's shows its real HP.
   - In a Boss fight the challengers are one team and share the win.
   - Only formats that can actually run are planned. 4 formats, all LOCKED IN (compared by the strategist, never faded or retired); no Format Lab on this channel.

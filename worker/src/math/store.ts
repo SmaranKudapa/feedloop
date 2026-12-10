@@ -15,10 +15,14 @@ import { activeSeries, attachEpisode, canContinue, finishSeries, startSeries, ty
  * - a ball DEBUTS only in a published Math duel (a non-tournament 1v1); before that it may only appear in
  *   Math duel videos (owner, Dec 7/8);
  * - a matchup never repeats (any post that isn't failed reserves it);
- * - records = results of videos that passed review and weren't removed (scheduled or published);
+ * - records (wins/losses/uses on the roster) count ONLY published videos (owner, Dec 10 2026: a video that
+ *   fails to post must never have touched anyone's record);
+ * - a video's on-screen record is worked out when it is made as "what viewers will have seen by the time it
+ *   airs" (published + already queued videos), and checked again right before it posts (mathBeforePublish):
+ *   if a queued video failed or was removed meanwhile, it is re-rendered with the published-only numbers;
  * - tournaments: a series (worker/src/series.ts, kind 'tournament'): 8 balls, QF -> SF -> Final, one match
  *   per video, posted in order and mixed with other videos; the series stores the seeding, results come
- *   from the posts.
+ *   from the posts. A match only moves the bracket on (next round, champion) once its video is published.
  */
 export interface RosterRow { key: string; ball: MathBall; wins: number; losses: number; uses: number; created_by: string }
 type Round = 'qf' | 'sf' | 'f';
@@ -42,7 +46,10 @@ export async function loadRoster(channel: Channel): Promise<RosterRow[]> {
 export const MODE_BY_FORMAT: Record<string, string> = { math_duel: 'duel', math_boss: 'boss', math_ffa: 'ffa', math_tournament: 'tournament' };
 const matchKey = (keys: string[], mode: string) => `${mode === 'duel' || mode === 'tournament' ? 'duel' : mode}:${(mode === 'boss' ? [keys[0], ...keys.slice(1).sort()] : [...keys].sort()).join('|')}`;
 const ROUND_LABEL = { qf: 'QUARTERFINAL', sf: 'SEMIFINAL', f: 'FINAL' } as const;
+/** Videos viewers will have seen by the time a newly made video airs (used only for its on-screen numbers). */
 const PASSED = new Set(['scheduled', 'publishing', 'published']);
+/** Videos that count: records, debuts, tournament progress. */
+const PUBLISHED = new Set(['published']);
 
 /** Every Math War video of the channel that wasn't failed or removed (optionally leaving one post out). */
 async function pastFights(channel: Channel, except?: string): Promise<Past[]> {
@@ -54,15 +61,12 @@ async function pastFights(channel: Channel, except?: string): Promise<Past[]> {
   }));
 }
 
-/** Debuts, used matchups and records, all from the posts. */
-export function summarize(past: Past[]) {
-  const debuted = new Set<string>(), matchups = new Set<string>();
-  const rec = new Map<string, { w: number; l: number; uses: number }>();
+type Rec = Map<string, { w: number; l: number; uses: number }>;
+function tally(past: Past[], counts: Set<string>): Rec {
+  const rec: Rec = new Map();
   for (const p of past) {
+    if (!counts.has(p.status)) continue;
     const mode = MODE_BY_FORMAT[p.template];
-    matchups.add(matchKey(p.keys, mode));
-    if (p.template === 'math_duel' && p.status === 'published') p.keys.forEach((k) => debuted.add(k));
-    if (!PASSED.has(p.status)) continue;
     const wi = p.result ? p.labels.indexOf(p.result) : -1;
     const won = (i: number) => (mode === 'boss' && wi > 0 ? i > 0 : i === wi); // boss fight: the challengers are one team
     p.keys.forEach((k, i) => {
@@ -71,11 +75,24 @@ export function summarize(past: Past[]) {
       rec.set(k, r);
     });
   }
-  return { debuted, matchups, rec };
+  return rec;
+}
+
+/**
+ * Debuts, used matchups and records, all from the posts. rec = published videos only (the real records);
+ * expected = published + queued, i.e. what viewers will have seen when a video made now airs.
+ */
+export function summarize(past: Past[]) {
+  const debuted = new Set<string>(), matchups = new Set<string>();
+  for (const p of past) {
+    matchups.add(matchKey(p.keys, MODE_BY_FORMAT[p.template]));
+    if (p.template === 'math_duel' && p.status === 'published') p.keys.forEach((k) => debuted.add(k));
+  }
+  return { debuted, matchups, rec: tally(past, PUBLISHED), expected: tally(past, PASSED) };
 }
 
 /** Keeps the roster table's wins/losses/uses (shown on the dashboard) equal to what the posts say. */
-async function syncCounters(channel: Channel, roster: RosterRow[], rec: Map<string, { w: number; l: number; uses: number }>) {
+async function syncCounters(channel: Channel, roster: RosterRow[], rec: Rec) {
   for (const r of roster) {
     const x = rec.get(r.key) ?? { w: 0, l: 0, uses: 0 };
     if (x.w === r.wins && x.l === r.losses && x.uses === r.uses) continue;
@@ -84,15 +101,18 @@ async function syncCounters(channel: Channel, roster: RosterRow[], rec: Map<stri
   }
 }
 
-/** The tournament's results so far (from the posts) and the next match that can be played now. */
-export function tournamentNow(t: { id: string; slots: string[] }, past: Past[]) {
+/**
+ * The tournament's results so far (from the posts) and the next match that can be played now. By default only
+ * published matches count (a queued match holds its slot as busy); pass PASSED to also show queued results.
+ */
+export function tournamentNow(t: { id: string; slots: string[] }, past: Past[], counts: Set<string> = PUBLISHED) {
   const results: Bracket['results'] = { qf: [null, null, null, null], sf: [null, null], f: null };
   const busy = new Set<string>();
   for (const p of past) {
     if (p.template !== 'math_tournament' || p.tour?.id !== t.id) continue;
     const at = `${p.tour.round}${p.tour.index}`;
     const wi = p.result ? p.labels.indexOf(p.result) : -1;
-    if (PASSED.has(p.status) && (wi === 0 || wi === 1)) { if (p.tour.round === 'f') results.f = wi; else results[p.tour.round][p.tour.index] = wi; }
+    if (counts.has(p.status) && (wi === 0 || wi === 1)) { if (p.tour.round === 'f') results.f = wi; else results[p.tour.round][p.tour.index] = wi; }
     else busy.add(at); // being made right now
   }
   const qfW = (i: number) => (results.qf[i] == null ? null : t.slots[i * 2 + results.qf[i]!]);
@@ -193,13 +213,13 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   const roster = await loadRoster(channel);
   const byKey = new Map(roster.map((r) => [r.key, r]));
   const past = await pastFights(channel, postId);
-  const { debuted, matchups, rec } = summarize(past);
+  const { debuted, matchups, rec, expected } = summarize(past);
   await syncCounters(channel, roster, rec);
   const c: any = { ...(prev?.custom ?? {}), ...(spec.custom ?? {}) };
   delete c.balls; delete c.bracket; delete c.stage; delete c.records; delete c.result; delete c.tour; delete c.mode; delete c.tournament;
   const mode: string = MODE_BY_FORMAT[spec.template] ?? 'duel';
   let keys: string[] = [...new Set<string>((Array.isArray(c.fighters) ? c.fighters : []).map(String).filter((k: string) => byKey.has(k)))];
-  const uses = (k: string) => rec.get(k)?.uses ?? 0;
+  const uses = (k: string) => expected.get(k)?.uses ?? 0;
   const pickFrom = (pool: RosterRow[], exclude: string[]) => pool.filter((r) => !exclude.includes(r.key)).sort((a, b) => uses(a.key) - uses(b.key) || Math.random() - 0.5)[0]?.key;
   const veterans = roster.filter((r) => debuted.has(r.key));
   let bracket: Bracket | undefined, stage = '', tour: Past['tour'] | undefined;
@@ -223,7 +243,8 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
     keys = [...now.next.sides];
     tour = { id: t.id, round: now.next.round, index: now.next.index };
     stage = now.next.round === 'f' ? 'FINAL' : `${ROUND_LABEL[now.next.round]} · MATCH ${now.next.index + 1}`;
-    bracket = { slots: t.slots.map((k) => ({ s: byKey.get(k)?.ball.symbol ?? '?', c: byKey.get(k)?.ball.color ?? '#888888' })), results: now.results, match: { round: now.next.round, index: now.next.index } };
+    // the bracket on screen also shows queued matches (they air before this one); mathBeforePublish re-checks it
+    bracket = { slots: t.slots.map((k) => ({ s: byKey.get(k)?.ball.symbol ?? '?', c: byKey.get(k)?.ball.color ?? '#888888' })), results: tournamentNow(t, past, PASSED).results, match: { round: now.next.round, index: now.next.index } };
   } else if (mode === 'boss' || mode === 'ffa') {
     // only balls that already debuted in a published 1v1 (owner rule)
     const dropped = keys.filter((k) => !debuted.has(k));
@@ -246,7 +267,7 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
     }
   }
   const balls = keys.map((k) => byKey.get(k)!.ball);
-  const records = Object.fromEntries(keys.map((k) => [k, { w: rec.get(k)?.w ?? 0, l: rec.get(k)?.l ?? 0 }]));
+  const records = Object.fromEntries(keys.map((k) => [k, { w: expected.get(k)?.w ?? 0, l: expected.get(k)?.l ?? 0 }]));
   return {
     ...spec,
     competitors: balls.map((b) => ({ label: plainMath(b.symbol).slice(0, 14), color: b.color })),
@@ -254,11 +275,48 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   };
 }
 
-/** After a video passes review: saves its result on the post (records and brackets are read from there). */
-export async function recordMath(channel: Channel, spec: SimSpec, winner: string | null, postId: string) {
+/**
+ * After a video passes review: saves its result on the post. It counts toward records, debuts and the
+ * tournament only once it is published (mathPublished).
+ */
+export async function recordMath(_channel: Channel, spec: SimSpec, winner: string | null, postId: string) {
   await db.from('posts').update({ spec: { ...spec, custom: { ...(spec.custom ?? {}), result: winner } } }).eq('id', postId);
+}
+
+const sameRec = (a: { w?: number; l?: number } | undefined, b: { w: number; l: number }) => (a?.w ?? 0) === b.w && (a?.l ?? 0) === b.l;
+
+/**
+ * Right before a Math War video posts: are its on-screen numbers (the winner's record, the bracket) still
+ * what the published videos say? It was made assuming the videos queued before it would post; if one of
+ * them failed or was removed, returns the corrected spec so the video can be re-rendered (same seed, so
+ * the same fight). Returns null when the video is already right.
+ */
+export async function mathBeforePublish(channel: Channel, spec: SimSpec, postId: string): Promise<SimSpec | null> {
+  const c: any = spec.custom ?? {};
+  if (!MODE_BY_FORMAT[spec.template] || !Array.isArray(c.fighters)) return null;
+  const past = await pastFights(channel, postId);
+  const rec = tally(past, PUBLISHED);
+  const keys: string[] = c.fighters.map(String);
+  const truth = Object.fromEntries(keys.map((k) => [k, { w: rec.get(k)?.w ?? 0, l: rec.get(k)?.l ?? 0 }]));
+  const wi = c.result ? (spec.competitors ?? []).findIndex((x) => x.label === c.result) : -1;
+  const shown = wi >= 0 ? keys[wi] : null; // only the winner's record is drawn
+  let stale = !!shown && !sameRec(c.records?.[shown], truth[shown]);
+  let bracket = c.bracket;
+  if (bracket && c.tour?.id) {
+    const { data: s } = await db.from('series').select('id,data').eq('id', c.tour.id).maybeSingle();
+    const slots = (s as any)?.data?.slots;
+    if (Array.isArray(slots)) {
+      const results = tournamentNow({ id: c.tour.id, slots }, past, PUBLISHED).results;
+      if (JSON.stringify(results) !== JSON.stringify(bracket.results)) { bracket = { ...bracket, results }; stale = true; }
+    }
+  }
+  return stale ? { ...spec, custom: { ...c, records: truth, ...(bracket ? { bracket } : {}) } } : null;
+}
+
+/** After a Math War video is published: update the roster's records and finish the tournament if this was the final. */
+export async function mathPublished(channel: Channel) {
   const past = await pastFights(channel);
-  await syncCounters(channel, await loadRoster(channel), summarize(past).rec);
+  await syncCounters(channel, await loadRoster(channel), tally(past, PUBLISHED));
   const t = await runningTournament(channel);
   if (t) {
     const { champion } = tournamentNow(t, past);
