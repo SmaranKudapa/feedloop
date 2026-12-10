@@ -1,0 +1,1436 @@
+{
+ "summary": {
+  "raw": {
+   "hi": 4.3,
+   "en": 92.6
+  },
+  "hyphen": {
+   "hi": 4.7,
+   "en": 72.3
+  },
+  "joined": {
+   "hi": 1.4,
+   "en": 76.9
+  },
+  "kokoro_hi": {
+   "hi": 9.7,
+   "en": 87.3
+  }
+ },
+ "rows": [
+  {
+   "item": "Hanuman ji",
+   "target": "हनुमान जी",
+   "variant": "raw",
+   "said": "Hanuman ji",
+   "hi_text": "This is the story of Hanuman Ji.",
+   "en_text": "This is the story of Hanumanji.",
+   "hi": 15,
+   "en": 90
+  },
+  {
+   "item": "Hanuman ji",
+   "target": "हनुमान जी",
+   "variant": "hyphen",
+   "said": "Huh-noo-maan jee",
+   "hi_text": "This is the story of Hannu Manjhi.",
+   "en_text": "This is the story of Hannu Manji.",
+   "hi": 14,
+   "en": 80
+  },
+  {
+   "item": "Hanuman ji",
+   "target": "हनुमान जी",
+   "variant": "joined",
+   "said": "Huhnoomaan jee",
+   "hi_text": "This is the story of Hunnu Oman Ji.",
+   "en_text": "This is the story of Hunu Omen Ji.",
+   "hi": 15,
+   "en": 70
+  },
+  {
+   "item": "Hanuman ji",
+   "target": "हनुमान जी",
+   "variant": "kokoro_hi",
+   "said": "हनुमान जी",
+   "hi_text": "This is the story of Hanuman Ji.",
+   "en_text": "This is the story of Hanuman Ji.",
+   "hi": 15,
+   "en": 100
+  },
+  {
+   "item": "Lanka",
+   "target": "लंका",
+   "variant": "raw",
+   "said": "Lanka",
+   "hi_text": "This is the story of Lanka.",
+   "en_text": "This is the story of Lanka.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Lanka",
+   "target": "लंका",
+   "variant": "hyphen",
+   "said": "Lun-kaa",
+   "hi_text": "This is the story of Lunga.",
+   "en_text": "This is the story of Lunga.",
+   "hi": 0,
+   "en": 60
+  },
+  {
+   "item": "Lanka",
+   "target": "लंका",
+   "variant": "joined",
+   "said": "Lunkaa",
+   "hi_text": "This is the story of Lungkha.",
+   "en_text": "This is the story of Lung Kar.",
+   "hi": 0,
+   "en": 60
+  },
+  {
+   "item": "Lanka",
+   "target": "लंका",
+   "variant": "kokoro_hi",
+   "said": "लंका",
+   "hi_text": "This is the story of Lanka.",
+   "en_text": "This is the story of Lanka.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Indra",
+   "target": "इंद्र",
+   "variant": "raw",
+   "said": "Indra",
+   "hi_text": "This is the story of Indra.",
+   "en_text": "This is the story of Indra.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Indra",
+   "target": "इंद्र",
+   "variant": "hyphen",
+   "said": "In-druh",
+   "hi_text": "This is the story of Indru.",
+   "en_text": "This is the story of Indru.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Indra",
+   "target": "इंद्र",
+   "variant": "joined",
+   "said": "Indruh",
+   "hi_text": "This is the story of Indru.",
+   "en_text": "This is the story of Indru.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Indra",
+   "target": "इंद्र",
+   "variant": "kokoro_hi",
+   "said": "इंद्र",
+   "hi_text": "इंद्रा के लिए अच्छ",
+   "en_text": "This is the story of Indra.",
+   "hi": 100,
+   "en": 100
+  },
+  {
+   "item": "Vayu",
+   "target": "वायु",
+   "variant": "raw",
+   "said": "Vayu",
+   "hi_text": "This is the story of Vayu.",
+   "en_text": "This is the story of Vayu.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vayu",
+   "target": "वायु",
+   "variant": "hyphen",
+   "said": "Vaa-yoo",
+   "hi_text": "This is the story of Vayu.",
+   "en_text": "This is the story of Vaayu.",
+   "hi": 0,
+   "en": 75
+  },
+  {
+   "item": "Vayu",
+   "target": "वायु",
+   "variant": "joined",
+   "said": "Vaayoo",
+   "hi_text": "This is the story of Vayu.",
+   "en_text": "This is the story of Vayu.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vayu",
+   "target": "वायु",
+   "variant": "kokoro_hi",
+   "said": "वायु",
+   "hi_text": "This is the story of vio.",
+   "en_text": "This is the story of vio.",
+   "hi": 0,
+   "en": 25
+  },
+  {
+   "item": "Jambavan",
+   "target": "जाम्बवान",
+   "variant": "raw",
+   "said": "Jambavan",
+   "hi_text": "This is the story of Jambaban.",
+   "en_text": "This is the story of Jambaban.",
+   "hi": 0,
+   "en": 88
+  },
+  {
+   "item": "Jambavan",
+   "target": "जाम्बवान",
+   "variant": "hyphen",
+   "said": "Jaam-buh-vaan",
+   "hi_text": "This is the story of Jamboi Ban.",
+   "en_text": "This is the story of Jamboeban.",
+   "hi": 0,
+   "en": 62
+  },
+  {
+   "item": "Jambavan",
+   "target": "जाम्बवान",
+   "variant": "joined",
+   "said": "Jaambuhvaan",
+   "hi_text": "This is the story of Jambu Khan.",
+   "en_text": "This is the story of Jambu Khan.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Jambavan",
+   "target": "जाम्बवान",
+   "variant": "kokoro_hi",
+   "said": "जाम्बवान",
+   "hi_text": "This is the story of Jambavan.",
+   "en_text": "This is the story of Jambavan.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Shri Ram",
+   "target": "श्री राम",
+   "variant": "raw",
+   "said": "Shri Ram",
+   "hi_text": "This is the story of Shri Ram.",
+   "en_text": "This is the story of Shri Ram.",
+   "hi": 15,
+   "en": 100
+  },
+  {
+   "item": "Shri Ram",
+   "target": "श्री राम",
+   "variant": "hyphen",
+   "said": "Shree Raam",
+   "hi_text": "This is the story of Shriram.",
+   "en_text": "This is the story of Sriram.",
+   "hi": 15,
+   "en": 80
+  },
+  {
+   "item": "Shri Ram",
+   "target": "श्री राम",
+   "variant": "joined",
+   "said": "Shree Raam",
+   "hi_text": "This is the story of Shri Ram.",
+   "en_text": "This is the story of Shri Ram.",
+   "hi": 15,
+   "en": 100
+  },
+  {
+   "item": "Shri Ram",
+   "target": "श्री राम",
+   "variant": "kokoro_hi",
+   "said": "श्री राम",
+   "hi_text": "This is the story of Shri Ram.",
+   "en_text": "This is the story of Shri Ram.",
+   "hi": 15,
+   "en": 100
+  },
+  {
+   "item": "Ravan",
+   "target": "रावण",
+   "variant": "raw",
+   "said": "Ravan",
+   "hi_text": "This is the story of Raban.",
+   "en_text": "This is the story of Raban.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Ravan",
+   "target": "रावण",
+   "variant": "hyphen",
+   "said": "Raa-vun",
+   "hi_text": "यह अपने अच्छान का र",
+   "en_text": "This is the story of Ravan.",
+   "hi": 40,
+   "en": 100
+  },
+  {
+   "item": "Ravan",
+   "target": "रावण",
+   "variant": "joined",
+   "said": "Raavun",
+   "hi_text": "This is the story of Rabon.",
+   "en_text": "This is the story of Ravon.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Ravan",
+   "target": "रावण",
+   "variant": "kokoro_hi",
+   "said": "रावण",
+   "hi_text": "This is the story of Raban.",
+   "en_text": "This is the story of Raban.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Vibhishan",
+   "target": "विभीषण",
+   "variant": "raw",
+   "said": "Vibhishan",
+   "hi_text": "This is the story of Vipishan.",
+   "en_text": "This is the story of Vipishan.",
+   "hi": 0,
+   "en": 78
+  },
+  {
+   "item": "Vibhishan",
+   "target": "विभीषण",
+   "variant": "hyphen",
+   "said": "Vi-bhee-shun",
+   "hi_text": "This is the story of BB Shan.",
+   "en_text": "This is the story of B. B. Shan.",
+   "hi": 0,
+   "en": 59
+  },
+  {
+   "item": "Vibhishan",
+   "target": "विभीषण",
+   "variant": "joined",
+   "said": "Vibheeshun",
+   "hi_text": "This is the story of Vaibhishu.",
+   "en_text": "This is the story of Vaibhishu.",
+   "hi": 0,
+   "en": 78
+  },
+  {
+   "item": "Vibhishan",
+   "target": "विभीषण",
+   "variant": "kokoro_hi",
+   "said": "विभीषण",
+   "hi_text": "This is the story of Vibhishan.",
+   "en_text": "This is the story of Vibhishan.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Brahma",
+   "target": "ब्रह्मा",
+   "variant": "raw",
+   "said": "Brahma",
+   "hi_text": "This is the story of Brahma.",
+   "en_text": "This is the story of Brahma.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Brahma",
+   "target": "ब्रह्मा",
+   "variant": "hyphen",
+   "said": "Bruh-maa",
+   "hi_text": "This is the story of Brooma",
+   "en_text": "This is the story of Bruma.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Brahma",
+   "target": "ब्रह्मा",
+   "variant": "joined",
+   "said": "Bruhmaa",
+   "hi_text": "This is the story of Bhrima.",
+   "en_text": "This is the story of Brima.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Brahma",
+   "target": "ब्रह्मा",
+   "variant": "kokoro_hi",
+   "said": "ब्रह्मा",
+   "hi_text": "This is the story of Brahma.",
+   "en_text": "This is the story of Brahma.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "amrit",
+   "target": "अमृत",
+   "variant": "raw",
+   "said": "amrit",
+   "hi_text": "This is the story of Amrit.",
+   "en_text": "This is the story of Amrit.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "amrit",
+   "target": "अमृत",
+   "variant": "hyphen",
+   "said": "um-rit",
+   "hi_text": "This is the story of Amrit.",
+   "en_text": "This is the story of Amrit.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "amrit",
+   "target": "अमृत",
+   "variant": "joined",
+   "said": "umrit",
+   "hi_text": "This is the story of OMRATE.",
+   "en_text": "This is the story of OMRIT.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "amrit",
+   "target": "अमृत",
+   "variant": "kokoro_hi",
+   "said": "अमृत",
+   "hi_text": "यह अम्रित का स्टोरी है",
+   "en_text": "This is the story of Amrit.",
+   "hi": 50,
+   "en": 100
+  },
+  {
+   "item": "Ramayana",
+   "target": "रामायण",
+   "variant": "raw",
+   "said": "Ramayana",
+   "hi_text": "This is the story of Ramayana",
+   "en_text": "This is the story of Ramayana",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Ramayana",
+   "target": "रामायण",
+   "variant": "hyphen",
+   "said": "Raa-maa-yun",
+   "hi_text": "This is the story of Rayya Maa Yon.",
+   "en_text": "This is the story of Raya Maa Yon.",
+   "hi": 0,
+   "en": 62
+  },
+  {
+   "item": "Ramayana",
+   "target": "रामायण",
+   "variant": "joined",
+   "said": "Raamaayun",
+   "hi_text": "This is the story of Ramayun.",
+   "en_text": "This is the story of Ramayun.",
+   "hi": 0,
+   "en": 75
+  },
+  {
+   "item": "Ramayana",
+   "target": "रामायण",
+   "variant": "kokoro_hi",
+   "said": "रामायण",
+   "hi_text": "This is the story of Ramayan.",
+   "en_text": "This is the story of Ramayan.",
+   "hi": 0,
+   "en": 88
+  },
+  {
+   "item": "Sugriv",
+   "target": "सुग्रीव",
+   "variant": "raw",
+   "said": "Sugriv",
+   "hi_text": "This is the story of ShooGroove.",
+   "en_text": "This is the story of Shoe Groove.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Sugriv",
+   "target": "सुग्रीव",
+   "variant": "hyphen",
+   "said": "Soo-greev",
+   "hi_text": "This is the story of Sugrave.",
+   "en_text": "This is the story of Sioux Grave.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Sugriv",
+   "target": "सुग्रीव",
+   "variant": "joined",
+   "said": "Soogreev",
+   "hi_text": "This is the story of Sugli.",
+   "en_text": "This is the story of Sugli.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Sugriv",
+   "target": "सुग्रीव",
+   "variant": "kokoro_hi",
+   "said": "सुग्रीव",
+   "hi_text": "This is the story of Sogriv.",
+   "en_text": "This is the story of Sogriv.",
+   "hi": 0,
+   "en": 83
+  },
+  {
+   "item": "Sumati ke sangi",
+   "target": "सुमति के संगी",
+   "variant": "raw",
+   "said": "Sumati ke sangi",
+   "hi_text": "This is the story of Sumati Ke Sangi",
+   "en_text": "This is the story of Sumati Ke Sangi.",
+   "hi": 19,
+   "en": 100
+  },
+  {
+   "item": "Sumati ke sangi",
+   "target": "सुमति के संगी",
+   "variant": "hyphen",
+   "said": "Soo-muh-tee kay sun-gee",
+   "hi_text": "This is the story of Sumathi Ke Sanjee.",
+   "en_text": "This is the story of Sumathi Ke Sanjee.",
+   "hi": 19,
+   "en": 87
+  },
+  {
+   "item": "Sumati ke sangi",
+   "target": "सुमति के संगी",
+   "variant": "joined",
+   "said": "Soomuhtee kay sungee",
+   "hi_text": "This is the story of Sumati K. Sanjee.",
+   "en_text": "This is the story of Sumathi K. Sanjee.",
+   "hi": 19,
+   "en": 80
+  },
+  {
+   "item": "Sumati ke sangi",
+   "target": "सुमति के संगी",
+   "variant": "kokoro_hi",
+   "said": "सुमति के संगी",
+   "hi_text": "This is the story of Sumati Ke Sanghi.",
+   "en_text": "This is the story of Sumati Ke Sanghi.",
+   "hi": 19,
+   "en": 93
+  },
+  {
+   "item": "Bali",
+   "target": "बलि",
+   "variant": "raw",
+   "said": "Bali",
+   "hi_text": "This is the story of Pali.",
+   "en_text": "This is the story of Pali.",
+   "hi": 0,
+   "en": 75
+  },
+  {
+   "item": "Bali",
+   "target": "बलि",
+   "variant": "hyphen",
+   "said": "Buh-lee",
+   "hi_text": "This is the story of Bully.",
+   "en_text": "This is the story of Bully.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Bali",
+   "target": "बलि",
+   "variant": "joined",
+   "said": "Buhlee",
+   "hi_text": "This is the story of Bali.",
+   "en_text": "This is the story of Bali.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Bali",
+   "target": "बलि",
+   "variant": "kokoro_hi",
+   "said": "बलि",
+   "hi_text": "This is the story of Bali.",
+   "en_text": "This is the story of Bali.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vishnu",
+   "target": "विष्णु",
+   "variant": "raw",
+   "said": "Vishnu",
+   "hi_text": "This is the story of Vishnu.",
+   "en_text": "This is the story of Vishnu.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vishnu",
+   "target": "विष्णु",
+   "variant": "hyphen",
+   "said": "Vish-noo",
+   "hi_text": "This is the story of Vishnu.",
+   "en_text": "This is the story of Vishnu.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vishnu",
+   "target": "विष्णु",
+   "variant": "joined",
+   "said": "Vishnoo",
+   "hi_text": "This is the story of Vishnu.",
+   "en_text": "This is the story of Vishnu.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vishnu",
+   "target": "विष्णु",
+   "variant": "kokoro_hi",
+   "said": "विष्णु",
+   "hi_text": "This is the story of Vihmo.",
+   "en_text": "This is the story of Vihmo.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Vamana",
+   "target": "वामन",
+   "variant": "raw",
+   "said": "Vamana",
+   "hi_text": "This is the story of Vamana.",
+   "en_text": "This is the story of Vamana.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vamana",
+   "target": "वामन",
+   "variant": "hyphen",
+   "said": "Vaa-mun",
+   "hi_text": "यह वामुन का अच्छान �",
+   "en_text": "This is the story of Vaman.",
+   "hi": 75,
+   "en": 83
+  },
+  {
+   "item": "Vamana",
+   "target": "वामन",
+   "variant": "joined",
+   "said": "Vaamun",
+   "hi_text": "This is the story of Vamun.",
+   "en_text": "This is the story of Vamun.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Vamana",
+   "target": "वामन",
+   "variant": "kokoro_hi",
+   "said": "वामन",
+   "hi_text": "This is the story of Vaman.",
+   "en_text": "This is the story of Vaman.",
+   "hi": 0,
+   "en": 83
+  },
+  {
+   "item": "guru",
+   "target": "गुरु",
+   "variant": "raw",
+   "said": "guru",
+   "hi_text": "This is the story of Guru.",
+   "en_text": "This is the story of Guru.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "guru",
+   "target": "गुरु",
+   "variant": "hyphen",
+   "said": "goo-roo",
+   "hi_text": "This is the story of Guru.",
+   "en_text": "This is the story of Guru.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "guru",
+   "target": "गुरु",
+   "variant": "joined",
+   "said": "gooroo",
+   "hi_text": "This is the story of Guru.",
+   "en_text": "This is the story of Guru.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "guru",
+   "target": "गुरु",
+   "variant": "kokoro_hi",
+   "said": "गुरु",
+   "hi_text": "This is the story of Guru.",
+   "en_text": "This is the story of Guru.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Onam",
+   "target": "ओणम",
+   "variant": "raw",
+   "said": "Onam",
+   "hi_text": "This is the story of Onam.",
+   "en_text": "This is the story of Onam.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Onam",
+   "target": "ओणम",
+   "variant": "hyphen",
+   "said": "Oh-num",
+   "hi_text": "यह आपका आपका आपका �",
+   "en_text": "This is the story of Oh Noom!",
+   "hi": 0,
+   "en": 57
+  },
+  {
+   "item": "Onam",
+   "target": "ओणम",
+   "variant": "joined",
+   "said": "Ohnum",
+   "hi_text": "This is the story of Onam.",
+   "en_text": "This is the story of Onam.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Onam",
+   "target": "ओणम",
+   "variant": "kokoro_hi",
+   "said": "ओणम",
+   "hi_text": "This is the story of Onam.",
+   "en_text": "This is the story of Onam.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Ganga",
+   "target": "गंगा",
+   "variant": "raw",
+   "said": "Ganga",
+   "hi_text": "This is the story of Ganga.",
+   "en_text": "This is the story of Ganga.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Ganga",
+   "target": "गंगा",
+   "variant": "hyphen",
+   "said": "Gun-gaa",
+   "hi_text": "This is the story of GonGa.",
+   "en_text": "This is the story of Gondar.",
+   "hi": 0,
+   "en": 60
+  },
+  {
+   "item": "Ganga",
+   "target": "गंगा",
+   "variant": "joined",
+   "said": "Gungaa",
+   "hi_text": "This is the story of Kunga.",
+   "en_text": "This is the story of Kunga.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Ganga",
+   "target": "गंगा",
+   "variant": "kokoro_hi",
+   "said": "गंगा",
+   "hi_text": "यह गंगा के लिए है।",
+   "en_text": "This is the story of Ganga.",
+   "hi": 100,
+   "en": 100
+  },
+  {
+   "item": "Bhagirath",
+   "target": "भगीरथ",
+   "variant": "raw",
+   "said": "Bhagirath",
+   "hi_text": "This is the story of Bhagirath.",
+   "en_text": "This is the story of Bhagirath.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Bhagirath",
+   "target": "भगीरथ",
+   "variant": "hyphen",
+   "said": "Bhuh-gee-rut",
+   "hi_text": "This is the story of Bhujirat.",
+   "en_text": "This is the story of Bhojirath.",
+   "hi": 0,
+   "en": 78
+  },
+  {
+   "item": "Bhagirath",
+   "target": "भगीरथ",
+   "variant": "joined",
+   "said": "Bhuhgeerut",
+   "hi_text": "This is the story of Booga here.",
+   "en_text": "This is the story of Booga year.",
+   "hi": 0,
+   "en": 44
+  },
+  {
+   "item": "Bhagirath",
+   "target": "भगीरथ",
+   "variant": "kokoro_hi",
+   "said": "भगीरथ",
+   "hi_text": "This is the story of Bhagirath.",
+   "en_text": "This is the story of Bhagirath.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Shiva",
+   "target": "शिव",
+   "variant": "raw",
+   "said": "Shiva",
+   "hi_text": "This is the story of Shiva.",
+   "en_text": "This is the story of Shiva.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Shiva",
+   "target": "शिव",
+   "variant": "hyphen",
+   "said": "Shiv",
+   "hi_text": "This is the story of Shiv.",
+   "en_text": "This is the story of Shiv.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Shiva",
+   "target": "शिव",
+   "variant": "joined",
+   "said": "Shiv",
+   "hi_text": "This is the story of Shiv.",
+   "en_text": "This is the story of Shiv.",
+   "hi": 0,
+   "en": 80
+  },
+  {
+   "item": "Shiva",
+   "target": "शिव",
+   "variant": "kokoro_hi",
+   "said": "शिव",
+   "hi_text": "यह अच्छाइव के लिए",
+   "en_text": "This is the story of shave.",
+   "hi": 40,
+   "en": 60
+  },
+  {
+   "item": "Sita",
+   "target": "सीता",
+   "variant": "raw",
+   "said": "Sita",
+   "hi_text": "This is the story of Sita.",
+   "en_text": "This is the story of Sita.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Sita",
+   "target": "सीता",
+   "variant": "hyphen",
+   "said": "See-taa",
+   "hi_text": "This is the story of Sita.",
+   "en_text": "This is the story of Sita.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Sita",
+   "target": "सीता",
+   "variant": "joined",
+   "said": "Seetaa",
+   "hi_text": "This is the story of Sita.",
+   "en_text": "This is the story of Sita.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Sita",
+   "target": "सीता",
+   "variant": "kokoro_hi",
+   "said": "सीता",
+   "hi_text": "This is the story of Sita.",
+   "en_text": "This is the story of Sita.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Nala",
+   "target": "नल",
+   "variant": "raw",
+   "said": "Nala",
+   "hi_text": "This is the story of Nala.",
+   "en_text": "This is the story of Nala.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Nala",
+   "target": "नल",
+   "variant": "hyphen",
+   "said": "Nul",
+   "hi_text": "This is the story of Nool.",
+   "en_text": "This is the story of Nool.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Nala",
+   "target": "नल",
+   "variant": "joined",
+   "said": "Nul",
+   "hi_text": "This is the story of Null.",
+   "en_text": "This is the story of Null.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Nala",
+   "target": "नल",
+   "variant": "kokoro_hi",
+   "said": "नल",
+   "hi_text": "This is the story of Null.",
+   "en_text": "This is the story of Null.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "vanara",
+   "target": "वानर",
+   "variant": "raw",
+   "said": "vanara",
+   "hi_text": "This is the story of Vennada.",
+   "en_text": "This is the story of Vennada.",
+   "hi": 0,
+   "en": 55
+  },
+  {
+   "item": "vanara",
+   "target": "वानर",
+   "variant": "hyphen",
+   "said": "vaa-nur",
+   "hi_text": "This is the story of Vaanar.",
+   "en_text": "This is the story of Va Naa.",
+   "hi": 0,
+   "en": 83
+  },
+  {
+   "item": "vanara",
+   "target": "वानर",
+   "variant": "joined",
+   "said": "vaanur",
+   "hi_text": "This is the story of Vanur.",
+   "en_text": "This is the story of Vanor.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "vanara",
+   "target": "वानर",
+   "variant": "kokoro_hi",
+   "said": "वानर",
+   "hi_text": "This is the story of Vanar.",
+   "en_text": "This is the story of Vaner.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Chalisa",
+   "target": "चालीसा",
+   "variant": "raw",
+   "said": "Chalisa",
+   "hi_text": "This is the story of Chalisa.",
+   "en_text": "This is the story of Chalisa.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Chalisa",
+   "target": "चालीसा",
+   "variant": "hyphen",
+   "said": "Chaa-lee-saa",
+   "hi_text": "This is the story of Charlie Sa.",
+   "en_text": "This is the story of Charlie Sa.",
+   "hi": 0,
+   "en": 71
+  },
+  {
+   "item": "Chalisa",
+   "target": "चालीसा",
+   "variant": "joined",
+   "said": "Chaaleesaa",
+   "hi_text": "This is the story of Kholisa.",
+   "en_text": "This is the story of Colissa.",
+   "hi": 0,
+   "en": 71
+  },
+  {
+   "item": "Chalisa",
+   "target": "चालीसा",
+   "variant": "kokoro_hi",
+   "said": "चालीसा",
+   "hi_text": "This is the story of Chaalisa.",
+   "en_text": "This is the story of Chalisa.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Lakshman",
+   "target": "लक्ष्मण",
+   "variant": "raw",
+   "said": "Lakshman",
+   "hi_text": "This is the story of Lakshman.",
+   "en_text": "This is the story of Lakshman.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Lakshman",
+   "target": "लक्ष्मण",
+   "variant": "hyphen",
+   "said": "Luksh-mun",
+   "hi_text": "This is the story of Lukshmun.",
+   "en_text": "This is the story of Lukshman.",
+   "hi": 0,
+   "en": 88
+  },
+  {
+   "item": "Lakshman",
+   "target": "लक्ष्मण",
+   "variant": "joined",
+   "said": "Lukshmun",
+   "hi_text": "This is the story of Lukshman.",
+   "en_text": "This is the story of Luxman.",
+   "hi": 0,
+   "en": 53
+  },
+  {
+   "item": "Lakshman",
+   "target": "लक्ष्मण",
+   "variant": "kokoro_hi",
+   "said": "लक्ष्मण",
+   "hi_text": "This is the story of Laxman.",
+   "en_text": "This is the story of Laxman.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Krishna",
+   "target": "कृष्ण",
+   "variant": "raw",
+   "said": "Krishna",
+   "hi_text": "This is the story of Krishna.",
+   "en_text": "This is the story of Krishna.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Krishna",
+   "target": "कृष्ण",
+   "variant": "hyphen",
+   "said": "Krish-nuh",
+   "hi_text": "This is the story of Krishna.",
+   "en_text": "This is the story of Krishna.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Krishna",
+   "target": "कृष्ण",
+   "variant": "joined",
+   "said": "Krishnuh",
+   "hi_text": "This is the story of Krishna.",
+   "en_text": "This is the story of Krishna.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Krishna",
+   "target": "कृष्ण",
+   "variant": "kokoro_hi",
+   "said": "कृष्ण",
+   "hi_text": "This is the story of Krishna.",
+   "en_text": "This is the story of Krishna.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Arjun",
+   "target": "अर्जुन",
+   "variant": "raw",
+   "said": "Arjun",
+   "hi_text": "यह अर्जुन का अच्छा",
+   "en_text": "This is the story of Arjun.",
+   "hi": 100,
+   "en": 100
+  },
+  {
+   "item": "Arjun",
+   "target": "अर्जुन",
+   "variant": "hyphen",
+   "said": "Ur-joon",
+   "hi_text": "This is the story of Aarjun.",
+   "en_text": "This is the story of our John.",
+   "hi": 0,
+   "en": 40
+  },
+  {
+   "item": "Arjun",
+   "target": "अर्जुन",
+   "variant": "joined",
+   "said": "Urjoon",
+   "hi_text": "This is the story of Arjun.",
+   "en_text": "This is the story of Arjun.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Arjun",
+   "target": "अर्जुन",
+   "variant": "kokoro_hi",
+   "said": "अर्जुन",
+   "hi_text": "This is the story of Arjun.",
+   "en_text": "This is the story of Arjun.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Kurukshetra",
+   "target": "कुरुक्षेत्र",
+   "variant": "raw",
+   "said": "Kurukshetra",
+   "hi_text": "This is the story of Kurukshetra.",
+   "en_text": "This is the story of Kurukshetra.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Kurukshetra",
+   "target": "कुरुक्षेत्र",
+   "variant": "hyphen",
+   "said": "Koo-rook-shay-truh",
+   "hi_text": "This is the story of Kuru Rao Shetru.",
+   "en_text": "This is the story of Kuru Rosh Chettru.",
+   "hi": 0,
+   "en": 55
+  },
+  {
+   "item": "Kurukshetra",
+   "target": "कुरुक्षेत्र",
+   "variant": "joined",
+   "said": "Koorookshaytruh",
+   "hi_text": "This is the story of Guru Kshetru.",
+   "en_text": "This is the story of Guru Kshetru.",
+   "hi": 0,
+   "en": 82
+  },
+  {
+   "item": "Kurukshetra",
+   "target": "कुरुक्षेत्र",
+   "variant": "kokoro_hi",
+   "said": "कुरुक्षेत्र",
+   "hi_text": "This is the story of Kurukshetra.",
+   "en_text": "This is the story of Kurukshetra.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Ayodhya",
+   "target": "अयोध्या",
+   "variant": "raw",
+   "said": "Ayodhya",
+   "hi_text": "This is the story of Ayodhya",
+   "en_text": "This is the story of IOTA.",
+   "hi": 0,
+   "en": 36
+  },
+  {
+   "item": "Ayodhya",
+   "target": "अयोध्या",
+   "variant": "hyphen",
+   "said": "Uh-yoh-dyaa",
+   "hi_text": "This is the story of Uyodaya.",
+   "en_text": "This is the story of Uyodaya.",
+   "hi": 0,
+   "en": 71
+  },
+  {
+   "item": "Ayodhya",
+   "target": "अयोध्या",
+   "variant": "joined",
+   "said": "Uhyohdyaa",
+   "hi_text": "This is the story of Uhyodiya.",
+   "en_text": "This is the story of Uhveldia.",
+   "hi": 0,
+   "en": 43
+  },
+  {
+   "item": "Ayodhya",
+   "target": "अयोध्या",
+   "variant": "kokoro_hi",
+   "said": "अयोध्या",
+   "hi_text": "This is the story of Ayodhya.",
+   "en_text": "This is the story of Ayodhya.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Draupadi",
+   "target": "द्रौपदी",
+   "variant": "raw",
+   "said": "Draupadi",
+   "hi_text": "This is the story of Draupadi.",
+   "en_text": "This is the story of Draupadi.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Draupadi",
+   "target": "द्रौपदी",
+   "variant": "hyphen",
+   "said": "Drawp-dee",
+   "hi_text": "This is the story of Drope D.",
+   "en_text": "This is the story of DROP D.",
+   "hi": 0,
+   "en": 53
+  },
+  {
+   "item": "Draupadi",
+   "target": "द्रौपदी",
+   "variant": "joined",
+   "said": "Drawpdee",
+   "hi_text": "This is the story of Draw PD.",
+   "en_text": "This is the story of Draw PD.",
+   "hi": 0,
+   "en": 62
+  },
+  {
+   "item": "Draupadi",
+   "target": "द्रौपदी",
+   "variant": "kokoro_hi",
+   "said": "द्रौपदी",
+   "hi_text": "This is the story of Draupadi.",
+   "en_text": "This is the story of dropday.",
+   "hi": 0,
+   "en": 50
+  },
+  {
+   "item": "Mahabharata",
+   "target": "महाभारत",
+   "variant": "raw",
+   "said": "Mahabharata",
+   "hi_text": "This is the story of Mahabharata.",
+   "en_text": "This is the story of Mahabharata.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Mahabharata",
+   "target": "महाभारत",
+   "variant": "hyphen",
+   "said": "Muh-haa-bhaa-rut",
+   "hi_text": "This is the story of Maha Baha Baha",
+   "en_text": "This is the story of Maha Baha Baha.",
+   "hi": 0,
+   "en": 64
+  },
+  {
+   "item": "Mahabharata",
+   "target": "महाभारत",
+   "variant": "joined",
+   "said": "Muhhaabhaarut",
+   "hi_text": "This is the story of Moha Bharat.",
+   "en_text": "This is the story of Maha Bharat.",
+   "hi": 0,
+   "en": 91
+  },
+  {
+   "item": "Mahabharata",
+   "target": "महाभारत",
+   "variant": "kokoro_hi",
+   "said": "महाभारत",
+   "hi_text": "This is the story of Mahabhara.",
+   "en_text": "This is the story of Mahabharat.",
+   "hi": 0,
+   "en": 91
+  },
+  {
+   "item": "Dasharatha",
+   "target": "दशरथ",
+   "variant": "raw",
+   "said": "Dasharatha",
+   "hi_text": "This is the story of Dasha Ratha.",
+   "en_text": "This is the story of Dasaratha.",
+   "hi": 0,
+   "en": 90
+  },
+  {
+   "item": "Dasharatha",
+   "target": "दशरथ",
+   "variant": "hyphen",
+   "said": "Dush-rut",
+   "hi_text": "This is the story of Dooshroot.",
+   "en_text": "This is the story of Douche Root.",
+   "hi": 0,
+   "en": 33
+  },
+  {
+   "item": "Dasharatha",
+   "target": "दशरथ",
+   "variant": "joined",
+   "said": "Dushrut",
+   "hi_text": "This is the story of Dashrut.",
+   "en_text": "This is the story of Dashrut.",
+   "hi": 0,
+   "en": 67
+  },
+  {
+   "item": "Dasharatha",
+   "target": "दशरथ",
+   "variant": "kokoro_hi",
+   "said": "दशरथ",
+   "hi_text": "This is the story of Dasharat.",
+   "en_text": "This is the story of Dasharat.",
+   "hi": 0,
+   "en": 84
+  },
+  {
+   "item": "Shabari",
+   "target": "शबरी",
+   "variant": "raw",
+   "said": "Shabari",
+   "hi_text": "This is the story of Shabari.",
+   "en_text": "This is the story of Shabari.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Shabari",
+   "target": "शबरी",
+   "variant": "hyphen",
+   "said": "Shub-ree",
+   "hi_text": "This is the story of Shubhri.",
+   "en_text": "This is the story of Shubhri.",
+   "hi": 0,
+   "en": 71
+  },
+  {
+   "item": "Shabari",
+   "target": "शबरी",
+   "variant": "joined",
+   "said": "Shubree",
+   "hi_text": "This is the story of Shubhri.",
+   "en_text": "This is the story of Shubri.",
+   "hi": 0,
+   "en": 71
+  },
+  {
+   "item": "Shabari",
+   "target": "शबरी",
+   "variant": "kokoro_hi",
+   "said": "शबरी",
+   "hi_text": "This is the story of Shabri.",
+   "en_text": "This is the story of Shabri.",
+   "hi": 0,
+   "en": 86
+  },
+  {
+   "item": "Vishwamitra",
+   "target": "विश्वामित्र",
+   "variant": "raw",
+   "said": "Vishwamitra",
+   "hi_text": "This is the story of Vishwamitra.",
+   "en_text": "This is the story of Vishwamitra.",
+   "hi": 0,
+   "en": 100
+  },
+  {
+   "item": "Vishwamitra",
+   "target": "विश्वामित्र",
+   "variant": "hyphen",
+   "said": "Vish-waa-mi-truh",
+   "hi_text": "This is the story of Fishwami True.",
+   "en_text": "This is the story of Fishwami True.",
+   "hi": 0,
+   "en": 82
+  },
+  {
+   "item": "Vishwamitra",
+   "target": "विश्वामित्र",
+   "variant": "joined",
+   "said": "Vishwaamitruh",
+   "hi_text": "This is the story of Vishwamitru.",
+   "en_text": "This is the story of Vishwamitru.",
+   "hi": 0,
+   "en": 91
+  },
+  {
+   "item": "Vishwamitra",
+   "target": "विश्वामित्र",
+   "variant": "kokoro_hi",
+   "said": "विश्वामित्र",
+   "hi_text": "This is the story of Vishwamitra.",
+   "en_text": "This is the story of Vishwamitra.",
+   "hi": 0,
+   "en": 100
+  }
+ ],
+ "verse": {
+  "kokoro": {
+   "text": "महाबीर बिक्रम बजरंग",
+   "score": 61
+  },
+  "clone_cfg0.3": {
+   "text": "महाबीर बिक्रम बज्रं�",
+   "score": 56
+  },
+  "clone_cfg0.5": {
+   "text": "महाबीर बिक्रम बज्रं�",
+   "score": 56
+  }
+ }
+}
