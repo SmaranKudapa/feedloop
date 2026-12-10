@@ -10,14 +10,16 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 125×)_
+- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 126×)_
   - e.g. merged from earlier reviews
 - Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 95×)_
   - e.g. merged from earlier reviews
 - In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 24×)_
+- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 25×)_
   - e.g. merged from earlier reviews
+- Title and caption name only the competitors and one call to action. They must not use underdog or giant wording or hint at the answer. _(caught 1×)_
+  - e.g. The caption says 'Which country should be the next underdog against the giants?'. This hints at the tiny-versus-giants result and the underdog framing. The hook already says 'tiny vs giants'.
 
 ## Will it fit?
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and the pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 41×)_
