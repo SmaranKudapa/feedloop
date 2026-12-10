@@ -75,7 +75,7 @@ export async function publish(channel: Channel, post: Post, retry = false) {
       else await run.fail(new Error('Retry failed again'));
       return;
     }
-    // a part of a story series that failed everywhere is NOT dropped: it stays queued and tries again later, and the
+    // a series part (any channel) that failed everywhere is NOT dropped: it stays queued and tries again later, and the
     // later parts wait for it (series.ts episodeReady), so no part of a series is ever skipped
     if (!ok && await strictSeries((post as any).series_id)) { await holdSeriesPart(channel, post, 'Every platform failed'); await run.fail(new Error('Every platform failed; this series part stays queued and tries again in 2 hours')); return; }
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
