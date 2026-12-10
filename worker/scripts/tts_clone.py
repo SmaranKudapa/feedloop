@@ -5,15 +5,21 @@ speaking in the voice of a short reference recording (zero-shot, no training). S
 
   python3 tts_clone.py job.json out_dir
 
-job.json = tts.py's job + { "ref": ".../storyteller.wav", "exaggeration": 0.55, "cfg": 0.45 }
-Hindi verse beats (lang "hi") are still spoken by Kokoro (job.model / job.voices / job.verse_voice).
+job.json = tts.py's job + { "ref": ".../storyteller.wav", "exaggeration": 0.55, "cfg": 0.45, "say": {...} }
+Chatterbox Turbo only reads English, so Sanskrit names in English beats are respelled first (respell.py, from
+job.names / job.say): "Hanuman ji" is read as "Huh-noo-maan jee". Captions and word times keep the original words.
+Hindi verse beats (lang "hi") are spoken by Kokoro (job.model / job.voices / job.verse_voice), or in the cloned
+voice by Chatterbox Multilingual when job.verse_voice is "clone".
 
 Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.
 """
-import json, re, sys, time
+import json, os, re, sys, time
 import numpy as np
 import soundfile as sf
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from respell import speakable  # noqa: E402
 
 SR = 24000
 PUNCT_PAUSE = {',': 0.6, ';': 0.8, ':': 0.8, '.': 1.4, '!': 1.4, '?': 1.4, '…': 1.4, '—': 0.8, '॥': 1.6, '।': 1.2}
@@ -52,6 +58,8 @@ def main():
         model.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
     print(f'loaded in {time.time() - t_load:.0f}s', file=sys.stderr, flush=True)
     kokoro = None
+    mtl = None
+    names, say, joined = job.get('names') or {}, job.get('say') or {}, bool(job.get('joined'))
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
@@ -66,19 +74,30 @@ def main():
             t += dur
             continue
         t0 = time.time()
-        if hi:
+        if hi and job.get('verse_voice') == 'clone':
+            if mtl is None:
+                from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+                mtl = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+                mtl.prepare_conditionals(job['ref'], exaggeration=float(job.get('exaggeration', 0.55)))
+            wav = mtl.generate(text, language_id='hi', exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('verse_cfg', 0.3)))
+            audio = resample(wav.squeeze(0).cpu().numpy(), mtl.sr)
+        elif hi:
             if kokoro is None:
                 from kokoro_onnx import Kokoro
                 kokoro = Kokoro(job['model'], job['voices'])
             audio, sr = kokoro.create(text, voice=job.get('verse_voice', 'hm_omega'), speed=0.85, lang='hi')
             audio = resample(np.asarray(audio, dtype=np.float32), sr)
         else:
-            wav = model.generate(text) if turbo else model.generate(text, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
+            spoken = speakable(text, names, say, joined)
+            wav = model.generate(spoken) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
             audio = resample(wav.squeeze(0).cpu().numpy(), model.sr)
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
-        weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in words]
+        said = words if hi else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
+        if len(said) != len(words):
+            said = words
+        weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in said]
         env = np.abs(audio)
         idx = np.where(env > 0.02 * (env.max() or 1))[0]
         s0, s1 = (idx[0] / SR, idx[-1] / SR) if len(idx) else (0.0, len(audio) / SR)
