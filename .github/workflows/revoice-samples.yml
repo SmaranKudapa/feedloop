@@ -1,44 +1,15 @@
-# TEMPORARY (branch revoice-samples only, never merged): re-renders the 6 Guru Tales samples in the cloned
-# Storyteller voice with the pronunciation fix, checks each narration with Whisper, commits the videos back.
+# TEMPORARY (branch revoice-samples only, never merged): collects the 6 revoiced samples from run 48552799287.
 name: revoice-samples
 on: { push: { branches: [revoice-samples] } }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
-  render:
-    if: "!contains(github.event.head_commit.message, '[skip render]')"
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { story: [vamana, ganga, setu, duel, tale, chalisa] } }
-    defaults: { run: { working-directory: worker } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
-      - run: npm ci
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
-      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
-      - run: npx tsx src/render/story/sample.ts ${{ matrix.story }} 2>&1 | tail -5
-        env: { STORY_VOICE: storyteller }
-      - name: narration check (Whisper)
-        run: python3 scripts/probe/check.py out/story-${{ matrix.story }}/voice > out/story-${{ matrix.story }}/check.txt 2>/dev/null; cat out/story-${{ matrix.story }}/check.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.story }}
-          path: |
-            worker/out/story-${{ matrix.story }}/video.mp4
-            worker/out/story-${{ matrix.story }}/check.txt
-            worker/out/story-${{ matrix.story }}/voice/tts-job.json
   collect:
-    needs: render
-    if: always()
+    if: "!contains(github.event.head_commit.message, '[skip render]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: samples-out }
+        with: { path: samples-out, run-id: 48552799287, github-token: ${{ secrets.GITHUB_TOKEN }} }
       - run: |
           git config user.name "revoice-samples" && git config user.email "revoice-samples@users.noreply.github.com"
-          git add samples-out && git commit -m "revoiced samples [skip render]" && git pull --rebase -q && git push
+          git add -f samples-out && git commit -m "revoiced samples [skip render]" && git pull --rebase -q && git push
