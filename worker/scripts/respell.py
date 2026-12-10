@@ -4,7 +4,7 @@ Sanskrit / Hindi names respelled for an ENGLISH voice (the cloned Storyteller vo
 reads English text). An English reader says "Hanuman" as HAN-uh-man and "Ram" like the animal. Given the name in
 Devanagari (worker/src/story/names.ts), this writes it the way an English reader would say it right:
 
-  हनुमान -> Huh-noo-maan     राम -> Raam     रावण -> Raa-vun     लक्ष्मण -> Luksh-mun     भगीरथ -> Bhuh-gee-rut
+  लंका -> Lunkaa     राम -> Raam     वामन -> Vaamun     लक्ष्मण -> Lukshmun     भगीरथ -> Bhuhgeerut
 
 Rules (Hindi pronunciation of Sanskrit names, as Guru Tales narrates):
 - short a (inherent अ) is the "u" in "but": "uh" at the end of a syllable, "u" before a consonant (Raa-vun);
@@ -13,7 +13,7 @@ Rules (Hindi pronunciation of Sanskrit names, as Guru Tales narrates):
   (इंद्र = In-druh, कृष्ण = Krish-nuh); a medial short a between two vowel-carrying syllables, VC_CV, drops too.
 - English "th"/"dh" would be read as in "the"/"this": थ/ठ are written "t", ध/ढ "d" (the h of aspiration has no
   English spelling that a voice reads right). फ is "f" (as most Hindi speakers say it). व after a consonant is "w".
-- syllables are joined with hyphens so the voice gives each one its full vowel.
+- the syllables are written as one word (Huhnoomaan): with hyphens the voice broke names into separate words.
 
 SAY (names.ts) can override a word whose automatic respelling still comes out wrong.
 """
@@ -153,15 +153,19 @@ def respell(dev):
     return word[:1].upper() + word[1:]
 
 
-def say_name(dev, override=None, joined=False):
-    s = override or respell(dev)
+def say_name(dev, override=None, joined=True):
+    """A hand-written override is used as written; otherwise the automatic respelling, joined into one word by default
+    (hyphens made the cloned voice break a name into separate words)."""
+    if override:
+        return override
+    s = respell(dev)
     return s.replace('-', '') if joined else s
 
 
 PUNCT = set(',;:.!?…—"\'’()')
 
 
-def speakable(text, names, say=None, joined=False):
+def speakable(text, names, say=None, joined=True):
     """An English beat with every known Sanskrit name respelled for an English voice (captions keep the original).
     names: English spelling (lower case) -> Devanagari; say: English spelling -> a hand-written respelling."""
     names = {k.lower(): v for k, v in (names or {}).items()}

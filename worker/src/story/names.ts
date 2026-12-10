@@ -30,7 +30,18 @@ export const NAMES: Record<string, string> = {
   vanara: 'वानर', vanaras: 'वानरों', rakshasa: 'राक्षस', rakshasas: 'राक्षसों', asura: 'असुर', asuras: 'असुरों', deva: 'देव', devas: 'देवों', mantra: 'मंत्र', yagna: 'यज्ञ',
 };
 
-/** Hand-written respellings for cloned voices, where the automatic one (scripts/respell.py) is wrong. */
+/**
+ * How the cloned voice says each name, where the automatic respelling (scripts/respell.py) isn't best. Picked on
+ * Dec 10 2026 by a phoneme recognizer comparing each name, said in the Storyteller voice, with its Hindi sounds:
+ * a name kept in its English spelling here was already heard right; a hyphen means the voice said it best in parts.
+ */
 export const SAY: Record<string, string> = {
-  sumati: 'Soo-muh-tee', kumati: 'Koo-muh-tee', mandodari: 'Mun-doh-duh-ree', shri: 'Shree', sri: 'Shree',
+  amrit: 'amrit', arjun: 'Ur-joon', ayodhya: 'Uh-yoh-dyaa', bali: 'Buhlee', bhagirath: 'Bhuhgeerut',
+  brahma: 'Bruhmaa', chalisa: 'Chalisa', dasharatha: 'Dushrut', draupadi: 'Drawpdee', ganga: 'Ganga', guru: 'gooroo',
+  hanuman: 'Hanuman', indra: 'Indra', jambavan: 'Jaam-buh-vaan', ji: 'ji', ke: 'ke', krishna: 'Krish-nuh',
+  kumati: 'Koomtee', kurukshetra: 'Kurukshetra', lakshman: 'Lukshmun', lanka: 'Lunkaa', mahabharata: 'Muhhaabhaarut',
+  mandodari: 'Mundohduhree', nala: 'Nul', onam: 'Ohnum', ram: 'Raam', rama: 'Raam', ramayana: 'Ramayana',
+  ravan: 'Raa-vun', ravana: 'Raa-vun', sangi: 'sangi', shabari: 'Shubree', shiva: 'Shiv', shri: 'Shree',
+  sita: 'Sita', sri: 'Shree', sugriv: 'Soo-greev', sumati: 'Sumati', vamana: 'Vaamun', vanara: 'vaanur',
+  vayu: 'Vaayoo', vibhishan: 'Vi-bhee-shun', vishnu: 'Vishnoo', vishwamitra: 'Vishwaamitruh',
 };

@@ -7,7 +7,7 @@ speaking in the voice of a short reference recording (zero-shot, no training). S
 
 job.json = tts.py's job + { "ref": ".../storyteller.wav", "exaggeration": 0.55, "cfg": 0.45, "say": {...} }
 Chatterbox Turbo only reads English, so Sanskrit names in English beats are respelled first (respell.py, from
-job.names / job.say): "Hanuman ji" is read as "Huh-noo-maan jee". Captions and word times keep the original words.
+job.names / job.say): "Lanka" is read as "Lunkaa", "Ram" as "Raam". Captions and word times keep the original words.
 Hindi verse beats (lang "hi") are spoken by Kokoro (job.model / job.voices / job.verse_voice), or in the cloned
 voice by Chatterbox Multilingual when job.verse_voice is "clone".
 
@@ -59,7 +59,7 @@ def main():
     print(f'loaded in {time.time() - t_load:.0f}s', file=sys.stderr, flush=True)
     kokoro = None
     mtl = None
-    names, say, joined = job.get('names') or {}, job.get('say') or {}, bool(job.get('joined'))
+    names, say, joined = job.get('names') or {}, job.get('say') or {}, bool(job.get('joined', True))
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
