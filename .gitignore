@@ -12,3 +12,4 @@ vault/.trash/
 
 samples-out/
 .scratch/
+__pycache__/

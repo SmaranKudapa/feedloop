@@ -34,7 +34,7 @@ export function VoiceForm({ channelId, value }: { channelId: string; value: Stor
       </fieldset>
       <div className="fields-2 field" style={{ marginTop: 16 }}>
         <div>
-          <label htmlFor="verse_voice">Voice for Hindi verses</label>
+          <label htmlFor="verse_voice">Voice for Sanskrit verses</label>
           <select id="verse_voice" name="verse_voice" value={v.verse_voice} onChange={(e) => setV({ ...v, verse_voice: e.target.value })}>
             {VERSE_VOICES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
@@ -53,7 +53,7 @@ export function VoiceForm({ channelId, value }: { channelId: string; value: Stor
           <input id="speed" name="speed" type="range" min={0.8} max={1.2} step={0.05} value={v.speed} onChange={(e) => setV({ ...v, speed: Number(e.target.value) })} />
         </div>
       </div>
-      <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>When a female character speaks her own line, it's in the female characters' voice; everyone else is read by the narrator. Cloned voices take a few more minutes per video to make. Speed only changes the built-in voices.</p>
+      <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>When a female character speaks her own line, it's in the female characters' voice; everyone else is read by the narrator. Cloned voices take a few more minutes per video to make. The Indic-Mio narrator says names with their real Sanskrit sounds, reads a character's line in her own voice with the tone on her face, and reads verses too when it's also picked for verses. Speed only changes the built-in voices.</p>
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button></div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
       {state.ok && <p className="form-ok" role="status">Saved. New videos use this voice.</p>}

@@ -216,3 +216,16 @@ if __name__ == '__main__':
     import sys
     for w in sys.argv[1:]:
         print(w, '->', respell(w))
+
+
+def devanagari_names(text, names):
+    """An English beat with every known Sanskrit name written in Devanagari, for a voice that reads Indian scripts
+    (Indic-Mio): it then says each name with its own sounds (dental and retroflex t/d, bh/dh/gh, the short a)."""
+    names = {k.lower(): v for k, v in (names or {}).items()}
+    out = []
+    for w in text.split():
+        m = re.match(r"^([^\w]*)([\w’']+?)((?:['’]s)?)([^\w]*)$", w)
+        d = names.get(m.group(2).lower()) if m else None
+        out.append(f'{m.group(1)}{d}{m.group(3)}{m.group(4)}' if d else w)
+    return ' '.join(out)
+

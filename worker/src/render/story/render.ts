@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import { sanitizeStory, type Story } from '../../story/script.js';
 import { setLibrary } from './library.js';
-import { DEFAULT_FEMALE_VOICE, narrate } from '../../story/voice.js';
+import { DEFAULT_FEMALE_VOICE, narrate, type Tone } from '../../story/voice.js';
 import { encode, frameStream, simulate, type RenderResult } from '../render.js';
 import type { Sim } from '../sims.js';
 import type { SimSpec } from '../types.js';
@@ -28,7 +28,10 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   const v = custom.voice ?? {};
   // a female character's own line (beat.speaker) is spoken in the channel's female voice; everything else by the narrator
   const female = (b: Story['beats'][number]) => !!b.speaker && roster.get(b.speaker)?.build === 'female';
-  const narration = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed });
+  // how a character's own line is said, from the speaker's face in that beat (Indic-Mio voices read it as a tone tag)
+  const TONE: Partial<Record<string, Tone>> = { smile: 'happy', sad: 'sad', angry: 'angry', fierce: 'angry', surprised: 'confused' };
+  const tone = (b: Story['beats'][number]) => (b.speaker ? TONE[b.cast.find((c) => c.c === b.speaker)?.expr ?? ''] : undefined);
+  const narration = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined, tone: tone(b) })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed });
   // the beat timeline, for the reviewer (it reads it next to the video)
   writeFileSync(join(outDir, 'voice', 'timeline.json'), JSON.stringify({ total: narration.total, beats: narration.beats.map((b, i) => ({ start: b.start, dur: b.dur, say: story.beats[i].say })) }));
   const s2: SimSpec = { ...spec, durationSec: narration.total };
