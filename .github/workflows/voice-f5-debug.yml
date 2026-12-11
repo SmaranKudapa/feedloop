@@ -1,0 +1,28 @@
+# TEMPORARY (branch voice-f5-debug only, never merged): narrate the first beats of a sample story in narrator_f5 the
+# way the worker does (its own Python 3.10 venv), and commit the audio + what each beat was given to say.
+name: voice-f5-debug
+on: { push: { branches: [voice-f5-debug] } }
+permissions: { contents: write }
+jobs:
+  narrate:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10\n3.12" }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - run: npx tsx scripts/probe/narrate_only.ts duel narrator_f5 2>&1 | tail -20
+      - if: always()
+        run: |
+          ~/f5-venv/bin/pip list 2>/dev/null | grep -i -E "^(torch|torchaudio|transformers|f5|vocos|numpy|x.transformers|torchdiffeq|librosa) " || true
+          mkdir -p ../f5-debug-out && cp out/nar-duel/spoken.json out/nar-duel/tts-job.json ../f5-debug-out/ 2>/dev/null
+          ffmpeg -loglevel error -y -i out/nar-duel/narration.wav -b:a 128k ../f5-debug-out/narration.mp3 2>/dev/null
+          cd .. && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f f5-debug-out && git commit -qm "f5 debug results [skip]" && git pull --rebase -q && git push
