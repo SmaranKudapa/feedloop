@@ -1,0 +1,150 @@
+[
+ {
+  "id": "story00",
+  "group": "story",
+  "en": "Shri Ram once ate berries that someone had already bitten. Here is why.",
+  "speaker": null,
+  "cb": "Shri Ram once ate berries that someone had already bitten. Here is why.",
+  "mio": "श्री राम once ate berries that someone had already bitten. Here is why."
+ },
+ {
+  "id": "story01",
+  "group": "story",
+  "en": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+  "speaker": null,
+  "cb": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+  "mio": "शबरी was a poor forest woman who served the sage Matang in his ashram."
+ },
+ {
+  "id": "story02",
+  "group": "story",
+  "en": "Before he died, the sage told her: Shri Ram will come here one day. Wait for him.",
+  "speaker": null,
+  "cb": "Before he died, the sage told her: Shri Ram will come here one day. Wait for him.",
+  "mio": "Before he died, the sage told her: श्री राम will come here one day. Wait for him."
+ },
+ {
+  "id": "story03",
+  "group": "story",
+  "en": "So she waited. Every morning, for years, she swept the path and picked fresh berries.",
+  "speaker": null,
+  "cb": "So she waited. Every morning, for years, she swept the path and picked fresh berries.",
+  "mio": "So she waited. Every morning, for years, she swept the path and picked fresh berries."
+ },
+ {
+  "id": "story04",
+  "group": "story",
+  "en": "And she tasted each one first, so that only the sweetest would be kept for him.",
+  "speaker": null,
+  "cb": "And she tasted each one first, so that only the sweetest would be kept for him.",
+  "mio": "And she tasted each one first, so that only the sweetest would be kept for him."
+ },
+ {
+  "id": "story05",
+  "group": "story",
+  "en": "She grew old. Her hair turned white. And still, she waited.",
+  "speaker": null,
+  "cb": "She grew old. Her hair turned white. And still, she waited.",
+  "mio": "She grew old. Her hair turned white. And still, she waited."
+ },
+ {
+  "id": "story06",
+  "group": "story",
+  "en": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+  "speaker": null,
+  "cb": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+  "mio": "Then one morning, two princes walked up the path. श्री राम and लक्ष्मण."
+ },
+ {
+  "id": "story07",
+  "group": "story",
+  "en": "My Lord, you came. I have waited my whole life for you.",
+  "speaker": "shabari",
+  "cb": "My Lord, you came. I have waited my whole life for you.",
+  "mio": "My Lord, you came. I have waited my whole life for you."
+ },
+ {
+  "id": "story08",
+  "group": "story",
+  "en": "She sat them down, and offered Shri Ram her basket of berries.",
+  "speaker": null,
+  "cb": "She sat them down, and offered Shri Ram her basket of berries.",
+  "mio": "She sat them down, and offered श्री राम her basket of berries."
+ },
+ {
+  "id": "story09",
+  "group": "story",
+  "en": "I tasted every one, so that only the sweet ones reach you.",
+  "speaker": "shabari",
+  "cb": "I tasted every one, so that only the sweet ones reach you.",
+  "mio": "I tasted every one, so that only the sweet ones reach you."
+ },
+ {
+  "id": "story10",
+  "group": "story",
+  "en": "Lakshman was shocked. The berries had already been bitten.",
+  "speaker": null,
+  "cb": "Lakshman was shocked. The berries had already been bitten.",
+  "mio": "लक्ष्मण was shocked. The berries had already been bitten."
+ },
+ {
+  "id": "story11",
+  "group": "story",
+  "en": "But Shri Ram ate every single one, smiling. No feast in any palace ever tasted sweeter to him.",
+  "speaker": null,
+  "cb": "But Shri Ram ate every single one, smiling. No feast in any palace ever tasted sweeter to him.",
+  "mio": "But श्री राम ate every single one, smiling. No feast in any palace ever tasted sweeter to him."
+ },
+ {
+  "id": "story12",
+  "group": "story",
+  "en": "In Hinduism, Shabari shows that God sees the love in an offering, not the offering itself.",
+  "speaker": null,
+  "cb": "In Hinduism, Shabari shows that God sees the love in an offering, not the offering itself.",
+  "mio": "In Hinduism, शबरी shows that God sees the love in an offering, not the offering itself."
+ },
+ {
+  "id": "mahadev",
+  "group": "extra",
+  "en": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+  "cb": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+  "mio": "महादेव caught the river गंगा in his hair, so the earth would not break."
+ },
+ {
+  "id": "mahadev-telugu",
+  "group": "mio",
+  "en": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+  "mio": "మహాదేవ caught the river గంగ in his hair, so the earth would not break."
+ },
+ {
+  "id": "tag-happy",
+  "group": "mio",
+  "speaker": "shabari",
+  "en": "My Lord, you came. I have waited my whole life for you.",
+  "mio": "My Lord, you came. I have waited my whole life for you. <happy>"
+ },
+ {
+  "id": "tag-sad",
+  "group": "mio",
+  "en": "She grew old. Her hair turned white. And still, she waited.",
+  "mio": "She grew old. Her hair turned white. And still, she waited. <sad>"
+ },
+ {
+  "id": "tag-angry",
+  "group": "mio",
+  "en": "Ravan roared: Who dares to enter Lanka?",
+  "mio": "रावण roared: Who dares to enter लंका? <angry>"
+ },
+ {
+  "id": "verse-sanskrit",
+  "group": "mio",
+  "en": "",
+  "mio": "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन। मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि॥"
+ },
+ {
+  "id": "verse-telugu",
+  "group": "mio",
+  "en": "",
+  "mio": "కర్మణ్యేవాధికారస్తే మా ఫలేషు కదాచన। మా కర్మఫలహేతుర్భూర్మా తే సఙ్గోఽస్త్వకర్మణి॥"
+ }
+]
