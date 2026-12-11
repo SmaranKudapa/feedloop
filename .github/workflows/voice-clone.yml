@@ -1,6 +1,6 @@
-# TEMPORARY (branch voice-clone only, never merged): Smaran's old narrator, cloned into Chatterbox and Indic-Mio.
+# TEMPORARY (branch voice-clone2 only, never merged): Smaran's old narrator, cloned into Chatterbox and Indic-Mio.
 name: voice-clone
-on: { push: { branches: [voice-clone] } }
+on: { push: { branches: [voice-clone2] } }
 permissions: { contents: write }
 jobs:
   prep:
