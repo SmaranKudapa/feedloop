@@ -1,0 +1,428 @@
+[
+{
+"id": "Mahadev-turbo",
+"name": "Mahadev",
+"hi": "महादेव",
+"model": "turbo",
+"text": "This is the story of Mahaadayv."
+},
+{
+"id": "Mahadev-turbo-dental",
+"name": "Mahadev",
+"hi": "महादेव",
+"model": "turbo",
+"text": "This is the story of Mahaathayv."
+},
+{
+"id": "Mahadev-mtl-en-latin",
+"name": "Mahadev",
+"hi": "महादेव",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Mahaadayv."
+},
+{
+"id": "Mahadev-mtl-hi-mixed",
+"name": "Mahadev",
+"hi": "महादेव",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of महादेव."
+},
+{
+"id": "Mahadev-mtl-en-dev",
+"name": "Mahadev",
+"hi": "महादेव",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of महादेव."
+},
+{
+"id": "Sita-turbo",
+"name": "Sita",
+"hi": "सीता",
+"model": "turbo",
+"text": "This is the story of Seetaa."
+},
+{
+"id": "Sita-turbo-dental",
+"name": "Sita",
+"hi": "सीता",
+"model": "turbo",
+"text": "This is the story of Seethaa."
+},
+{
+"id": "Sita-mtl-en-latin",
+"name": "Sita",
+"hi": "सीता",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Seetaa."
+},
+{
+"id": "Sita-mtl-hi-mixed",
+"name": "Sita",
+"hi": "सीता",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of सीता."
+},
+{
+"id": "Sita-mtl-en-dev",
+"name": "Sita",
+"hi": "सीता",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of सीता."
+},
+{
+"id": "Dasharatha-turbo",
+"name": "Dasharatha",
+"hi": "दशरथ",
+"model": "turbo",
+"text": "This is the story of Dahshrat."
+},
+{
+"id": "Dasharatha-turbo-dental",
+"name": "Dasharatha",
+"hi": "दशरथ",
+"model": "turbo",
+"text": "This is the story of Dhashrath."
+},
+{
+"id": "Dasharatha-mtl-en-latin",
+"name": "Dasharatha",
+"hi": "दशरथ",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Dahshrat."
+},
+{
+"id": "Dasharatha-mtl-hi-mixed",
+"name": "Dasharatha",
+"hi": "दशरथ",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of दशरथ."
+},
+{
+"id": "Dasharatha-mtl-en-dev",
+"name": "Dasharatha",
+"hi": "दशरथ",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of दशरथ."
+},
+{
+"id": "Bhagirath-turbo",
+"name": "Bhagirath",
+"hi": "भगीरथ",
+"model": "turbo",
+"text": "This is the story of Bhageerath."
+},
+{
+"id": "Bhagirath-mtl-en-latin",
+"name": "Bhagirath",
+"hi": "भगीरथ",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Bhageerath."
+},
+{
+"id": "Bhagirath-mtl-hi-mixed",
+"name": "Bhagirath",
+"hi": "भगीरथ",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of भगीरथ."
+},
+{
+"id": "Bhagirath-mtl-en-dev",
+"name": "Bhagirath",
+"hi": "भगीरथ",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of भगीरथ."
+},
+{
+"id": "Lakshman-turbo",
+"name": "Lakshman",
+"hi": "लक्ष्मण",
+"model": "turbo",
+"text": "This is the story of Luckshman."
+},
+{
+"id": "Lakshman-mtl-en-latin",
+"name": "Lakshman",
+"hi": "लक्ष्मण",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Luckshman."
+},
+{
+"id": "Lakshman-mtl-hi-mixed",
+"name": "Lakshman",
+"hi": "लक्ष्मण",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of लक्ष्मण."
+},
+{
+"id": "Lakshman-mtl-en-dev",
+"name": "Lakshman",
+"hi": "लक्ष्मण",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of लक्ष्मण."
+},
+{
+"id": "Ganga-turbo",
+"name": "Ganga",
+"hi": "गंगा",
+"model": "turbo",
+"text": "This is the story of Gahngaa."
+},
+{
+"id": "Ganga-mtl-en-latin",
+"name": "Ganga",
+"hi": "गंगा",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Gahngaa."
+},
+{
+"id": "Ganga-mtl-hi-mixed",
+"name": "Ganga",
+"hi": "गंगा",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of गंगा."
+},
+{
+"id": "Ganga-mtl-en-dev",
+"name": "Ganga",
+"hi": "गंगा",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of गंगा."
+},
+{
+"id": "Dharma-turbo",
+"name": "Dharma",
+"hi": "धर्म",
+"model": "turbo",
+"text": "This is the story of Dhahrma."
+},
+{
+"id": "Dharma-mtl-en-latin",
+"name": "Dharma",
+"hi": "धर्म",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Dhahrma."
+},
+{
+"id": "Dharma-mtl-hi-mixed",
+"name": "Dharma",
+"hi": "धर्म",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of धर्म."
+},
+{
+"id": "Dharma-mtl-en-dev",
+"name": "Dharma",
+"hi": "धर्म",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of धर्म."
+},
+{
+"id": "Draupadi-turbo",
+"name": "Draupadi",
+"hi": "द्रौपदी",
+"model": "turbo",
+"text": "This is the story of Drawpdee."
+},
+{
+"id": "Draupadi-turbo-dental",
+"name": "Draupadi",
+"hi": "द्रौपदी",
+"model": "turbo",
+"text": "This is the story of Dhrawpadhee."
+},
+{
+"id": "Draupadi-mtl-en-latin",
+"name": "Draupadi",
+"hi": "द्रौपदी",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Drawpdee."
+},
+{
+"id": "Draupadi-mtl-hi-mixed",
+"name": "Draupadi",
+"hi": "द्रौपदी",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of द्रौपदी."
+},
+{
+"id": "Draupadi-mtl-en-dev",
+"name": "Draupadi",
+"hi": "द्रौपदी",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of द्रौपदी."
+},
+{
+"id": "Hanuman-turbo",
+"name": "Hanuman",
+"hi": "हनुमान",
+"model": "turbo",
+"text": "This is the story of Huh-noo-maan."
+},
+{
+"id": "Hanuman-mtl-en-latin",
+"name": "Hanuman",
+"hi": "हनुमान",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Huh-noo-maan."
+},
+{
+"id": "Hanuman-mtl-hi-mixed",
+"name": "Hanuman",
+"hi": "हनुमान",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of हनुमान."
+},
+{
+"id": "Hanuman-mtl-en-dev",
+"name": "Hanuman",
+"hi": "हनुमान",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of हनुमान."
+},
+{
+"id": "Devas-turbo",
+"name": "Devas",
+"hi": "देव",
+"model": "turbo",
+"text": "This is the story of Dayv."
+},
+{
+"id": "Devas-turbo-dental",
+"name": "Devas",
+"hi": "देव",
+"model": "turbo",
+"text": "This is the story of Dhayv."
+},
+{
+"id": "Devas-mtl-en-latin",
+"name": "Devas",
+"hi": "देव",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of Dayv."
+},
+{
+"id": "Devas-mtl-hi-mixed",
+"name": "Devas",
+"hi": "देव",
+"model": "mtl",
+"lang": "hi",
+"text": "This is the story of देव."
+},
+{
+"id": "Devas-mtl-en-dev",
+"name": "Devas",
+"hi": "देव",
+"model": "mtl",
+"lang": "en",
+"text": "This is the story of देव."
+},
+{
+"id": "line0-turbo",
+"line": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+"model": "turbo",
+"text": "Then one morning, two princes walked up the path. Shree Raam and Luckshman."
+},
+{
+"id": "line0-mtl-en-latin",
+"line": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+"model": "mtl",
+"lang": "en",
+"text": "Then one morning, two princes walked up the path. Shree Raam and Luckshman."
+},
+{
+"id": "line0-mtl-hi-mixed",
+"line": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+"model": "mtl",
+"lang": "hi",
+"text": "Then one morning, two princes walked up the path. श्री राम and लक्ष्मण."
+},
+{
+"id": "line0-mtl-en-dev",
+"line": "Then one morning, two princes walked up the path. Shri Ram and Lakshman.",
+"model": "mtl",
+"lang": "en",
+"text": "Then one morning, two princes walked up the path. श्री राम and लक्ष्मण."
+},
+{
+"id": "line1-turbo",
+"line": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+"model": "turbo",
+"text": "Shubbree was a poor forest woman who served the sage Matang in his ashram."
+},
+{
+"id": "line1-mtl-en-latin",
+"line": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+"model": "mtl",
+"lang": "en",
+"text": "Shubbree was a poor forest woman who served the sage Matang in his ashram."
+},
+{
+"id": "line1-mtl-hi-mixed",
+"line": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+"model": "mtl",
+"lang": "hi",
+"text": "शबरी was a poor forest woman who served the sage मतंग in his आश्रम."
+},
+{
+"id": "line1-mtl-en-dev",
+"line": "Shabari was a poor forest woman who served the sage Matang in his ashram.",
+"model": "mtl",
+"lang": "en",
+"text": "शबरी was a poor forest woman who served the sage मतंग in his आश्रम."
+},
+{
+"id": "line2-turbo",
+"line": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+"model": "turbo",
+"text": "Mahaadayv caught the river Gahngaa in his hair, so the earth would not break."
+},
+{
+"id": "line2-mtl-en-latin",
+"line": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+"model": "mtl",
+"lang": "en",
+"text": "Mahaadayv caught the river Gahngaa in his hair, so the earth would not break."
+},
+{
+"id": "line2-mtl-hi-mixed",
+"line": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+"model": "mtl",
+"lang": "hi",
+"text": "महादेव caught the river गंगा in his hair, so the earth would not break."
+},
+{
+"id": "line2-mtl-en-dev",
+"line": "Mahadev caught the river Ganga in his hair, so the earth would not break.",
+"model": "mtl",
+"lang": "en",
+"text": "महादेव caught the river गंगा in his hair, so the earth would not break."
+}
+]
