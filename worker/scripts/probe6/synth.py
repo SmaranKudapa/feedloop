@@ -39,12 +39,13 @@ print('load_model', inspect.signature(load_model))
 cfg = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)
 kw = {k: v for k, v in dict(mel_spec_type='vocos', vocab_file=vocab_f, device='cpu').items() if k in inspect.signature(load_model).parameters}
 f5 = load_model(DiT, cfg, **kw)   # the same way the official model.py builds it, then its weights loaded below
-ema = {k[len('ema_model.'):]: v for k, v in sd.items() if k.startswith('ema_model.')}
-print('ema weights:', f5.load_state_dict(ema, strict=False))
+strip = lambda k, pre: k[len(pre):].replace('_orig_mod.', '', 1) if k[len(pre):].startswith('_orig_mod.') else k[len(pre):]
+ema = {strip(k, 'ema_model.'): v for k, v in sd.items() if k.startswith('ema_model.')}
+print('ema weights:', f5.load_state_dict(ema, strict=True))
 if hasattr(f5, 'mel_spec') and hasattr(f5.mel_spec, 'dummy'): f5.mel_spec.dummy.data.fill_(0)
 f5 = f5.float().eval()
 voc = load_vocoder(vocoder_name='vocos', is_local=False, device='cpu')
-vk = {k[len('vocoder.'):]: v for k, v in sd.items() if k.startswith('vocoder.')}
+vk = {strip(k, 'vocoder.'): v for k, v in sd.items() if k.startswith('vocoder.')}
 if vk: print('vocoder weights from the checkpoint:', voc.load_state_dict(vk, strict=False))
 print(f'model loaded in {time.time() - t0:.0f}s')
 rw, rt = preprocess_ref_audio_text(ref_wav, ref_txt)
