@@ -1,10 +1,10 @@
 # TEMPORARY (branch voice-probe4 only, never merged): can the cloned voice say every Sanskrit sound?
 name: voice-probe4
 on: { push: { branches: [voice-probe4] } }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
   gen:
-    if: "!contains(github.event.head_commit.message, '[skip]')"
+    if: "!contains(github.event.head_commit.message, '[skip]') && !contains(github.event.head_commit.message, '[listen]')"
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8] } }
@@ -23,7 +23,7 @@ jobs:
           path: clips4
   score:
     needs: gen
-    if: "always() && !contains(github.event.head_commit.message, '[skip]')"
+    if: "always() && !contains(github.event.head_commit.message, '[skip]') && !contains(github.event.head_commit.message, '[listen]')"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy: { fail-fast: false, matrix: { shard: [0, 1, 2] } }
@@ -46,3 +46,21 @@ jobs:
           cd .. && git config user.name "voice-probe4" && git config user.email "voice-probe4@users.noreply.github.com"
           git add -f probe4-out/results4-*.json && git commit -qm "probe 4 results [skip]"
           for t in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep $((RANDOM % 10 + 3)); done
+  listen:
+    if: "contains(github.event.head_commit.message, '[listen]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && pip install -q soundfile numpy
+      - uses: actions/download-artifact@v4
+        with:
+          path: clips
+          run-id: 48680935768
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 worker/scripts/probe4/listen.py clips probe4-out/listen
+      - run: |
+          git config user.name "voice-probe4" && git config user.email "voice-probe4@users.noreply.github.com"
+          git add -f probe4-out/listen/*.mp3 && git commit -qm "listening files [skip]" && git pull --rebase -q && git push
