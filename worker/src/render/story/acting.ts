@@ -114,10 +114,14 @@ const ACTS: Record<Action, ActDef> = {
   tremble: { keys: [[0, { expr: 'sad', crouch: 0.1 }], [1.5, { expr: 'sad', crouch: 0.1 }]], end: 1.8 },
   clap: { keys: [[-0.2, {}], [0, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }], [0.15, { near: T('front_mid', 'open', -110, 60), far: T('front_mid', 'open', -10, 60) }], [0.3, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }], [0.45, { near: T('front_mid', 'open', -110, 60), far: T('front_mid', 'open', -10, 60) }], [0.6, { near: T('front_mid', 'flat', -60, 60), far: T('front_mid', 'flat', -60, 60) }]], end: 1.0 },
 };
+/** Acts done with a thing held in both hands; the others leave a two-handed carry alone (see actorRig). */
+const CARRY_ACTS = new Set(['lift', 'throw', 'throw2', 'drop', 'give', 'offer', 'eat', 'catch']);
 /** An act from the built-in set or the story library. */
 const actDef = (a: string): ActDef | undefined => (ACTS as Record<string, ActDef>)[a] ?? (() => { const l = LIB.acts.get(a); return l ? { keys: l.keys.map(([t, p]) => [t, fromLib(p)] as Key), end: l.end, hit: l.hit } : undefined; })();
 export const actHit = (a: Action) => actDef(a)?.hit;
 export const actLead = (a: Action) => -(actDef(a)?.keys[0]?.[0] ?? 0.3);
+/** An act's timing around its hit: lead-in before it, its last keyframe after it, and when it ends (99 = held). */
+export const actSpan = (a: string) => { const d = actDef(a); return d ? { lead: -(d.keys[0]?.[0] ?? 0.3), last: d.keys[d.keys.length - 1]?.[0] ?? 0, end: d.end } : undefined; };
 const armOf = (a?: ArmSpec): ArmRig | undefined => !a ? undefined : a.to ? T(a.to, a.hand as Hand, a.dx ?? 0, a.dy ?? 0) : A(a.a ?? 0.12, a.e ?? 0.25, a.hand as Hand);
 function fromLib(p: PosePart): Partial2 {
   const { near, far, expr, ...rest } = p;
@@ -262,6 +266,9 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
     let pose = rel >= holdEnd ? res(def.keys[def.keys.length - 1][1]) : blendPartial(res(k0[1]), res(k1[1]), seg, r);
     // in the air an act can only move the arms, head and face (no crouching, stepping or springing mid-flight)
     if (p.fly) { const { crouch, seat, lean, bob, chest, lie, pitch, ...upper } = pose; void crouch; void seat; void lean; void bob; void chest; void lie; void pitch; pose = upper; }
+    // carrying one thing in both hands, only acts done WITH it (lift, throw, give, eat...) move the arms; any other act
+    // (a step, a jump, a roar) plays with the body and face while the hands keep holding it
+    if (p.bothHold && !CARRY_ACTS.has(a.act)) { const { near, far, ...rest } = pose; void near; void far; pose = rest; }
     const w = (1 - smooth(out)) * (rel < def.keys[1]?.[0] ? smooth((rel - first) / Math.max(0.05, (def.keys[1]?.[0] ?? 0) - first)) : 1);
     apply(r, pose, w);
     if (pose.yawK !== undefined && w > 0.5) yawK = pose.yawK;
@@ -293,7 +300,19 @@ export function bodyLimits(d: CharDesign, r: Rig) {
     if (!arm.anchored && !arm.up) arm.e = clamp(arm.e, 0, 2.7);
   }
   const g = geom(d.build ?? 'regular');
-  for (let i = 0; i < 14 && !r.near.anchored && r.near.a > 1.7; i++) {
+  // a hand on the body keeps its elbow on its own side of the chest, also half way through a blend between two such
+  // poses (blending the angles can swing the elbow across for a frame): the shoulder turns it back
+  for (const k of ['near', 'far'] as const) {
+    if (!r[k].anchored || r[k].up) continue;
+    for (let i = 0; i < 20; i++) {
+      const { F, near, far } = armPoints(d, r);
+      const arm = k === 'near' ? near : far, own = k === 'near' ? -F.f : F.f;
+      if (arm.e.x * own >= -g.shW * 0.15) break;
+      const c = Math.cos(F.f * r[k].a);
+      r[k].a += (k === 'near' ? -1 : 1) * Math.sign(c || 1) * 0.04;
+    }
+  }
+  for (let i = 0; i < 30 && !r.near.anchored && r.near.a > 1.7; i++) {
     const { F, near } = armPoints(d, r);
     const fx = F.headX, fy = g.headY + F.drop + r.head.nod * 14, rx = g.faceW * 1.05, ry = g.faceH * 1.05;
     const hit = [0.35, 0.6, 0.85, 1].some((q) => { const x = near.s.x + (near.e.x - near.s.x) * q, y = near.s.y + (near.e.y - near.s.y) * q; return ((x - fx) / rx) ** 2 + ((y - fy) / ry) ** 2 < 1; })
