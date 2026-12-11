@@ -5,8 +5,10 @@ Usage: synth.py <mode> <ref N> <model dir> <prep dir> <out dir>"""
 import glob, json, os, subprocess, sys, time, unicodedata
 import numpy as np, soundfile as sf
 mode, n, mdir, prep, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+ONLY = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
+NFE = int(os.environ.get('NFE', '32'))
 HERE = os.path.dirname(os.path.abspath(__file__)); os.makedirs(out, exist_ok=True)
-items = json.load(open(f'{HERE}/items.json', encoding='utf-8'))
+items = [it for it in json.load(open(f'{HERE}/items.json', encoding='utf-8')) if not ONLY or it['id'] in ONLY]
 ref_wav, ref_txt = f'{prep}/ref{n}.wav', json.load(open(f'{HERE}/refs.json', encoding='utf-8'))[n][mode]
 vocab_f = (glob.glob(f'{mdir}/**/vocab*.txt', recursive=True) or [None])[0]
 vocab = set(open(vocab_f, encoding='utf-8').read().split('\n')) if vocab_f else None
@@ -48,7 +50,7 @@ print(f'model loaded in {time.time() - t0:.0f}s')
 rw, rt = preprocess_ref_audio_text(ref_wav, ref_txt)
 def model(text, ref_audio_path=None, ref_text=None):
     with torch.inference_mode():
-        wav, sr, _ = infer_process(rw, fit(rt), text, f5, voc, mel_spec_type='vocos', nfe_step=32, speed=1.0, device='cpu')
+        wav, sr, _ = infer_process(rw, fit(rt), text, f5, voc, mel_spec_type='vocos', nfe_step=NFE, speed=1.0, device='cpu')
     return wav
 parts, gap, log = [], np.zeros(int(0.45 * 24000), np.float32), []
 for it in items:
@@ -57,6 +59,7 @@ for it in items:
     a = np.asarray(a); a = a.astype(np.float32) / 32768.0 if a.dtype == np.int16 else a.astype(np.float32)
     a = a / (np.abs(a).max() or 1) * 0.9
     sf.write(f'{out}/{it["id"]}.wav', a, 24000)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{out}/{it["id"]}.wav', '-b:a', '128k', f'{out}/IndicF5-{mode}-{it["id"]}.mp3'])
     dur, took = len(a) / 24000, time.time() - t0
     print(f'{it["id"]} {dur:.1f}s audio in {took:.0f}s ({took / max(dur, 0.1):.1f}s per second)'); log.append((it['id'], dur, took))
     parts += [a, gap]

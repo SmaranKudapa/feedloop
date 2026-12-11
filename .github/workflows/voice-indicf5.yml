@@ -7,7 +7,7 @@ jobs:
   synth:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -15,8 +15,6 @@ jobs:
           - { mode: latin, ref: 2 }
           - { mode: mixed, ref: 2 }
           - { mode: deva, ref: 2 }
-          - { mode: mixed, ref: 6 }
-          - { mode: deva, ref: 6 }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -28,11 +26,16 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/indicf5\n~/.cache/huggingface", key: probe6-indicf5-v2 }
       - run: ls ~/indicf5/*.safetensors 2>/dev/null || python3 worker/scripts/probe6/fetch_model.py ~/indicf5
-      - run: |
+      - env: { PYTHONUNBUFFERED: '1', NFE: '16', ONLY: 's01,s02,x02' }
+        run: |
+          mkdir -p res
           python3 worker/scripts/probe6/synth.py ${{ matrix.mode }} ${{ matrix.ref }} ~/indicf5 probe6-out out 2>&1 | grep -v -i "warn" | tee log.txt
-          mkdir -p res && cp log.txt "res/IndicF5-${{ matrix.mode }}-ref${{ matrix.ref }}.txt"
+          cp log.txt "res/IndicF5-${{ matrix.mode }}-ref${{ matrix.ref }}.txt"
           ffmpeg -loglevel error -y -i out/all.wav -c:a libmp3lame -b:a 128k "res/IndicF5-${{ matrix.mode }}-ref${{ matrix.ref }}.mp3"
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        run: cp out/IndicF5-*.mp3 res/ 2>/dev/null; cp log.txt "res/IndicF5-${{ matrix.mode }}-log.txt" 2>/dev/null; ls res
+      - if: always()
+        uses: actions/upload-artifact@v4
         with: { name: 'synth-${{ matrix.mode }}-${{ matrix.ref }}', path: res }
   collect:
     needs: synth
