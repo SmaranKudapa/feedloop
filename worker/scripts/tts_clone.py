@@ -20,6 +20,13 @@ by Indic-Mio in a voice cloned from her Kokoro voice; verses go to Indic-Mio whe
 Its packages (transformers 4.5x, miocodec) clash with Chatterbox's, so the worker runs it from its own Python
 (voice.ts makes a separate virtualenv the first time an Indic-Mio voice is used in a run).
 
+job.engine "indicf5": IndicF5 (MIT, AI4Bharat; F5-TTS trained on Indian languages), cloned from job.ref with its
+Devanagari transcript job.ref_text. It reads only Indian scripts, so each narrator beat is written in Devanagari the way
+an Indian narrator says it (indic_english.to_devanagari, names from job.names): clear Indian English, and every
+Sanskrit name with its own sounds. A character's own line keeps its built-in (Kokoro) voice; a verse is spoken by
+IndicF5 when the verse voice is this voice, else by the verse voice. Its packages clash with Chatterbox's, so the worker
+runs it from its own Python (voice.ts makes a separate virtualenv the first time an IndicF5 voice is used in a run).
+
 Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.
 """
@@ -98,6 +105,49 @@ class Mio:
         return resample(w.squeeze().float().cpu().numpy(), self.sr)
 
 
+F5_COPIES = ['Aditya02/IndicF5', 'AbhishekDelMundu/IndicF5', '6Morpheus6/IndicF5']
+
+
+class IndicF5:
+    """IndicF5 (MIT). ai4bharat/IndicF5 is gated on Hugging Face, so its weights (safetensors: plain numbers, nothing
+    runs) and vocab come from a public duplicate of it; the model is built with the official code from AI4Bharat's
+    GitHub (pip "git+https://github.com/ai4bharat/IndicF5"), never with code from the copy."""
+    def __init__(self, ref, ref_text):
+        import glob
+        import torch
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from f5_tts.model import DiT
+        from f5_tts.infer.utils_infer import load_model, load_vocoder, infer_process, preprocess_ref_audio_text
+        self.torch, self.infer = torch, infer_process
+        d = os.environ.get('F5_DIR') or os.path.expanduser('~/.cache/feedloop/indicf5')
+        if not glob.glob(f'{d}/*.safetensors'):
+            for repo in F5_COPIES:
+                try:
+                    snapshot_download(repo, local_dir=d, allow_patterns=['*.safetensors', '*vocab*.txt']); break
+                except Exception as e:  # noqa: BLE001
+                    print(f'{repo}: {e}', file=sys.stderr)
+        vocab = glob.glob(f'{d}/**/vocab*.txt', recursive=True)[0]
+        sd = load_file(glob.glob(f'{d}/*.safetensors')[0])
+        def part(pre):  # the checkpoint was saved from a torch.compile'd model ("_orig_mod.")
+            return {k[len(pre):].replace('_orig_mod.', '', 1): v for k, v in sd.items() if k.startswith(pre)}
+        self.model = load_model(DiT, dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4), mel_spec_type='vocos', vocab_file=vocab, device='cpu')
+        self.model.load_state_dict(part('ema_model.'), strict=True)
+        if hasattr(self.model, 'mel_spec') and hasattr(self.model.mel_spec, 'dummy'):
+            self.model.mel_spec.dummy.data.fill_(0)
+        self.model = self.model.float().eval()
+        self.vocoder = load_vocoder(vocoder_name='vocos', is_local=False, device='cpu')
+        if part('vocoder.'):
+            self.vocoder.load_state_dict(part('vocoder.'), strict=False)
+        self.ref, self.ref_text = preprocess_ref_audio_text(ref, ref_text)
+        self.nfe = int(os.environ.get('F5_NFE', '16'))
+
+    def say(self, text):
+        with self.torch.inference_mode():
+            wav, sr, _ = self.infer(self.ref, self.ref_text, text, self.model, self.vocoder, mel_spec_type='vocos', nfe_step=self.nfe, speed=1.0, device='cpu')
+        return resample(np.asarray(wav, dtype=np.float32), sr)
+
+
 def main():
     job = json.load(open(sys.argv[1], encoding='utf-8'))
     out = sys.argv[2]
@@ -106,8 +156,12 @@ def main():
     t_load = time.time()
     engine = job.get('engine', 'turbo')
     turbo = engine == 'turbo'
-    mio = None
-    if engine == 'mio':
+    mio = f5 = None
+    if engine == 'indicf5':
+        from indic_english import to_devanagari
+        f5 = IndicF5(job['ref'], job['ref_text'])
+        model = None
+    elif engine == 'mio':
         mio = Mio()
         ref, rsr = sf.read(job['ref'], dtype='float32')
         narrator = mio.voice('narrator', ref.mean(1) if ref.ndim > 1 else ref, rsr)
@@ -154,6 +208,12 @@ def main():
             # the narrator, English with the names in Devanagari; a verse (Sanskrit, Devanagari) in the same voice when
             # the verse voice is this voice too (otherwise the verse voice below speaks it)
             audio = mio.say(text if hi else devanagari_names(text, names) + (f' <{tone}>' if tone else ''), narrator)
+        elif f5 is not None and not b.get('voice') and (not hi or job.get('verse_voice') in ('clone', job.get('voice'))):
+            # the narrator: the English beat written in Devanagari the way an Indian narrator says it; a verse
+            # (Sanskrit, already Devanagari) in the same voice when the verse voice is this voice too
+            spoken = text if hi else to_devanagari(text, names)
+            print(f'  {spoken}', file=sys.stderr, flush=True)
+            audio = f5.say(spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -179,7 +239,7 @@ def main():
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
-        said = words if hi or b.get('voice') or mio is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
+        said = words if hi or b.get('voice') or mio is not None or f5 is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
         if len(said) != len(words):
             said = words
         weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in said]
