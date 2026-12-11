@@ -1,0 +1,28 @@
+REF p2 | And the Mahabharata describes Pashupatastra as capable of neutralizing every other weapon and destroying the entire universe in an instant. | एंड द महाभारत डिस्क्राइब्ज़ पाशुपतास्त्र ऐज़ केपबल ऑफ़ नूट्रलाइज़िंग एवरी अदर वेपन एंड डिस्ट्रॉयइंग द इंटाइअर यूनवर्स इन एन इंस्टंट।
+Building prefix dict from the default dictionary ...
+Dumping model to file cache /tmp/jieba.cache
+Loading model cost 0.406 seconds.
+Prefix dict has been built successfully.
+Word segmentation module jieba initialized.
+
+Fetching 2 files: 100%|██████████| 2/2 [00:11<00:00,  5.64s/it]Fetching 2 files: 100%|██████████| 2/2 [00:11<00:00,  5.64s/it]
+
+vocab :  /home/runner/.cache/feedloop/indicf5/checkpoints/vocab.txt
+token :  custom
+Download Vocos from huggingface charactr/vocos-mel-24khz
+0: 4.5s in 67s
+1: 4.5s in 66s
+2: 3.4s in 61s
+3: 4.1s in 66s
+4: 4.1s in 65s
+5: 3.2s in 59s
+Traceback (most recent call last):
+  File "/home/runner/work/feedloop/feedloop/worker/scripts/probe8/eval8.py", line 8, in <module>
+    from resemblyzer import VoiceEncoder, preprocess_wav
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/resemblyzer/__init__.py", line 3, in <module>
+    from resemblyzer.audio import preprocess_wav, wav_to_mel_spectrogram, trim_long_silences, \
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/resemblyzer/audio.py", line 6, in <module>
+    import webrtcvad
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/webrtcvad.py", line 1, in <module>
+    import pkg_resources
+ModuleNotFoundError: No module named 'pkg_resources'

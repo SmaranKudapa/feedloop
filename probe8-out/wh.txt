@@ -1,0 +1,28 @@
+REF wh | To live as long as he could hear Ram Katha on earth. And when Shukdev tells us where Hanuman Ji is, we find him right there in Kim Purusha Varsha, still listening to Ram Katha. | टू लाइव ऐज़ लॉंग ऐज़ ही कुड हियर राम काथ ऑन अर्थ। एंड वेन शुक्देव टेल्ज़ अस वेर हनुमान जी इज़, वी फ़ाइंड हिम राइट देर इन किम पुरुश वर्श, स्टिल लिसनिंग टू राम काथ।
+Building prefix dict from the default dictionary ...
+Dumping model to file cache /tmp/jieba.cache
+Loading model cost 0.615 seconds.
+Prefix dict has been built successfully.
+Word segmentation module jieba initialized.
+
+Fetching 2 files: 100%|██████████| 2/2 [00:08<00:00,  4.10s/it]Fetching 2 files: 100%|██████████| 2/2 [00:08<00:00,  4.10s/it]
+
+vocab :  /home/runner/.cache/feedloop/indicf5/checkpoints/vocab.txt
+token :  custom
+Download Vocos from huggingface charactr/vocos-mel-24khz
+0: 4.8s in 154s
+1: 4.8s in 155s
+2: 3.7s in 141s
+3: 4.4s in 149s
+4: 4.4s in 150s
+5: 3.5s in 137s
+Traceback (most recent call last):
+  File "/home/runner/work/feedloop/feedloop/worker/scripts/probe8/eval8.py", line 8, in <module>
+    from resemblyzer import VoiceEncoder, preprocess_wav
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/resemblyzer/__init__.py", line 3, in <module>
+    from resemblyzer.audio import preprocess_wav, wav_to_mel_spectrogram, trim_long_silences, \
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/resemblyzer/audio.py", line 6, in <module>
+    import webrtcvad
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/webrtcvad.py", line 1, in <module>
+    import pkg_resources
+ModuleNotFoundError: No module named 'pkg_resources'
