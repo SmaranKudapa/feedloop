@@ -50,7 +50,7 @@ export function VoiceForm({ channelId, value }: { channelId: string; value: Stor
         </div>
         <div>
           <label htmlFor="speed">Speed: {v.speed.toFixed(2)}×</label>
-          <input id="speed" name="speed" type="range" min={0.8} max={1.2} step={0.05} value={v.speed} onChange={(e) => setV({ ...v, speed: Number(e.target.value) })} />
+          <input id="speed" name="speed" type="range" min={0.6} max={1.2} step={0.05} value={v.speed} onChange={(e) => setV({ ...v, speed: Number(e.target.value) })} />
         </div>
       </div>
       <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>When a female character speaks her own line, it's in the female characters' voice; everyone else is read by the narrator. Cloned voices take a few more minutes per video to make. The Indic-Mio narrator says names with their real Sanskrit sounds, reads a character's line in her own voice with the tone on her face, and reads verses too when it's also picked for verses. Speed only changes the built-in voices.</p>

@@ -131,9 +131,11 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45, kokoro_python: process.env.PYTHON || 'python3' } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
   // Indic-Mio has its own Python (its packages clash with Chatterbox's)
-  // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min)
+  // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min; slower
+  // speech, e.g. speed 0.75, is proportionally longer). It speaks at the channel's speed setting (Kokoro voices too;
+  // Chatterbox has no speed control)
   const py = mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 50 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);

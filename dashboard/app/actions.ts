@@ -250,7 +250,7 @@ export async function updateVoice(id: string, _: unknown, f: FormData) {
   await guard();
   const voice = str(f, 'voice'), verse = str(f, 'verse_voice'), female = str(f, 'female_voice') || 'hf_beta', speed = Number(str(f, 'speed'));
   if (!STORY_VOICES.some((v) => v.id === voice) || !VERSE_VOICES.some((v) => v.id === verse) || !FEMALE_VOICES.some((v) => v.id === female)) return { error: 'Pick a voice from the list.', ok: false };
-  if (!(speed >= 0.8 && speed <= 1.2)) return { error: 'Speed goes from 0.8 to 1.2.', ok: false };
+  if (!(speed >= 0.6 && speed <= 1.2)) return { error: 'Speed goes from 0.6 to 1.2.', ok: false };
   const ch = isDemo ? demo().channels.find((c) => c.id === id) : (await db().from('channels').select('style').eq('id', id).single()).data;
   const cur = ((ch as { style?: { story?: Record<string, unknown> } } | null)?.style?.story ?? {}) as Record<string, unknown>;
   await mergeStyle(id, { story: { ...cur, voice, verse_voice: verse, female_voice: female, speed: Math.round(speed * 100) / 100 } });

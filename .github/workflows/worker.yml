@@ -19,7 +19,7 @@ jobs:
   run:
     if: vars.FEEDLOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 80   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the IndicF5 voice takes ~25 min)
+    timeout-minutes: 100   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the IndicF5 voice at speed 0.75 takes ~35-40 min)
     defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4

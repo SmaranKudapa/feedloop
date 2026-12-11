@@ -304,7 +304,7 @@ export function sampleSpec(which: string): SimSpec {
   const cast = roster.filter((c) => storyKeys(story).includes(c.key));
   return {
     template: which === 'chalisa' ? 'chalisa_verse' : 'story_tale', seed: 1, durationSec: 60, hook: story.title, competitors: [],
-    custom: { story, cast, assets: lib, ...(which === 'chalisa' ? { series: { n: 3, label: 'Hanuman Chalisa', title: 'Mahabir bikram Bajrangi' } } : {}), ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
+    custom: { story, cast, assets: lib, ...(which === 'chalisa' ? { series: { n: 3, label: 'Hanuman Chalisa', title: 'Mahabir bikram Bajrangi' } } : {}), ...(process.env.STORY_VOICE ? { voice: { voice: process.env.STORY_VOICE, ...(process.env.STORY_SPEED ? { speed: Number(process.env.STORY_SPEED) } : {}) } } : {}) }, palette: { bg: '#120c08', fg: '#f6e7c4', accent: '#e8b84a' }, twist: { kind: 'none', atSec: 0, banner: '' }, params: {}, endCard: '', sound: { scale: 'major', root: 50 },
   };
 }
 
