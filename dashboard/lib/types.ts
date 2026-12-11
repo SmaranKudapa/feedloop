@@ -118,16 +118,20 @@ export interface PlanUsage {
 }
 
 /** Narration voices for story channels. Keep in step with worker/src/story/voice.ts VOICES (and CLONED for the cloned ones). */
-export const STORY_VOICES: { id: string; label: string; cloned?: boolean }[] = [
+export const STORY_VOICES: { id: string; label: string; cloned?: boolean; verse?: boolean }[] = [
   { id: 'storyteller', label: 'Storyteller (your cloned voice)', cloned: true },
   { id: 'storyteller_clean', label: 'Storyteller, clean reference (your cloned voice)', cloned: true },
+  { id: 'narrator', label: 'Old channel narrator (cloned, Chatterbox)', cloned: true },
+  { id: 'narrator_mio', label: 'Old channel narrator (cloned, Indic-Mio: every Sanskrit sound, tones)', cloned: true, verse: true },
   { id: 'hm_omega', label: 'Indian male' }, { id: 'hm_psi', label: 'Indian male, softer' },
   { id: 'hf_alpha', label: 'Indian female' }, { id: 'hf_beta', label: 'Indian female, softer' },
   { id: 'bm_fable', label: 'UK storyteller' }, { id: 'bm_george', label: 'UK male' },
   { id: 'am_onyx', label: 'Deep US male' }, { id: 'am_michael', label: 'US male' }, { id: 'am_fenrir', label: 'US male, dramatic' },
   { id: 'af_heart', label: 'US female (clearest)' },
 ];
-export const VERSE_VOICES = STORY_VOICES.filter((v) => !v.cloned); // Hindi verse lines are spoken by the built-in voices
+// Sanskrit verse lines: the built-in voices, or an Indic-Mio clone (it reads Sanskrit; it speaks verses only when it is
+// also the narrator)
+export const VERSE_VOICES = STORY_VOICES.filter((v) => !v.cloned || v.verse);
 /** Who speaks a female character's own lines (worker voice.ts FEMALE_VOICES). */
 export const FEMALE_VOICES = STORY_VOICES.filter((v) => ['hf_beta', 'hf_alpha', 'af_heart'].includes(v.id));
 export interface StoryVoice { voice: string; verse_voice: string; female_voice: string; speed: number }
