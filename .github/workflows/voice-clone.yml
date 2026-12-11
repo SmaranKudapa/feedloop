@@ -33,7 +33,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.cache/huggingface, key: chatterbox-hf-clone }
       - uses: actions/download-artifact@v4
-        with: { name: prep, path: ../prep5 }
+        with: { name: prep, path: prep5 }
       - run: python3 scripts/probe5/gen_cb.py ../prep5/ref.wav ../gen5 2>&1 | grep -v Warning | tail -30
       - uses: actions/upload-artifact@v4
         with: { name: cb, path: gen5 }
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.cache/huggingface, key: indicmio-hf-clone }
       - uses: actions/download-artifact@v4
-        with: { name: prep, path: ../prep5 }
+        with: { name: prep, path: prep5 }
       - run: nproc && python3 scripts/probe5/gen_mio.py ../prep5 ../gen5 ${{ matrix.shard }} 3 2>&1 | grep -v Warning | tail -30
       - uses: actions/upload-artifact@v4
         with: { name: "mio-${{ matrix.shard }}", path: gen5 }
@@ -68,7 +68,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q faster-whisper soundfile rapidfuzz speechbrain==1.0.3
       - uses: actions/download-artifact@v4
-        with: { path: ../art5 }
+        with: { path: art5 }
       - run: python3 scripts/probe5/listen.py ../art5/prep ../art5 ../probe5-out 2>&1 | grep -v Warning | tail -60
       - if: always()
         run: |
