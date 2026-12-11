@@ -1,0 +1,75 @@
+# TEMPORARY (branch revoice-clean only, never merged): renders the 6 queued Guru Tales samples in the
+# "Storyteller, clean reference" voice for Smaran to compare, checks each narration with Whisper (up to 3 tries),
+# and commits small preview copies to this branch. The swap into the queue runs only from a commit marked [swap].
+name: revoice-clean
+on: { push: { branches: [revoice-clean] } }
+permissions: { contents: write, actions: read }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip]') && !contains(github.event.head_commit.message, '[swap]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { story: [tale, ganga, shabari, vamana, setu, duel] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - name: render until the narration checks clean (max 3 tries)
+        env: { STORY_VOICE: storyteller_clean }
+        run: |
+          k=${{ matrix.story }}; mkdir -p out
+          for try in 1 2 3; do
+            npx tsx src/render/story/sample.ts $k 2>&1 | grep -v "%  " | tail -20 | tee out/render-$k.log
+            python3 scripts/probe/check.py out/story-$k/voice > out/story-$k/check.txt 2>/dev/null; cat out/story-$k/check.txt
+            low=$(awk '/SAID:/ && $1+0 < 88 {n++} END {print n+0}' out/story-$k/check.txt); mean=$(grep -o 'MEAN [0-9]*' out/story-$k/check.txt | cut -d' ' -f2)
+            echo "try $try: $low beats under 88, mean $mean"
+            if [ "$low" -le 1 ] && [ "${mean:-0}" -ge 94 ]; then break; fi
+          done
+          # the engine's own pose check must pass (the same 97% floor the worker uses), or nothing is swapped
+          pose=$(grep -o '"story_pose_ok",[0-9.]*' out/render-$k.log | cut -d, -f2); echo "story_pose_ok $pose"
+          python3 -c "import sys; sys.exit(0 if float('${pose:-0}') >= 0.97 else 1)" || { echo "pose check failed"; exit 1; }
+          mkdir -p ../final/$k && cp out/story-$k/check.txt out/render-$k.log ../final/$k/ && cp out/story-$k/thumb.png ../final/$k/thumb.png
+          ffmpeg -loglevel error -y -i out/story-$k/video.mp4 -c:v libx264 -preset slow -crf 22 -tune animation -pix_fmt yuv420p -c:a copy -movflags +faststart ../final/$k/video.mp4
+          ls -la ../final/$k/video.mp4
+          mkdir -p ../preview && ffmpeg -loglevel error -y -i out/story-$k/video.mp4 -c:v libx264 -preset slow -crf 27 -tune animation -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart "../preview/$k - storyteller clean.mp4"
+          cp out/story-$k/check.txt "../preview/$k-check.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.story }}
+          path: final
+      - name: keep a preview on this branch
+        run: |
+          cd .. && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f preview && git commit -qm "preview ${{ matrix.story }} [skip]"
+          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push && break; sleep $((RANDOM % 9 + 3)); done
+  swap:
+    if: "contains(github.event.head_commit.message, '[swap]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: cd worker && npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+          merge-multiple: true
+          run-id: ${{ vars.RENDER_RUN_ID || 0 }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: ls -R art | head -40 && cd worker && npx tsx scripts/probe/swap_all.ts ../art
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for k in art/*/; do cat "$k/check.txt" "$k/render-$(basename $k).log" > "art-$(basename $k).txt" 2>/dev/null; done
+          git add -f art-*.txt && git commit -qm "checks [skip]" && git pull --rebase -q && git push
