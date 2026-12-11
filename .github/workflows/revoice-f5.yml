@@ -9,7 +9,7 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
     timeout-minutes: 80
-    strategy: { fail-fast: false, matrix: { story: [shabari, tale, ganga, vamana, setu, duel] } }
+    strategy: { fail-fast: false, matrix: { story: [duel] } }
     defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +60,6 @@ jobs:
         run: |
           mkdir -p revoice-f5-out
           for k in art/*/; do n=$(basename $k); cat "$k/check-$n.txt" "$k/render-$n.log" > "revoice-f5-out/$n.txt" 2>/dev/null; done
-          [ -f art/shabari/video.mp4 ] && ffmpeg -loglevel error -y -i art/shabari/video.mp4 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 128k -movflags +faststart revoice-f5-out/shabari.mp4
+          for v in art/*/video.mp4; do n=$(basename $(dirname $v)); ffmpeg -loglevel error -y -i $v -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 128k -movflags +faststart revoice-f5-out/$n.mp4; done
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f revoice-f5-out && git commit -qm "revoice-f5 results [skip]" && git pull --rebase -q && git push
