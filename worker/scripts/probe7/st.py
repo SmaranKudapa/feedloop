@@ -24,7 +24,7 @@ if step == 'prep':
     from faster_whisper import WhisperModel
     import librosa
     y, sr = librosa.load(REF, sr=24000)
-    segs = list(WhisperModel('small', device='cpu', compute_type='int8').transcribe(REF, language='en', word_timestamps=True)[0])
+    segs = list(WhisperModel('small', device='cpu', compute_type='int8').transcribe(librosa.load(REF, sr=16000)[0], language='en', word_timestamps=True)[0])
     print([(round(s.start, 1), round(s.end, 1), s.text) for s in segs])
     words = [w for s in segs for w in s.words]
     end, text = 0, []
@@ -73,7 +73,7 @@ elif step == 'eval':
         if not fs: continue
         sc, sim, parts = [], [], []
         for f in fs:
-            i = int(os.path.basename(f)[:-4]); heard = ' '.join(s.text.strip() for s in wm.transcribe(f, language='en', beam_size=5)[0])
+            i = int(os.path.basename(f)[:-4]); import librosa; heard = ' '.join(s.text.strip() for s in wm.transcribe(librosa.load(f, sr=16000)[0], language='en', beam_size=5)[0])
             sc.append(fuzz.ratio(ITEMS[i].lower(), heard.lower())); sim.append(float(enc.embed_utterance(preprocess_wav(f)) @ target))
             print(f'[{mode}] {sc[-1]:3.0f} sim {sim[-1]:.2f} HEARD: {heard}')
             a, sr = sf.read(f, dtype='float32'); parts += [a if sr == 24000 else np.interp(np.linspace(0, len(a) - 1, int(len(a) * 24000 / sr)), np.arange(len(a)), a), np.zeros(int(0.5 * 24000), np.float32)]
