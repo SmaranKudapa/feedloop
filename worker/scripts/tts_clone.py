@@ -205,7 +205,7 @@ def main():
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
-    beats, parts = [], []
+    beats, parts, said_log = [], [], []
     for i, b in enumerate(job['beats']):
         text = (b.get('text') or '').strip()
         hi = b.get('lang') == 'hi'
@@ -236,7 +236,7 @@ def main():
             # the narrator: the English beat written in Devanagari the way an Indian narrator says it; a verse
             # (Sanskrit, already Devanagari) in the same voice when the verse voice is this voice too
             spoken = text if hi else to_devanagari(text, names)
-            print(f'  {spoken}', file=sys.stderr, flush=True)
+            said_log.append({'beat': i, 'text': text, 'spoken': spoken})
             audio = f5.say(spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
@@ -283,6 +283,8 @@ def main():
     peak = float(np.abs(full).max() or 1)
     full = (full / peak * 0.89).astype(np.float32)
     sf.write(f'{out}/narration.wav', full, SR)
+    if said_log:  # what each beat was actually given to say (IndicF5: the Devanagari), to check a name that sounds off
+        json.dump(said_log, open(f'{out}/spoken.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps({'total': round(len(full) / SR, 3), 'beats': beats}, ensure_ascii=False))
 
 
