@@ -1,0 +1,556 @@
+{
+ "segments": {
+  "How_huge_was_Hanuman_ji": [
+   {
+    "start": 0.0,
+    "end": 5.1,
+    "text": "How big did Hanumanji have to become to fit the entire sun inside his mouth?",
+    "logprob": -0.15
+   },
+   {
+    "start": 5.82,
+    "end": 9.16,
+    "text": "The sun is almost 14 lakh kilometers in diameter.",
+    "logprob": -0.15
+   },
+   {
+    "start": 9.68,
+    "end": 13.22,
+    "text": "You could fit 109 earths side by side across it.",
+    "logprob": -0.15
+   },
+   {
+    "start": 13.6,
+    "end": 18.5,
+    "text": "Now let's calculate the size of Hanumanji using the body proportions of a 5 year old",
+    "logprob": -0.15
+   },
+   {
+    "start": 18.5,
+    "end": 18.9,
+    "text": "child.",
+    "logprob": -0.15
+   },
+   {
+    "start": 19.44,
+    "end": 25.14,
+    "text": "According to a study conducted in Rohtak, a 5 year old boy is around 114 cm tall",
+    "logprob": -0.15
+   },
+   {
+    "start": 25.14,
+    "end": 29.18,
+    "text": "and can open his mouth approximately 4.7 cm wide.",
+    "logprob": -0.15
+   },
+   {
+    "start": 29.74,
+    "end": 35.8,
+    "text": "Now, since the sun is spherical, let's assume a child could fit a ball measuring 4 cm across",
+    "logprob": -0.16
+   },
+   {
+    "start": 35.8,
+    "end": 36.76,
+    "text": "inside his mouth.",
+    "logprob": -0.16
+   },
+   {
+    "start": 37.28,
+    "end": 41.9,
+    "text": "If we replace that ball with the sun and increase the child's entire body in the same",
+    "logprob": -0.16
+   },
+   {
+    "start": 41.9,
+    "end": 46.34,
+    "text": "proportion, Hanumanji would be approximately 4 crore kilometers tall.",
+    "logprob": -0.16
+   },
+   {
+    "start": 46.78,
+    "end": 49.88,
+    "text": "His mouth would open more than 16 lakh kilometers.",
+    "logprob": -0.16
+   },
+   {
+    "start": 50.2,
+    "end": 55.4,
+    "text": "And at that size, even light traveling at 3 lakh kilometers per second would take",
+    "logprob": -0.16
+   },
+   {
+    "start": 55.4,
+    "end": 58.92,
+    "text": "2 minutes and 12 seconds to travel from his feet to his head.",
+    "logprob": -0.31
+   }
+  ],
+  "Understanding_Hanuman_Chalisa_Day_4": [
+   {
+    "start": 0.0,
+    "end": 3.9,
+    "text": "Day 4 of understanding Hanuman Chalisa",
+    "logprob": -0.26
+   },
+   {
+    "start": 3.9,
+    "end": 8.26,
+    "text": "The day when Maa Sita thought Hanuman Ji was Ravan in disguise.",
+    "logprob": -0.26
+   },
+   {
+    "start": 8.84,
+    "end": 13.16,
+    "text": "Kanchan Baran Biraj Subhesa, Kanan Kundal Kunchit Kesa.",
+    "logprob": -0.26
+   },
+   {
+    "start": 13.42,
+    "end": 19.24,
+    "text": "Tulsidas Ji describes Hanuman Ji's golden complexion, beautiful clothes, earrings and curly hair.",
+    "logprob": -0.26
+   },
+   {
+    "start": 19.72,
+    "end": 24.0,
+    "text": "And in Valmiki Ramayan, when Maa Sita first saw Hanuman Ji in Ashok Vatika,",
+    "logprob": -0.26
+   },
+   {
+    "start": 24.36,
+    "end": 29.72,
+    "text": "he was sitting among the branches of a tree, dressed in white, with eyes shining like molten gold.",
+    "logprob": -0.26
+   },
+   {
+    "start": 29.72,
+    "end": 34.38,
+    "text": "He introduced himself as a messenger of Shri Ram. But Maa Sita was afraid.",
+    "logprob": -0.13
+   },
+   {
+    "start": 34.8,
+    "end": 39.28,
+    "text": "After all, Ravan had deceived her once before by disguising himself as a Sadhu.",
+    "logprob": -0.13
+   },
+   {
+    "start": 39.72,
+    "end": 42.02,
+    "text": "So she asked Hanuman Ji to describe Shri Ram.",
+    "logprob": -0.13
+   },
+   {
+    "start": 42.46,
+    "end": 46.96,
+    "text": "He told her about Shri Ram and then handed her a ring with his name engraved on it.",
+    "logprob": -0.13
+   },
+   {
+    "start": 47.24,
+    "end": 51.88,
+    "text": "The moment she saw that ring, Maharshi Valmiki describes her face as the moon",
+    "logprob": -0.13
+   },
+   {
+    "start": 51.88,
+    "end": 58.54,
+    "text": "emerging from an eclipse. For Maa Sita, receiving that little ring felt like meeting Shri Ram himself.",
+    "logprob": -0.13
+   }
+  ],
+  "Where_Hanuman_ji_live": [
+   {
+    "start": 0.0,
+    "end": 5.02,
+    "text": "Hanuman Ji is a Chiranjeevi, but where exactly does Hanuman Ji live?",
+    "logprob": -0.28
+   },
+   {
+    "start": 5.68,
+    "end": 6.48,
+    "text": "Look at this map.",
+    "logprob": -0.28
+   },
+   {
+    "start": 7.0,
+    "end": 11.42,
+    "text": "The Brahmanda Puran describes Jambudleep as nine regions called Varshas.",
+    "logprob": -0.28
+   },
+   {
+    "start": 11.68,
+    "end": 13.6,
+    "text": "One of them is Bharat Varsha.",
+    "logprob": -0.28
+   },
+   {
+    "start": 13.78,
+    "end": 17.88,
+    "text": "In Hari Varsha, Prahlada and the people there worship Bhagawan Narsimha.",
+    "logprob": -0.28
+   },
+   {
+    "start": 18.08,
+    "end": 21.28,
+    "text": "But in Kim Purusha Varsha, something else is happening.",
+    "logprob": -0.28
+   },
+   {
+    "start": 21.86,
+    "end": 27.02,
+    "text": "In the Bhagavata Puran, Skandh 5, Chapter 19, Shloka 1, Shukdev says,",
+    "logprob": -0.28
+   },
+   {
+    "start": 27.02,
+    "end": 30.44,
+    "text": "Kim Purushe Varshe Bhagvantam Adi Purusham",
+    "logprob": -0.24
+   },
+   {
+    "start": 30.44,
+    "end": 32.82,
+    "text": "Lakshmana Grajam Sita Bhi Ramam",
+    "logprob": -0.24
+   },
+   {
+    "start": 32.82,
+    "end": 35.66,
+    "text": "Ramam Tachcharaan Sannikarsha Bhiratah",
+    "logprob": -0.24
+   },
+   {
+    "start": 35.66,
+    "end": 37.6,
+    "text": "Param Bhagvatoh Hanuman Sah",
+    "logprob": -0.24
+   },
+   {
+    "start": 37.6,
+    "end": 40.24,
+    "text": "Kim Purushair Viratabhaktir Upaste",
+    "logprob": -0.24
+   },
+   {
+    "start": 40.24,
+    "end": 45.68,
+    "text": "In Kim Purusha Varsha, Hanuman Ji worships Shri Ram alongside the Kim Purushas,",
+    "logprob": -0.24
+   },
+   {
+    "start": 45.86,
+    "end": 47.4,
+    "text": "with unceasing devotion.",
+    "logprob": -0.24
+   },
+   {
+    "start": 47.84,
+    "end": 52.0,
+    "text": "The Bhagavata Puran calls the eight regions outside Bharat earthly heavens,",
+    "logprob": -0.24
+   },
+   {
+    "start": 52.46,
+    "end": 55.62,
+    "text": "places where beings enjoy the remaining fruits of their Punya.",
+    "logprob": -0.24
+   },
+   {
+    "start": 55.62,
+    "end": 58.74,
+    "text": "And Shloka 2 tells us what Hanuman Ji does there.",
+    "logprob": -0.08
+   },
+   {
+    "start": 59.2,
+    "end": 61.96,
+    "text": "He listens as the Gandharvas sing Ram Katha.",
+    "logprob": -0.08
+   },
+   {
+    "start": 62.18,
+    "end": 64.56,
+    "text": "Then he sings Shri Ram's praises himself.",
+    "logprob": -0.08
+   },
+   {
+    "start": 65.08,
+    "end": 66.6,
+    "text": "Remember what he asked Shri Ram for?",
+    "logprob": -0.08
+   },
+   {
+    "start": 67.0,
+    "end": 69.86,
+    "text": "To live as long as he could hear Ram Katha on earth.",
+    "logprob": -0.08
+   },
+   {
+    "start": 70.32,
+    "end": 72.58,
+    "text": "And when Shukdev tells us where Hanuman Ji is,",
+    "logprob": -0.08
+   },
+   {
+    "start": 72.94,
+    "end": 77.28,
+    "text": "we find him right there in Kim Purusha Varsha, still listening to Ram Katha.",
+    "logprob": -0.08
+   }
+  ],
+  "Which_weapon_can_defeat_Pashupatashtra": [
+   {
+    "start": 0.0,
+    "end": 2.48,
+    "text": "Which weapon could defeat Sudarshan Chakra?",
+    "logprob": -0.22
+   },
+   {
+    "start": 3.36,
+    "end": 8.26,
+    "text": "The divine weapon of Sri Vishnu, capable of destroying even the most powerful enemies.",
+    "logprob": -0.22
+   },
+   {
+    "start": 8.78,
+    "end": 15.3,
+    "text": "But according to the Puranas, there was another weapon so powerful that even Sudarshan Chakra couldn't overcome it.",
+    "logprob": -0.22
+   },
+   {
+    "start": 15.56,
+    "end": 17.96,
+    "text": "It is Mahadev's Pashupatastra.",
+    "logprob": -0.22
+   },
+   {
+    "start": 18.12,
+    "end": 25.26,
+    "text": "In the Brahma Vaivarta Puran, Ganesh Khanda, Chapter 38, Shloka 26, Narayan himself declares,",
+    "logprob": -0.22
+   },
+   {
+    "start": 25.26,
+    "end": 29.04,
+    "text": "aho pashupatam jetum n\u0101lam eva sudarshanam",
+    "logprob": -0.19
+   },
+   {
+    "start": 29.04,
+    "end": 32.94,
+    "text": "hareha sudarshanam chaiva sarv\u0101stra parimardakam",
+    "logprob": -0.19
+   },
+   {
+    "start": 32.94,
+    "end": 40.6,
+    "text": "Meaning, even Sudarshan Chakra, which can destroy other divine weapons, is incapable of overcoming the Pashupatastra.",
+    "logprob": -0.19
+   },
+   {
+    "start": 40.76,
+    "end": 48.92,
+    "text": "And the Mah\u0101bh\u0101rata describes Pashupatastra as capable of neutralizing every other weapon and destroying the entire universe in an instant.",
+    "logprob": -0.19
+   },
+   {
+    "start": 49.26,
+    "end": 51.32,
+    "text": "But here's something even more astonishing.",
+    "logprob": -0.19
+   },
+   {
+    "start": 51.32,
+    "end": 59.46,
+    "text": "In the Skandha Puran, during Dakshya's yajna, Sri Vishnu released his Sudarshan Chakra against Veerabhadra, Mahadev's fierce warrior.",
+    "logprob": -0.13
+   },
+   {
+    "start": 60.0,
+    "end": 63.38,
+    "text": "Veerabhadra opened his mouth and swallowed the Chakra itself.",
+    "logprob": -0.13
+   },
+   {
+    "start": 63.88,
+    "end": 66.96,
+    "text": "Sri Vishnu then forced him to release it and recovered his weapon.",
+    "logprob": -0.13
+   },
+   {
+    "start": 67.46,
+    "end": 69.18,
+    "text": "Which divine weapon should I cover next?",
+    "logprob": -0.13
+   },
+   {
+    "start": 69.48,
+    "end": 70.34,
+    "text": "Tell me in the comments.",
+    "logprob": -0.13
+   }
+  ],
+  "Why_Yuddhisthir_didnt_choose_Arjun_or_Bheem": [
+   {
+    "start": 0.0,
+    "end": 2.96,
+    "text": "Yudhishthir could bring only one brother back to life.",
+    "logprob": -0.14
+   },
+   {
+    "start": 3.42,
+    "end": 5.46,
+    "text": "But he didn't choose Bhim or Arjun.",
+    "logprob": -0.14
+   },
+   {
+    "start": 6.12,
+    "end": 10.6,
+    "text": "It started when a deer ran off with a Brahmin's fire stick tangled in its antlers.",
+    "logprob": -0.14
+   },
+   {
+    "start": 11.18,
+    "end": 15.02,
+    "text": "The Pandavas chased it into the forest, lost it and grew thirsty.",
+    "logprob": -0.14
+   },
+   {
+    "start": 15.68,
+    "end": 20.08,
+    "text": "Nakul reached a lake, but an unseen voice warned him not to drink without answering",
+    "logprob": -0.14
+   },
+   {
+    "start": 20.08,
+    "end": 20.82,
+    "text": "its questions.",
+    "logprob": -0.14
+   },
+   {
+    "start": 21.36,
+    "end": 23.02,
+    "text": "He ignored it and collapsed.",
+    "logprob": -0.14
+   },
+   {
+    "start": 23.64,
+    "end": 25.62,
+    "text": "Sahadev, Arjun and Bhim followed.",
+    "logprob": -0.14
+   },
+   {
+    "start": 26.08,
+    "end": 28.6,
+    "text": "Even Arjun fired arrows at the voice before drinking.",
+    "logprob": -0.14
+   },
+   {
+    "start": 28.6,
+    "end": 32.6,
+    "text": "When Yudhishthir arrived, the voice revealed itself as a Yaksha.",
+    "logprob": -0.13
+   },
+   {
+    "start": 32.94,
+    "end": 36.36,
+    "text": "He answered its questions and the Yaksha offered to revive one brother.",
+    "logprob": -0.13
+   },
+   {
+    "start": 36.9,
+    "end": 38.24,
+    "text": "Yudhishthir chose Nakul.",
+    "logprob": -0.13
+   },
+   {
+    "start": 38.6,
+    "end": 41.7,
+    "text": "The Yaksha asked why he'd passed over his strongest brothers.",
+    "logprob": -0.13
+   },
+   {
+    "start": 42.2,
+    "end": 46.46,
+    "text": "Yudhishthir explained, Kunti still had one surviving son, himself.",
+    "logprob": -0.13
+   },
+   {
+    "start": 46.86,
+    "end": 48.7,
+    "text": "But Madri had lost both of hers.",
+    "logprob": -0.13
+   },
+   {
+    "start": 49.16,
+    "end": 51.18,
+    "text": "He wanted both mothers treated equally.",
+    "logprob": -0.13
+   },
+   {
+    "start": 51.7,
+    "end": 56.26,
+    "text": "The Yaksha revived all four and revealed himself as Dharm, Yudhishthir's father.",
+    "logprob": -0.13
+   },
+   {
+    "start": 56.26,
+    "end": 59.82,
+    "text": "But why Yudhishthir chose Nakul, but not Sahadev?",
+    "logprob": -0.32
+   }
+  ]
+ },
+ "refs": [
+  {
+   "score": 0.9615472386106849,
+   "video": "Where_Hanuman_ji_live",
+   "start": 30.44,
+   "end": 40.24,
+   "text": "Lakshmana Grajam Sita Bhi Ramam Ramam Tachcharaan Sannikarsha Bhiratah Param Bhagvatoh Hanuman Sah Kim Purushair Viratabhaktir Upaste",
+   "bed_db": -20.6
+  },
+  {
+   "score": 0.9575059416220106,
+   "video": "Which_weapon_can_defeat_Pashupatashtra",
+   "start": 40.76,
+   "end": 48.92,
+   "text": "And the Mah\u0101bh\u0101rata describes Pashupatastra as capable of neutralizing every other weapon and destroying the entire universe in an instant.",
+   "bed_db": -20.4
+  },
+  {
+   "score": 0.9407437866198805,
+   "video": "How_huge_was_Hanuman_ji",
+   "start": 19.44,
+   "end": 29.18,
+   "text": "According to a study conducted in Rohtak, a 5 year old boy is around 114 cm tall and can open his mouth approximately 4.7 cm wide.",
+   "bed_db": -20.5
+  },
+  {
+   "score": 0.8953786145951804,
+   "video": "Understanding_Hanuman_Chalisa_Day_4",
+   "start": 0.0,
+   "end": 8.26,
+   "text": "Day 4 of understanding Hanuman Chalisa The day when Maa Sita thought Hanuman Ji was Ravan in disguise.",
+   "bed_db": -14.6
+  },
+  {
+   "score": 0.9151863355487541,
+   "video": "How_huge_was_Hanuman_ji",
+   "start": 50.2,
+   "end": 58.92,
+   "text": "And at that size, even light traveling at 3 lakh kilometers per second would take 2 minutes and 12 seconds to travel from his feet to his head.",
+   "bed_db": -20.5
+  },
+  {
+   "score": 0.8925337587837222,
+   "video": "Understanding_Hanuman_Chalisa_Day_4",
+   "start": 42.46,
+   "end": 51.88,
+   "text": "He told her about Shri Ram and then handed her a ring with his name engraved on it. The moment she saw that ring, Maharshi Valmiki describes her face as the moon",
+   "bed_db": -18.3
+  }
+ ]
+}
