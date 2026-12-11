@@ -18,7 +18,7 @@ It reads Indian English and Indian scripts, so names go in Devanagari (respell.d
 a beat's "tone" (happy, sad, angry, confused, whisper) is added as its emotion tag; a character's own line is spoken
 by Indic-Mio in a voice cloned from her Kokoro voice; verses go to Indic-Mio when the verse voice is this voice.
 Its packages (transformers 4.5x, miocodec) clash with Chatterbox's, so the worker runs it from its own Python
-(MIO_PYTHON, a separate virtualenv).
+(voice.ts makes a separate virtualenv the first time an Indic-Mio voice is used in a run).
 
 Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.

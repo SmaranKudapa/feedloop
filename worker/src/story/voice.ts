@@ -65,6 +65,23 @@ export async function ensureVoiceModel() {
 const run = (cmd: string, args: string[], timeoutMs: number, env?: Record<string, string>) => new Promise<string>((res, rej) =>
   execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env }, (e, out, err) => (e ? rej(new Error(`${e.message}\n${String(err).slice(-1500)}`)) : res(out))));
 
+/**
+ * Indic-Mio's own Python. Its packages (transformers 4.57, miocodec) clash with Chatterbox's, so it gets a separate
+ * virtualenv, made the first time a channel uses an Indic-Mio voice in a run (a few minutes, only then: every other
+ * run stays as fast as before). MIO_PYTHON points at an existing one; the models go to MIO_HF_HOME.
+ */
+const MIO_VENV = join(homedir(), 'mio-venv');
+async function mioPython(): Promise<string> {
+  if (process.env.MIO_PYTHON && existsSync(process.env.MIO_PYTHON)) return process.env.MIO_PYTHON;
+  const py = join(MIO_VENV, 'bin', 'python');
+  if (existsSync(py)) return py;
+  const base = process.env.PYTHON || 'python3', pip = join(MIO_VENV, 'bin', 'pip');
+  await run(base, ['-m', 'venv', MIO_VENV], 120_000);
+  await run(pip, ['install', '-q', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', 'https://download.pytorch.org/whl/cpu'], 15 * 60_000);
+  await run(pip, ['install', '-q', 'transformers==4.57.1', 'accelerate', 'soundfile', 'kokoro-onnx==0.6.1', 'miocodec @ git+https://github.com/Aratako/MioCodec@f41765d4d6f48649461fbb0c67add80169ce0f00'], 15 * 60_000);
+  return py;
+}
+
 /** Speaks every beat (with gaps) into one track and returns where each beat and word falls. */
 export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number } = {}): Promise<Narration> {
   const files = await ensureVoiceModel();
@@ -82,8 +99,8 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, engine: mio ? 'mio' : process.env.CLONE_ENGINE || 'turbo', exaggeration: 0.55, cfg: 0.45 } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
   // Indic-Mio has its own Python (its packages clash with Chatterbox's)
-  const py = mio ? process.env.MIO_PYTHON || process.env.PYTHON || 'python3' : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (ref ? 40 : 8) * 60_000, mio && process.env.MIO_HF_HOME ? { HF_HOME: process.env.MIO_HF_HOME } : undefined);
+  const py = mio ? await mioPython() : process.env.PYTHON || 'python3';
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);
