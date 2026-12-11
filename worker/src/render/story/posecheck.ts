@@ -20,7 +20,10 @@ export function checkPose(d: CharDesign, r: Rig): string[] {
   const inFace = (p: P) => ((p.x - face.x) / face.rx) ** 2 + ((p.y - face.y) / face.ry) ** 2 < 1;
   const chinY = g.headY + g.faceH * 1.05 + F.drop;
   for (const [name, arm, a] of [['near', near, r.near], ['far', far, r.far]] as const) {
-    const e = norm(a.e), sh = norm(a.a);
+    // the shoulder angle in the same range as the body limits (acting.ts): -135 to 225 degrees, so a raised arm a little
+    // past straight up reads as raised, not as twisted round
+    let sh = a.a; while (sh > Math.PI * 1.25) sh -= 2 * Math.PI; while (sh < -Math.PI * 0.75) sh += 2 * Math.PI;
+    const e = norm(a.e);
     // in this 3/4 view a forward bend shows as e > 0; the far arm reaching ACROSS the chest (its forearm drawn in front of
     // the body) shows as e < 0 even though the elbow bends forward in 3D. A bowstring draw folds the elbow fully.
     const across = name === 'far' && farFront;
@@ -31,7 +34,7 @@ export function checkPose(d: CharDesign, r: Rig): string[] {
     // a body-placed elbow stays on its own side of the chest and below the shoulder (face and chest reaches)
     if (a.anchored && !a.up) {
       const own = (name === 'near' ? -F.f : F.f);
-      if (arm.e.x * own < -g.shW * 0.2) bad.push(`${name} elbow crossed to the other side of the body`);
+      if (arm.e.x * own < -g.shW * 0.25) bad.push(`${name} elbow crossed to the other side of the body`); // the solver stops it at 0.15; blends may pass a little
       if (arm.e.y < arm.s.y - 10) bad.push(`${name} elbow raised above the shoulder`);
     }
     if (!a.up && (sh < -1.45 || sh > 3.5)) bad.push(`${name} shoulder twisted round`);
@@ -42,7 +45,8 @@ export function checkPose(d: CharDesign, r: Rig): string[] {
     if (!a.up && arm.e.y < chinY - 10) for (const k of [0.15, 0.4, 0.65]) if (inFace(lerpP(arm.e, arm.wr, k))) { bad.push(`${name} forearm across the face from a raised elbow`); break; }
   }
   // the far forearm comes in front of the body only when the elbow is really bent toward the front
-  if (farFront && Math.abs(norm(r.far.e)) < 0.55 && !r.far.back && !r.hold?.both) bad.push('far forearm in front of the body with a straight arm');
+  // (a hand placed on the body, foreshortened, can look straight in 2D: it is in front because it reaches across)
+  if (farFront && Math.abs(norm(r.far.e)) < 0.55 && !r.far.back && !r.far.anchored && !r.hold?.both) bad.push('far forearm in front of the body with a straight arm');
   // one thing held in both hands: both hands must be on it
   if (r.hold?.both) {
     const dn = Math.hypot(near.gx - held.x, near.gy - held.y), df = Math.hypot(far.gx - held.x, far.gy - held.y);

@@ -212,7 +212,10 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
     // bowstring (owner, Dec 10: physically possible arms): the drawing elbow sits out behind the shoulder at about
     // shoulder height, in line with the arrow; the upper arm points back (foreshortened in this 3/4 view) and the forearm
     // runs level to the hand at the jaw. A plain two-bone solve put the elbow above the head, with the arm across the face.
-    let ex = s.x - f * 0.55 * L1, ey = s.y - 0.06 * L1;
+    // the far arm drawing (facing left, the bow in the near hand): its elbow is out behind the back, past the near
+    // shoulder, and the arm is drawn behind the body and head; only the near arm draws in front of the face
+    const behind = which === 'far';
+    let ex = s.x - f * (behind ? 0.98 : 0.55) * L1, ey = s.y - 0.06 * L1;
     let fx = px - ex, fy = py - ey, FD = Math.hypot(fx, fy);
     if (FD > L2 * 0.97) { ex = px - (fx / FD) * L2 * 0.97; ey = py - (fy / FD) * L2 * 0.97; }
     // the upper arm stays visible as a short stub out behind (never folded to nothing, never in front of the shoulder)
@@ -224,7 +227,7 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
     if (FD > L2) { hx = ex + (fx / FD) * L2; hy = ey + (fy / FD) * L2; FD = L2; }
     const U = Math.hypot(ex - s.x, ey - s.y);
     const th1 = Math.atan2(ex - s.x, ey - s.y), th2 = Math.atan2(hx - ex, hy - ey);
-    return { ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: true, anchored: true, fu: Math.max(0.3, Math.min(1, U / L1)), ff: Math.max(0.25, Math.min(1, FD / L2)) };
+    return { ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: true, anchored: true, ...(behind ? { back: true } : {}), fu: Math.max(0.3, Math.min(1, U / L1)), ff: Math.max(0.25, Math.min(1, FD / L2)) };
   }
   // where a body puts the elbow for this kind of reach
   const kind = (['chin', 'mouth', 'face', 'brow', 'draw'] as Anchor[]).includes(arm.to) ? 'face' : arm.to === 'hip' ? 'hip' : 'body';
@@ -241,6 +244,9 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
     // stops a little short of the point instead
     const lim = -side * g.shW * 0.15;
     if ((ex - lim) * side < 0) { ex = lim; const dx2 = px - ex, dy2 = py - ey, D2 = Math.hypot(dx2, dy2); if (D2 > L2 * 0.97) { hx = ex + (dx2 / D2) * L2 * 0.97; hy = ey + (dy2 / D2) * L2 * 0.97; } }
+    // nor lifts the elbow above the shoulder for a hand on the body (a short-armed child wiping an eye): the hand stops
+    // a little short instead
+    if (ey < s.y) { ey = s.y; const dx2 = px - ex, dy2 = py - ey, D2 = Math.hypot(dx2, dy2); if (D2 > L2 * 0.97) { hx = ex + (dx2 / D2) * L2 * 0.97; hy = ey + (dy2 / D2) * L2 * 0.97; } }
   }
   // ... and so must the elbow from the shoulder
   const ux = ex - s.x, uy = ey - s.y, U = Math.hypot(ux, uy);
