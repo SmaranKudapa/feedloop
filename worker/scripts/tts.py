@@ -24,7 +24,6 @@ in that voice, names still in Hindi phonemes, and its loudness matched to the na
 import json, re, sys
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 
 SR = 24000
 PUNCT_PAUSE = {',': 0.6, ';': 0.8, ':': 0.8, '.': 1.4, '!': 1.4, '?': 1.4, '…': 1.4, '—': 0.8, '॥': 1.6, '।': 1.2}
@@ -67,6 +66,7 @@ def match_levels(track, parts):
 
 
 def main():
+    from kokoro_onnx import Kokoro  # imported here so other voices' Pythons can borrow kokoro_line / match_levels
     job = json.load(open(sys.argv[1], encoding='utf-8'))
     out = sys.argv[2]
     k = Kokoro(job['model'], job['voices'])

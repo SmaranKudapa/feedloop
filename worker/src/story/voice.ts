@@ -90,7 +90,8 @@ async function mioPython(): Promise<string> {
 }
 
 /**
- * IndicF5's own Python (3.10, as AI4Bharat's package expects; its packages clash with Chatterbox's), made the first time
+ * IndicF5's own Python (3.10, as AI4Bharat's package expects; its packages clash with Chatterbox's and Kokoro's, so a
+ * female character's line is made by the main Python through scripts/kokoro_one.py), made the first time
  * a channel uses an IndicF5 voice in a run (a few minutes, only then). F5_PYTHON points at an existing one. Its weights
  * (~1.4 GB) are downloaded on first use into F5_DIR (default ~/.cache/feedloop/indicf5).
  */
@@ -105,7 +106,7 @@ async function f5Python(): Promise<string> {
   // a fresh venv's old pip picks source packages from the CPU torch index it can't build: newer pip, and PyPI as well
   await run(pip, ['install', '-q', '--upgrade', 'pip'], 5 * 60_000);
   await run(pip, ['install', '-q', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', cpu, '--extra-index-url', 'https://pypi.org/simple'], 15 * 60_000);
-  await run(pip, ['install', '-q', '--extra-index-url', cpu, 'git+https://github.com/ai4bharat/IndicF5.git', 'huggingface_hub', 'safetensors', 'soundfile', 'kokoro-onnx==0.6.1', 'cmudict', 'num2words'], 20 * 60_000);
+  await run(pip, ['install', '-q', '--extra-index-url', cpu, 'git+https://github.com/ai4bharat/IndicF5.git', 'huggingface_hub', 'safetensors', 'soundfile', 'cmudict', 'num2words'], 20 * 60_000);
   return py;
 }
 
@@ -127,7 +128,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   const mio = MIO.has(job.voice ?? ''), f5 = F5.has(job.voice ?? '');
   const engine = f5 ? 'indicf5' : mio ? 'mio' : process.env.CLONE_ENGINE || 'turbo';
   const refText = f5 ? readFileSync(ref.replace(/\.wav$/, '.txt'), 'utf8').trim() : undefined;
-  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45 } : job));
+  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45, kokoro_python: process.env.PYTHON || 'python3' } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
   // Indic-Mio has its own Python (its packages clash with Chatterbox's)
   // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min)

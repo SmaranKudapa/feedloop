@@ -148,6 +148,30 @@ class IndicF5:
         return resample(np.asarray(wav, dtype=np.float32), sr)
 
 
+def kokoro_audio(job, kind, text, voice, speed, names):
+    """A line in a built-in (Kokoro) voice: in this Python if it has Kokoro, else through job.kokoro_python
+    (IndicF5's Python can't install kokoro-onnx)."""
+    global _KOKORO
+    try:
+        from kokoro_onnx import Kokoro
+    except ImportError:
+        import subprocess, tempfile
+        d = tempfile.mkdtemp()
+        json.dump({'model': job['model'], 'voices': job['voices'], 'kind': kind, 'text': text, 'voice': voice, 'speed': speed, 'names': names}, open(f'{d}/k.json', 'w', encoding='utf-8'), ensure_ascii=False)
+        subprocess.run([job.get('kokoro_python') or 'python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kokoro_one.py'), f'{d}/k.json', f'{d}/k.wav'], check=True)
+        a, sr = sf.read(f'{d}/k.wav', dtype='float32')
+        return resample(a, sr)
+    if _KOKORO is None:
+        _KOKORO = Kokoro(job['model'], job['voices'])
+    if kind == 'line':
+        return kokoro_line(_KOKORO, text, 'en-us', voice, speed, names)[0]
+    a, sr = _KOKORO.create(text, voice=voice, speed=0.85, lang='hi')
+    return resample(np.asarray(a, dtype=np.float32), sr)
+
+
+_KOKORO = None
+
+
 def main():
     job = json.load(open(sys.argv[1], encoding='utf-8'))
     out = sys.argv[2]
@@ -222,16 +246,9 @@ def main():
             wav = mtl.generate(text, language_id='hi', exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('verse_cfg', 0.3)))
             audio = resample(wav.squeeze(0).cpu().numpy(), mtl.sr)
         elif b.get('voice'):
-            if kokoro is None:
-                from kokoro_onnx import Kokoro
-                kokoro = Kokoro(job['model'], job['voices'])
-            audio, _ = kokoro_line(kokoro, text, 'en-us', b['voice'], float(job.get('voice_speed', 0.92)), {k.lower(): v for k, v in names.items()})
+            audio = kokoro_audio(job, 'line', text, b['voice'], float(job.get('voice_speed', 0.92)), {k.lower(): v for k, v in names.items()})
         elif hi:
-            if kokoro is None:
-                from kokoro_onnx import Kokoro
-                kokoro = Kokoro(job['model'], job['voices'])
-            audio, sr = kokoro.create(text, voice=job.get('verse_voice', 'hm_omega'), speed=0.85, lang='hi')
-            audio = resample(np.asarray(audio, dtype=np.float32), sr)
+            audio = kokoro_audio(job, 'verse', text, job.get('verse_voice', 'hm_omega'), 0.85, {})
         else:
             spoken = speakable(text, names, say, joined)
             wav = model.generate(spoken) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
