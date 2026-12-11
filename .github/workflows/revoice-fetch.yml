@@ -1,0 +1,26 @@
+# TEMPORARY (branch revoice-fetch only, never merged): copies the 6 queued Guru Tales videos (public storage links)
+# back to this branch as small previews, so they can be sent for comparison.
+name: revoice-fetch
+on: { push: { branches: [revoice-fetch] } }
+permissions: { contents: write }
+jobs:
+  fetch:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: |
+          B=https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/13fcd81a-5c18-42c6-be8e-85e697301ab5
+          mkdir -p f5-preview
+          while read k f; do curl -sSfL "$B/$f" -o /tmp/$k.mp4 && ffmpeg -nostdin -loglevel error -y -i /tmp/$k.mp4 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 128k -movflags +faststart "f5-preview/$k.mp4"; done <<'L'
+          tale b7dc5f5f-3662-40a0-bce7-1e294250b702-cn0mapo6.mp4
+          ganga 15fd11dc-474f-41dd-a1ca-13022d32e5d4-f2nx76w5.mp4
+          shabari 25b3d911-e82d-463c-bd2e-3fdee201147a-e1ccc54d.mp4
+          vamana 2d0696cd-09bf-41b3-b0fc-a8ed0e79402d-gco4ruif.mp4
+          setu b2694a33-9fe8-4cfc-9a91-49ed6770cc79-gh4qoa90.mp4
+          duel 69821a32-d202-4d53-93fe-f5de3f2c7b60-56mam6ko.mp4
+          L
+          ls -la f5-preview
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f f5-preview && git commit -qm "f5 previews [skip]" && git pull --rebase -q && git push
