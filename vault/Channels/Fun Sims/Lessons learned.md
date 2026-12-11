@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-10"
+updated: "2026-12-11"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -10,38 +10,32 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight layout that fills the vertical frame, with no big empty areas or dead stretches of track. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 129×)_
+- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 129×)_
   - e.g. merged from earlier reviews
-- Choose a stat and setup where the result never contradicts the title or hook, and scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question, such as "Does the biggest population win?". _(caught 96×)_
+- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or the answer, and don't use giant, tiny or underdog wording. _(caught 30×)_
   - e.g. merged from earlier reviews
-- In stat_arena and elimination_race, plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and keep the pace tight. _(caught 46×)_
+
+## Elimination race
+- Pick a stat where race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language) and never pair a pure-luck physics race with a number column. _(caught 111×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. They must not hint at the winner, a giant/tiny or underdog result, or the answer. For guess-the-shape videos, leave out the answer's flag emoji and name. For note_staircase, leave out the song name and any themed emoji or hint. _(caught 26×)_
+- Plan each elimination as a large, clear physical exit. Keep survivors from overlapping and the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the competitors and one call to action. They must not use underdog or giant wording or hint at the answer. _(caught 2×)_
-  - e.g. The caption says 'Which country should be the next underdog against the giants?'. This hints at the tiny-versus-giants result and the underdog framing. The hook already says 'tiny vs giants'.
-- Caption names only the competitors and has one call to action, with no giant, tiny or underdog wording. _(caught 1×)_
-  - e.g. The caption says "Which country should take on the giants next?". That uses giant wording and hints at the tiny-vs-giant underdog result. It also adds a second call to action after "Drop your pick below."
+
+## Data showdown
+- Pick a stat and setup where the result never contradicts the title or hook. Scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 97×)_
+  - e.g. merged from earlier reviews
+- Plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight. _(caught 46×)_
+  - e.g. merged from earlier reviews
 
 ## Will it fit?
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and the pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 41×)_
   - e.g. merged from earlier reviews
 - Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 29×)_
   - e.g. merged from earlier reviews
+- For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 26×)_
+  - e.g. merged from earlier reviews
 - On the end card, keep the completed shape bright and visible. Place the country label and flag so they don't cover it. _(caught 17×)_
   - e.g. merged from earlier reviews
-
-## Elimination race
-- Pick a stat and setup where race placing matches the stat ordering, or make it obvious why the order differs. Otherwise viewers feel cheated by the number column. _(caught 9×)_
-  - e.g. merged from earlier reviews
-- Choose a stat where the race order matches the stat ordering, or make the reason for the difference obvious. Don't use a stat with many ties (three countries with 1 language). _(caught 5×)_
-  - e.g. The final order does not follow the stat. Japan, with 1 language, wins. India (3) is 2nd, France (1) is 3rd, and Zimbabwe (15) is 7th. The value column looks random, and the 1-language marbles (Japan, France, Russia) are spread across 1st, 3rd and 8th. The hook is a question, but nothing explains wh
-- Pick a stat and setup where the race placing follows the stat ordering, or make the reason for the difference obvious. Don't run a pure-luck physics race and then show the numbers beside it. _(caught 1×)_
-  - e.g. The final leaderboard order (Argentina 2.78M, Brazil 8.5M, India 3.3M, Canada 9.98M, Australia 7.7M, Russia 17.1M) has no relation to the land-area values. The smallest country wins and the biggest is last. The hook is a question, but the value column looks random and the result feels arbitrary.
-
-## Data showdown
-- Pick a stat and setup where the winner clearly follows from the data, or where the outcome is plausible. The biggest should usually win, or the hook should clearly frame an upset. _(caught 1×)_
-  - e.g. The winner doesn't follow from the stat. Egypt (1,002,450 km²) beats Russia (17M) and Brazil (8.5M), which are visibly much larger and stronger. The leaderboard then lists Egypt 1st, Russia 2nd, Brazil 3rd, with values out of order. This looks like luck or a rigged result, not data-driven.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
