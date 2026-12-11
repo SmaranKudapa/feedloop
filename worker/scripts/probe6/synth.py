@@ -7,7 +7,7 @@ import numpy as np, soundfile as sf
 mode, n, mdir, prep, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 HERE = os.path.dirname(os.path.abspath(__file__)); os.makedirs(out, exist_ok=True)
 items = json.load(open(f'{HERE}/items.json', encoding='utf-8'))
-ref_wav, ref_txt = f'{prep}/refs/ref{n}.wav', open(f'{prep}/refs/ref{n}.txt').read().strip()
+ref_wav, ref_txt = f'{prep}/ref{n}.wav', json.load(open(f'{HERE}/refs.json', encoding='utf-8'))[n][mode]
 vocab_f = (glob.glob(f'{mdir}/**/vocab*.txt', recursive=True) or [None])[0]
 vocab = set(open(vocab_f, encoding='utf-8').read().split('\n')) if vocab_f else None
 def fit(t):
@@ -23,8 +23,29 @@ if vocab:
     allt = ref_txt + ''.join(it[mode] for it in items)
     miss = sorted({c for c in fit(allt) if c not in vocab and c != ' '})
     print(f'vocab {vocab_f}: {len(vocab)} symbols; Latin a-z present: {sum(c in vocab for c in "abcdefghijklmnopqrstuvwxyz")}/26; missing for {mode}: {miss}')
-from transformers import AutoModel
-t0 = time.time(); model = AutoModel.from_pretrained(mdir, trust_remote_code=True); print(f'model loaded in {time.time() - t0:.0f}s')
+import torch
+from collections import Counter
+from safetensors.torch import load_file, save_file
+t0 = time.time(); torch.set_num_threads(os.cpu_count() or 2)
+if os.path.exists(f'{mdir}/model.py'):   # printed only, to see how the copy builds the model (never run)
+    print(''.join(l for l in open(f'{mdir}/model.py').readlines() if any(k in l for k in ('DiT', 'load_', 'vocos', 'Vocos', 'cfg', 'dict(', 'mel', 'vocab'))))
+sd = load_file(glob.glob(f'{mdir}/*.safetensors')[0]); print('weight groups:', Counter(k.split('.')[0] for k in sd))
+from f5_tts.model import DiT
+from f5_tts.infer.utils_infer import load_model, load_vocoder, infer_process, preprocess_ref_audio_text
+pre = 'ema_model.' if any(k.startswith('ema_model.') for k in sd) else ''
+ema = {(k if pre else 'ema_model.' + k): v for k, v in sd.items() if (k.startswith(pre) if pre else not k.startswith('vocoder.'))}
+save_file(ema, '/tmp/indicf5_ema.safetensors')
+cfg = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)
+f5 = load_model(DiT, cfg, '/tmp/indicf5_ema.safetensors', mel_spec_type='vocos', vocab_file=vocab_f, device='cpu')
+voc = load_vocoder(vocoder_name='vocos', is_local=False, device='cpu')
+vk = {k[len('vocoder.'):]: v for k, v in sd.items() if k.startswith('vocoder.')}
+if vk: print('vocoder weights from the checkpoint:', voc.load_state_dict(vk, strict=False))
+print(f'model loaded in {time.time() - t0:.0f}s')
+rw, rt = preprocess_ref_audio_text(ref_wav, ref_txt)
+def model(text, ref_audio_path=None, ref_text=None):
+    with torch.inference_mode():
+        wav, sr, _ = infer_process(rw, fit(rt), text, f5, voc, mel_spec_type='vocos', nfe_step=32, speed=1.0, device='cpu')
+    return wav
 parts, gap, log = [], np.zeros(int(0.45 * 24000), np.float32), []
 for it in items:
     t0 = time.time()
