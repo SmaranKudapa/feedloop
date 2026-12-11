@@ -40,13 +40,14 @@ jobs:
           python3.10 -m venv ~/f5-venv && ~/f5-venv/bin/pip install -q --upgrade pip
           ~/f5-venv/bin/pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
           ~/f5-venv/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cpu git+https://github.com/ai4bharat/IndicF5.git huggingface_hub safetensors soundfile cmudict num2words
-          pip install -q faster-whisper rapidfuzz resemblyzer librosa soundfile
+          pip install -q setuptools faster-whisper rapidfuzz resemblyzer librosa soundfile
       - run: |
           set -o pipefail
           ~/f5-venv/bin/python worker/scripts/probe8/synth8.py ${{ matrix.ref }} worker/scripts/probe8/refs /tmp/names.json out 2>&1 | grep -v -i warn | tee log.txt
-          python3 worker/scripts/probe8/eval8.py ${{ matrix.ref }} worker/scripts/probe8/refs out 2>&1 | grep -v -i warn | tee -a log.txt
-          mkdir -p res && cp log.txt res/${{ matrix.ref }}.txt && ffmpeg -nostdin -loglevel error -y -i out/all.wav -b:a 128k res/${{ matrix.ref }}.mp3
+          mkdir -p res && ffmpeg -nostdin -loglevel error -y -i out/all.wav -b:a 128k res/${{ matrix.ref }}.mp3
           ffmpeg -nostdin -loglevel error -y -i worker/scripts/probe8/refs/${{ matrix.ref }}.wav -b:a 128k res/${{ matrix.ref }}-original.mp3
+          python3 worker/scripts/probe8/eval8.py ${{ matrix.ref }} worker/scripts/probe8/refs out 2>&1 | grep -v -i warn | tee -a log.txt || true
+          cp log.txt res/${{ matrix.ref }}.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'res-${{ matrix.ref }}', path: res }
