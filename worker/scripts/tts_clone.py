@@ -124,10 +124,14 @@ class IndicF5:
         if not glob.glob(f'{d}/*.safetensors'):
             for repo in F5_COPIES:
                 try:
-                    snapshot_download(repo, local_dir=d, allow_patterns=['*.safetensors', '*vocab*.txt']); break
+                    snapshot_download(repo, local_dir=d, allow_patterns=['model.safetensors', 'checkpoints/vocab.txt']); break
                 except Exception as e:  # noqa: BLE001
                     print(f'{repo}: {e}', file=sys.stderr)
-        vocab = glob.glob(f'{d}/**/vocab*.txt', recursive=True)[0]
+        # IndicF5's own vocab (2.5k Indian-script symbols). The copy also carries F5's original example vocab
+        # (f5_tts/infer/examples/vocab.txt): reading the line with that one gives fluent gibberish
+        vocab = f'{d}/checkpoints/vocab.txt'
+        if sum(1 for _ in open(vocab, encoding='utf-8')) < 2000:
+            raise RuntimeError(f'{vocab} is not IndicF5\'s vocab')
         sd = load_file(glob.glob(f'{d}/*.safetensors')[0])
         def part(pre):  # the checkpoint was saved from a torch.compile'd model ("_orig_mod.")
             return {k[len(pre):].replace('_orig_mod.', '', 1): v for k, v in sd.items() if k.startswith(pre)}
