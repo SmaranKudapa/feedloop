@@ -1,0 +1,601 @@
+[
+ {
+  "id": "Mahadev-turbo-dental",
+  "text": "This is the story of Mahaathayv.",
+  "takes": [
+   {
+    "sim": 0.680959165096283,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h ɐ d a f",
+    "heard": "məhədaf",
+    "basic": 42.85714285714286,
+    "strict": 42.85714285714286
+   },
+   {
+    "sim": 0.6455736756324768,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h aɪ ɐ t aɪ",
+    "heard": "məhaiətai",
+    "basic": 37.5,
+    "strict": 37.5
+   },
+   {
+    "sim": 0.5116567611694336,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h aɪ t aɪ",
+    "heard": "məhaitai",
+    "basic": 40.0,
+    "strict": 40.0
+   }
+  ],
+  "target": "mahadev",
+  "target_strict": "mahadev",
+  "ipa": "mˌahaːdˈeʋ",
+  "sim": 0.613,
+  "basic": 40.1,
+  "strict": 40.1
+ },
+ {
+  "id": "Mahadev-mtl-en-dev",
+  "text": "This is the story of महादेव.",
+  "takes": [
+   {
+    "sim": 0.7583772540092468,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h a d i v b ʌ s t ɪ l ɪ ŋ t eɪ ŋ k æ n d ð ə k ɑː z",
+    "heard": "məhadivbəs",
+    "basic": 58.82352941176471,
+    "strict": 58.82352941176471
+   },
+   {
+    "sim": 0.6570923328399658,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h ɑː d ɪ v",
+    "heard": "məhadiv",
+    "basic": 71.42857142857143,
+    "strict": 71.42857142857143
+   },
+   {
+    "sim": 0.6239715814590454,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v m ɐ h ɑː d ɪ v ɹ i ɑːɹ ɹ i m ɛ n i d aɪ n t uː d ɐ v oːɹ d z",
+    "heard": "məhadivria",
+    "basic": 58.82352941176471,
+    "strict": 58.82352941176471
+   }
+  ],
+  "target": "mahadev",
+  "target_strict": "mahadev",
+  "ipa": "mˌahaːdˈeʋ",
+  "sim": 0.68,
+  "basic": 63.0,
+  "strict": 63.0
+ },
+ {
+  "id": "Sita-mtl-en-latin",
+  "text": "This is the story of Seetaa.",
+  "takes": [
+   {
+    "sim": 0.6778718829154968,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v s iː d eɪ",
+    "heard": "sidei",
+    "basic": 44.44444444444444,
+    "strict": 44.44444444444444
+   },
+   {
+    "sim": 0.6687718629837036,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v s iː t eɪ p ʌ p əl l ɪ ŋ d æ k s ə m",
+    "heard": "siteipə",
+    "basic": 54.54545454545454,
+    "strict": 54.54545454545454
+   },
+   {
+    "sim": 0.7226175665855408,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v s iː t eɪ",
+    "heard": "sitei",
+    "basic": 66.66666666666667,
+    "strict": 66.66666666666667
+   }
+  ],
+  "target": "sita",
+  "target_strict": "sita",
+  "ipa": "sˈiːtaː",
+  "sim": 0.69,
+  "basic": 55.2,
+  "strict": 55.2
+ },
+ {
+  "id": "Dasharatha-turbo",
+  "text": "This is the story of Dahshrat.",
+  "takes": [
+   {
+    "sim": 0.640369713306427,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɑː ʃ ɹ a t",
+    "heard": "daʃrat",
+    "basic": 57.14285714285714,
+    "strict": 57.14285714285714
+   },
+   {
+    "sim": 0.5933109521865845,
+    "raw": "ð ɪ s ɪ z ə s t oʊ ɹ i ʌ v d æ ʃ ɹ æ t",
+    "heard": "dÆʃrÆt",
+    "basic": 57.14285714285714,
+    "strict": 57.14285714285714
+   },
+   {
+    "sim": 0.6898515820503235,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d æ ʃ ɹ ɛ k k",
+    "heard": "dÆʃrekk",
+    "basic": 40.0,
+    "strict": 40.0
+   }
+  ],
+  "target": "dəʃərəth",
+  "target_strict": "dəʃərətH",
+  "ipa": "dˈʌʃəɾˌətʰ",
+  "sim": 0.641,
+  "basic": 51.4,
+  "strict": 51.4
+ },
+ {
+  "id": "Dasharatha-mtl-hi-mixed",
+  "text": "This is the story of दशरथ.",
+  "takes": [
+   {
+    "sim": 0.7776223421096802,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ r i ɔ v d a ʃ r a t aɪ p ɔ a n t ə r b ɔ h ɔ t ts a d ɪ k ɡ ɛ s i j uː b i ɪ l k s aɪ k ʌ l a ɡ ɪ s p ɔ s t s ɑː t o ɡ a m uː dʒ ɨ i t ə n eː h ə m a r k a r eɪ",
+    "heard": "daʃrataipoa",
+    "basic": 42.10526315789473,
+    "strict": 42.10526315789473
+   },
+   {
+    "sim": 0.6463659405708313,
+    "raw": "ð ɪ s ɪ z ð ə s t oː ɹ i ʌ v d a ʃ ɑː t",
+    "heard": "daʃat",
+    "basic": 46.15384615384615,
+    "strict": 46.15384615384615
+   },
+   {
+    "sim": 0.7918648719787598,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ʌ ʃ ɹ ʌ t aɪ b ɹ eɪ s k ɑː d ʌ s t ɹ eɪ t k ɑː n ɪ ɡ aʊ",
+    "heard": "dəʃrətaibre",
+    "basic": 63.1578947368421,
+    "strict": 63.1578947368421
+   }
+  ],
+  "target": "dəʃərəth",
+  "target_strict": "dəʃərətH",
+  "ipa": "dˈʌʃəɾˌətʰ",
+  "sim": 0.739,
+  "basic": 50.5,
+  "strict": 50.5
+ },
+ {
+  "id": "Bhagirath-mtl-en-latin",
+  "text": "This is the story of Bhageerath.",
+  "takes": [
+   {
+    "sim": 0.6083597540855408,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v b æ ɡ i d a θ",
+    "heard": "bÆgidat",
+    "basic": 50.0,
+    "strict": 37.5
+   },
+   {
+    "sim": 0.615040123462677,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v b eɪ ɡ ə r a t",
+    "heard": "beigərat",
+    "basic": 47.05882352941176,
+    "strict": 47.05882352941176
+   },
+   {
+    "sim": 0.585946261882782,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v b ɛ ɡ ɚ ɹ ɛ θ",
+    "heard": "begərret",
+    "basic": 47.05882352941176,
+    "strict": 35.29411764705882
+   }
+  ],
+  "target": "bhəgirəth",
+  "target_strict": "bHəgirətH",
+  "ipa": "bʰəɡˈiːɾətʰ",
+  "sim": 0.603,
+  "basic": 48.0,
+  "strict": 40.0
+ },
+ {
+  "id": "Lakshman-turbo",
+  "text": "This is the story of Luckshman.",
+  "takes": [
+   {
+    "sim": 0.6921472549438477,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v l ʌ k ʃ m ə n",
+    "heard": "ləkʃmən",
+    "basic": 100.0,
+    "strict": 100.0
+   },
+   {
+    "sim": 0.5006541609764099,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v l ʌ k ʃ m ə n",
+    "heard": "ləkʃmən",
+    "basic": 100.0,
+    "strict": 100.0
+   },
+   {
+    "sim": 0.6633719205856323,
+    "raw": "ð ɪ s ɪ z ð ə s t ɔː ɹ i ʌ v l ʌ k ʃ m ə n",
+    "heard": "ləkʃmən",
+    "basic": 100.0,
+    "strict": 100.0
+   }
+  ],
+  "target": "ləkʃmən",
+  "target_strict": "ləkʃmən",
+  "ipa": "lˈʌkʃməɳ",
+  "sim": 0.619,
+  "basic": 100.0,
+  "strict": 100.0
+ },
+ {
+  "id": "Lakshman-mtl-en-dev",
+  "text": "This is the story of लक्ष्मण.",
+  "takes": [
+   {
+    "sim": 0.7057552933692932,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v l ʌ k ʃ m ə n",
+    "heard": "ləkʃmən",
+    "basic": 100.0,
+    "strict": 100.0
+   },
+   {
+    "sim": 0.703270435333252,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v l ʌ k ʃ m ə n",
+    "heard": "ləkʃmən",
+    "basic": 100.0,
+    "strict": 100.0
+   },
+   {
+    "sim": 0.7487398982048035,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v l ʌ k ʃ m ə n ð ɪ s ɪ z ð ə s t",
+    "heard": "ləkʃməndis",
+    "basic": 82.35294117647058,
+    "strict": 82.35294117647058
+   }
+  ],
+  "target": "ləkʃmən",
+  "target_strict": "ləkʃmən",
+  "ipa": "lˈʌkʃməɳ",
+  "sim": 0.719,
+  "basic": 94.1,
+  "strict": 94.1
+ },
+ {
+  "id": "Ganga-mtl-hi-mixed",
+  "text": "This is the story of गंगा.",
+  "takes": [
+   {
+    "sim": 0.7632749676704407,
+    "raw": "ð ɪ s ɪ z ð ə s t ɔː ɹ i ʌ v ɡ ʌ ŋ ɡ ɐ ɑː r ɑː t h ə z a t ð ɪ s ɪ z ð ə s t oʊ",
+    "heard": "gəngəara",
+    "basic": 76.92307692307692,
+    "strict": 76.92307692307692
+   },
+   {
+    "sim": 0.7571573853492737,
+    "raw": "d ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v ɡ ʌ ŋ ɡ ɑː aɪ d ɡ ʌ t ɹ ɛ h ɛ b a t aɪ t",
+    "heard": "gəngaaid",
+    "basic": 76.92307692307692,
+    "strict": 76.92307692307692
+   },
+   {
+    "sim": 0.6563335061073303,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v ɡ ʌ ŋ ɡ ɐ",
+    "heard": "gəngə",
+    "basic": 80.0,
+    "strict": 80.0
+   }
+  ],
+  "target": "gənga",
+  "target_strict": "gənga",
+  "ipa": "ɡˈʌŋɡaː",
+  "sim": 0.726,
+  "basic": 77.9,
+  "strict": 77.9
+ },
+ {
+  "id": "Dharma-mtl-en-latin",
+  "text": "This is the story of Dhahrma.",
+  "takes": [
+   {
+    "sim": 0.6731929779052734,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɑː r m ɐ",
+    "heard": "darmə",
+    "basic": 60.0,
+    "strict": 60.0
+   },
+   {
+    "sim": 0.7267603874206543,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɑː r m ɐ dʒ a m ɐ",
+    "heard": "darməjam",
+    "basic": 46.15384615384615,
+    "strict": 46.15384615384615
+   },
+   {
+    "sim": 0.7780484557151794,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɑː m ɐ d ʌ m ɐ",
+    "heard": "damədəmə",
+    "basic": 46.15384615384615,
+    "strict": 46.15384615384615
+   }
+  ],
+  "target": "dhərm",
+  "target_strict": "dHərm",
+  "ipa": "dʰˈʌrm",
+  "sim": 0.726,
+  "basic": 50.8,
+  "strict": 50.8
+ },
+ {
+  "id": "Draupadi-turbo",
+  "text": "This is the story of Drawpdee.",
+  "takes": [
+   {
+    "sim": 0.6180052161216736,
+    "raw": "ð ɪ s ɪ z ɐ s t ɔːɹ ɹ i ʌ v d ɹ ɑː p i d i",
+    "heard": "drapidi",
+    "basic": 76.92307692307692,
+    "strict": 76.92307692307692
+   },
+   {
+    "sim": 0.6490193605422974,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɹ ɑː p iː ɾ i",
+    "heard": "drapiri",
+    "basic": 61.53846153846154,
+    "strict": 61.53846153846154
+   },
+   {
+    "sim": 0.632662832736969,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v dʒ ɹ oʊ b ə d i",
+    "heard": "jroubədi",
+    "basic": 57.14285714285714,
+    "strict": 57.14285714285714
+   }
+  ],
+  "target": "dropdi",
+  "target_strict": "dropdi",
+  "ipa": "dɾˈɔːpdˌi",
+  "sim": 0.633,
+  "basic": 65.2,
+  "strict": 65.2
+ },
+ {
+  "id": "Draupadi-mtl-hi-mixed",
+  "text": "This is the story of द्रौपदी.",
+  "takes": [
+   {
+    "sim": 0.6015960574150085,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɹ ɔ b d i",
+    "heard": "drobdi",
+    "basic": 83.33333333333334,
+    "strict": 83.33333333333334
+   },
+   {
+    "sim": 0.7156596183776855,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d ɹ ɔ p ɐ d i",
+    "heard": "dropədi",
+    "basic": 92.3076923076923,
+    "strict": 92.3076923076923
+   },
+   {
+    "sim": 0.7632806897163391,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v b ɹ ɑː p ɚ ɾ i",
+    "heard": "brapərri",
+    "basic": 42.85714285714286,
+    "strict": 42.85714285714286
+   }
+  ],
+  "target": "dropdi",
+  "target_strict": "dropdi",
+  "ipa": "dɾˈɔːpdˌi",
+  "sim": 0.694,
+  "basic": 72.8,
+  "strict": 72.8
+ },
+ {
+  "id": "Hanuman-mtl-en-latin",
+  "text": "This is the story of Huh-noo-maan.",
+  "takes": [
+   {
+    "sim": 0.6679878234863281,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v h ɑː n oʊ m a n",
+    "heard": "hanouman",
+    "basic": 80.0,
+    "strict": 80.0
+   },
+   {
+    "sim": 0.7439684867858887,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v h ʌ n oʊ m a n",
+    "heard": "hənouman",
+    "basic": 93.33333333333333,
+    "strict": 93.33333333333333
+   },
+   {
+    "sim": 0.7698320150375366,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v h ɑː n uː m a n",
+    "heard": "hanuman",
+    "basic": 85.71428571428572,
+    "strict": 85.71428571428572
+   }
+  ],
+  "target": "hənuman",
+  "target_strict": "hənuman",
+  "ipa": "hˌənʊmˈaːn",
+  "sim": 0.727,
+  "basic": 86.3,
+  "strict": 86.3
+ },
+ {
+  "id": "Devas-turbo",
+  "text": "This is the story of Dayv.",
+  "takes": [
+   {
+    "sim": 0.6685799956321716,
+    "raw": "ð ɪ s ɪ z ð ə s t ɔː ɹ i ʌ v d eɪ v",
+    "heard": "deiv",
+    "basic": 85.71428571428572,
+    "strict": 85.71428571428572
+   },
+   {
+    "sim": 0.5997087955474854,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d aɪ v",
+    "heard": "daiv",
+    "basic": 57.14285714285714,
+    "strict": 57.14285714285714
+   },
+   {
+    "sim": 0.6207634210586548,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d eɪ v",
+    "heard": "deiv",
+    "basic": 85.71428571428572,
+    "strict": 85.71428571428572
+   }
+  ],
+  "target": "dev",
+  "target_strict": "dev",
+  "ipa": "dˈeːʋ",
+  "sim": 0.63,
+  "basic": 76.2,
+  "strict": 76.2
+ },
+ {
+  "id": "Devas-mtl-hi-mixed",
+  "text": "This is the story of देव.",
+  "takes": [
+   {
+    "sim": 0.8044261336326599,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d eɪ v a t a d oː s t a s t a n t e h e a t k i e k s a m e t i n l æ k s i n d a s t a s a m b h a m t a b d i e b a t a b u r a b a s uː ʃ t a a tʃ k a tʃ u k a b i tʃ h e m e a p n i",
+    "heard": "deivat",
+    "basic": 66.66666666666667,
+    "strict": 66.66666666666667
+   },
+   {
+    "sim": 0.7033059000968933,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d eɪ v",
+    "heard": "deiv",
+    "basic": 85.71428571428572,
+    "strict": 85.71428571428572
+   },
+   {
+    "sim": 0.5619061589241028,
+    "raw": "ð ɪ s ɪ z ð ə s t oʊ ɹ i ʌ v d eɪ v",
+    "heard": "deiv",
+    "basic": 85.71428571428572,
+    "strict": 85.71428571428572
+   }
+  ],
+  "target": "dev",
+  "target_strict": "dev",
+  "ipa": "dˈeːʋ",
+  "sim": 0.69,
+  "basic": 79.4,
+  "strict": 79.4
+ },
+ {
+  "id": "line0-mtl-en-latin",
+  "text": "Then one morning, two princes walked up the path. Shree Raam and Luckshman.",
+  "takes": [
+   {
+    "sim": 0.6970689296722412,
+    "whisper": "Then one morning, two princes walked up the path, Sri Ram and Lakshman.",
+    "words": 99.27007299270073,
+    "raw": "ð ɛ n w ʌ n m ɔːɹ n ɪ ŋ t uː p ɹ ɪ n s ᵻ z w ɑː k t ʌ p ð ə p æ θ ʃ ɹ iː ɹ eɪ m æ n d l ʌ k ʃ m ə n"
+   },
+   {
+    "sim": 0.7596277594566345,
+    "whisper": "Then one morning two princes walked up the path, Sri Ram and Lakshman.",
+    "words": 99.27007299270073,
+    "raw": "ð ɛ n w ʌ n m ɔːɹ n ɪ ŋ t uː p ɹ ɪ n s ᵻ z w ɑː k t ʌ p ð ə p æ θ ʃ ɹ iː ɹ æ m æ n d l ʌ k ʃ m ə n"
+   },
+   {
+    "sim": 0.7319037318229675,
+    "whisper": "Then one morning, two princes walked up the path, Sri Ram and Lakshman.",
+    "words": 99.27007299270073,
+    "raw": "ð ɛ n w ʌ n m ɔːɹ n ɪ ŋ t uː p ɹ ɪ n s ᵻ z w ɑː k t ʌ p ð ə p æ θ ʃ ɹ iː ɹ æ m æ n d l ʌ k ʃ m ə n"
+   }
+  ],
+  "sim": 0.73,
+  "words": 99.3
+ },
+ {
+  "id": "line1-turbo",
+  "text": "Shubbree was a poor forest woman who served the sage Matang in his ashram.",
+  "takes": [
+   {
+    "sim": 0.7403150796890259,
+    "whisper": "Shabri was a poor forest woman who served the sage Matang in his ashram.",
+    "words": 99.3006993006993,
+    "raw": "ʃ ɔ b ɹ i w ʌ z ɐ p oːɹ f ɔː ɹ ɪ s t w ʊ m ə n h uː s ɜː v d ð ə s eɪ dʒ m æ t ʌ ŋ ɪ n h ɪ z æ ʃ ɹ ə m"
+   },
+   {
+    "sim": 0.8221830129623413,
+    "whisper": "Shabli was a poor forest woman who served the sage Matang in his ashram.",
+    "words": 97.9020979020979,
+    "raw": "ʃ ʌ b l i w ʌ z ɐ b ɔːɹ f ɔː ɹ ɪ s t w ʊ m ə n h uː s ɜː v d ɐ s eɪ dʒ m ɐ t ɑː ŋ ɪ n ɪ z æ ʃ ɹ ə"
+   },
+   {
+    "sim": 0.819563090801239,
+    "whisper": "Shabri was a poor forest woman who served the sage Matang in his ashram.",
+    "words": 99.3006993006993,
+    "raw": "ʃ ʌ b ɹ i w ʌ z ɐ b uː f ɔː ɹ ɪ s t w ʊ m ə n h uː s ɜː v d ð ə s eɪ dʒ m æ t ʌ ŋ ɪ n ɪ z a ʃ ɹ ɑː m"
+   }
+  ],
+  "sim": 0.794,
+  "words": 98.8
+ },
+ {
+  "id": "line1-mtl-en-dev",
+  "text": "शबरी was a poor forest woman who served the sage मतंग in his आश्रम.",
+  "takes": [
+   {
+    "sim": 0.7136746048927307,
+    "whisper": "Sabli was a poor forest woman who served the sage Matank in his ashram.",
+    "words": 95.77464788732395,
+    "raw": "s ʌ b l i w ʌ z ɐ p uː f oːɹ ɹ ɪ s t w ʊ m ə n h uː s ɜː v d ð ə s eɪ dʒ m ɐ t ʌ ŋ k ɪ n h ɪ z ɑː ʃ ɹ ə m"
+   },
+   {
+    "sim": 0.7817249298095703,
+    "whisper": "Shabri was a poor forest woman who served the sage Matang in his ashram.",
+    "words": 99.3006993006993,
+    "raw": "ʃ ʌ b ɹ i w ʌ z ɐ p uː f ɔː ɹ ɪ s t w ʊ m ə n h uː s ɜː v d ð ə s eɪ dʒ m ʌ t ə ŋ ɪ n h ɪ z ɑː ʃ ə m"
+   },
+   {
+    "sim": 0.7793841361999512,
+    "whisper": "Shabani was a poor forest woman who served the sage Matang in his ashram.",
+    "words": 98.61111111111111,
+    "raw": "ʃ ʌ b ə n i w ʌ z ɐ p uː ɹ f ɔː ɹ ɪ s t w ʊ m ə n h uː s ɜː d ð ə s eɪ dʒ m ɐ t ʌ ŋ ɪ n h ɪ z ɑː ʃ ɹ ə m"
+   }
+  ],
+  "sim": 0.758,
+  "words": 97.9
+ },
+ {
+  "id": "line2-mtl-hi-mixed",
+  "text": "महादेव caught the river गंगा in his hair, so the earth would not break.",
+  "takes": [
+   {
+    "sim": 0.7784477472305298,
+    "whisper": "Mahadev got the river Ganga in his head, so the earth would not break.",
+    "words": 93.5251798561151,
+    "raw": "m ɐ h a d eɪ v ɡ ɔ t d ð ə r ɪ v ʌ ɾ ɡ ʌ ŋ ɡ aɪ ɪ n ɪ z h ɛ d s ʊ ð ɪ ɜː θ w ʊ d n ɔ t b ɹ eɪ k"
+   },
+   {
+    "sim": 0.7416667938232422,
+    "whisper": "Mahadev caught the river Ganga in his head, so the earth would not break.",
+    "words": 97.1830985915493,
+    "raw": "m ɐ h ɑː d ɨ h ə v k ɔ t ð ə ɹ iː v ɚ ɾ ɡ ʌ ŋ ɡ aɪ ɪ n h ɪ z h eɪ l s oʊ ð ɪ ɜː θ w ʊ d n ɔ t b ɹ eɪ k"
+   },
+   {
+    "sim": 0.6833661198616028,
+    "whisper": "Mahadev caught the river Ganga in his head, so the earth would not break.",
+    "words": 97.1830985915493,
+    "raw": "m ɐ h a d eɪ v k ɔ t t ʌ ɹ i b ʌ ɾ ɡ ʌ ŋ ɡ aɪ ɪ n h ɪ z h ɛ ɹ s oʊ ð ɪ ɜː θ w ʊ d n ɔ t b ɹ eɪ k"
+   }
+  ],
+  "sim": 0.734,
+  "words": 96.0
+ }
+]
