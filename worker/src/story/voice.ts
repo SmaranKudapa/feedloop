@@ -102,7 +102,9 @@ async function f5Python(): Promise<string> {
   const base = await run('python3.10', ['--version'], 10_000).then(() => 'python3.10', () => process.env.PYTHON || 'python3');
   const pip = join(F5_VENV, 'bin', 'pip'), cpu = 'https://download.pytorch.org/whl/cpu';
   await run(base, ['-m', 'venv', F5_VENV], 120_000);
-  await run(pip, ['install', '-q', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', cpu], 15 * 60_000);
+  // a fresh venv's old pip picks source packages from the CPU torch index it can't build: newer pip, and PyPI as well
+  await run(pip, ['install', '-q', '--upgrade', 'pip'], 5 * 60_000);
+  await run(pip, ['install', '-q', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', cpu, '--extra-index-url', 'https://pypi.org/simple'], 15 * 60_000);
   await run(pip, ['install', '-q', '--extra-index-url', cpu, 'git+https://github.com/ai4bharat/IndicF5.git', 'huggingface_hub', 'safetensors', 'soundfile', 'kokoro-onnx==0.6.1', 'cmudict', 'num2words'], 20 * 60_000);
   return py;
 }
