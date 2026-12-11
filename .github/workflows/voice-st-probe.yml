@@ -1,0 +1,39 @@
+# TEMPORARY (branch voice-st-probe only, never merged): Storyteller voice + real Sanskrit sounds. Compares today's
+# Turbo respelling with Chatterbox Multilingual (Hindi mode, Devanagari), IndicF5 cloned from Storyteller (Devanagari),
+# and that IndicF5 audio converted into storyteller.wav. Commits the audio + scores as github-actions[bot].
+name: voice-st-probe
+on: { push: { branches: [voice-st-probe] } }
+permissions: { contents: write }
+jobs:
+  probe:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    defaults: { run: { working-directory: worker } }
+    env: { PYTHONUNBUFFERED: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10\n3.12" }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7 faster-whisper rapidfuzz resemblyzer cmudict num2words soundfile
+      - run: mkdir -p out7 && npx tsx scripts/probe7/dump_names.ts > out7/names.json && python3 scripts/probe7/st.py prep out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+      - run: python3 scripts/probe7/st.py turbo out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+      - run: python3 scripts/probe7/st.py mtl out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+      - name: IndicF5 venv
+        run: |
+          python3.10 -m venv ~/f5-venv && ~/f5-venv/bin/pip install -q --upgrade pip
+          ~/f5-venv/bin/pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          ~/f5-venv/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cpu git+https://github.com/ai4bharat/IndicF5.git huggingface_hub safetensors soundfile cmudict num2words
+      - run: ~/f5-venv/bin/python scripts/probe7/st.py f5 out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+      - run: python3 scripts/probe7/st.py vc out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+      - if: always()
+        run: |
+          python3 scripts/probe7/st.py eval out7 2>&1 | grep -v -i warn | tee -a out7/log.txt
+          mkdir -p ../probe7-out && cp out7/log.txt ../probe7-out/ && for m in turbo mtl f5 vc; do [ -f out7/$m.wav ] && ffmpeg -nostdin -loglevel error -y -i out7/$m.wav -b:a 128k ../probe7-out/$m.mp3; done
+          ffmpeg -nostdin -loglevel error -y -i out7/ref_st.wav -b:a 128k ../probe7-out/ref_st.mp3 || true
+          cd .. && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f probe7-out && git commit -qm "probe7 results [skip]" && git pull --rebase -q && git push
