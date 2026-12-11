@@ -10,7 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 129×)_
+- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 130×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or the answer, and don't use giant, tiny or underdog wording. _(caught 30×)_
   - e.g. merged from earlier reviews
