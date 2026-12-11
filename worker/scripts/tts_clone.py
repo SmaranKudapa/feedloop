@@ -20,6 +20,13 @@ by Indic-Mio in a voice cloned from her Kokoro voice; verses go to Indic-Mio whe
 Its packages (transformers 4.5x, miocodec) clash with Chatterbox's, so the worker runs it from its own Python
 (voice.ts makes a separate virtualenv the first time an Indic-Mio voice is used in a run).
 
+job.engine "indicf5": IndicF5 (MIT, AI4Bharat; F5-TTS trained on Indian languages), cloned from job.ref with its
+Devanagari transcript job.ref_text. It reads only Indian scripts, so each narrator beat is written in Devanagari the way
+an Indian narrator says it (indic_english.to_devanagari, names from job.names): clear Indian English, and every
+Sanskrit name with its own sounds. A character's own line keeps its built-in (Kokoro) voice; a verse is spoken by
+IndicF5 when the verse voice is this voice, else by the verse voice. Its packages clash with Chatterbox's, so the worker
+runs it from its own Python (voice.ts makes a separate virtualenv the first time an IndicF5 voice is used in a run).
+
 Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.
 """
@@ -98,6 +105,77 @@ class Mio:
         return resample(w.squeeze().float().cpu().numpy(), self.sr)
 
 
+F5_COPIES = ['Aditya02/IndicF5', 'AbhishekDelMundu/IndicF5', '6Morpheus6/IndicF5']
+
+
+class IndicF5:
+    """IndicF5 (MIT). ai4bharat/IndicF5 is gated on Hugging Face, so its weights (safetensors: plain numbers, nothing
+    runs) and vocab come from a public duplicate of it; the model is built with the official code from AI4Bharat's
+    GitHub (pip "git+https://github.com/ai4bharat/IndicF5"), never with code from the copy."""
+    def __init__(self, ref, ref_text):
+        import glob
+        import torch
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from f5_tts.model import DiT
+        from f5_tts.infer.utils_infer import load_model, load_vocoder, infer_process, preprocess_ref_audio_text
+        self.torch, self.infer = torch, infer_process
+        d = os.environ.get('F5_DIR') or os.path.expanduser('~/.cache/feedloop/indicf5')
+        if not glob.glob(f'{d}/*.safetensors'):
+            for repo in F5_COPIES:
+                try:
+                    snapshot_download(repo, local_dir=d, allow_patterns=['model.safetensors', 'checkpoints/vocab.txt']); break
+                except Exception as e:  # noqa: BLE001
+                    print(f'{repo}: {e}', file=sys.stderr)
+        # IndicF5's own vocab (2.5k Indian-script symbols). The copy also carries F5's original example vocab
+        # (f5_tts/infer/examples/vocab.txt): reading the line with that one gives fluent gibberish
+        vocab = f'{d}/checkpoints/vocab.txt'
+        if sum(1 for _ in open(vocab, encoding='utf-8')) < 2000:
+            raise RuntimeError(f'{vocab} is not IndicF5\'s vocab')
+        sd = load_file(glob.glob(f'{d}/*.safetensors')[0])
+        def part(pre):  # the checkpoint was saved from a torch.compile'd model ("_orig_mod.")
+            return {k[len(pre):].replace('_orig_mod.', '', 1): v for k, v in sd.items() if k.startswith(pre)}
+        self.model = load_model(DiT, dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4), mel_spec_type='vocos', vocab_file=vocab, device='cpu')
+        self.model.load_state_dict(part('ema_model.'), strict=True)
+        if hasattr(self.model, 'mel_spec') and hasattr(self.model.mel_spec, 'dummy'):
+            self.model.mel_spec.dummy.data.fill_(0)
+        self.model = self.model.float().eval()
+        self.vocoder = load_vocoder(vocoder_name='vocos', is_local=False, device='cpu')
+        if part('vocoder.'):
+            self.vocoder.load_state_dict(part('vocoder.'), strict=False)
+        self.ref, self.ref_text = preprocess_ref_audio_text(ref, ref_text)
+        self.nfe = int(os.environ.get('F5_NFE', '16'))
+
+    def say(self, text):
+        with self.torch.inference_mode():
+            wav, sr, _ = self.infer(self.ref, self.ref_text, text, self.model, self.vocoder, mel_spec_type='vocos', nfe_step=self.nfe, speed=1.0, device='cpu')
+        return resample(np.asarray(wav, dtype=np.float32), sr)
+
+
+def kokoro_audio(job, kind, text, voice, speed, names):
+    """A line in a built-in (Kokoro) voice: in this Python if it has Kokoro, else through job.kokoro_python
+    (IndicF5's Python can't install kokoro-onnx)."""
+    global _KOKORO
+    try:
+        from kokoro_onnx import Kokoro
+    except ImportError:
+        import subprocess, tempfile
+        d = tempfile.mkdtemp()
+        json.dump({'model': job['model'], 'voices': job['voices'], 'kind': kind, 'text': text, 'voice': voice, 'speed': speed, 'names': names}, open(f'{d}/k.json', 'w', encoding='utf-8'), ensure_ascii=False)
+        subprocess.run([job.get('kokoro_python') or 'python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kokoro_one.py'), f'{d}/k.json', f'{d}/k.wav'], check=True)
+        a, sr = sf.read(f'{d}/k.wav', dtype='float32')
+        return resample(a, sr)
+    if _KOKORO is None:
+        _KOKORO = Kokoro(job['model'], job['voices'])
+    if kind == 'line':
+        return kokoro_line(_KOKORO, text, 'en-us', voice, speed, names)[0]
+    a, sr = _KOKORO.create(text, voice=voice, speed=0.85, lang='hi')
+    return resample(np.asarray(a, dtype=np.float32), sr)
+
+
+_KOKORO = None
+
+
 def main():
     job = json.load(open(sys.argv[1], encoding='utf-8'))
     out = sys.argv[2]
@@ -106,8 +184,12 @@ def main():
     t_load = time.time()
     engine = job.get('engine', 'turbo')
     turbo = engine == 'turbo'
-    mio = None
-    if engine == 'mio':
+    mio = f5 = None
+    if engine == 'indicf5':
+        from indic_english import to_devanagari
+        f5 = IndicF5(job['ref'], job['ref_text'])
+        model = None
+    elif engine == 'mio':
         mio = Mio()
         ref, rsr = sf.read(job['ref'], dtype='float32')
         narrator = mio.voice('narrator', ref.mean(1) if ref.ndim > 1 else ref, rsr)
@@ -127,7 +209,7 @@ def main():
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
-    beats, parts = [], []
+    beats, parts, said_log = [], [], []
     for i, b in enumerate(job['beats']):
         text = (b.get('text') or '').strip()
         hi = b.get('lang') == 'hi'
@@ -154,6 +236,12 @@ def main():
             # the narrator, English with the names in Devanagari; a verse (Sanskrit, Devanagari) in the same voice when
             # the verse voice is this voice too (otherwise the verse voice below speaks it)
             audio = mio.say(text if hi else devanagari_names(text, names) + (f' <{tone}>' if tone else ''), narrator)
+        elif f5 is not None and not b.get('voice') and (not hi or job.get('verse_voice') in ('clone', job.get('voice'))):
+            # the narrator: the English beat written in Devanagari the way an Indian narrator says it; a verse
+            # (Sanskrit, already Devanagari) in the same voice when the verse voice is this voice too
+            spoken = text if hi else to_devanagari(text, names)
+            said_log.append({'beat': i, 'text': text, 'spoken': spoken})
+            audio = f5.say(spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -162,16 +250,9 @@ def main():
             wav = mtl.generate(text, language_id='hi', exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('verse_cfg', 0.3)))
             audio = resample(wav.squeeze(0).cpu().numpy(), mtl.sr)
         elif b.get('voice'):
-            if kokoro is None:
-                from kokoro_onnx import Kokoro
-                kokoro = Kokoro(job['model'], job['voices'])
-            audio, _ = kokoro_line(kokoro, text, 'en-us', b['voice'], float(job.get('voice_speed', 0.92)), {k.lower(): v for k, v in names.items()})
+            audio = kokoro_audio(job, 'line', text, b['voice'], float(job.get('voice_speed', 0.92)), {k.lower(): v for k, v in names.items()})
         elif hi:
-            if kokoro is None:
-                from kokoro_onnx import Kokoro
-                kokoro = Kokoro(job['model'], job['voices'])
-            audio, sr = kokoro.create(text, voice=job.get('verse_voice', 'hm_omega'), speed=0.85, lang='hi')
-            audio = resample(np.asarray(audio, dtype=np.float32), sr)
+            audio = kokoro_audio(job, 'verse', text, job.get('verse_voice', 'hm_omega'), 0.85, {})
         else:
             spoken = speakable(text, names, say, joined)
             wav = model.generate(spoken) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
@@ -179,7 +260,7 @@ def main():
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
-        said = words if hi or b.get('voice') or mio is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
+        said = words if hi or b.get('voice') or mio is not None or f5 is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
         if len(said) != len(words):
             said = words
         weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in said]
@@ -206,6 +287,8 @@ def main():
     peak = float(np.abs(full).max() or 1)
     full = (full / peak * 0.89).astype(np.float32)
     sf.write(f'{out}/narration.wav', full, SR)
+    if said_log:  # what each beat was actually given to say (IndicF5: the Devanagari), to check a name that sounds off
+        json.dump(said_log, open(f'{out}/spoken.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps({'total': round(len(full) / SR, 3), 'beats': beats}, ensure_ascii=False))
 
 

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync, createWriteStream } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -21,15 +21,22 @@ const SCRIPT = join(ROOT, 'scripts/tts.py'), CLONE_SCRIPT = join(ROOT, 'scripts/
 export const CLONED: Record<string, string> = {
   storyteller: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_clean: join(ROOT, 'assets/voices/storyteller_clean.wav'),
   narrator: join(ROOT, 'assets/voices/narrator.wav'), narrator_mio: join(ROOT, 'assets/voices/narrator.wav'),
+  narrator_f5: join(ROOT, 'assets/voices/narrator_f5.wav'),
 };
 /** Cloned voices spoken by Indic-Mio (Indian English + Indian scripts: every Sanskrit sound, emotion tags) instead of
  * Chatterbox. narrator.wav: 11 s of the owner's old channel's narrator, music removed (Dec 10 2026). */
 export const MIO = new Set(['narrator_mio']);
+/** Cloned voices spoken by IndicF5 (MIT, AI4Bharat): the narration is written in Devanagari the way an Indian narrator
+ * says it (scripts/indic_english.py), so it speaks clear Indian English and every Sanskrit name with its own sounds.
+ * narrator_f5.wav: 8.6 s of the old channel's narrator (the Pashupatastra line, music removed); its transcript, in
+ * Devanagari, is narrator_f5.txt. Picked by the owner on Dec 11 2026 ("It's great!"). */
+export const F5 = new Set(['narrator_f5']);
 
 /** Voices the owner can pick (channels.style.story.voice / verse_voice). */
 export const VOICES: Record<string, string> = {
   storyteller: 'Storyteller (the owner\'s cloned voice)', storyteller_clean: 'Storyteller, clean reference (the owner\'s cloned voice)',
   narrator: 'Old channel narrator (cloned; Chatterbox)', narrator_mio: 'Old channel narrator (cloned; Indic-Mio: Indian English, every Sanskrit sound)',
+  narrator_f5: 'Old channel narrator (cloned; IndicF5: Indian English, Sanskrit names said right)',
   hm_omega: 'Indian male (Hindi voice reading English)', hm_psi: 'Indian male, softer', hf_alpha: 'Indian female', hf_beta: 'Indian female, softer',
   am_onyx: 'Deep US male', am_michael: 'US male', am_fenrir: 'US male, dramatic', bm_george: 'UK male', bm_fable: 'UK storyteller', af_heart: 'US female (clearest)',
 };
@@ -82,6 +89,27 @@ async function mioPython(): Promise<string> {
   return py;
 }
 
+/**
+ * IndicF5's own Python (3.10, as AI4Bharat's package expects; its packages clash with Chatterbox's and Kokoro's, so a
+ * female character's line is made by the main Python through scripts/kokoro_one.py), made the first time
+ * a channel uses an IndicF5 voice in a run (a few minutes, only then). F5_PYTHON points at an existing one. Its weights
+ * (~1.4 GB) are downloaded on first use into F5_DIR (default ~/.cache/feedloop/indicf5).
+ */
+const F5_VENV = join(homedir(), 'f5-venv');
+async function f5Python(): Promise<string> {
+  if (process.env.F5_PYTHON && existsSync(process.env.F5_PYTHON)) return process.env.F5_PYTHON;
+  const py = join(F5_VENV, 'bin', 'python');
+  if (existsSync(py)) return py;
+  const base = await run('python3.10', ['--version'], 10_000).then(() => 'python3.10', () => process.env.PYTHON || 'python3');
+  const pip = join(F5_VENV, 'bin', 'pip'), cpu = 'https://download.pytorch.org/whl/cpu';
+  await run(base, ['-m', 'venv', F5_VENV], 120_000);
+  // a fresh venv's old pip picks source packages from the CPU torch index it can't build: newer pip, and PyPI as well
+  await run(pip, ['install', '-q', '--upgrade', 'pip'], 5 * 60_000);
+  await run(pip, ['install', '-q', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', cpu, '--extra-index-url', 'https://pypi.org/simple'], 15 * 60_000);
+  await run(pip, ['install', '-q', '--extra-index-url', cpu, 'git+https://github.com/ai4bharat/IndicF5.git', 'huggingface_hub', 'safetensors', 'soundfile', 'cmudict', 'num2words'], 20 * 60_000);
+  return py;
+}
+
 /** Speaks every beat (with gaps) into one track and returns where each beat and word falls. */
 export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number } = {}): Promise<Narration> {
   const files = await ensureVoiceModel();
@@ -93,14 +121,19 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   };
   // an Indic-Mio voice may also speak the verses (verse voice set to the same voice)
   if (MIO.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
+  // an IndicF5 voice may also speak the verses (verse voice set to the same voice): it reads Sanskrit in Devanagari
+  if (F5.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];
-  const mio = MIO.has(job.voice ?? '');
-  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, engine: mio ? 'mio' : process.env.CLONE_ENGINE || 'turbo', exaggeration: 0.55, cfg: 0.45 } : job));
+  const mio = MIO.has(job.voice ?? ''), f5 = F5.has(job.voice ?? '');
+  const engine = f5 ? 'indicf5' : mio ? 'mio' : process.env.CLONE_ENGINE || 'turbo';
+  const refText = f5 ? readFileSync(ref.replace(/\.wav$/, '.txt'), 'utf8').trim() : undefined;
+  writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45, kokoro_python: process.env.PYTHON || 'python3' } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
   // Indic-Mio has its own Python (its packages clash with Chatterbox's)
-  const py = mio ? await mioPython() : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
+  // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min)
+  const py = mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 50 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);
