@@ -4,7 +4,7 @@ on: { push: { branches: [voice-clone2] } }
 permissions: { contents: write }
 jobs:
   prep:
-    if: "!contains(github.event.head_commit.message, '[skip]')"
+    if: "!contains(github.event.head_commit.message, '[skip]') && !contains(github.event.head_commit.message, '[mio-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: worker } }
@@ -57,7 +57,7 @@ jobs:
         with: { name: "mio-${{ matrix.shard }}", path: gen5 }
   listen:
     needs: [cb, mio]
-    if: "always() && !contains(github.event.head_commit.message, '[skip]')"
+    if: "always() && !contains(github.event.head_commit.message, '[skip]') && !contains(github.event.head_commit.message, '[mio-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: worker } }

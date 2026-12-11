@@ -9,11 +9,15 @@ os.makedirs(out, exist_ok=True); torch.set_num_threads(os.cpu_count() or 2)
 items = [it for it in json.load(open(f'{HERE}/items.json', encoding='utf-8')) if 'mio' in it][shard::n]
 t0 = time.time()
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from miocodec import MioCodec
+from miocodec import MioCodec, MioCodecModel
 from miocodec.util import load_audio
 tok = AutoTokenizer.from_pretrained('SPRINGLab/Indic-Mio', trust_remote_code=True)
 lm = AutoModelForCausalLM.from_pretrained('SPRINGLab/Indic-Mio', torch_dtype=torch.float32).eval()
-codec = MioCodec.from_pretrained('Aratako/MioCodec-25Hz-24kHz').eval(); SR = int(codec.config.sample_rate)
+try:  # a codec bundled with a vocoder, or one with its own wave decoder
+    codec = MioCodec.from_pretrained('Aratako/MioCodec-25Hz-24kHz').eval()
+except ValueError:
+    codec = MioCodecModel.from_pretrained('Aratako/MioCodec-25Hz-24kHz').eval()
+SR = int(codec.config.sample_rate)
 def emb(path): return codec.encode(load_audio(path, sample_rate=SR), return_content=False, return_global=True).global_embedding
 voices = {'narrator': emb(f'{prep}/ref.wav'), 'female': emb(f'{prep}/female_ref.wav')}
 times = {'load': round(time.time() - t0, 1), 'items': {}}
