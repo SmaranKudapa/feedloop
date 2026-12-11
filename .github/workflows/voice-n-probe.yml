@@ -1,0 +1,64 @@
+# TEMPORARY (branch voice-n-probe only, never merged): new old-narrator voices. IndicF5 clones from a clean clip of each
+# of the 5 videos (Devanagari text), the same test lines at speed 0.85, scored for clarity and likeness.
+name: voice-n-probe
+on: { push: { branches: [voice-n-probe] } }
+permissions: { contents: write }
+defaults: { run: { shell: bash } }
+jobs:
+  prep:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q demucs==4.0.1 faster-whisper soundfile librosa cmudict
+      - run: python3 worker/scripts/probe8/prep8.py worker/scripts/probe8/refs 2>&1 | grep -v -i warn | tail -12
+      - uses: actions/upload-artifact@v4
+        with: { name: newrefs, path: "worker/scripts/probe8/refs/wh.*\nworker/scripts/probe8/refs/yu.*" }
+  synth:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { ref: [p2, p3, p4, p5, p6, wh, yu] } }
+    env: { PYTHONUNBUFFERED: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: newrefs, path: worker/scripts/probe8/refs }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: cd worker && npm ci && npx tsx scripts/probe8/dump_names.ts > /tmp/names.json
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10\n3.12" }
+      - run: |
+          python3.10 -m venv ~/f5-venv && ~/f5-venv/bin/pip install -q --upgrade pip
+          ~/f5-venv/bin/pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          ~/f5-venv/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cpu git+https://github.com/ai4bharat/IndicF5.git huggingface_hub safetensors soundfile cmudict num2words
+          pip install -q faster-whisper rapidfuzz resemblyzer librosa soundfile
+      - run: |
+          set -o pipefail
+          ~/f5-venv/bin/python worker/scripts/probe8/synth8.py ${{ matrix.ref }} worker/scripts/probe8/refs /tmp/names.json out 2>&1 | grep -v -i warn | tee log.txt
+          python3 worker/scripts/probe8/eval8.py ${{ matrix.ref }} worker/scripts/probe8/refs out 2>&1 | grep -v -i warn | tee -a log.txt
+          mkdir -p res && cp log.txt res/${{ matrix.ref }}.txt && ffmpeg -nostdin -loglevel error -y -i out/all.wav -b:a 128k res/${{ matrix.ref }}.mp3
+          ffmpeg -nostdin -loglevel error -y -i worker/scripts/probe8/refs/${{ matrix.ref }}.wav -b:a 128k res/${{ matrix.ref }}-original.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'res-${{ matrix.ref }}', path: res }
+  collect:
+    needs: synth
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: probe8-out, merge-multiple: true }
+      - run: |
+          ls -la probe8-out
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f probe8-out && git commit -qm "probe8 results [skip]" && git pull --rebase -q && git push
