@@ -16,13 +16,13 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
       - run: cd worker && npm ci && npx tsx scripts/probe9/dump_names.ts > /tmp/names.json
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - uses: actions/cache@v4
         with: { path: ~/.cache/huggingface, key: names-tune-hf-v1 }
-      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q setuptools chatterbox-tts==0.1.7 kokoro-onnx==0.6.1 rapidfuzz soundfile
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q setuptools chatterbox-tts==0.1.7 phonemizer rapidfuzz soundfile
       - run: |
           set -o pipefail
           python3 worker/scripts/probe9/tune.py ${{ matrix.shard }} 15 /tmp/names.json res 2>&1 | grep -v -i warn | tee res-log.txt

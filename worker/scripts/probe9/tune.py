@@ -4,7 +4,7 @@ Storyteller voice (Chatterbox Turbo) says it closest to its Sanskrit sounds AND 
 For each name: candidate spellings (today's, the respelling rule, the plain English spelling, and variants: hard g as
 "gh", "aa"/"ah", "ee"/"i", "ay"/"e", a spoken final a for names written with one, no hyphens), each said 3 times at
 temperature 0.8 and 3 times at 0.6 inside "And then <name> smiled." A phoneme recognizer (wav2vec2 espeak) writes what
-it hears as IPA, scored against the name's Hindi IPA (espeak hi; plus a final a when the English name ends in one).
+it hears as IPA, scored against the name's Hindi IPA (espeak-ng hi; plus a final a when the English name ends in one).
 Usage: tune.py <shard> <of> <names.json from dump_names.ts> <out dir>"""
 import json, os, re, sys, time, unicodedata
 import numpy as np, torch
@@ -41,11 +41,10 @@ def cands(en, dev):
     return out[:12]
 
 
-from kokoro_onnx.tokenizer import Tokenizer
+from phonemizer import phonemize
 from transformers import AutoProcessor, AutoModelForCTC
 from rapidfuzz import fuzz
 from chatterbox.tts_turbo import ChatterboxTurboTTS
-tok = Tokenizer()
 PM = 'facebook/wav2vec2-lv-60-espeak-cv-ft'; proc = AutoProcessor.from_pretrained(PM); pm = AutoModelForCTC.from_pretrained(PM).eval()
 tts = ChatterboxTurboTTS.from_pretrained(device='cpu'); tts.prepare_conditionals(os.path.join(HERE, '../../assets/voices/storyteller.wav'))
 torch.set_num_threads(os.cpu_count() or 4)
@@ -69,7 +68,7 @@ def heard(a, sr):
 res = []
 for en, dev in todo:
     t0 = time.time()
-    target = simp(tok.phonemize(dev, 'hi'))
+    target = simp(phonemize(dev, language='hi', backend='espeak', strip=True))
     if en.endswith('a') and not target.endswith(('a', 'ə')): target += 'ə'   # Shiva, Nala, Vamana: say the final a
     rows = []
     for c in cands(en, dev):
