@@ -1,0 +1,48 @@
+# TEMPORARY (branch voices-mio-test only, never merged): the Shabari story through the worker's real voice path,
+# set up exactly like worker.yml, once per new voice. Times everything and keeps the videos on this branch.
+name: voices-mio-test
+on: { push: { branches: [voices-mio-test] } }
+permissions: { contents: write }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { voice: [narrator_mio, narrator] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/huggingface, key: chatterbox-hf-v1 }
+      - uses: actions/cache@v4
+        with: { path: ~/mio-venv, key: mio-venv-v1-py312-torch2.6-tf4.57.1-f41765d }
+      - run: test -x ~/mio-venv/bin/python || (python3 -m venv ~/mio-venv && ~/mio-venv/bin/pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && ~/mio-venv/bin/pip install -q "transformers==4.57.1" accelerate soundfile kokoro-onnx==0.6.1 "miocodec @ git+https://github.com/Aratako/MioCodec@f41765d4d6f48649461fbb0c67add80169ce0f00")
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/mio-hf, key: indicmio-hf-v1 }
+      - name: render
+        env:
+          STORY_VOICE: ${{ matrix.voice }}
+          MIO_PYTHON: /home/runner/mio-venv/bin/python
+          MIO_HF_HOME: /home/runner/.cache/mio-hf
+        run: |
+          set -o pipefail; mkdir -p out
+          start=$(date +%s)
+          npx tsx src/render/story/sample.ts shabari 2>&1 | grep -v "%  " | tail -40 | tee out/render.log
+          echo "TOTAL_SECONDS $(( $(date +%s) - start ))" | tee -a out/render.log
+          mkdir -p ../test-out && ffmpeg -loglevel error -y -i out/story-shabari/video.mp4 -c:v libx264 -preset slow -crf 24 -tune animation -pix_fmt yuv420p -c:a copy -movflags +faststart "../test-out/Shabari - ${{ matrix.voice }}.mp4"
+          cp out/render.log "../test-out/render-${{ matrix.voice }}.log"; ls -la ../test-out
+      - if: always()
+        run: |
+          cd .. && git config user.name "voices-mio-test" && git config user.email "voices-mio-test@users.noreply.github.com"
+          git add -f test-out && git commit -qm "test render ${{ matrix.voice }} [skip]"
+          for t in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep $((RANDOM % 8 + 3)); done
