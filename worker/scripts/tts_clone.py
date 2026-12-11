@@ -146,9 +146,10 @@ class IndicF5:
         self.ref, self.ref_text = preprocess_ref_audio_text(ref, ref_text)
         self.nfe = int(os.environ.get('F5_NFE', '16'))
 
-    def say(self, text):
+    def say(self, text, speed=1.0):
+        """speed < 1 speaks slower (the old narrator's clip is fast: the channel's speed setting, e.g. 0.75, slows it)."""
         with self.torch.inference_mode():
-            wav, sr, _ = self.infer(self.ref, self.ref_text, text, self.model, self.vocoder, mel_spec_type='vocos', nfe_step=self.nfe, speed=1.0, device='cpu')
+            wav, sr, _ = self.infer(self.ref, self.ref_text, text, self.model, self.vocoder, mel_spec_type='vocos', nfe_step=self.nfe, speed=speed, device='cpu')
         return resample(np.asarray(wav, dtype=np.float32), sr)
 
 
@@ -241,7 +242,7 @@ def main():
             # (Sanskrit, already Devanagari) in the same voice when the verse voice is this voice too
             spoken = text if hi else to_devanagari(text, names)
             said_log.append({'beat': i, 'text': text, 'spoken': spoken})
-            audio = f5.say(spoken)
+            audio = f5.say(spoken, float(job.get('speed', 1.0)))
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
