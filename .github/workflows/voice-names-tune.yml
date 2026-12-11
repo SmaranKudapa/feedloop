@@ -1,0 +1,44 @@
+# TEMPORARY (branch voice-names-tune only, never merged): picks each name's spelling for the Storyteller voice by
+# phoneme scores and consistency across takes (worker/scripts/probe9/tune.py). Results committed as github-actions[bot].
+name: voice-names-tune
+on: { push: { branches: [voice-names-tune] } }
+permissions: { contents: write }
+defaults: { run: { shell: bash } }
+jobs:
+  tune:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] } }
+    env: { PYTHONUNBUFFERED: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: cd worker && npm ci && npx tsx scripts/probe9/dump_names.ts > /tmp/names.json
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/huggingface, key: names-tune-hf-v1 }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q setuptools chatterbox-tts==0.1.7 kokoro-onnx==0.6.1 rapidfuzz soundfile
+      - run: |
+          set -o pipefail
+          python3 worker/scripts/probe9/tune.py ${{ matrix.shard }} 15 /tmp/names.json res 2>&1 | grep -v -i warn | tee res-log.txt
+          cp res-log.txt res/shard${{ matrix.shard }}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shard-${{ matrix.shard }}', path: res }
+  collect:
+    needs: tune
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: probe9-out, merge-multiple: true }
+      - run: |
+          cat probe9-out/*.txt | grep target || true
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f probe9-out && git commit -qm "probe9 results [skip]" && git pull --rebase -q && git push
