@@ -1,21 +1,21 @@
- 51    2.9s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
-            HEARD: But at the end of the day, Koto Dichiru is Jadingyan.
- 39    4.2s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
-            HEARD: Tajini, Evindras, Niels Keings, Andy Zellow, and Diablo Moni Azuis
- 35    3.5s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
-            HEARD: Are these the new chan-giusho-annukalami-cav-sett-lava-de-zakre-n-zani?
- 41    3.6s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
-            HEARD: Over the N.S. Menogody Club at Producing, here it will be new news for you.
- 46    3.6s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
-            HEARD: Niscran Buf and your tradition series along with me that are no longer in the delusion?
- 45    7.3s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
-            HEARD: After a few days, the mother of the child was taken to the hospital and she was taken to the hospital.
- 36    3.4s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
-            HEARD: neglecting him, and I knew it was mad, dismeaned, am I? Nasty Nintra isn't.
- 47    3.7s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
-            HEARD: You can do whatever you want to do. You have to do whatever you want to do in the morning.
- 40    7.5s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
-            HEARD: Bring up one of my favorite books, Anstru Gephe, and it's called Amnon Jadduk Rehi Mimawama Dukanan, free and minnirian.
-MEAN 42.2  total 45.0s
-out/story-duel/video.mp4 45.0s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (1052s)
-render took 17 min
+ 97    3.0s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: This is the tale of one arrow that could kill a ten-headed king.
+ 93    4.2s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: She rams army head for the demon king raven for days and nothing could kill him.
+ 88    3.6s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: She rammed off his heads one by one, but it's time a new one grew back.
+ 99    3.6s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then Vibhishan, Ravan's own brother switched sides and came to Sriram.
+ 95    3.5s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: and for his novel he whispered, that is where his life is hidden.
+ 97    7.4s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Brahma had given Ravana a pot of Amrut, the nectar of immortality, and Ravana kept inside his navel, while it was there, he could not die.
+100    3.6s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+ 87    3.6s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: The Aerostruck Rowan in the Neville, the Omruc dried up and the Demon King fell.
+ 97    7.4s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: She rambowed his head, said fourth great scholar Ravan had once been. In the Ramayana, Goodwin's not through hatred, but by doing what is right.
+MEAN 94.8  total 45.2s
+out/story-duel/video.mp4 45.2s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (856s)
+render took 14 min
