@@ -1,0 +1,65 @@
+# TEMPORARY (branch revoice-f5-slow only, never merged): re-renders the 6 queued Guru Tales samples in the old channel's
+# narrator (IndicF5, voice narrator_f5), checks each narration with Whisper and the engine's pose floor, swaps the
+# ones that pass into their queue slots, and commits Shabari + the check logs back here as github-actions[bot].
+name: revoice-f5-slow
+on: { push: { branches: [revoice-f5-slow] } }
+permissions: { contents: write }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy: { fail-fast: false, matrix: { story: [shabari, tale, ganga, vamana, setu, duel] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10\n3.12" }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
+      - name: render in narrator_f5 at speed 0.75
+        env: { STORY_VOICE: narrator_f5, STORY_SPEED: '0.75' }
+        run: |
+          k=${{ matrix.story }}; mkdir -p out ../final; t0=$(date +%s)
+          npx tsx src/render/story/sample.ts $k 2>&1 | grep -v "%  " | tail -40 | tee out/render-$k.log
+          echo "render took $(( ($(date +%s) - t0) / 60 )) min" | tee -a out/render-$k.log
+          python3 scripts/probe/check.py out/story-$k/voice > out/check-$k.txt 2>/dev/null; cat out/check-$k.txt
+          mean=$(grep -o 'MEAN [0-9]*' out/check-$k.txt | cut -d' ' -f2)
+          pose=$(grep -o '"story_pose_ok",[0-9.]*' out/render-$k.log | cut -d, -f2); echo "story_pose_ok $pose  whisper mean $mean"
+          mkdir -p ../final/$k && cp out/check-$k.txt out/render-$k.log ../final/$k/
+          # swap only a render that passes the 97% pose floor and whose narration Whisper understood well
+          if python3 -c "import sys; sys.exit(0 if float('${pose:-0}') >= 0.97 and float('${mean:-0}') >= 85 else 1)"; then
+            cp out/story-$k/thumb.png ../final/$k/thumb.png
+            ffmpeg -loglevel error -y -i out/story-$k/video.mp4 -c:v libx264 -preset slow -crf 22 -tune animation -pix_fmt yuv420p -c:a copy -movflags +faststart ../final/$k/video.mp4
+            ls -la ../final/$k/video.mp4
+          else echo "NOT swapped: below the floor"; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.story }}', path: final }
+  swap:
+    needs: render
+    if: "always() && !contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: cd worker && npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: art, merge-multiple: true }
+      - run: ls -R art | head -40 && cd worker && npx tsx scripts/probe/swap_all.ts ../art
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: always()
+        run: |
+          mkdir -p revoice-f5-slow-out
+          for k in art/*/; do n=$(basename $k); cat "$k/check-$n.txt" "$k/render-$n.log" > "revoice-f5-slow-out/$n.txt" 2>/dev/null; done
+          [ -f art/shabari/video.mp4 ] && ffmpeg -loglevel error -y -i art/shabari/video.mp4 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 128k -movflags +faststart revoice-f5-slow-out/shabari.mp4
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f revoice-f5-slow-out && git commit -qm "revoice-f5-slow results [skip]" && git pull --rebase -q && git push
