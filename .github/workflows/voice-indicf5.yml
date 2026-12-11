@@ -1,0 +1,72 @@
+# TEMPORARY (branch voice-indicf5 only, never merged): clone the owner's old narrator with IndicF5 (MIT) and compare
+# plain English, English with Devanagari names, and all-Devanagari text. Results committed back as github-actions[bot].
+name: voice-indicf5
+on: { push: { branches: [voice-indicf5] } }
+permissions: { contents: write }
+jobs:
+  prep:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q demucs==4.0.1 faster-whisper soundfile
+      - uses: actions/cache@v4
+        with: { path: ~/.cache, key: probe6-prep-v1 }
+      - run: python3 worker/scripts/probe6/prep.py prep
+      - uses: actions/upload-artifact@v4
+        with: { name: prep, path: prep/refs }
+      - uses: actions/upload-artifact@v4
+        with: { name: prep-extra, path: "prep/prep.json\nprep/all-vocals.wav" }
+  synth:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: latin, ref: 1 }
+          - { mode: mixed, ref: 1 }
+          - { mode: deva, ref: 1 }
+          - { mode: mixed, ref: 2 }
+          - { mode: deva, ref: 2 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu "git+https://github.com/ai4bharat/IndicF5.git" faster-whisper rapidfuzz huggingface_hub soundfile && pip list 2>/dev/null | grep -i -E "^(torch|transformers|f5|vocos|accelerate) "
+      - uses: actions/cache@v4
+        with: { path: "~/indicf5\n~/.cache/huggingface", key: probe6-indicf5-v1 }
+      - run: test -f ~/indicf5/config.json || python3 worker/scripts/probe6/fetch_model.py ~/indicf5
+      - uses: actions/download-artifact@v4
+        with: { name: prep, path: prep/refs }
+      - run: |
+          python3 worker/scripts/probe6/synth.py ${{ matrix.mode }} ${{ matrix.ref }} ~/indicf5 prep out 2>&1 | grep -v -i "warn" | tee log.txt
+          mkdir -p res && cp log.txt "res/IndicF5-${{ matrix.mode }}-ref${{ matrix.ref }}.txt"
+          ffmpeg -loglevel error -y -i out/all.wav -c:a libmp3lame -b:a 128k "res/IndicF5-${{ matrix.mode }}-ref${{ matrix.ref }}.mp3"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'synth-${{ matrix.mode }}-${{ matrix.ref }}', path: res }
+  collect:
+    needs: [prep, synth]
+    if: "always() && !contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/download-artifact@v4
+        with: { path: probe6-art }
+      - run: |
+          mkdir -p probe6-out && find probe6-art -name 'IndicF5-*' -exec cp {} probe6-out/ \;
+          cp probe6-art/prep/* probe6-out/ 2>/dev/null; cp probe6-art/prep-extra/prep.json probe6-out/ 2>/dev/null
+          for w in probe6-out/ref*.wav; do [ -f "$w" ] && ffmpeg -loglevel error -y -i "$w" -b:a 128k "${w%.wav}.mp3"; done
+          ls -la probe6-out
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f probe6-out && git commit -qm "probe6 results [skip]" && git pull --rebase -q && git push
