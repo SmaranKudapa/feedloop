@@ -1,0 +1,29 @@
+ 96    4.7s  SAID: Shri Ram once ate berries that someone had already bitten. Here is why.
+            HEARD: Shri Ram once at berries that someone had already bitten, here is wine.
+ 89    4.5s  SAID: Shabari was a poor forest woman who served the sage Matang in his ashram.
+            HEARD: Shabri was a poor, forced woman who sowed the Seismatang in his ashram.
+100    5.2s  SAID: Before he died, the sage told her: Shri Ram will come here one day. Wait for him.
+            HEARD: Before he died, the sage told her Shri Ram will come here one day. Wait for him.
+100    5.7s  SAID: So she waited. Every morning, for years, she swept the path and picked fresh berries.
+            HEARD: so she waited. Every morning, for years, she swept the path and picked fresh berries.
+ 99    5.4s  SAID: And she tasted each one first, so that only the sweetest would be kept for him.
+            HEARD: And she tested each one first, so that only the sweetest would be kept for him.
+ 92    3.9s  SAID: She grew old. Her hair turned white. And still, she waited.
+            HEARD: She growled, her hair turned white, and still she wetted.
+ 99    4.7s  SAID: Then one morning, two princes walked up the path. Shri Ram and Lakshman.
+            HEARD: Then one morning, two princes walked up the path, Sri Ram and Lakshman.
+100    3.3s  SAID: My Lord, you came. I have waited my whole life for you.
+            HEARD: My Lord you came, I have waited my whole life for you.
+100    4.1s  SAID: She sat them down, and offered Shri Ram her basket of berries.
+            HEARD: She sat them down and offered Shri Ram her basket of berries.
+ 99    3.7s  SAID: I tasted every one, so that only the sweet ones reach you.
+            HEARD: I tasted everyone so that only the sweet ones reach you.
+ 95    3.5s  SAID: Lakshman was shocked. The berries had already been bitten.
+            HEARD: Lakshman was shot. The berries had already been bitten.
+ 96    6.3s  SAID: But Shri Ram ate every single one, smiling. No feast in any palace ever tasted sweeter to him.
+            HEARD: But Sriram, at every single one, smiling, no fist in any palace ever tested sweeter to him.
+ 99    6.0s  SAID: In Hinduism, Shabari shows that God sees the love in an offering, not the offering itself.
+            HEARD: In Hinduism, Shabri shows that God sees the love in an offering, not the offering itself.
+MEAN 97.2  total 67.8s
+out/story-shabari/video.mp4 67.8s qa=[["story_framed",1],["story_captions_fit",1],["story_pose_ok",1]] (1858s)
+render took 30 min

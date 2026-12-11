@@ -1,0 +1,21 @@
+100    3.9s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: This is the tale of the one arrow that could kill a ten-headed king.
+ 90    5.4s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: Sri Ram's army head, 4th Demon King Ravan 4 days and nothing could kill him.
+ 94    4.7s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: Sri Ram cut off his heads one by one, but it's time a new one grew back.
+ 99    4.5s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then Vibhishan, Ravan's own brother, switched sides and came to Sriram.
+ 97    4.1s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: M for his naval, he whispered, that is where his life is hidden.
+ 97    9.6s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Brahma had given Ravana a pot of Amrut, the nectar of immortality, and Ravana kept inside his navel. While it was there, he could not die.
+ 97    4.4s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: Sri Ram called on his most powerful weapon, the Aero of Brahma.
+ 81    4.7s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: Dyrostrak Ravan in the Neven, the Umrood dried up and the Demon King Fane.
+ 99    9.8s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: Sri Ram bowed his head, said for the great scholar Ravan had once been, in the Ramayana, good wins not through hatred, but by doing what is right.
+MEAN 94.9  total 56.6s
+out/story-duel/video.mp4 56.6s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (995s)
+render took 16 min
