@@ -32,16 +32,20 @@ export const NAMES: Record<string, string> = {
 
 /**
  * How the cloned voice says each name, where the automatic respelling (scripts/respell.py) isn't best. Picked on
- * Dec 10 2026 by a phoneme recognizer comparing each name, said in the Storyteller voice, with its Hindi sounds:
- * a name kept in its English spelling here was already heard right; a hyphen means the voice said it best in parts.
+ * Dec 10 2026 by a phoneme recognizer comparing each name, said 3 times in the Storyteller voice, with its Hindi
+ * sounds: a name kept in its English spelling here was already heard right; a hyphen means the voice said it best in
+ * parts. Don't write the short a as "u" or "uh" unless tested here: the voice mostly says them as the "oo" in "soup" (Shubree, Lukshmun);
+ * "a", "uck" (Luck-) and a doubled consonant after u (Shubb-) were heard right.
  */
 export const SAY: Record<string, string> = {
-  amrit: 'amrit', arjun: 'Ur-joon', ayodhya: 'Uh-yoh-dyaa', bali: 'Buhlee', bhagirath: 'Bhuhgeerut',
-  brahma: 'Bruhmaa', chalisa: 'Chalisa', dasharatha: 'Dushrut', draupadi: 'Drawpdee', ganga: 'Ganga', guru: 'gooroo',
-  hanuman: 'Hanuman', indra: 'Indra', jambavan: 'Jaam-buh-vaan', ji: 'ji', ke: 'ke', krishna: 'Krish-nuh',
-  kumati: 'Koomtee', kurukshetra: 'Kurukshetra', lakshman: 'Lukshmun', lanka: 'Lunkaa', mahabharata: 'Muhhaabhaarut',
-  mandodari: 'Mundohduhree', nala: 'Nul', onam: 'Ohnum', ram: 'Raam', rama: 'Raam', ramayana: 'Ramayana',
-  ravan: 'Raa-vun', ravana: 'Raa-vun', sangi: 'sangi', shabari: 'Shubree', shiva: 'Shiv', shri: 'Shree',
-  sita: 'Sita', sri: 'Shree', sugriv: 'Soo-greev', sumati: 'Sumati', vamana: 'Vaamun', vanara: 'vaanur',
-  vayu: 'Vaayoo', vibhishan: 'Vi-bhee-shun', vishnu: 'Vishnoo', vishwamitra: 'Vishwaamitruh',
+  amrit: 'amrit', angad: 'Angad', angada: 'Angad', arjun: 'Ur-joon', arjuna: 'Ur-joon', asura: 'Asura',
+  avatar: 'avatar', ayodhya: 'Uh-yoh-dyaa', bali: 'Bali', bhagirath: 'Bhageerath', bhagiratha: 'Bhageerath',
+  brahma: 'Brahma', chalisa: 'Chalisa', devas: 'Dayvas', draupadi: 'Drawpdee', ganga: 'Gahngaa', guru: 'gooroo',
+  hanuman: 'Huh-noo-maan', indra: 'Indra', jambavan: 'Jaamba-vaan', ji: 'ji', ke: 'ke', krishna: 'Krishna',
+  kurukshetra: 'Kurukshetra', lakshman: 'Luckshman', lanka: 'Lahnka', laxman: 'Luckshman', maa: 'Maa', nala: 'Nal', onam: 'Onum',
+  puranas: 'Puranas', rakshasas: 'Raakshasas', ram: 'Raam', rama: 'Raam', ramayan: 'Ramayan', ramayana: 'Ramayan',
+  ravan: 'Raavan', ravana: 'Raavan', sangi: 'sangi', shabari: 'Shubbree', shiv: 'Sheev', shiva: 'Sheev',
+  shri: 'Shree', shriram: 'Shree Raam', sita: 'Seetaa', sri: 'Shree', sugriv: 'Soo-greev', sugriva: 'Sugriva',
+  sumati: 'Sumati', vamana: 'Vaaman', vanara: 'vaa-nuhr', vanaras: 'Vaanars', vayu: 'Vaayoo',
+  vibhishan: 'Vibbeeshun', vishnu: 'Vishnoo',
 };

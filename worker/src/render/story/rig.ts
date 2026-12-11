@@ -27,7 +27,7 @@ const GOLD = '#e8b84a';
 export type Hand = 'relaxed' | 'open' | 'fist' | 'point' | 'grip' | 'palm' | 'flat' | 'count1' | 'count2' | 'count3' | 'mudra' | 'pray';
 /** Body points a hand can reach for (solved with IK so hands really meet the body: namaste, hips, heart, chin...). */
 export type Anchor = 'sternum' | 'heart' | 'chin' | 'mouth' | 'face' | 'brow' | 'hip' | 'belly' | 'shoulder_opp' | 'elbow_opp' | 'front_low' | 'front_mid' | 'draw';
-export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number; /** this far-side hand really is behind the body (hands behind the back) */ back?: boolean; /** IK elbow high and back (drawing a bowstring) */ up?: boolean; /** set by IK: the hand rests on the body / in front of it */ body?: boolean; /** depth foreshortening of the whole arm (an arm reaching toward the camera looks shorter) */ fs?: number }
+export interface ArmRig { a: number; e: number; w?: number; hand: Hand; to?: Anchor; dx?: number; dy?: number; /** this far-side hand really is behind the body (hands behind the back) */ back?: boolean; /** IK elbow high and back (drawing a bowstring) */ up?: boolean; /** set by IK: the hand rests on the body / in front of it */ body?: boolean; /** depth foreshortening of the whole arm (an arm reaching toward the camera looks shorter) */ fs?: number; /** foreshortening of the upper arm / the forearm alone (set by the body-point solver) */ fu?: number; ff?: number; /** placed by the body-point solver (a natural elbow), not by free joint angles */ anchored?: boolean }
 export interface Rig {
   t: number;
   yaw: number; // -1..1: − faces screen-left, + faces screen-right
@@ -138,12 +138,37 @@ const toCanvas = (ctx: Ctx, x: number, y: number) => { const m = ctx.getTransfor
 function armFK(g: G, s: { x: number; y: number }, a: ArmRig, f: number, t: number, behind: boolean) {
   const sway = Math.sin(t * 1.3 + (behind ? 1 : 0)) * 0.02;
   const th1 = f * (a.a + sway), th2 = th1 + f * a.e;
-  const fs = a.fs ?? 1;
-  const e = { x: s.x + Math.sin(th1) * g.armU * fs, y: s.y + Math.cos(th1) * g.armU * fs };
-  const wr = { x: e.x + Math.sin(th2) * g.armF * fs, y: e.y + Math.cos(th2) * g.armF * fs };
+  const fs = a.fs ?? 1, fu = a.fu ?? fs, ff = a.ff ?? fs;
+  const e = { x: s.x + Math.sin(th1) * g.armU * fu, y: s.y + Math.cos(th1) * g.armU * fu };
+  const wr = { x: e.x + Math.sin(th2) * g.armF * ff, y: e.y + Math.cos(th2) * g.armF * ff };
   const ang = Math.atan2(wr.y - e.y, wr.x - e.x) + (a.w ?? 0) * f;
   const hx = wr.x + Math.cos(ang) * g.hand * 0.2, hy = wr.y + Math.sin(ang) * g.hand * 0.2;
   return { th1, th2, e, wr, ang, hx, hy, gx: hx + Math.cos(ang) * g.hand * 0.6, gy: hy + Math.sin(ang) * g.hand * 0.6 };
+}
+/** The joints of both arms for a pose, in body units (the same maths drawRig uses): for the pose check and hand placement. */
+export function armPoints(d: CharDesign, r: Rig) {
+  const F = frameOf(d, r), { g, f } = F;
+  const n = armFK(g, F.sNear, r.near, f, r.t, false), fa = armFK(g, F.sFar, r.far, f, r.t, true);
+  return { F, near: { s: F.sNear, ...n }, far: { s: F.sFar, ...fa }, farFront: farInFront(g, F, r, fa, !!(r.hold ?? itemsFor(d)).both), both: bothAt(g, n, fa) };
+}
+/** Where one object held in BOTH hands is drawn: between the hands while both are on it; when one hand leaves it (to
+ *  eat, point, wave...) it stays in the other hand, the lower one, instead of floating in the air between them. */
+function bothAt(g: G, pN: ReturnType<typeof armFK>, pF: ReturnType<typeof armFK>) {
+  const gap = Math.hypot(pN.gx - pF.gx, pN.gy - pF.gy);
+  if (gap <= g.shW * 1.35) return { x: (pN.gx + pF.gx) / 2, y: (pN.gy + pF.gy) / 2, hands: 2 as const };
+  const p = pN.gy > pF.gy ? pN : pF;
+  return { x: p.gx, y: p.gy + g.hand * 0.4, hands: 1 as const };
+}
+/** Is the far forearm drawn IN FRONT of the body (the hand crosses over the chest), or does the whole far arm stay behind? */
+function farInFront(g: G, F: ReturnType<typeof frameOf>, r: Rig, pF: ReturnType<typeof armFK>, both: boolean) {
+  const { f, drop, sFar } = F;
+  // the far forearm only comes in front when the elbow really bends to bring the hand across the body (owner, Dec 10):
+  // an arm swinging back while walking, or hanging straight, stays behind even if its hand passes inside the shoulder
+  const inward = f * pF.hx < f * sFar.x - g.hand * 0.35 && pF.hy > g.shY - 40 + drop && pF.hy < g.waistY + 220 + drop && Math.abs(normA(r.far.e)) > 0.55;
+  // one thing in both hands: the far forearm comes round in front to hold it while the hands are below the shoulders;
+  // lifted overhead, the far arm goes up behind the head (drawn in front, it would cross the face)
+  const carry = both && pF.hy > g.shY - 40 + drop;
+  return !r.far.back && (inward || !!r.far.body || carry);
 }
 const WEAPONS = new Set(['gada', 'sword', 'axe', 'spear', 'trishul', 'vajra', 'goad', 'chakra', 'arrow']);
 /** A held thing: an item (built-in or library) gripped at the hand, or a prop (built-in or library) centred in the hand. */
@@ -153,13 +178,25 @@ function drawHeld(ctx: Ctx, key: string, scale: number, t: number, gold: string,
   heldDraw.prop?.(ctx, key, scale * size, t);
 }
 
-/** Two-bone IK: the shoulder angle and elbow bend that put the hand on a body point (elbow down and out). */
+const normA = (x: number) => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+/**
+ * A hand placed on a body point (owner, Dec 10 2026: "the hands get to where they need to be, but you are not paying
+ * attention to the actual arms ... it all needs to be physically possible"). Instead of a plain two-bone IK (whose
+ * second answer bends the elbow backwards or swings the upper arm across the face), the ELBOW goes where a body puts
+ * it, and the hand reaches from there:
+ *  - hand to the face (mouth, chin, cheek, brow): elbow below its own shoulder, in front of the chest;
+ *  - hand on the chest or belly, arms crossed: elbow down by the waist on its own side;
+ *  - hand on the hip: elbow out to its own side (akimbo).
+ * The arm reaching toward the camera is drawn shorter (each bone foreshortened on its own), never longer than the bone,
+ * so the pose is always one a body can make; the far forearm crossing the chest is drawn in front of it.
+ * up: a bowstring draw (elbow high and back) keeps the two-bone solve.
+ */
 export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' | 'chest'>, which: 'near' | 'far', arm: ArmRig): ArmRig {
   if (!arm.to) return arm;
   const F = frameOf(d, r), { g, f, ay, drop, headX } = F;
   const s = which === 'near' ? F.sNear : F.sFar;
   const cx = headX + f * ay * g.faceW * 0.24;
-  const side = which === 'near' ? -f : f;
+  const side = which === 'near' ? -f : f; // this arm's own side of the body, on screen
   const P: Record<Anchor, [number, number]> = {
     sternum: [f * ay * 22, g.shY + 105], heart: [f * ay * 22 + f * 34 * (1 - 0.4 * ay), g.shY + 112], chin: [cx + f * 6, g.headY + g.faceH * 1.05],
     mouth: [cx, g.headY + g.faceH * 0.6], face: [cx + side * g.faceW * 0.35, g.headY + g.faceH * 0.15], brow: [cx + f * 10, g.headY - g.faceH * 0.45],
@@ -170,24 +207,51 @@ export function solveArm(d: CharDesign, r: Pick<Rig, 'yaw' | 'seat' | 'crouch' |
   };
   const [tx, ty0] = P[arm.to];
   const px = tx + (arm.dx ?? 0) * f, py = ty0 + drop + (arm.dy ?? 0);
-  const side0 = which === 'near' ? -f : f; void side0;
-  // namaste: the far arm comes forward around the chest, so it is foreshortened (otherwise its elbow sticks out like a wing)
-  // the same for any far hand brought to something in front of the chest (a pot held in both hands, a hand on the heart)
-  const front = (['sternum', 'heart', 'belly', 'front_mid', 'front_low'] as Anchor[]).includes(arm.to);
-  const fsh = which === 'far' && (arm.hand === 'pray' || front) ? 0.72 : 1;
-  const L1 = g.armU * fsh, L2 = g.armF * fsh;
-  const vx = px - s.x, vy = py - s.y;
-  const D = Math.max(Math.abs(L1 - L2) + 2, Math.min(L1 + L2 - 1, Math.hypot(vx, vy)));
-  const thT = Math.atan2(vx, vy), al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
-  let best: ArmRig | null = null, score = -Infinity;
-  for (const th1 of [thT + al, thT - al]) {
-    const ex = s.x + Math.sin(th1) * L1, ey = s.y + Math.cos(th1) * L1;
-    const th2 = Math.atan2(px - ex, py - ey);
-    const sc = arm.up ? -ey * 0.4 - f * ex * 1.5 : ey * 1.0 + side * ex * (which === 'far' && front ? 0.2 : 0.6); // elbows hang low and out to their OWN side (or high and back, for a bowstring)
-    let e = (th2 - th1) * f; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
-    if (sc > score) { score = sc; best = { ...arm, a: th1 * f, e, to: undefined, body: arm.to !== 'hip', fs: fsh }; }
+  const L1 = g.armU, L2 = g.armF;
+  if (arm.up) {
+    // bowstring (owner, Dec 10: physically possible arms): the drawing elbow sits out behind the shoulder at about
+    // shoulder height, in line with the arrow; the upper arm points back (foreshortened in this 3/4 view) and the forearm
+    // runs level to the hand at the jaw. A plain two-bone solve put the elbow above the head, with the arm across the face.
+    let ex = s.x - f * 0.55 * L1, ey = s.y - 0.06 * L1;
+    let fx = px - ex, fy = py - ey, FD = Math.hypot(fx, fy);
+    if (FD > L2 * 0.97) { ex = px - (fx / FD) * L2 * 0.97; ey = py - (fy / FD) * L2 * 0.97; }
+    // the upper arm stays visible as a short stub out behind (never folded to nothing, never in front of the shoulder)
+    if ((ex - s.x) * f > -0.3 * L1) ex = s.x - f * 0.3 * L1;
+    if (ey > s.y + 0.15 * L1) ey = s.y + 0.15 * L1;
+    if (ey < s.y - 0.2 * L1) ey = s.y - 0.2 * L1;
+    fx = px - ex; fy = py - ey; FD = Math.hypot(fx, fy);
+    let hx = px, hy = py;
+    if (FD > L2) { hx = ex + (fx / FD) * L2; hy = ey + (fy / FD) * L2; FD = L2; }
+    const U = Math.hypot(ex - s.x, ey - s.y);
+    const th1 = Math.atan2(ex - s.x, ey - s.y), th2 = Math.atan2(hx - ex, hy - ey);
+    return { ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: true, anchored: true, fu: Math.max(0.3, Math.min(1, U / L1)), ff: Math.max(0.25, Math.min(1, FD / L2)) };
   }
-  return best!;
+  // where a body puts the elbow for this kind of reach
+  const kind = (['chin', 'mouth', 'face', 'brow', 'draw'] as Anchor[]).includes(arm.to) ? 'face' : arm.to === 'hip' ? 'hip' : 'body';
+  let ex: number, ey: number;
+  if (kind === 'face') { ex = s.x + side * 0.06 * L1 + f * 0.1 * L1; ey = s.y + (arm.to === 'brow' ? 0.42 : arm.to === 'face' ? 0.5 : 0.58) * L1; }
+  else if (kind === 'hip') { ex = s.x + side * 0.72 * L1; ey = s.y + 0.6 * L1; }
+  else { ex = s.x + side * 0.12 * L1 + f * 0.05 * L1; ey = s.y + 0.86 * L1; }
+  // the hand must be reachable from the elbow (the forearm is never drawn longer than it is) ...
+  let fx = px - ex, fy = py - ey, FD = Math.hypot(fx, fy);
+  let hx = px, hy = py;
+  if (FD > L2 * 0.97) {
+    ex = px - (fx / FD) * L2 * 0.97; ey = py - (fy / FD) * L2 * 0.97;
+    // a long reach across the body (arms crossed, a clap) never drags the elbow past the middle of the chest: the hand
+    // stops a little short of the point instead
+    const lim = -side * g.shW * 0.15;
+    if ((ex - lim) * side < 0) { ex = lim; const dx2 = px - ex, dy2 = py - ey, D2 = Math.hypot(dx2, dy2); if (D2 > L2 * 0.97) { hx = ex + (dx2 / D2) * L2 * 0.97; hy = ey + (dy2 / D2) * L2 * 0.97; } }
+  }
+  // ... and so must the elbow from the shoulder
+  const ux = ex - s.x, uy = ey - s.y, U = Math.hypot(ux, uy);
+  if (U > L1 * 0.98) { ex = s.x + (ux / U) * L1 * 0.98; ey = s.y + (uy / U) * L1 * 0.98; }
+  fx = hx - ex; fy = hy - ey; FD = Math.hypot(fx, fy);
+  const Uu = Math.max(1, Math.hypot(ex - s.x, ey - s.y));
+  const th1 = Math.atan2(ex - s.x, ey - s.y), th2 = Math.atan2(fx, fy);
+  return {
+    ...arm, a: normA(th1 * f), e: normA((th2 - th1) * f), to: undefined, body: arm.to !== 'hip', anchored: true,
+    fu: Math.max(0.3, Math.min(1, Uu / L1)), ff: Math.max(0.25, Math.min(1, FD / L2)), fs: undefined,
+  };
 }
 
 export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
@@ -280,15 +344,13 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   // grip, a reach across): only the upper arm stays behind. Clipped at the elbow so the shoulder joint stays hidden.
   ctx.save(); chestT(ctx);
   {
-    const inward = f * pF.hx < f * sFar.x - g.hand * 0.35 && pF.hy > g.shY - 40 + drop && pF.hy < g.waistY + 220 + drop;
-    const onBody = !!r.far.body;
-    if (!r.far.back && (inward || onBody || !!hold.both)) {
+    if (farInFront(g, frameOf(d, r), r, pF, !!hold.both)) {
       arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'), true);
     }
   }
   // --- one object held in BOTH hands sits between them, in front of the body, under the near hand
   HANDS.near = toCanvas(ctx, pN.gx, pN.gy); HANDS.far = toCanvas(ctx, pF.gx, pF.gy);
-  const bx = (pN.gx + pF.gx) / 2, by = (pN.gy + pF.gy) / 2;
+  const { x: bx, y: by } = bothAt(g, pN, pF);
   HANDS.both = toCanvas(ctx, bx, by); HANDS.chest = toCanvas(ctx, f * ay * 20, g.shY + 110 + drop);
   { const m = ctx.getTransform(); HANDS.scale = Math.hypot(m.a, m.b); }
   if (hold.both) { ctx.save(); ctx.translate(bx, by); drawHeld(ctx, hold.both.o, g.H / 900, r.t, gold, hold.both.size ?? 1); ctx.restore(); }

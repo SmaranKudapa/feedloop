@@ -754,12 +754,14 @@ export function hairCap(ctx: Ctx, g: G, d: CharDesign, crown: string) {
     return;
   }
   if (crown === 'turban' || crown === 'helmet') return;
+  // the cap covers the WHOLE skull (its top reaches past the head outline at y - h, and its sides past the back of the
+  // head in a three-quarter turn), so no bald strip shows between the hairline and a bun, braid or crown (owner, Dec 10)
   ctx.fillStyle = c;
   ctx.beginPath();
-  ctx.moveTo(-w * 1.02, y - h * 0.05);
-  ctx.bezierCurveTo(-w * 1.08, y - h * 1.15, w * 1.08, y - h * 1.15, w * 1.02, y - h * 0.05);
+  ctx.moveTo(-w * 1.1, y - h * 0.02);
+  ctx.bezierCurveTo(-w * 1.16, y - h * 1.42, w * 1.16, y - h * 1.42, w * 1.1, y - h * 0.02);
   ctx.bezierCurveTo(w * 0.96, y - h * 0.5, w * 0.5, y - h * 0.62, 0, y - h * 0.66);
-  ctx.bezierCurveTo(-w * 0.5, y - h * 0.62, -w * 0.96, y - h * 0.5, -w * 1.02, y - h * 0.05);
+  ctx.bezierCurveTo(-w * 0.5, y - h * 0.62, -w * 0.96, y - h * 0.5, -w * 1.1, y - h * 0.02);
   ctx.fill();
   if (st === 'braid') {
     ctx.fillStyle = c;

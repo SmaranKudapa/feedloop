@@ -12,7 +12,9 @@ export const FPS = 30;
 const SUB = 8; // physics substeps per frame
 
 export type SimFactory = (spec: SimSpec) => Sim;
-export interface QaFact { key: string; label: string; value: number }
+/** A measured fact about a render (share of frames that are right, 0-1). `min`: a hard floor, checked in code whether
+ * the reviewer is on or off; a render below it is never queued (producer.ts). */
+export interface QaFact { key: string; label: string; value: number; min?: number }
 export interface RenderResult { videoPath: string; thumbPath: string; durationSec: number; winner: string | null; qa: QaFact[] }
 export interface Pre { duration: number; events: SoundEvent[]; finishT: number; winner: string | null; finished: boolean; qa: QaFact[]; thumbT?: number }
 

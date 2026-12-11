@@ -12,7 +12,8 @@
     "story:sheet": "tsx src/render/story/sheet.ts",
     "typecheck": "tsc --noEmit",
     "once": "tsx src/index.ts --once",
-    "story:preview": "tsx src/render/story/preview.ts"
+    "story:preview": "tsx src/render/story/preview.ts",
+    "story:poses": "tsx src/render/story/posesheet.ts"
   },
   "keywords": [],
   "author": "",

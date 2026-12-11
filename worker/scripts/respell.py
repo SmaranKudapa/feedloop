@@ -4,16 +4,18 @@ Sanskrit / Hindi names respelled for an ENGLISH voice (the cloned Storyteller vo
 reads English text). An English reader says "Hanuman" as HAN-uh-man and "Ram" like the animal. Given the name in
 Devanagari (worker/src/story/names.ts), this writes it the way an English reader would say it right:
 
-  लंका -> Lunkaa     राम -> Raam     वामन -> Vaamun     लक्ष्मण -> Lukshmun     भगीरथ -> Bhuhgeerut
+  लंका -> Lahnkaa     राम -> Raam     वामन -> Vaaman     लक्ष्मण -> Luckshman     भगीरथ -> Bhageerat
 
 Rules (Hindi pronunciation of Sanskrit names, as Guru Tales narrates):
-- short a (inherent अ) is the "u" in "but": "uh" at the end of a syllable, "u" before a consonant (Raa-vun);
+- short a (inherent अ): the voice reads "u" and "uh" as the "oo" in "soup" (tested Dec 10 2026), so it is written "a"
+  in an open or last syllable (Bha-gee-rath, Raa-van), "uck" before k (Luck-shman) and "ah" in any other closed
+  syllable (Lahn-kaa);
   long आ is "aa" (father); इ "i", ई "ee"; उ/ऊ "oo"; ए "ay"; ऐ "ai"; ओ "oh"; औ "aw"; ऋ "ri".
 - schwa deletion (Hindi): no final short a (राम = Raam, not Raa-muh), unless the word ends in a cluster
-  (इंद्र = In-druh, कृष्ण = Krish-nuh); a medial short a between two vowel-carrying syllables, VC_CV, drops too.
+  (इंद्र = In-dra, कृष्ण = Krish-na); a medial short a between two vowel-carrying syllables, VC_CV, drops too.
 - English "th"/"dh" would be read as in "the"/"this": थ/ठ are written "t", ध/ढ "d" (the h of aspiration has no
   English spelling that a voice reads right). फ is "f" (as most Hindi speakers say it). व after a consonant is "w".
-- the syllables are written as one word (Huhnoomaan): with hyphens the voice broke names into separate words.
+- the syllables are written as one word (Hanoomaan): with hyphens the voice broke names into separate words.
 
 SAY (names.ts) can override a word whose automatic respelling still comes out wrong.
 """
@@ -139,11 +141,33 @@ def respell(dev):
     out = []
     for i, (on, v, coda, nas, vis) in enumerate(sylls):
         closed = bool(coda) or nas or vis
-        vs = VOWELS[v][1 if closed else 0]
-        if v == 'अ' and not closed and i == len(sylls) - 1:
-            vs = 'uh'
+        last = i == len(sylls) - 1
+        if v == 'अ':
+            # The short a. Never "u"/"uh": the cloned voice reads those as the "oo" in "soup" (Shubree, Lukshmun).
+            # Open or last: "a", which the voice says as the a in "about" (Bha-gee-rath, Raa-van, In-dra).
+            # Closed and not last: "a" there is the a in "cat" (Lak-, Lan-), so "uck" before k (Luck-shman) and
+            # "ah" before anything else (Gahn-gaa, Lahn-kaa).
+            if last or not closed:
+                vs = 'a'
+            elif coda[:1] == 'k' and not nas:
+                vs, coda = 'u', 'ck' + coda[1:]
+            elif coda[:1] == 'h' and not nas:
+                vs = 'a'  # Brah-maa
+            else:
+                vs = 'ah'
+        else:
+            vs = VOWELS[v][1 if closed else 0]
         if v == 'इ' and not closed:
-            vs = 'ee' if i == len(sylls) - 1 else 'i'  # a final open short i is lengthened (Bali = Buh-lee, not "lie")
+            if last:
+                vs = 'ee'  # a final open short i is lengthened (Bali = Ba-lee, not "lie")
+            else:
+                # an open short i before a single consonant reads as "eye" (Vai-bhee-); doubling it keeps the i short
+                # (Vib-bee-shan). Aspirated stops lose the h when doubled.
+                nx = sylls[i + 1][0]
+                if nx in ('bh', 'dh', 'gh', 'kh', 'jh'):
+                    sylls[i + 1][0] = nx = nx[0]
+                if len(nx) == 1 and nx not in 'yrwhv':
+                    coda = nx + coda
         nasal = ''
         if nas:
             nasal = 'n'
