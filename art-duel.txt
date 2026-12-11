@@ -1,0 +1,20 @@
+100    4.1s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: This is the tale of the one arrow that could kill a ten-headed king.
+ 98    5.9s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: Sriram's army had fought the demon king Ravin for days and nothing could kill him.
+ 99    5.5s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: Sriram cut off his heads, one by one, but each time a new one grew back.
+ 90    5.8s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then we be shown, Ravan's own brother switched sides and came to Sriram.
+100    4.1s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: Aim for his navel, he whispered. That is where his life is hidden.
+ 97    9.4s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Brahma had given Ravan a pot of omelette, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+ 97    4.3s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: Sriram called on his most powerful weapon, the Arrow of Bram.
+ 96    5.4s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: the arrow struck Ravon in the navel. The Omric dried up and the Demon King fell.
+ 95    8.7s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: Sri Rambaldi said, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+MEAN 96.9  total 58.4s
+out/story-duel/video.mp4 58.4s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (727s)
