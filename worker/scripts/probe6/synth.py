@@ -32,11 +32,15 @@ if os.path.exists(f'{mdir}/model.py'):   # printed only, to see how the copy bui
 sd = load_file(glob.glob(f'{mdir}/*.safetensors')[0]); print('weight groups:', Counter(k.split('.')[0] for k in sd))
 from f5_tts.model import DiT
 from f5_tts.infer.utils_infer import load_model, load_vocoder, infer_process, preprocess_ref_audio_text
-pre = 'ema_model.' if any(k.startswith('ema_model.') for k in sd) else ''
-ema = {(k if pre else 'ema_model.' + k): v for k, v in sd.items() if (k.startswith(pre) if pre else not k.startswith('vocoder.'))}
-save_file(ema, '/tmp/indicf5_ema.safetensors')
+import inspect
+print('load_model', inspect.signature(load_model))
 cfg = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)
-f5 = load_model(DiT, cfg, '/tmp/indicf5_ema.safetensors', mel_spec_type='vocos', vocab_file=vocab_f, device='cpu')
+kw = {k: v for k, v in dict(mel_spec_type='vocos', vocab_file=vocab_f, device='cpu').items() if k in inspect.signature(load_model).parameters}
+f5 = load_model(DiT, cfg, **kw)   # the same way the official model.py builds it, then its weights loaded below
+ema = {k[len('ema_model.'):]: v for k, v in sd.items() if k.startswith('ema_model.')}
+print('ema weights:', f5.load_state_dict(ema, strict=False))
+if hasattr(f5, 'mel_spec') and hasattr(f5.mel_spec, 'dummy'): f5.mel_spec.dummy.data.fill_(0)
+f5 = f5.float().eval()
 voc = load_vocoder(vocoder_name='vocos', is_local=False, device='cpu')
 vk = {k[len('vocoder.'):]: v for k, v in sd.items() if k.startswith('vocoder.')}
 if vk: print('vocoder weights from the checkpoint:', voc.load_state_dict(vk, strict=False))
