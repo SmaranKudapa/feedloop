@@ -1,0 +1,41 @@
+100    4.3s  SAID: This is the tale of a boy who took the universe back in three steps.
+            HEARD: This is the tale of a boy who took the universe back in three steps.
+100    9.0s  SAID: Bali, a demon king, had taken heaven from the gods. But he was famous for one thing: he never refused anyone a gift.
+            HEARD: Bali, a demon king, had taken heaven from the gods, but he was famous for one thing. He never refused anyone a gift.
+100    4.0s  SAID: Indra, the king of the gods, begged Lord Vishnu for help.
+            HEARD: Indra, the king of the gods, begged Lord Vishnu for help.
+100    4.3s  SAID: So Vishnu came to earth as Vamana, a little boy priest.
+            HEARD: So Vishnu came to earth as Vamana, a little boy priest.
+100    6.0s  SAID: He went to King Bali and asked for a gift: as much land as he could cover in three steps.
+            HEARD: He went to King Bali and asked for a gift as much land as he could cover in three steps.
+100    5.1s  SAID: Bali's guru warned him. Don't promise! That boy is Vishnu in disguise.
+            HEARD: Bali's Guru warned him, don't promise, that boy is Vishnu in disguise.
+100    7.2s  SAID: But Bali never broke a promise. He poured water into the boy's hands, the sacred way to seal a gift.
+            HEARD: But Bali never broke a promise. He poured water into the boys' hands, the sacred way to seal a gift.
+100    2.1s  SAID: Then the little boy began to grow.
+            HEARD: Then the little boy began to grow.
+100    2.3s  SAID: He grew taller than the sky itself.
+            HEARD: He grew taller than the sky itself.
+100    2.7s  SAID: With one step, he covered the whole earth.
+            HEARD: With one step, he covered the whole earth.
+ 78    2.0s  SAID: With the second, all of heaven.
+            HEARD: Would the second own of heaven?
+100    6.6s  SAID: There was no place left for the third step. So Bali knelt and bowed his head. Place your foot here, my lord.
+            HEARD: There was no place left for the third step, so Bali knelt and bowed his head, place your foot here my lord.
+100    1.4s  SAID: And Vishnu did.
+            HEARD: And Vishnu did.
+100    5.9s  SAID: He sent Bali down to rule the underworld, but blessed him to visit his people once a year.
+            HEARD: He sent Bali down to rule the underworld, but blessed him to visit his people once a year.
+100   10.8s  SAID: Kerala still celebrates that visit every year as Onam. In Hinduism, Bali shows that true greatness is giving everything, even your pride, to God.
+            HEARD: Kerala still celebrates that visit every year as Onam. In Hinduism, Bali shows that true greatness is giving everything, even your pride to God.
+MEAN 98.5  total 81.4s
+name            should sound   score  heard each time
+onam            onəm              44  zunam(44.44444444444444)
+guru            guru              60  iskuru(60.0)
+indra           idrə              67  indra(66.66666666666667)
+bali            bəli              67  bali(75.0) | nbali(66.66666666666667) | baliz(66.66666666666667) | ədbali(60.0) | əbali(66.66666666666667) | ntbali(60.0) | bali(75.0)
+vishnu          viʃnu             72  audviʃnu(76.92307692307692) | ovisno(54.54545454545454) | zviʃnu(90.9090909090909) | ndviʃlu(66.66666666666667)
+vamana          vamənə            92  zvamənə(92.3076923076923)
+NAMES mean 68  sounding off (<60): onam
+out/story-vamana/video.mp4 81.4s qa=[["story_framed",1],["story_captions_fit",1],["story_pose_ok",1]] (1081s)
+render took 18 min

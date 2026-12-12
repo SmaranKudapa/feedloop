@@ -1,0 +1,29 @@
+100    3.4s  SAID: This is the tale of a bridge made of floating stones.
+            HEARD: This is the tale of a bridge made of floating stones.
+ 94    3.1s  SAID: The stone did not sink. It floated.
+            HEARD: The storm did not sink, it floated.
+ 96    7.7s  SAID: Shri Ram had to cross the ocean to Lanka to rescue his wife, Sita. But there was no way across.
+            HEARD: Sri Rahman had to cross the ocean to Lahankar to rescue his wife, Sita. But there was no way across.
+ 96    6.2s  SAID: Then Nala, a vanara builder, stepped forward. I can build a bridge, he said.
+            HEARD: Ben Nala, a Vanada Builder, stepped forward. I can build a bridge, he said.
+100    6.6s  SAID: On every stone, they wrote Shri Ram's name, and with his name on them, the stones floated.
+            HEARD: On every stone, they wrote Shri Ram's name, and with his name on them, the stones floated.
+100    1.8s  SAID: The whole army joined in.
+            HEARD: The whole army joined in.
+ 98    3.5s  SAID: In just five days, the bridge reached Lanka.
+            HEARD: In just five days, the bridge reached Lahanka.
+ 97    2.7s  SAID: And Shri Ram's army crossed the sea.
+            HEARD: and Sriram's army crossed the sea.
+100    6.9s  SAID: In Hinduism, the name of God is itself a bridge, carrying the faithful across the ocean of life.
+            HEARD: In Hinduism, the name of God is itself a bridge, carrying the faithful across the ocean of life.
+MEAN 97.9  total 47.4s
+name            should sound   score  heard each time
+nala            nələ              44  nnala(44.44444444444444)
+vanara          vanərə            46  avanada(46.15384615384615)
+shri            ʃri               52  sri(66.66666666666667) | cri(66.66666666666667) | nsuei5(22.22222222222222)
+ram             ram               58  ijahm(50.0) | iramz(75.0) | irəmz(50.0)
+lanka           lənka             67  ulahənka(76.92307692307692) | ctlahənga(57.14285714285714)
+sita            sita              73  si5tau5(72.72727272727273)
+NAMES mean 57  sounding off (<60): nala, vanara, shri, ram
+out/story-setu/video.mp4 47.4s qa=[["story_framed",0.964],["story_captions_fit",1],["story_pose_ok",1]] (598s)
+render took 9 min
