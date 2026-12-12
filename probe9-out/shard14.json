@@ -1,0 +1,255 @@
+[
+ {
+  "name": "indra",
+  "dev": "इंद्र",
+  "target": "idrə",
+  "today": "Indra",
+  "rows": [
+   {
+    "spell": "Indra",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenindrəsmaild",
+     "ændðeninrəsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "kamadev",
+  "dev": "कामदेव",
+  "target": "kamdev",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Kaamdev",
+    "mean": 88.9,
+    "std": 12.4,
+    "t08": 83.3,
+    "t06": 94.4,
+    "std08": 13.6,
+    "std06": 7.9,
+    "heard": [
+     "ænðenkəmdevsmaild",
+     "ænðenkandefsmail"
+    ]
+   },
+   {
+    "spell": "Kahmdev",
+    "mean": 86.1,
+    "std": 17.8,
+    "t08": 88.9,
+    "t06": 83.3,
+    "std08": 7.9,
+    "std06": 23.6,
+    "heard": [
+     "ændðenkamdivsmaild",
+     "ændðenkamdivsmaild"
+    ]
+   },
+   {
+    "spell": "Kaamdeyv",
+    "mean": 69.4,
+    "std": 11.5,
+    "t08": 61.1,
+    "t06": 77.8,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenkəmdeivsmaild",
+     "ændðenkamleifsmaild"
+    ]
+   },
+   {
+    "spell": "Kaamadev",
+    "mean": 70.6,
+    "std": 15.6,
+    "t08": 63.3,
+    "t06": 77.8,
+    "std08": 17.8,
+    "std06": 7.9,
+    "heard": [
+     "ændðenkəmadeivsmaild",
+     "ændðenkamədevsmaild"
+    ]
+   },
+   {
+    "spell": "Kaamdehv",
+    "mean": 67.8,
+    "std": 14.5,
+    "t08": 63.3,
+    "t06": 72.2,
+    "std08": 17.8,
+    "std06": 7.9,
+    "heard": [
+     "ændðenkəmdevsmaild",
+     "ændðenkəndihivsmaild"
+    ]
+   },
+   {
+    "spell": "Kahmdayv",
+    "mean": 66.7,
+    "std": 13.6,
+    "t08": 66.7,
+    "t06": 66.7,
+    "std08": 13.6,
+    "std06": 13.6,
+    "heard": [
+     "ændðenkandaivsmaild",
+     "ænddenkamdævsmaild"
+    ]
+   },
+   {
+    "spell": "Kamadev",
+    "mean": 61.1,
+    "std": 7.9,
+    "t08": 61.1,
+    "t06": 61.1,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenkəmadeivsmaild",
+     "ændðenkəmadivsmaild"
+    ]
+   },
+   {
+    "spell": "Kaamdayv",
+    "mean": 62.2,
+    "std": 13.8,
+    "t08": 52.2,
+    "t06": 72.2,
+    "std08": 11.0,
+    "std06": 7.9,
+    "heard": [
+     "ændðenkəmdaivsmaild",
+     "ændðenkandavsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ayodhya",
+  "dev": "अयोध्या",
+  "target": "əjodhja",
+  "today": "Uh-yoh-dyaa",
+  "rows": [
+   {
+    "spell": "Ayohdyaa",
+    "mean": 52.4,
+    "std": 15.8,
+    "t08": 52.4,
+    "t06": 52.4,
+    "std08": 13.5,
+    "std06": 17.8,
+    "heard": [
+     "ændðenəjoudiasmaild",
+     "ændðenaioudiasmaild"
+    ]
+   },
+   {
+    "spell": "Ayohdyah",
+    "mean": 47.6,
+    "std": 6.7,
+    "t08": 47.6,
+    "t06": 47.6,
+    "std08": 6.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenaiodiasmaild",
+     "ændðenaioudiasmaild"
+    ]
+   },
+   {
+    "spell": "Ayodhya",
+    "mean": 50.0,
+    "std": 13.7,
+    "t08": 57.1,
+    "t06": 42.9,
+    "std08": 11.7,
+    "std06": 11.7,
+    "heard": [
+     "ændðenaijodɚsmaild",
+     "ændðenjodiəsmaild"
+    ]
+   },
+   {
+    "spell": "Uhyohdyaa",
+    "mean": 42.9,
+    "std": 0.0,
+    "t08": 42.9,
+    "t06": 42.9,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenuhaiədəsmaild",
+     "ændðenhuhaioudasmaild"
+    ]
+   },
+   {
+    "spell": "Uhyohdyah",
+    "mean": 45.2,
+    "std": 5.3,
+    "t08": 42.9,
+    "t06": 47.6,
+    "std08": 0.0,
+    "std06": 6.7,
+    "heard": [
+     "ændðenvujodiɚsmaild",
+     "ændðenujadiasmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "durga",
+  "dev": "दुर्गा",
+  "target": "durga",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Doorgaa",
+    "mean": 70.0,
+    "std": 10.0,
+    "t08": 66.7,
+    "t06": 73.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðendougəsmaild",
+     "ænddendugasmaild"
+    ]
+   },
+   {
+    "spell": "Doorgah",
+    "mean": 63.3,
+    "std": 7.5,
+    "t08": 60.0,
+    "t06": 66.7,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðendugɚsmaild",
+     "ændðendugɜsmaild"
+    ]
+   },
+   {
+    "spell": "Durga",
+    "mean": 56.7,
+    "std": 13.7,
+    "t08": 53.3,
+    "t06": 60.0,
+    "std08": 18.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðendogəsmaild",
+     "ænddendogəsmaid"
+    ]
+   }
+  ]
+ }
+]

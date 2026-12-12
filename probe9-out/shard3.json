@@ -1,0 +1,255 @@
+[
+ {
+  "name": "ravan",
+  "dev": "रावण",
+  "target": "ravən",
+  "today": "Raavan",
+  "rows": [
+   {
+    "spell": "Raavan",
+    "mean": 90.0,
+    "std": 10.0,
+    "t08": 93.3,
+    "t06": 86.7,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenravonsmaild",
+     "ænddenravənsmaild"
+    ]
+   },
+   {
+    "spell": "Ravan",
+    "mean": 83.3,
+    "std": 18.0,
+    "t08": 66.7,
+    "t06": 100.0,
+    "std08": 9.4,
+    "std06": 0.0,
+    "heard": [
+     "ændðenrəvinsmaild",
+     "ændðenrabinsmaild"
+    ]
+   },
+   {
+    "spell": "Rahvan",
+    "mean": 60.0,
+    "std": 11.5,
+    "t08": 66.7,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenrafansmaild",
+     "ændðenrafansmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "vayu",
+  "dev": "वायु",
+  "target": "vaju",
+  "today": "Vaayoo",
+  "rows": [
+   {
+    "spell": "Vahyoo",
+    "mean": 95.8,
+    "std": 9.3,
+    "t08": 91.7,
+    "t06": 100.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðenvajusmaild",
+     "ændðenvajusmaild"
+    ]
+   },
+   {
+    "spell": "Vayu",
+    "mean": 79.2,
+    "std": 9.3,
+    "t08": 75.0,
+    "t06": 83.3,
+    "std08": 0.0,
+    "std06": 11.8,
+    "heard": [
+     "ændðenvaijusmaild",
+     "ændðenvaiusmaild"
+    ]
+   },
+   {
+    "spell": "Vaayoo",
+    "mean": 70.8,
+    "std": 17.2,
+    "t08": 66.7,
+    "t06": 75.0,
+    "std08": 11.8,
+    "std06": 20.4,
+    "heard": [
+     "ændðenvaiusmail",
+     "ænddenvaiousmaild"
+    ]
+   },
+   {
+    "spell": "Veu",
+    "mean": 41.7,
+    "std": 11.8,
+    "t08": 33.3,
+    "t06": 50.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðenvismaild",
+     "ændðemviusmaild"
+    ]
+   },
+   {
+    "spell": "Vaeoo",
+    "mean": 37.5,
+    "std": 12.5,
+    "t08": 33.3,
+    "t06": 41.7,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðenveiʃumilsmaild",
+     "ændðenveiusmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "karma",
+  "dev": "कर्म",
+  "target": "kərmə",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Karma",
+    "mean": 60.0,
+    "std": 0.0,
+    "t08": 60.0,
+    "t06": 60.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ædðinkaməsmaild",
+     "ændðenkaməsmaild"
+    ]
+   },
+   {
+    "spell": "Karmah",
+    "mean": 60.0,
+    "std": 0.0,
+    "t08": 60.0,
+    "t06": 60.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenkaməsmaild",
+     "ændenkaməsmai"
+    ]
+   },
+   {
+    "spell": "Kahrma",
+    "mean": 53.3,
+    "std": 9.4,
+    "t08": 53.3,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenkarmasmaild",
+     "ændðenkaməsmaild"
+    ]
+   },
+   {
+    "spell": "Kahrmah",
+    "mean": 53.3,
+    "std": 9.4,
+    "t08": 53.3,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenkarmasmaild",
+     "ænddengaməsmaild"
+    ]
+   },
+   {
+    "spell": "Kaarma",
+    "mean": 50.0,
+    "std": 10.0,
+    "t08": 46.7,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenkamasmaild",
+     "ændðenkamasmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "valmiki",
+  "dev": "वाल्मीकि",
+  "target": "valmiki",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Valmiki",
+    "mean": 88.1,
+    "std": 5.3,
+    "t08": 90.5,
+    "t06": 85.7,
+    "std08": 6.7,
+    "std06": 0.0,
+    "heard": [
+     "ænðenvelmikismaild",
+     "ænddemvalmikismaild"
+    ]
+   },
+   {
+    "spell": "Vaalmeekee",
+    "mean": 85.7,
+    "std": 11.7,
+    "t08": 90.5,
+    "t06": 81.0,
+    "std08": 13.5,
+    "std06": 6.7,
+    "heard": [
+     "ændðenvamækismaild",
+     "ændðemvalmikismaild"
+    ]
+   },
+   {
+    "spell": "Vahlmeekee",
+    "mean": 83.3,
+    "std": 12.8,
+    "t08": 76.2,
+    "t06": 90.5,
+    "std08": 13.5,
+    "std06": 6.7,
+    "heard": [
+     "ændðenvalmikəsmaild",
+     "ændðenvaləmikəsmaild"
+    ]
+   },
+   {
+    "spell": "Vaalmikee",
+    "mean": 81.0,
+    "std": 15.8,
+    "t08": 71.4,
+    "t06": 90.5,
+    "std08": 11.7,
+    "std06": 13.5,
+    "heard": [
+     "ændðenvaumikismaild",
+     "ændðenvonmaikismaild"
+    ]
+   }
+  ]
+ }
+]

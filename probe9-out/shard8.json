@@ -1,0 +1,229 @@
+[
+ {
+  "name": "lanka",
+  "dev": "लंका",
+  "target": "lənka",
+  "today": "Lahnka",
+  "rows": [
+   {
+    "spell": "Lahnkaa",
+    "mean": 80.0,
+    "std": 11.5,
+    "t08": 86.7,
+    "t06": 73.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenlənkasmaild",
+     "ændðenləngasmaild"
+    ]
+   },
+   {
+    "spell": "Lahnkah",
+    "mean": 66.7,
+    "std": 9.4,
+    "t08": 60.0,
+    "t06": 73.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenlankəsmaild",
+     "ænddenlangasmaild"
+    ]
+   },
+   {
+    "spell": "Lahnka",
+    "mean": 56.7,
+    "std": 7.5,
+    "t08": 60.0,
+    "t06": 53.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenlankəsmaid",
+     "ænddenlangasmaid"
+    ]
+   },
+   {
+    "spell": "Lanka",
+    "mean": 56.7,
+    "std": 7.5,
+    "t08": 60.0,
+    "t06": 53.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenlænkəsmaild",
+     "ændðenlænkəsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "sita",
+  "dev": "सीता",
+  "target": "sita",
+  "today": "Seetaa",
+  "rows": [
+   {
+    "spell": "Seetaa",
+    "mean": 87.5,
+    "std": 12.5,
+    "t08": 91.7,
+    "t06": 83.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðensidasmaild",
+     "ændðensitasmaild"
+    ]
+   },
+   {
+    "spell": "Sitaa",
+    "mean": 75.0,
+    "std": 14.4,
+    "t08": 66.7,
+    "t06": 83.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðensidasmaild",
+     "ænddensidasmail"
+    ]
+   },
+   {
+    "spell": "Sita",
+    "mean": 62.5,
+    "std": 19.1,
+    "t08": 58.3,
+    "t06": 66.7,
+    "std08": 11.8,
+    "std06": 23.6,
+    "heard": [
+     "ændðensidəsmaild",
+     "ændðensidɚsmaild"
+    ]
+   },
+   {
+    "spell": "Seetah",
+    "mean": 58.3,
+    "std": 11.8,
+    "t08": 58.3,
+    "t06": 58.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðensidəsmaild",
+     "ændðensitɚsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "bhagavad",
+  "dev": "भगवद्",
+  "target": "bhəgəvəd",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Bhagavad",
+    "mean": 45.8,
+    "std": 11.8,
+    "t08": 50.0,
+    "t06": 41.7,
+    "std08": 10.2,
+    "std06": 11.8,
+    "heard": [
+     "ændðenbagəvadsmaild",
+     "ændðenbagəbadsmaild"
+    ]
+   },
+   {
+    "spell": "Bhahgvad",
+    "mean": 39.1,
+    "std": 11.9,
+    "t08": 41.7,
+    "t06": 36.6,
+    "std08": 11.8,
+    "std06": 11.4,
+    "heard": [
+     "ændðenbagvadsmaild",
+     "ænddenbɜhabbotsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ravana",
+  "dev": "रावण",
+  "target": "ravənə",
+  "today": "Raavan",
+  "rows": [
+   {
+    "spell": "Raavana",
+    "mean": 80.6,
+    "std": 6.2,
+    "t08": 83.3,
+    "t06": 77.8,
+    "std08": 0.0,
+    "std06": 7.9,
+    "heard": [
+     "ændðenravənɚsmaild",
+     "ænddenrravənɜsmaild"
+    ]
+   },
+   {
+    "spell": "Raavan",
+    "mean": 75.0,
+    "std": 8.3,
+    "t08": 77.8,
+    "t06": 72.2,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenravonsmaild",
+     "ænddenravənsmaild"
+    ]
+   },
+   {
+    "spell": "Raavanah",
+    "mean": 75.0,
+    "std": 8.3,
+    "t08": 72.2,
+    "t06": 77.8,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenrabənasmaild",
+     "ænddenrævənasmaild"
+    ]
+   },
+   {
+    "spell": "Ravana",
+    "mean": 72.2,
+    "std": 7.9,
+    "t08": 72.2,
+    "t06": 72.2,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenravənɚsmaild",
+     "ænddenrævənɚsmaild"
+    ]
+   },
+   {
+    "spell": "Rahvan",
+    "mean": 50.0,
+    "std": 9.6,
+    "t08": 55.6,
+    "t06": 44.4,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenrafansmaild",
+     "ændðenrafansmaild"
+    ]
+   }
+  ]
+ }
+]

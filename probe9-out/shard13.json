@@ -1,0 +1,229 @@
+[
+ {
+  "name": "lakshman",
+  "dev": "लक्ष्मण",
+  "target": "ləkʃmən",
+  "today": "Luckshman",
+  "rows": [
+   {
+    "spell": "Luckshman",
+    "mean": 88.1,
+    "std": 9.8,
+    "t08": 90.5,
+    "t06": 85.7,
+    "std08": 6.7,
+    "std06": 11.7,
+    "heard": [
+     "ændðenlakʃmənsmaild",
+     "ænddenlakʃmənsmaild"
+    ]
+   },
+   {
+    "spell": "Lakshman",
+    "mean": 73.8,
+    "std": 5.3,
+    "t08": 71.4,
+    "t06": 76.2,
+    "std08": 0.0,
+    "std06": 6.7,
+    "heard": [
+     "ænddenlakʃmansmaild",
+     "ændðenlækʃvənsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "mahadev",
+  "dev": "महादेव",
+  "target": "mahadev",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Mahahdev",
+    "mean": 85.7,
+    "std": 8.2,
+    "t08": 90.5,
+    "t06": 81.0,
+    "std08": 6.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenmahadevsmaild",
+     "ænddemmahadivsmaild"
+    ]
+   },
+   {
+    "spell": "Mahaadev",
+    "mean": 83.3,
+    "std": 12.8,
+    "t08": 95.2,
+    "t06": 71.4,
+    "std08": 6.7,
+    "std06": 0.0,
+    "heard": [
+     "ændðenməhadevsmaild",
+     "ænddemmahadevsmaild"
+    ]
+   },
+   {
+    "spell": "Mahadev",
+    "mean": 81.0,
+    "std": 10.6,
+    "t08": 85.7,
+    "t06": 76.2,
+    "std08": 11.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenməhadivsmaild",
+     "ændðenmahadevsmaild"
+    ]
+   },
+   {
+    "spell": "Mahaadayv",
+    "mean": 71.4,
+    "std": 0.0,
+    "t08": 71.4,
+    "t06": 71.4,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenməhadeivsmaild",
+     "ændðenmahadədeivsmaild"
+    ]
+   },
+   {
+    "spell": "Mahaadeiv",
+    "mean": 69.0,
+    "std": 5.3,
+    "t08": 71.4,
+    "t06": 66.7,
+    "std08": 0.0,
+    "std06": 6.7,
+    "heard": [
+     "ændðenməhadivsmaild",
+     "ænddenmahadaivsmaild"
+    ]
+   },
+   {
+    "spell": "Mahaadehv",
+    "mean": 66.7,
+    "std": 10.6,
+    "t08": 71.4,
+    "t06": 61.9,
+    "std08": 11.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenməhadəsmaild",
+     "ænddemmahadesmaild"
+    ]
+   },
+   {
+    "spell": "Mahaadeyv",
+    "mean": 66.7,
+    "std": 10.6,
+    "t08": 71.4,
+    "t06": 61.9,
+    "std08": 11.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenməhadjivsmaild",
+     "ændðemmahadihivsmaild"
+    ]
+   },
+   {
+    "spell": "Mahahdayv",
+    "mean": 66.7,
+    "std": 10.6,
+    "t08": 66.7,
+    "t06": 66.7,
+    "std08": 13.5,
+    "std06": 6.7,
+    "heard": [
+     "ændðenməhadəjuvsmaild",
+     "ænddemməhadaijəvsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "bhim",
+  "dev": "भीम",
+  "target": "bhim",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Bheem",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbimsmaild",
+     "ændðenbimsmaild"
+    ]
+   },
+   {
+    "spell": "Bhim",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbimsmaild",
+     "ændðenbimsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "prahlad",
+  "dev": "प्रह्लाद",
+  "target": "prəhlad",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Prahlad",
+    "mean": 71.7,
+    "std": 13.8,
+    "t08": 67.2,
+    "t06": 76.2,
+    "std08": 17.1,
+    "std06": 6.7,
+    "heard": [
+     "ændðenprəladsmaild",
+     "ændðenbrahalismaild"
+    ]
+   },
+   {
+    "spell": "Prahlaad",
+    "mean": 66.7,
+    "std": 6.7,
+    "t08": 66.7,
+    "t06": 66.7,
+    "std08": 6.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðenprəhaləsmaild",
+     "ænddempralɜhadsmaild"
+    ]
+   },
+   {
+    "spell": "Prahlahd",
+    "mean": 60.1,
+    "std": 14.7,
+    "t08": 58.2,
+    "t06": 61.9,
+    "std08": 19.5,
+    "std06": 6.7,
+    "heard": [
+     "ændðenprəhardsmaild",
+     "ændðenbrahələhædsmaild"
+    ]
+   }
+  ]
+ }
+]

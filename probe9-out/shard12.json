@@ -1,0 +1,255 @@
+[
+ {
+  "name": "shabari",
+  "dev": "शबरी",
+  "target": "ʃəbri",
+  "today": "Shubbree",
+  "rows": [
+   {
+    "spell": "Shubbree",
+    "mean": 80.0,
+    "std": 11.5,
+    "t08": 73.3,
+    "t06": 86.7,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenʃobrismaild",
+     "ændðenʃublismaild"
+    ]
+   },
+   {
+    "spell": "Shabari",
+    "mean": 73.3,
+    "std": 9.4,
+    "t08": 73.3,
+    "t06": 73.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenʃəbarismaild",
+     "ændðenʃəbarismaild"
+    ]
+   },
+   {
+    "spell": "Shahbree",
+    "mean": 66.7,
+    "std": 14.9,
+    "t08": 60.0,
+    "t06": 73.3,
+    "std08": 16.3,
+    "std06": 9.4,
+    "heard": [
+     "ændðenʃabrismaild",
+     "ændðenʃaplismaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ramayana",
+  "dev": "रामायण",
+  "target": "ramajənə",
+  "today": "Ramayan",
+  "rows": [
+   {
+    "spell": "Raamaayana",
+    "mean": 75.0,
+    "std": 10.2,
+    "t08": 79.2,
+    "t06": 70.8,
+    "std08": 11.8,
+    "std06": 5.9,
+    "heard": [
+     "ændðenramaiənəsmaild",
+     "ændðenramaijənasmaild"
+    ]
+   },
+   {
+    "spell": "Ramayana",
+    "mean": 70.8,
+    "std": 9.3,
+    "t08": 70.8,
+    "t06": 70.8,
+    "std08": 5.9,
+    "std06": 11.8,
+    "heard": [
+     "ændðenrəmaiənəsmaid",
+     "ændðenramaiænəsmaild"
+    ]
+   },
+   {
+    "spell": "Raamaayan",
+    "mean": 68.8,
+    "std": 9.5,
+    "t08": 62.5,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 10.2,
+    "heard": [
+     "ændðenrəmaiənsmaild",
+     "ændðenræmaiənsmaild"
+    ]
+   },
+   {
+    "spell": "Ramean",
+    "mean": 64.6,
+    "std": 4.7,
+    "t08": 66.7,
+    "t06": 62.5,
+    "std08": 5.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðenramiənsmaild",
+     "ændðenramiənsmaild"
+    ]
+   },
+   {
+    "spell": "Ramayanah",
+    "mean": 66.7,
+    "std": 9.3,
+    "t08": 62.5,
+    "t06": 70.8,
+    "std08": 10.2,
+    "std06": 5.9,
+    "heard": [
+     "ændðenramaienəsmaild",
+     "ændðenramijanasmaild"
+    ]
+   },
+   {
+    "spell": "Ramayan",
+    "mean": 64.6,
+    "std": 8.6,
+    "t08": 62.5,
+    "t06": 66.7,
+    "std08": 10.2,
+    "std06": 5.9,
+    "heard": [
+     "ændðenrəmaiənsmaild",
+     "ændðenræmaiænsmaild"
+    ]
+   },
+   {
+    "spell": "Raamaayanah",
+    "mean": 64.6,
+    "std": 11.2,
+    "t08": 58.3,
+    "t06": 70.8,
+    "std08": 5.9,
+    "std06": 11.8,
+    "heard": [
+     "ændðenrəmainasmaild",
+     "ændðenramaianasmaild"
+    ]
+   },
+   {
+    "spell": "Rahmahyan",
+    "mean": 60.4,
+    "std": 4.7,
+    "t08": 62.5,
+    "t06": 58.3,
+    "std08": 0.0,
+    "std06": 5.9,
+    "heard": [
+     "ændðenraməhaiənsmaild",
+     "ændðenramahinsmaild"
+    ]
+   },
+   {
+    "spell": "Raamaean",
+    "mean": 58.3,
+    "std": 5.9,
+    "t08": 62.5,
+    "t06": 54.2,
+    "std08": 0.0,
+    "std06": 5.9,
+    "heard": [
+     "ændðenrəmaiənsmaild",
+     "ændðenrəmaiənsmaild"
+    ]
+   },
+   {
+    "spell": "Rameana",
+    "mean": 60.4,
+    "std": 13.3,
+    "t08": 58.3,
+    "t06": 62.5,
+    "std08": 15.6,
+    "std06": 10.2,
+    "heard": [
+     "ændðenramianəsmaild",
+     "ændðenramjɜnɜsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "yudhishthir",
+  "dev": "युधिष्ठिर",
+  "target": "judhiʃthir",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Yoodishtir",
+    "mean": 68.3,
+    "std": 3.7,
+    "t08": 70.0,
+    "t06": 66.7,
+    "std08": 0.0,
+    "std06": 4.7,
+    "heard": [
+     "ændðenjudiʃtismaild",
+     "ændðenjudiʃtismaild"
+    ]
+   },
+   {
+    "spell": "Yudhishthir",
+    "mean": 68.3,
+    "std": 3.7,
+    "t08": 66.7,
+    "t06": 70.0,
+    "std08": 4.7,
+    "std06": 0.0,
+    "heard": [
+     "ændðenjudiʃtiɚsmaild",
+     "ænðenjudiʃtiɚsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "hiranyakashipu",
+  "dev": "हिरण्यकशिपु",
+  "target": "hirənjəkʃipu",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Hiranyakashipu",
+    "mean": 66.7,
+    "std": 4.8,
+    "t08": 63.9,
+    "t06": 69.4,
+    "std08": 3.9,
+    "std06": 3.9,
+    "heard": [
+     "ændðenhidanjakəʃipusmaild",
+     "ændðenhilanjakəʃipusmail"
+    ]
+   },
+   {
+    "spell": "Hirahnyuckshippoo",
+    "mean": 65.3,
+    "std": 14.0,
+    "t08": 55.6,
+    "t06": 75.0,
+    "std08": 7.9,
+    "std06": 11.8,
+    "heard": [
+     "ændðenhidaʃipusmaild",
+     "ænðenjiranijukuʃmaild"
+    ]
+   }
+  ]
+ }
+]

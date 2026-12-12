@@ -1,0 +1,203 @@
+[
+ {
+  "name": "ganga",
+  "dev": "गंगा",
+  "target": "gənga",
+  "today": "Gahngaa",
+  "rows": [
+   {
+    "spell": "Ganga",
+    "mean": 73.3,
+    "std": 9.4,
+    "t08": 66.7,
+    "t06": 80.0,
+    "std08": 9.4,
+    "std06": 0.0,
+    "heard": [
+     "ændðengəngəsmaild",
+     "ændðengangɚsmaild"
+    ]
+   },
+   {
+    "spell": "Gahngaa",
+    "mean": 70.0,
+    "std": 10.0,
+    "t08": 66.7,
+    "t06": 73.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðengəhəngasmaild",
+     "ænddengangɜsmaild"
+    ]
+   },
+   {
+    "spell": "Gahngah",
+    "mean": 66.7,
+    "std": 9.4,
+    "t08": 60.0,
+    "t06": 73.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ænddengaxnasmaid",
+     "ænddengangəsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "guru",
+  "dev": "गुरु",
+  "target": "guru",
+  "today": "gooroo",
+  "rows": [
+   {
+    "spell": "Guru",
+    "mean": 91.7,
+    "std": 11.8,
+    "t08": 91.7,
+    "t06": 91.7,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðengurusmaild",
+     "ændðengurusmaild"
+    ]
+   },
+   {
+    "spell": "Gooroo",
+    "mean": 83.3,
+    "std": 11.8,
+    "t08": 91.7,
+    "t06": 75.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðengurusmaild",
+     "ændðengudusmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "arjun",
+  "dev": "अर्जुन",
+  "target": "ərɟun",
+  "today": "Ur-joon",
+  "rows": [
+   {
+    "spell": "Arjun",
+    "mean": 50.0,
+    "std": 10.0,
+    "t08": 46.7,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenarjunsmaild",
+     "ændðenajunsmaid"
+    ]
+   },
+   {
+    "spell": "Ahrjoon",
+    "mean": 46.7,
+    "std": 9.4,
+    "t08": 53.3,
+    "t06": 40.0,
+    "std08": 9.4,
+    "std06": 0.0,
+    "heard": [
+     "ændðenarjunsmaild",
+     "ændðenajunsmaild"
+    ]
+   },
+   {
+    "spell": "Urjoon",
+    "mean": 43.3,
+    "std": 7.5,
+    "t08": 40.0,
+    "t06": 46.7,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenujunsmaild",
+     "ændðenujunsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "mahabharata",
+  "dev": "महाभारत",
+  "target": "mahabharatə",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Mahaabhaarata",
+    "mean": 83.3,
+    "std": 9.7,
+    "t08": 87.9,
+    "t06": 78.8,
+    "std08": 8.6,
+    "std06": 8.6,
+    "heard": [
+     "ændðenməhabharatasmaild",
+     "ænddemmahabharədasmaild"
+    ]
+   },
+   {
+    "spell": "Mahaabhaaratah",
+    "mean": 69.7,
+    "std": 6.8,
+    "t08": 66.7,
+    "t06": 72.7,
+    "std08": 4.3,
+    "std06": 7.4,
+    "heard": [
+     "ændðenməhabahadəjasmaild",
+     "ænddemməhabəhabəsmaild"
+    ]
+   },
+   {
+    "spell": "Mahaabhaarat",
+    "mean": 65.2,
+    "std": 9.7,
+    "t08": 60.6,
+    "t06": 69.7,
+    "std08": 8.6,
+    "std06": 8.6,
+    "heard": [
+     "ændðenmahabaradsmaild",
+     "ænddemmahabəvɚdsmaild"
+    ]
+   },
+   {
+    "spell": "Mahabharata",
+    "mean": 63.6,
+    "std": 9.1,
+    "t08": 60.6,
+    "t06": 66.7,
+    "std08": 8.6,
+    "std06": 8.6,
+    "heard": [
+     "ændðenməhabradasmaild",
+     "ænddemmahəbadəsmaild"
+    ]
+   },
+   {
+    "spell": "Mahahbhahrat",
+    "mean": 63.6,
+    "std": 9.1,
+    "t08": 63.6,
+    "t06": 63.6,
+    "std08": 12.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðenməhahodsmaild",
+     "ænddemmahaharədsmaild"
+    ]
+   }
+  ]
+ }
+]

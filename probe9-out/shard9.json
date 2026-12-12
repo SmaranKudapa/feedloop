@@ -1,0 +1,307 @@
+[
+ {
+  "name": "bhagirath",
+  "dev": "भगीरथ",
+  "target": "bhəgirəth",
+  "today": "Bhageerath",
+  "rows": [
+   {
+    "spell": "Bhagheerath",
+    "mean": 55.6,
+    "std": 6.4,
+    "t08": 59.3,
+    "t06": 51.9,
+    "std08": 5.2,
+    "std06": 5.2,
+    "heard": [
+     "ændðenbəgiratsmaild",
+     "ændðembəgiradsmaild"
+    ]
+   },
+   {
+    "spell": "Bhagirat",
+    "mean": 53.7,
+    "std": 4.1,
+    "t08": 51.9,
+    "t06": 55.6,
+    "std08": 5.2,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbagidotsmaild",
+     "ændðembagiratsmaild"
+    ]
+   },
+   {
+    "spell": "Bhageerath",
+    "mean": 53.7,
+    "std": 11.9,
+    "t08": 55.6,
+    "t06": 51.9,
+    "std08": 9.1,
+    "std06": 13.9,
+    "heard": [
+     "ændðenbəgidadatsmaild",
+     "ændðembagiraθsmaild"
+    ]
+   },
+   {
+    "spell": "Bhagheerat",
+    "mean": 51.9,
+    "std": 8.3,
+    "t08": 59.3,
+    "t06": 44.4,
+    "std08": 5.2,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbəgilatsmaild",
+     "ændðembəgiratsmaild"
+    ]
+   },
+   {
+    "spell": "Bhaghirath",
+    "mean": 50.0,
+    "std": 5.6,
+    "t08": 51.9,
+    "t06": 48.1,
+    "std08": 5.2,
+    "std06": 5.2,
+    "heard": [
+     "ændðenbagidotsmaild",
+     "ænddenbəgiðatsmaild"
+    ]
+   },
+   {
+    "spell": "Bhageerat",
+    "mean": 51.9,
+    "std": 10.5,
+    "t08": 51.9,
+    "t06": 51.9,
+    "std08": 5.2,
+    "std06": 13.9,
+    "heard": [
+     "ænðenbəgidatsmaild",
+     "ændðembagirotsmaild"
+    ]
+   },
+   {
+    "spell": "Bhageerut",
+    "mean": 48.1,
+    "std": 12.3,
+    "t08": 40.7,
+    "t06": 55.6,
+    "std08": 10.5,
+    "std06": 9.1,
+    "heard": [
+     "ændðenbagilusmaild",
+     "ændðenbagirutsmaild"
+    ]
+   },
+   {
+    "spell": "Bhagirath",
+    "mean": 44.4,
+    "std": 6.4,
+    "t08": 48.1,
+    "t06": 40.7,
+    "std08": 5.2,
+    "std06": 5.2,
+    "heard": [
+     "ændðenbagidatsmaild",
+     "ændðembagiratsmaild"
+    ]
+   },
+   {
+    "spell": "Bhaagheerath",
+    "mean": 48.1,
+    "std": 13.9,
+    "t08": 55.6,
+    "t06": 40.7,
+    "std08": 15.7,
+    "std06": 5.2,
+    "heard": [
+     "ændðenbagilaatsmaild",
+     "ændðenbəgirətsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "nala",
+  "dev": "नल",
+  "target": "nələ",
+  "today": "Nal",
+  "rows": [
+   {
+    "spell": "Nala",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðennæləsmaild",
+     "ænddennaləsmaid"
+    ]
+   },
+   {
+    "spell": "Nalah",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðennæləsmaild",
+     "ænddennaləsmaild"
+    ]
+   },
+   {
+    "spell": "Nal",
+    "mean": 50.0,
+    "std": 0.0,
+    "t08": 50.0,
+    "t06": 50.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðennælsmaild",
+     "ændðennalsmaid"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "sanjay",
+  "dev": "संजय",
+  "target": "səɲɟəej",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Sanjay",
+    "mean": 33.3,
+    "std": 6.7,
+    "t08": 33.3,
+    "t06": 33.3,
+    "std08": 6.7,
+    "std06": 6.7,
+    "heard": [
+     "ændðensənjeismaild",
+     "ændðensanjismaild"
+    ]
+   },
+   {
+    "spell": "Sahnje",
+    "mean": 28.6,
+    "std": 0.0,
+    "t08": 28.6,
+    "t06": 28.6,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðensanjismaild",
+     "ændðensanjəsmaild"
+    ]
+   },
+   {
+    "spell": "Sahnjay",
+    "mean": 31.0,
+    "std": 5.3,
+    "t08": 33.3,
+    "t06": 28.6,
+    "std08": 6.7,
+    "std06": 0.0,
+    "heard": [
+     "ændðensanjismaild",
+     "ændðensanjeismaild"
+    ]
+   },
+   {
+    "spell": "Sanje",
+    "mean": 24.6,
+    "std": 5.6,
+    "t08": 24.6,
+    "t06": 24.6,
+    "std08": 5.6,
+    "std06": 5.6,
+    "heard": [
+     "ændðensanjeismaild",
+     "ændðensanjismaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "rama",
+  "dev": "राम",
+  "target": "ramə",
+  "today": "Raam",
+  "rows": [
+   {
+    "spell": "Rama",
+    "mean": 87.5,
+    "std": 12.5,
+    "t08": 83.3,
+    "t06": 91.7,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðenraməsmaild",
+     "ænddenramasmaild"
+    ]
+   },
+   {
+    "spell": "Raama",
+    "mean": 83.3,
+    "std": 18.6,
+    "t08": 66.7,
+    "t06": 100.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðenrəmasmaild",
+     "ændðenramasmaid"
+    ]
+   },
+   {
+    "spell": "Raamah",
+    "mean": 75.0,
+    "std": 14.4,
+    "t08": 66.7,
+    "t06": 83.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðenramasmaild",
+     "ændðenræmasmaild"
+    ]
+   },
+   {
+    "spell": "Raam",
+    "mean": 62.5,
+    "std": 12.5,
+    "t08": 58.3,
+    "t06": 66.7,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðenrəmsmaild",
+     "ændðenramsmaild"
+    ]
+   },
+   {
+    "spell": "Rahm",
+    "mean": 62.5,
+    "std": 12.5,
+    "t08": 66.7,
+    "t06": 58.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðenrəmsmaild",
+     "ændðenramsmaild"
+    ]
+   }
+  ]
+ }
+]

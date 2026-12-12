@@ -1,0 +1,229 @@
+[
+ {
+  "name": "bali",
+  "dev": "बलि",
+  "target": "bəli",
+  "today": "Bali",
+  "rows": [
+   {
+    "spell": "Bali",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbalismaild",
+     "ændðenbalismaild"
+    ]
+   },
+   {
+    "spell": "Balee",
+    "mean": 50.0,
+    "std": 0.0,
+    "t08": 50.0,
+    "t06": 50.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenbeilismaild",
+     "ændðenbeilismaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "matang",
+  "dev": "मतंग",
+  "target": "mətəng",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Matang",
+    "mean": 61.1,
+    "std": 12.4,
+    "t08": 66.7,
+    "t06": 55.6,
+    "std08": 13.6,
+    "std06": 7.9,
+    "heard": [
+     "ændðenmatənsmaild",
+     "ændðenmətənsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "dharma",
+  "dev": "धर्म",
+  "target": "dhərmə",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Dahrma",
+    "mean": 52.8,
+    "std": 6.2,
+    "t08": 55.6,
+    "t06": 50.0,
+    "std08": 7.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðendarməsmaild",
+     "ænddendarmasmaild"
+    ]
+   },
+   {
+    "spell": "Dharrma",
+    "mean": 52.8,
+    "std": 11.5,
+    "t08": 55.6,
+    "t06": 50.0,
+    "std08": 7.9,
+    "std06": 13.6,
+    "heard": [
+     "ænddindaurmasmaild",
+     "ændðendarməsmaild"
+    ]
+   },
+   {
+    "spell": "Dhahrmah",
+    "mean": 50.0,
+    "std": 9.6,
+    "t08": 44.4,
+    "t06": 55.6,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðendəmasmaild",
+     "ænddendahmasmaild"
+    ]
+   },
+   {
+    "spell": "Dhahrma",
+    "mean": 50.0,
+    "std": 9.6,
+    "t08": 44.4,
+    "t06": 55.6,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðendamosmaild",
+     "ændðendarrmasmaild"
+    ]
+   },
+   {
+    "spell": "Dharma",
+    "mean": 47.2,
+    "std": 6.2,
+    "t08": 44.4,
+    "t06": 50.0,
+    "std08": 7.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðendaməsmaild",
+     "ændðendaməsmaild"
+    ]
+   },
+   {
+    "spell": "Dharmah",
+    "mean": 47.2,
+    "std": 11.5,
+    "t08": 55.6,
+    "t06": 38.9,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðendaməsmaild",
+     "ændðendarməsmaild"
+    ]
+   },
+   {
+    "spell": "Dhaarma",
+    "mean": 44.4,
+    "std": 7.9,
+    "t08": 50.0,
+    "t06": 38.9,
+    "std08": 0.0,
+    "std06": 7.9,
+    "heard": [
+     "ændðendaməsmaild",
+     "ænddendarmasmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "narada",
+  "dev": "नारद",
+  "target": "narədə",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Naarada",
+    "mean": 72.2,
+    "std": 7.9,
+    "t08": 66.7,
+    "t06": 77.8,
+    "std08": 0.0,
+    "std06": 7.9,
+    "heard": [
+     "ændðennadədasmaild",
+     "ændðennadədadasmaild"
+    ]
+   },
+   {
+    "spell": "Naaradah",
+    "mean": 72.2,
+    "std": 7.9,
+    "t08": 66.7,
+    "t06": 77.8,
+    "std08": 0.0,
+    "std06": 7.9,
+    "heard": [
+     "ændðennadədasmaild",
+     "ændðennadɚdəsmaild"
+    ]
+   },
+   {
+    "spell": "Narada",
+    "mean": 69.4,
+    "std": 17.8,
+    "t08": 83.3,
+    "t06": 55.6,
+    "std08": 13.6,
+    "std06": 7.9,
+    "heard": [
+     "ændðennarədasmaild",
+     "ændðennarədəsmaild"
+    ]
+   },
+   {
+    "spell": "Naarad",
+    "mean": 66.7,
+    "std": 13.6,
+    "t08": 61.1,
+    "t06": 72.2,
+    "std08": 7.9,
+    "std06": 15.7,
+    "heard": [
+     "ændðennarudsmaild",
+     "ændðennadadsmaild"
+    ]
+   },
+   {
+    "spell": "Nahrad",
+    "mean": 61.1,
+    "std": 7.9,
+    "t08": 61.1,
+    "t06": 61.1,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðennaradsmaild",
+     "ændðennadɚradsmaild"
+    ]
+   }
+  ]
+ }
+]

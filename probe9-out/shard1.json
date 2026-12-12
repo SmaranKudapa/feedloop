@@ -1,0 +1,229 @@
+[
+ {
+  "name": "ram",
+  "dev": "राम",
+  "target": "ram",
+  "today": "Raam",
+  "rows": [
+   {
+    "spell": "Raam",
+    "mean": 83.3,
+    "std": 16.7,
+    "t08": 77.8,
+    "t06": 88.9,
+    "std08": 15.7,
+    "std06": 15.7,
+    "heard": [
+     "ændðenrəmsmaild",
+     "ændðenramsmaild"
+    ]
+   },
+   {
+    "spell": "Rahm",
+    "mean": 83.3,
+    "std": 16.7,
+    "t08": 88.9,
+    "t06": 77.8,
+    "std08": 15.7,
+    "std06": 15.7,
+    "heard": [
+     "ændðenrəmsmaild",
+     "ændðenramsmaild"
+    ]
+   },
+   {
+    "spell": "Ram",
+    "mean": 72.2,
+    "std": 12.4,
+    "t08": 77.8,
+    "t06": 66.7,
+    "std08": 15.7,
+    "std06": 0.0,
+    "heard": [
+     "ændðenramsmaid",
+     "ændðenræmsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "amrit",
+  "dev": "अमृत",
+  "target": "əmrit",
+  "today": "amrit",
+  "rows": [
+   {
+    "spell": "Amrit",
+    "mean": 76.7,
+    "std": 7.5,
+    "t08": 80.0,
+    "t06": 73.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenamritsmaild",
+     "ændðenəmbritsmaild"
+    ]
+   },
+   {
+    "spell": "Ahmrit",
+    "mean": 70.0,
+    "std": 10.0,
+    "t08": 66.7,
+    "t06": 73.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenamridsmaild",
+     "ændðenaxəmɚtsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "deva",
+  "dev": "देव",
+  "target": "devə",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Devah",
+    "mean": 91.7,
+    "std": 11.8,
+    "t08": 91.7,
+    "t06": 91.7,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðendevəsmaild",
+     "ændðendevəsmaild"
+    ]
+   },
+   {
+    "spell": "Dehva",
+    "mean": 87.5,
+    "std": 19.1,
+    "t08": 75.0,
+    "t06": 100.0,
+    "std08": 20.4,
+    "std06": 0.0,
+    "heard": [
+     "ændðendevəsmaild",
+     "ænðendevasmai"
+    ]
+   },
+   {
+    "spell": "Dayv",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðendeivsmaild",
+     "ændðendeivsmaild"
+    ]
+   },
+   {
+    "spell": "Deyva",
+    "mean": 75.0,
+    "std": 14.4,
+    "t08": 66.7,
+    "t06": 83.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðendeivəsmaild",
+     "ændðendaivɚsmaild"
+    ]
+   },
+   {
+    "spell": "Deva",
+    "mean": 70.8,
+    "std": 9.3,
+    "t08": 66.7,
+    "t06": 75.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðendeivəsmaild",
+     "ændðendivɚsmaild"
+    ]
+   },
+   {
+    "spell": "Dev",
+    "mean": 66.7,
+    "std": 11.8,
+    "t08": 75.0,
+    "t06": 58.3,
+    "std08": 0.0,
+    "std06": 11.8,
+    "heard": [
+     "ændðendevsmaild",
+     "ændðendevsmaild"
+    ]
+   },
+   {
+    "spell": "Dayvah",
+    "mean": 58.3,
+    "std": 11.8,
+    "t08": 58.3,
+    "t06": 58.3,
+    "std08": 11.8,
+    "std06": 11.8,
+    "heard": [
+     "ændðendeivɚsmaild",
+     "ændðendaivasmaid"
+    ]
+   },
+   {
+    "spell": "Dayva",
+    "mean": 54.2,
+    "std": 9.3,
+    "t08": 58.3,
+    "t06": 50.0,
+    "std08": 11.8,
+    "std06": 0.0,
+    "heard": [
+     "ændðendaivəssmaild",
+     "ændðendaivasmaid"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "ganesh",
+  "dev": "गणेश",
+  "target": "gəneʃ",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Ganesh",
+    "mean": 93.3,
+    "std": 9.4,
+    "t08": 100.0,
+    "t06": 86.7,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ænddengəneʃsmaild",
+     "ændðengəneʃsmaild"
+    ]
+   },
+   {
+    "spell": "Ganaysh",
+    "mean": 70.0,
+    "std": 10.0,
+    "t08": 80.0,
+    "t06": 60.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðengəneiʃsmaild",
+     "ændðengənæʃusmaild"
+    ]
+   }
+  ]
+ }
+]

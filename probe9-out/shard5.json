@@ -1,0 +1,190 @@
+[
+ {
+  "name": "ji",
+  "dev": "जी",
+  "target": "ɟi",
+  "today": "ji",
+  "rows": [
+   {
+    "spell": "Ji",
+    "mean": 50.0,
+    "std": 0.0,
+    "t08": 50.0,
+    "t06": 50.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenjismaild",
+     "ændðenjismaid"
+    ]
+   },
+   {
+    "spell": "Jee",
+    "mean": 50.0,
+    "std": 0.0,
+    "t08": 50.0,
+    "t06": 50.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenjismaild",
+     "ændðenjismaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "vamana",
+  "dev": "वामन",
+  "target": "vamənə",
+  "today": "Vaaman",
+  "rows": [
+   {
+    "spell": "Vaamanah",
+    "mean": 80.6,
+    "std": 6.2,
+    "t08": 77.8,
+    "t06": 83.3,
+    "std08": 7.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðenvɚmanəsmaild",
+     "ænddenvamənɜsmaild"
+    ]
+   },
+   {
+    "spell": "Vaaman",
+    "mean": 77.8,
+    "std": 7.9,
+    "t08": 77.8,
+    "t06": 77.8,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenvəmənsmaild",
+     "ændðenvamənsmaild"
+    ]
+   },
+   {
+    "spell": "Vaamana",
+    "mean": 77.8,
+    "std": 7.9,
+    "t08": 77.8,
+    "t06": 77.8,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "æddinvɜmanəsmaid",
+     "ænddemvamənɜsmaild"
+    ]
+   },
+   {
+    "spell": "Vamana",
+    "mean": 72.2,
+    "std": 7.9,
+    "t08": 72.2,
+    "t06": 72.2,
+    "std08": 7.9,
+    "std06": 7.9,
+    "heard": [
+     "ændðenvɚmanəsmaild",
+     "ænddenvamənɜsmaild"
+    ]
+   },
+   {
+    "spell": "Vahman",
+    "mean": 72.2,
+    "std": 12.4,
+    "t08": 77.8,
+    "t06": 66.7,
+    "std08": 7.9,
+    "std06": 13.6,
+    "heard": [
+     "ændðenvamənsmaild",
+     "ænddenvamansmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "krishna",
+  "dev": "कृष्ण",
+  "target": "kriʃnə",
+  "today": "Krishna",
+  "rows": [
+   {
+    "spell": "Krishna",
+    "mean": 86.1,
+    "std": 6.2,
+    "t08": 88.9,
+    "t06": 83.3,
+    "std08": 7.9,
+    "std06": 0.0,
+    "heard": [
+     "ændðenkriʃnasmaid",
+     "ændðenkriʃnasmail"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "asura",
+  "dev": "असुर",
+  "target": "əsurə",
+  "today": "Asura",
+  "rows": [
+   {
+    "spell": "Asura",
+    "mean": 96.7,
+    "std": 7.5,
+    "t08": 100.0,
+    "t06": 93.3,
+    "std08": 0.0,
+    "std06": 9.4,
+    "heard": [
+     "ændðenəsurəsmaild",
+     "ændðenəsurəsmaild"
+    ]
+   },
+   {
+    "spell": "Asoora",
+    "mean": 80.0,
+    "std": 16.3,
+    "t08": 93.3,
+    "t06": 66.7,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenəsurəsmaild",
+     "ændðenəsudəsmaild"
+    ]
+   },
+   {
+    "spell": "Asoorah",
+    "mean": 60.0,
+    "std": 11.5,
+    "t08": 66.7,
+    "t06": 53.3,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenasourəsmaild",
+     "ændðenasəurasmaild"
+    ]
+   },
+   {
+    "spell": "Asoor",
+    "mean": 46.7,
+    "std": 9.4,
+    "t08": 46.7,
+    "t06": 46.7,
+    "std08": 9.4,
+    "std06": 9.4,
+    "heard": [
+     "ændðenasousmaild",
+     "ændðenasousmaild"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,242 @@
+[
+ {
+  "name": "shiv",
+  "dev": "शिव",
+  "target": "ʃiv",
+  "today": "Sheev",
+  "rows": [
+   {
+    "spell": "Sheev",
+    "mean": 100.0,
+    "std": 0.0,
+    "t08": 100.0,
+    "t06": 100.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenʃivsmaild",
+     "ændðenʃivsmaild"
+    ]
+   },
+   {
+    "spell": "Shiv",
+    "mean": 88.9,
+    "std": 15.7,
+    "t08": 88.9,
+    "t06": 88.9,
+    "std08": 15.7,
+    "std06": 15.7,
+    "heard": [
+     "ændðenʃifsmaild",
+     "ændðenʃivsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "vibhishan",
+  "dev": "विभीषण",
+  "target": "vibhiʃən",
+  "today": "Vibbeeshun",
+  "rows": [
+   {
+    "spell": "Vibbishan",
+    "mean": 85.4,
+    "std": 4.7,
+    "t08": 87.5,
+    "t06": 83.3,
+    "std08": 0.0,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibiʃənsmaild",
+     "ændðemvibiʃənsmaild"
+    ]
+   },
+   {
+    "spell": "Vibbeeshun",
+    "mean": 81.2,
+    "std": 6.2,
+    "t08": 79.2,
+    "t06": 83.3,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibiʃunsmaild",
+     "ændðemvibiʃinsmaild"
+    ]
+   },
+   {
+    "spell": "Vibbeeshan",
+    "mean": 77.1,
+    "std": 8.6,
+    "t08": 83.3,
+    "t06": 70.8,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibiʃənsmaild",
+     "ændðemvibiʃənsmaild"
+    ]
+   },
+   {
+    "spell": "Vibbishun",
+    "mean": 77.1,
+    "std": 8.6,
+    "t08": 83.3,
+    "t06": 70.8,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibbiʃənsmaild",
+     "ændðenvibriʃonsmaild"
+    ]
+   },
+   {
+    "spell": "Vibeeshan",
+    "mean": 72.9,
+    "std": 8.6,
+    "t08": 66.7,
+    "t06": 79.2,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvaibəʃansmaild",
+     "ændðemvibɚʃonsmaild"
+    ]
+   },
+   {
+    "spell": "Vibheeshahn",
+    "mean": 70.8,
+    "std": 5.9,
+    "t08": 70.8,
+    "t06": 70.8,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibiʃansmaild",
+     "ændðenvibiʃansmaild"
+    ]
+   },
+   {
+    "spell": "Vibhishan",
+    "mean": 68.8,
+    "std": 6.2,
+    "t08": 70.8,
+    "t06": 66.7,
+    "std08": 5.9,
+    "std06": 5.9,
+    "heard": [
+     "ændðenvibiʃansmaild",
+     "ændðenvivheʃonsmaild"
+    ]
+   },
+   {
+    "spell": "Vibheeshan",
+    "mean": 70.8,
+    "std": 13.8,
+    "t08": 66.7,
+    "t06": 75.0,
+    "std08": 15.6,
+    "std06": 10.2,
+    "heard": [
+     "ændðenbiviʃonsmaild",
+     "ændðemvihiʃənsmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "kurukshetra",
+  "dev": "कुरुक्षेत्र",
+  "target": "kurukʃetrə",
+  "today": "Kurukshetra",
+  "rows": [
+   {
+    "spell": "Koorookshaytra",
+    "mean": 76.7,
+    "std": 11.1,
+    "t08": 80.0,
+    "t06": 73.3,
+    "std08": 8.2,
+    "std06": 12.5,
+    "heard": [
+     "ændðenkurukcitrasmaild",
+     "ændðenkurukʃeitrasmaild"
+    ]
+   },
+   {
+    "spell": "Koorookshetra",
+    "mean": 71.7,
+    "std": 9.0,
+    "t08": 70.0,
+    "t06": 73.3,
+    "std08": 8.2,
+    "std06": 9.4,
+    "heard": [
+     "ændðengurupʃitrasmaild",
+     "ændðenkulukʃeitrəsmaild"
+    ]
+   },
+   {
+    "spell": "Kurukshetra",
+    "mean": 66.7,
+    "std": 16.0,
+    "t08": 56.7,
+    "t06": 76.7,
+    "std08": 12.5,
+    "std06": 12.5,
+    "heard": [
+     "ændðengrupʃitrəsmaild",
+     "ændðengəruʃejassmaild"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "vali",
+  "dev": "वालि",
+  "target": "vali",
+  "today": "",
+  "rows": [
+   {
+    "spell": "Vaalee",
+    "mean": 100.0,
+    "std": 0.0,
+    "t08": 100.0,
+    "t06": 100.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenvalismaild",
+     "ændðenvalismaid"
+    ]
+   },
+   {
+    "spell": "Vahlee",
+    "mean": 95.8,
+    "std": 9.3,
+    "t08": 100.0,
+    "t06": 91.7,
+    "std08": 0.0,
+    "std06": 11.8,
+    "heard": [
+     "ændðenvalismaild",
+     "ændðemvalismaid"
+    ]
+   },
+   {
+    "spell": "Vali",
+    "mean": 75.0,
+    "std": 0.0,
+    "t08": 75.0,
+    "t06": 75.0,
+    "std08": 0.0,
+    "std06": 0.0,
+    "heard": [
+     "ændðenvælismaild",
+     "ændðenvælismaid"
+    ]
+   }
+  ]
+ }
+]
