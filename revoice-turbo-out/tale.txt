@@ -1,0 +1,35 @@
+ 99    3.7s  SAID: This is the tale of how Hanuman ji forgot his own powers.
+            HEARD: This is the tale of how Hanumanji forgot his own powers.
+100    6.8s  SAID: The army needed someone to leap across the ocean to Lanka. Hanuman ji sat on the shore, sure he could not do it.
+            HEARD: The army needed someone to leap across the ocean to Lanka. Hanuman Ji sat on the shore. Sure, he could not do it.
+100    5.4s  SAID: As a child, he once thought the rising sun was a ripe mango, and flew up to eat it.
+            HEARD: As a child, he once thought the rising sun was a ripe mango and flew up to eat it.
+100    4.3s  SAID: Indra, the king of the gods, struck him with a thunderbolt, and the boy fell.
+            HEARD: Indra the king of the gods struck him with a thunderbolt and the boy fell
+ 98   10.0s  SAID: His father Vayu, the wind god, was so angry that he stopped all the air in the world, until the gods healed the boy and blessed him with great powers.
+            HEARD: his father Bahiu. The wind god was so angry that he stopped all the air in the world until the gods healed the boy and blessed him with great powers.
+100    5.5s  SAID: But the boy used his powers for mischief, and kept disturbing the sages at their prayers.
+            HEARD: But the boy used his powers for mischief and kept disturbing the sages at their prayers.
+100    6.0s  SAID: So the sages gave him a gentle curse: he would forget his powers, until someone reminded him.
+            HEARD: So the sages gave him a gentle curse. He would forget his powers until someone reminded him.
+ 98    4.4s  SAID: Years later, on that shore, the old bear king Jambavan turned to him.
+            HEARD: Years later on that show, the old Bear King Jambavan turned to him.
+ 98    2.9s  SAID: You are the son of the wind. Remember who you are.
+            HEARD: You are the sun of the wind. Remember who you are.
+ 98    1.6s  SAID: And Hanuman ji remembered.
+            HEARD: and Hanumanji remembered.
+ 93    2.7s  SAID: He rose to his full size, and leapt.
+            HEARD: He rose to his false size and leapt.
+100    9.6s  SAID: The strength was always inside him. He only needed reminding. In Hinduism, Hanuman ji shows that faith awakens the power already within us.
+            HEARD: The strength was always inside him. He only needed reminding. In Hinduism, Hanumanji shows that faith awakens the power already within us.
+MEAN 98.7  total 69.3s
+name            should sound   score  heard each time
+vayu            vaju              18  təbahy5(18.181818181818176)
+ji              ɟi                24  auxanumantɕi(14.28571428571429) | a5nji5(25.0) | tɕi5(33.333333333333336) | a5ntɕi5(22.22222222222222)
+lanka           lənka             53  i5la5nkau5(53.333333333333336)
+hanuman         hənuman           54  auxanumantɕi(52.63157894736843) | anuma(66.66666666666667) | nxa5nlong5ma5ntɕy5(31.999999999999996) | handumai(66.66666666666667)
+jambavan        ɟambəvan          56  injambavən(55.55555555555556)
+indra           idrə              89  indrə(88.88888888888889)
+NAMES mean 44  sounding off (<60): vayu, ji, lanka, hanuman, jambavan
+out/story-tale/video.mp4 69.3s qa=[["story_framed",0.972],["story_captions_fit",1],["story_pose_ok",1]] (483s)
+render took 8 min

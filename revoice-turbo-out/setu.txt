@@ -1,0 +1,29 @@
+100    3.1s  SAID: This is the tale of a bridge made of floating stones.
+            HEARD: This is the tale of a bridge made of floating stones.
+ 94    2.2s  SAID: The stone did not sink. It floated.
+            HEARD: The storm did not sink. It floated.
+ 99    6.7s  SAID: Shri Ram had to cross the ocean to Lanka to rescue his wife, Sita. But there was no way across.
+            HEARD: Sriram had to cross the ocean to Lanka to rescue his wife, Sita, but there was no way across.
+100    5.6s  SAID: Then Nala, a vanara builder, stepped forward. I can build a bridge, he said.
+            HEARD: Then Nala, a Vanara builder, stepped forward. I can build a bridge, he said.
+ 99    6.0s  SAID: On every stone, they wrote Shri Ram's name, and with his name on them, the stones floated.
+            HEARD: On every stone, they wrote Shriram's name, and with his name on them, the stones floated.
+100    1.7s  SAID: The whole army joined in.
+            HEARD: The whole army joined in.
+ 89    2.6s  SAID: In just five days, the bridge reached Lanka.
+            HEARD: In just five days, the bridge reach longer.
+ 99    2.3s  SAID: And Shri Ram's army crossed the sea.
+            HEARD: and Shriram's army crossed the sea.
+100    6.1s  SAID: In Hinduism, the name of God is itself a bridge, carrying the faithful across the ocean of life.
+            HEARD: In Hinduism, the name of God is itself a bridge, carrying the faithful across the ocean of life.
+MEAN 97.8  total 41.7s
+name            should sound   score  heard each time
+shri            ʃri               42  sy5(0.0) | ci(40.0) | nʃri(85.71428571428572)
+sita            sita              44  fsidɚ(44.44444444444444)
+lanka           lənka             47  u5la5nkha5(53.333333333333336) | clang(40.0)
+ram             ram               48  i5drə(25.0) | iramz(75.0) | iræmzs(44.44444444444444)
+nala            nələ              50  nala(50.0)
+vanara          vanərə            67  vanara(66.66666666666667)
+NAMES mean 48  sounding off (<60): shri, sita, lanka, ram, nala
+out/story-setu/video.mp4 41.7s qa=[["story_framed",0.964],["story_captions_fit",1],["story_pose_ok",1]] (256s)
+render took 4 min

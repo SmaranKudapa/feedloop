@@ -1,0 +1,38 @@
+100    3.0s  SAID: This is the tale of the river that fell from heaven.
+            HEARD: This is the tale of the river that fell from heaven.
+ 91    7.9s  SAID: Long ago, sixty thousand princes chased a stolen horse to the hermitage of a great sage, and blamed him for stealing it.
+            HEARD: Long ago, 60,000 princess chased a stolen horse to the hermitage of a great sage and blamed him for stealing it.
+100    4.0s  SAID: The sage opened his eyes in anger, and burned them all to ash.
+            HEARD: The sage opened his eyes in anger and burned them all to ash.
+ 97    5.5s  SAID: Only Ganga, the holy river of heaven, could wash their ashes and set their souls free.
+            HEARD: Only Ganga, the holy riverbed of heaven, could wash the ashes and set their souls free.
+ 93    5.4s  SAID: So their grandson's grandson, King Bhagirath, prayed to her for a thousand years.
+            HEARD: So big grandson's grandson, King Bajirat, prayed to her for a thousand years.
+100    3.4s  SAID: Ganga agreed to come. But she gave him a warning.
+            HEARD: Ganga agreed to come, but she gave him a warning.
+ 94    3.3s  SAID: If I fall from heaven, my force will shatter the earth.
+            HEARD: If I fall from heaven, my fools will shatter the earth.
+ 97    5.4s  SAID: Only one god was strong enough to catch her. Bhagirath begged Lord Shiva for help.
+            HEARD: Only one god was strong enough to catch her, Bagirath beg Lord Shiva for help.
+100    3.5s  SAID: Shiva stood on top of the world, and loosened his hair.
+            HEARD: Shiva stood on top of the world and loosened his hair.
+100    1.9s  SAID: And Ganga came crashing down.
+            HEARD: and Ganga came crashing down.
+100    3.6s  SAID: He caught all of her in his hair, and did not move an inch.
+            HEARD: He caught all of her in his hair and did not move an inch.
+100    2.9s  SAID: Then he let her out, as one gentle river.
+            HEARD: Then he let her out as one gentle river.
+ 99    3.8s  SAID: Bhagirath ran ahead to show her the way, all the way to the ashes.
+            HEARD: Bagirath ran ahead to show her the way. All the way to the ashes.
+ 86    4.4s  SAID: The moment her water touched them, sixty thousand souls rose up to heaven.
+            HEARD: The moment her water touched them, 60,000 souls rose up to heaven.
+ 98    7.2s  SAID: That is why Shiva wears Ganga in his hair. In Hinduism, her water still washes away every sin.
+            HEARD: That is by Shiva wears Ganga in his hair. In Hinduism, her water still washes away every sin.
+MEAN 97.0  total 72.7s
+name            should sound   score  heard each time
+shiva           ʃivə              48  ou5tɕhi5v(30.76923076923077) | ʃiv(85.71428571428572) | ai5si5vai5(28.57142857142857)
+bhagirath       bhəgirəth         57  nbajirat(47.05882352941176) | bagirat(62.5) | bagirat(62.5)
+ganga           gənga             68  ligənga(83.33333333333334) | gangə(60.0) | əngandək(61.53846153846154) | əzganga(66.66666666666667)
+NAMES mean 59  sounding off (<60): shiva, bhagirath
+out/story-ganga/video.mp4 72.7s qa=[["story_framed",0.969],["story_captions_fit",1],["story_pose_ok",1]] (356s)
+render took 5 min

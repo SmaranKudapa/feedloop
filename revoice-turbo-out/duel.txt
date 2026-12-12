@@ -1,0 +1,30 @@
+100    3.8s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: This is the tale of the one arrow that could kill a ten-headed king.
+ 99    5.3s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: Sri Ram's army had fought the demon king Ravan for days and nothing could kill him.
+ 92    4.7s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: Tree round cut off his heads, one by one, but each time a new one grew back.
+ 97    5.6s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then Vibh Bishan, Ravan's own brother, switched sides and came to Sriram.
+ 96    3.6s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: Aim for his navel, you whispered. That is where his life is hidden.
+100    9.8s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Brahma had given Ravan a pot of Amrit the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+ 97    4.7s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: Shridram called on his most powerful weapon, the Arrow of Brahmaja.
+ 96    5.6s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: The arrow struck Rabon in the navel, the amrid dried up, and the demon king fell.
+ 97   10.2s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: Sri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not too hatred, but by doing what is right.
+MEAN 97.1  total 58.7s
+name            should sound   score  heard each time
+shri            ʃri               45  sei5(28.57142857142857) | si5(33.333333333333336) | sri(66.66666666666667) | sri(66.66666666666667) | sei5(28.57142857142857)
+vibhishan       vibhiʃən          46  envib(46.15384615384615)
+ram             ram               53  ridrəmz(40.0) | iram(85.71428571428572) | i5ʐau5(22.22222222222222) | i5dam(50.0) | i5ra5m(66.66666666666667)
+amrit           əmrit             64  vamrit(72.72727272727273) | iamrid(54.54545454545454)
+ravan           ravən             66  inravə(72.72727272727273) | ravinz(72.72727272727273) | ibənravən(71.42857142857143) | ændrabən(61.53846153846154) | takrraboni(40.0) | rabən(80.0)
+brahma          brəhma            67  brama(72.72727272727273) | vbramai(61.53846153846154)
+ramayana        ramajənə          75  ramaijan(75.0)
+NAMES mean 58  sounding off (<60): shri, vibhishan, ram
+out/story-duel/video.mp4 58.7s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (439s)
+render took 7 min
