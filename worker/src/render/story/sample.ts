@@ -254,7 +254,7 @@ export const SAMPLE_STORIES: Record<string, any> = {
       ],
     },
     beats: [
-      { say: 'Shri Ram once ate berries that someone had already bitten. Here is why.', scene: 'forest', mood: 'dawn', shot: 'two', focus: 'rama', with: 'shabari',
+      { say: 'This is the tale of why Shri Ram ate berries that someone had already bitten.', scene: 'forest', mood: 'dawn', shot: 'two', focus: 'rama', with: 'shabari',
         cast: [{ c: 'rama', at: 'right', pose: 'stand', expr: 'smile', face: 'shabari', act: [{ do: 'eat', on: 'berries', obj: 'berry_basket' }] }, { c: 'shabari', at: 'left', pose: 'stand', expr: 'smile', holds: [{ o: 'berry_basket', hand: 'both', size: 0.32 }] }] },
       { say: 'Shabari was a poor forest woman who served the sage Matang in his ashram.', scene: 'ashram', mood: 'day', shot: 'establish', focus: 'shabari',
         cast: [{ c: 'sage', at: 'left', pose: 'meditate', expr: 'closed' }, { c: 'shabari', at: 'right', pose: 'stand', expr: 'calm', act: [{ do: 'namaste', on: 'served' }] }] },
