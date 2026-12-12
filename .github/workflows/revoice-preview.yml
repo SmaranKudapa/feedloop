@@ -17,14 +17,14 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
       - run: npm ci
       - uses: actions/setup-python@v5
         with: { python-version: "3.10\n3.12" }
       - run: pip install -q kokoro-onnx==0.6.1 soundfile faster-whisper rapidfuzz
       - uses: actions/cache@v4
         with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
-      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7 phonemizer
       - uses: actions/cache@v4
         with: { path: ~/.cache/huggingface, key: chatterbox-hf-v1 }
       - name: render in storyteller
@@ -34,6 +34,7 @@ jobs:
           npx tsx src/render/story/sample.ts $k 2>&1 | grep -v "%  " | tail -40 | tee out/render-$k.log
           echo "render took $(( ($(date +%s) - t0) / 60 )) min" | tee -a out/render-$k.log
           python3 scripts/probe/check.py out/story-$k/voice > out/check-$k.txt 2>/dev/null; cat out/check-$k.txt
+          npx tsx scripts/probe/dump_names.ts > /tmp/names.json && python3 scripts/probe/name_check.py out/story-$k/voice /tmp/names.json 2>/dev/null | tee -a out/check-$k.txt || true
           mean=$(grep -o 'MEAN [0-9]*' out/check-$k.txt | cut -d' ' -f2)
           pose=$(grep -o '"story_pose_ok",[0-9.]*' out/render-$k.log | cut -d, -f2); echo "story_pose_ok $pose  whisper mean $mean"
           mkdir -p ../final/$k && cp out/check-$k.txt out/render-$k.log ../final/$k/
