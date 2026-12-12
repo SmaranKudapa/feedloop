@@ -32,7 +32,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Will it fit?
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and the pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 41×)_
   - e.g. merged from earlier reviews
-- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 29×)_
+- Zoom the camera on the final piece. Show it dropping in and completing the shape, then hold for a beat before the end card. _(caught 30×)_
   - e.g. merged from earlier reviews
 - For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 26×)_
   - e.g. merged from earlier reviews
