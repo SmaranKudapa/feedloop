@@ -2,7 +2,7 @@
 type: decision
 niche: "2D Simulations"
 date: 2026-12-05
-status: active
+status: superseded-in-part
 tags: [decision]
 ---
 # Video types v1

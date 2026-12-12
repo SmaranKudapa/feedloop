@@ -5,6 +5,7 @@ import { CRUSH_ENGINES, makeCrush } from '../render/crush-machines.js';
 import { MODE_OF } from '../render/crush-core.js';
 import type { SimSpec } from '../render/types.js';
 import { makeMath } from '../render/math-duel.js';
+import { EscapeMultiply, MelodyWeb, PictureDrop, SyncWave } from '../render/creative.js';
 
 export function createSim(spec: SimSpec): Sim {
   switch (spec.template) {
@@ -17,6 +18,10 @@ export function createSim(spec: SimSpec): Sim {
     case 'battle_royale': return new BattleRoyale(spec);
     case 'growth_bounce': return new GrowthBounce(spec);
     case 'territory_war': return new TerritoryWar(spec);
+    case 'picture_drop': return new PictureDrop(spec);
+    case 'escape_multiply': return new EscapeMultiply(spec);
+    case 'melody_web': return new MelodyWeb(spec);
+    case 'sync_wave': return new SyncWave(spec);
     case 'math_duel': case 'math_boss': case 'math_ffa': case 'math_tournament': return makeMath(spec);
     default:
       if (CRUSH_ENGINES[spec.template] || MODE_OF[spec.template]) return makeCrush(spec);

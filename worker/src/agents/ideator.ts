@@ -13,6 +13,7 @@ import { config } from '../config.js';
 import { briefing, loadVault, syncRefs } from '../vault.js';
 import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
+import { PICTURES } from '../render/creative.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
 import { debutFormat, liveFormats } from '../formats/lifecycle.js';
@@ -177,7 +178,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
       power: Math.round(clamp(p.power, 1, 6, 3)), ballsPerTeam: Math.round(clamp(p.ballsPerTeam, 1, 3, 2)),
     },
     stat,
-    melody: template === 'note_staircase' ? (MELODIES[spec.melody] ? spec.melody : 'ode_to_joy') : undefined,
+    melody: template === 'note_staircase' || template === 'melody_web' ? (MELODIES[spec.melody] ? spec.melody : 'ode_to_joy') : template === 'escape_multiply' && MELODIES[spec.melody] ? spec.melody : undefined,
     outline: template === 'fit_outline' ? { country: comps[0].code! } : undefined,
     pieces: template === 'fit_outline' ? Math.round(clamp(spec.pieces, 6, 16, 11)) : undefined,
     endCard: (() => { const e = String(spec.endCard ?? 'Who did you pick? Comment below'); return e.length <= 120 ? e : e.slice(0, 120).replace(/\s+\S*$/, '') + '?'; })(),
@@ -196,6 +197,16 @@ async function recentShapes(channel: Channel, postId: string): Promise<string[]>
     .map((r: any) => String(r.spec?.outline?.country ?? r.spec?.competitors?.[0]?.code ?? '').toLowerCase()).filter(Boolean);
   // once most shapes are used, let the oldest ones come back
   return [...new Set(codes)].slice(0, Math.max(1, FIT_SHAPES.length - 10));
+}
+
+/** Pictures used by this channel's Hidden picture videos (anything not failed), newest first, distinct. */
+async function recentPictures(channel: Channel, postId: string): Promise<string[]> {
+  const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', postId).not('spec', 'is', null)
+    .neq('status', 'failed').order('created_at', { ascending: false }).limit(200);
+  const keys = (data ?? []).filter((r: any) => (getFormat(r.spec?.template)?.engine ?? r.spec?.template) === 'picture_drop')
+    .map((r: any) => String(r.spec?.custom?.picture ?? '')).filter(Boolean);
+  // once most pictures are used, let the oldest ones come back
+  return [...new Set(keys)].slice(0, Math.max(1, Object.keys(PICTURES).length - 15));
 }
 
 /** Point an idea at another country, and fix any text that named the old one. */
@@ -257,7 +268,10 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // Will it fit?: the hidden country is the whole video, so a shape is never used twice in a row of recent videos
     const fitTarget = !!target && (target.engine ?? target.id) === 'fit_outline';
     const usedShapes = fitTarget ? await recentShapes(channel, post.id) : [];
-    const shapeNote = usedShapes.length ? ` Country shapes we already used (NEVER pick these again; each idea must use a different country from this list and from each other): ${usedShapes.map((c) => shortName(c)).join(', ')}.` : '';
+    // Hidden picture: same rule, the hidden picture is never one a recent video used
+    const picTarget = !!target && (target.engine ?? target.id) === 'picture_drop';
+    const usedPics = picTarget ? await recentPictures(channel, post.id) : [];
+    const shapeNote = (usedPics.length ? ` Pictures we already used (NEVER pick these again; each idea must use a different one): ${usedPics.join(', ')}.` : '') + (usedShapes.length ? ` Country shapes we already used (NEVER pick these again; each idea must use a different country from this list and from each other): ${usedShapes.map((c) => shortName(c)).join(', ')}.` : '');
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
       : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts.${shapeNote} Rank honestly with predicted_score.`;
@@ -287,6 +301,20 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
         const from = shapeOf(idea), to = FIT_SHAPES.find((c) => !usedShapes.includes(c)) ?? FIT_SHAPES[Math.floor(Math.random() * FIT_SHAPES.length)];
         idea = swapShape(idea, from, to);
         await run.log(`Every idea reused a country shape (${shortName(from) || from}), so this one uses ${shortName(to)} instead.`);
+      }
+    }
+    if (picTarget) {
+      const picOf = (i: Idea) => String((i.spec as any)?.custom?.picture ?? '');
+      const fresh = ranked.find((i) => PICTURES[picOf(i)] && !usedPics.includes(picOf(i)));
+      if (fresh) {
+        if (fresh !== idea) await run.log(`Skipped "${idea.title}": its hidden picture (${picOf(idea) || 'none'}) was already used or isn't in the library.`);
+        idea = fresh;
+      } else {
+        const free = Object.keys(PICTURES).filter((k) => !usedPics.includes(k));
+        const to = free[Math.floor(Math.random() * free.length)] ?? 'pizza', from = picOf(idea);
+        const sp: any = idea.spec ?? {};
+        idea = { ...idea, spec: { ...sp, custom: { ...(sp.custom ?? {}), picture: to, answer: undefined } } };
+        await run.log(`Every idea reused a hidden picture (${from || 'none'}), so this one hides ${to} instead.`);
       }
     }
     if (theme) idea.theme = theme.id;

@@ -26,7 +26,7 @@ jobs:
         with: { persist-credentials: false }   # invented formats run sandboxed, but keep the token out of .git anyway
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji > /dev/null
       - run: npm ci
       # Guru Tales narration: Kokoro TTS (free, open source) runs here; its model (~200 MB) is cached between runs
       # 3.10 too: the IndicF5 narrator voice gets its own virtualenv from it (AI4Bharat's package expects 3.10); 3.12 stays the default
