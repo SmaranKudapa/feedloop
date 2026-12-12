@@ -8,9 +8,9 @@ jobs:
   tune:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] } }
-    env: { PYTHONUNBUFFERED: '1' }
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] } }
+    env: { PYTHONUNBUFFERED: '1', ENGINE: full, TEMPS: '0.8', TAKES: '4', MAXC: '9' }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -25,7 +25,7 @@ jobs:
       - run: pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q setuptools chatterbox-tts==0.1.7 phonemizer rapidfuzz soundfile
       - run: |
           set -o pipefail
-          python3 worker/scripts/probe9/tune.py ${{ matrix.shard }} 15 /tmp/names.json res 2>&1 | grep -v -i warn | tee res-log.txt
+          python3 worker/scripts/probe9/tune.py ${{ matrix.shard }} 20 /tmp/names.json res 2>&1 | grep -v -i warn | tee res-log.txt
           cp res-log.txt res/shard${{ matrix.shard }}.txt
       - if: always()
         uses: actions/upload-artifact@v4
@@ -37,8 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: probe9-out, merge-multiple: true }
+        with: { path: probe9f-out, merge-multiple: true }
       - run: |
-          cat probe9-out/*.txt | grep target || true
+          cat probe9f-out/*.txt | grep target || true
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f probe9-out && git commit -qm "probe9 results [skip]" && git pull --rebase -q && git push
+          git add -f probe9f-out && git commit -qm "probe9 full-model results [skip]" && git pull --rebase -q && git push

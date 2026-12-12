@@ -28,24 +28,35 @@ export const NAMES: Record<string, string> = {
   bali: 'बलि', mahabali: 'महाबली', jambavan: 'जाम्बवान', jambavanta: 'जाम्बवंत', vayu: 'वायु', amrit: 'अमृत', bhagirath: 'भगीरथ', bhagiratha: 'भगीरथ',
   nala: 'नल', nila: 'नील', onam: 'ओणम', sumati: 'सुमति', kumati: 'कुमति', sangi: 'संगी', ke: 'के', guru: 'गुरु', angada: 'अंगद', sagar: 'सगर', kapila: 'कपिल',
   vanara: 'वानर', vanaras: 'वानरों', rakshasa: 'राक्षस', rakshasas: 'राक्षसों', asura: 'असुर', asuras: 'असुरों', deva: 'देव', devas: 'देवों', mantra: 'मंत्र', yagna: 'यज्ञ',
+  dev: 'देव', moksha: 'मोक्ष', bhagavad: 'भगवद्', sanjay: 'संजय', bheem: 'भीम',
 };
 
 /**
- * How the cloned voice says each name, where the automatic respelling (scripts/respell.py) isn't best. Picked on
- * Dec 10 2026 by a phoneme recognizer comparing each name, said 3 times in the Storyteller voice, with its Hindi
- * sounds: a name kept in its English spelling here was already heard right; a hyphen means the voice said it best in
- * parts. Don't write the short a as "u" or "uh" unless tested here: the voice mostly says them as the "oo" in "soup" (Shubree, Lukshmun);
- * "a", "uck" (Luck-) and a doubled consonant after u (Shubb-) were heard right.
+ * How the Storyteller voice (Chatterbox Turbo, English only) says each name. Re-picked Dec 11 2026 for ~60 names
+ * (worker/scripts/probe9 on branch voice-names-tune): 5-12 spellings per name, each said 6 times in the voice, scored
+ * by a phoneme recognizer against the name's Hindi sounds AND by how much the takes varied; the closest and steadiest
+ * spelling won. What it taught:
+ * - "g" before e/i reads as "j" (Bhageerath -> "Baajeeraath"): write "gh" (Bhagheerath).
+ * - Hyphens make the voice pause and stretch a name (Huh-noo-maan): no hyphens (Hanoomaan).
+ * - A name written with a final a says it (Shiva -> Sheeva, Nala, Vaamanah); "Shiv" stays Sheev.
+ * - "Dev" as in Mahadev: Dehv / Mahahdev, not "dayv".
+ * - An English voice has no dh/bh/gh breath or dental vs retroflex t/d: Dharma stays closest as Dahrma.
+ * Don't write the short a as "u" or "uh" unless tested: the voice mostly says them as the "oo" in "soup".
  */
 export const SAY: Record<string, string> = {
-  amrit: 'amrit', angad: 'Angad', angada: 'Angad', arjun: 'Ur-joon', arjuna: 'Ur-joon', asura: 'Asura',
-  avatar: 'avatar', ayodhya: 'Uh-yoh-dyaa', bali: 'Bali', bhagirath: 'Bhageerath', bhagiratha: 'Bhageerath',
-  brahma: 'Brahma', chalisa: 'Chalisa', devas: 'Dayvas', draupadi: 'Drawpdee', ganga: 'Gahngaa', guru: 'gooroo',
-  hanuman: 'Huh-noo-maan', indra: 'Indra', jambavan: 'Jaamba-vaan', ji: 'ji', ke: 'ke', krishna: 'Krishna',
-  kurukshetra: 'Kurukshetra', lakshman: 'Luckshman', lanka: 'Lahnka', laxman: 'Luckshman', maa: 'Maa', nala: 'Nal', onam: 'Onum',
-  puranas: 'Puranas', rakshasas: 'Raakshasas', ram: 'Raam', rama: 'Raam', ramayan: 'Ramayan', ramayana: 'Ramayan',
-  ravan: 'Raavan', ravana: 'Raavan', sangi: 'sangi', shabari: 'Shubbree', shiv: 'Sheev', shiva: 'Sheev',
-  shri: 'Shree', shriram: 'Shree Raam', sita: 'Seetaa', sri: 'Shree', sugriv: 'Soo-greev', sugriva: 'Sugriva',
-  sumati: 'Sumati', vamana: 'Vaaman', vanara: 'vaa-nuhr', vanaras: 'Vaanars', vayu: 'Vaayoo',
-  vibhishan: 'Vibbeeshun', vishnu: 'Vishnoo',
+  amrit: 'Amrit', angad: 'Angad', angada: 'Angad', arjun: 'Arjun', arjuna: 'Arjuna', asura: 'Asura',
+  avatar: 'avatar', ayodhya: 'Ayohdyaa', bali: 'Bali', bhagavad: 'Bhagavad', bhagirath: 'Bhagheerath',
+  bhagiratha: 'Bhagheeratha', bheem: 'Bheem', bhim: 'Bheem', brahma: 'Brahmaa', chalisa: 'Chalisa', dev: 'Dehv',
+  deva: 'Devah', devas: 'Dehvas', dharma: 'Dahrma', dhritarashtra: 'Dritraashtra', draupadi: 'Drawpdee',
+  durga: 'Doorgaa', ganesh: 'Ganesh', ganga: 'Ganga', gita: 'Gitaa', guru: 'Guru', hanuman: 'Hanoomaan',
+  hiranyakashipu: 'Hiranyakashipu', indra: 'Indra', jambavan: 'Jambavan', jambavant: 'Jambavant', ji: 'Ji',
+  kamadev: 'Kaamdev', kamdev: 'Kaamdev', karma: 'Karma', ke: 'ke', krishna: 'Krishna', kurukshetra: 'Koorookshaytra',
+  lakshman: 'Luckshman', lanka: 'Lahnkaa', laxman: 'Luckshman', maa: 'Maa', mahabharata: 'Mahaabhaarata',
+  mahadev: 'Mahahdev', matang: 'Matang', moksha: 'Moksha', nala: 'Nala', narada: 'Naarada', onam: 'Onam',
+  pandava: 'Paandavah', parvati: 'Parvati', prahlad: 'Prahlad', puranas: 'Puranas', rakshasas: 'Raakshasas',
+  ram: 'Raam', rama: 'Rama', ramayan: 'Raamaayan', ramayana: 'Raamaayana', ravan: 'Raavan', ravana: 'Raavana',
+  rishi: 'Rishee', sangi: 'sangi', sanjay: 'Sanjay', shabari: 'Shubbree', shiv: 'Sheev', shiva: 'Sheeva',
+  shri: 'Shree', shriram: 'Shree Raam', sita: 'Seetaa', sri: 'Shree', sugriv: 'Soogreev', sugriva: 'Sugriva',
+  sumati: 'Sumati', vali: 'Vaalee', valmiki: 'Valmiki', vamana: 'Vaamanah', vanara: 'Vaanarah', vanaras: 'Vaanaras',
+  vayu: 'Vahyoo', vibhishan: 'Vibbishan', vishnu: 'Vishnoo', yudhishthir: 'Yoodishtir',
 };

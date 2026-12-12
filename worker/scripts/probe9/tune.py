@@ -44,9 +44,24 @@ def cands(en, dev):
 from phonemizer import phonemize
 from transformers import AutoProcessor, AutoModelForCTC
 from rapidfuzz import fuzz
-from chatterbox.tts_turbo import ChatterboxTurboTTS
+ENGINE = os.environ.get('ENGINE', 'turbo')
+if ENGINE == 'full':
+    from chatterbox.tts import ChatterboxTTS as Model
+else:
+    from chatterbox.tts_turbo import ChatterboxTurboTTS as Model
 PM = 'facebook/wav2vec2-lv-60-espeak-cv-ft'; proc = AutoProcessor.from_pretrained(PM); pm = AutoModelForCTC.from_pretrained(PM).eval()
-tts = ChatterboxTurboTTS.from_pretrained(device='cpu'); tts.prepare_conditionals(os.path.join(HERE, '../../assets/voices/storyteller.wav'))
+tts = Model.from_pretrained(device='cpu')
+REF = os.path.join(HERE, '../../assets/voices/storyteller.wav')
+tts.prepare_conditionals(REF, exaggeration=0.55) if ENGINE == 'full' else tts.prepare_conditionals(REF)
+def gen(text, temp):
+    if ENGINE == 'full':
+        return tts.generate(text, exaggeration=0.55, cfg_weight=0.45, temperature=temp).squeeze(0).numpy()
+    return tts.generate(text, temperature=temp).squeeze(0).numpy()
+if ENGINE == 'full' and shard == 0:   # the dashboard sample for this voice (same line as the other Storyteller samples)
+    import soundfile as sf
+    sf.write(f'{out}/sample_full.wav', gen('This is the tale of a boy who took the universe back in three steps.', 0.8), tts.sr)
+TEMPS = [float(t) for t in os.environ.get('TEMPS', '0.8,0.6').split(',')]
+TAKES = int(os.environ.get('TAKES', '3'))
 torch.set_num_threads(os.cpu_count() or 4)
 
 
@@ -71,18 +86,17 @@ for en, dev in todo:
     target = simp(phonemize(dev, language='hi', backend='espeak', strip=True))
     if en.endswith('a') and not target.endswith(('a', 'ə')): target += 'ə'   # Shiva, Nala, Vamana: say the final a
     rows = []
-    for c in cands(en, dev):
+    for c in cands(en, dev)[:int(os.environ.get('MAXC', '12'))]:
         sc = {}
-        for temp in (0.8, 0.6):
+        for temp in TEMPS:
             sc[temp] = []
-            for take in range(3):
+            for take in range(TAKES):
                 torch.manual_seed(take)
-                a = tts.generate(f'And then {c} smiled.', temperature=temp).squeeze(0).numpy()
+                a = gen(f'And then {c} smiled.', temp)
                 h = simp(heard(a, tts.sr)); sc[temp].append((fuzz.partial_ratio(target, h), h))
         all_ = [s for t in sc.values() for s, _ in t]
         rows.append({'spell': c, 'mean': round(float(np.mean(all_)), 1), 'std': round(float(np.std(all_)), 1),
-                     't08': round(float(np.mean([s for s, _ in sc[0.8]])), 1), 't06': round(float(np.mean([s for s, _ in sc[0.6]])), 1),
-                     'std08': round(float(np.std([s for s, _ in sc[0.8]])), 1), 'std06': round(float(np.std([s for s, _ in sc[0.6]])), 1),
+                     **{f't{t}': round(float(np.mean([s for s, _ in sc[t]])), 1) for t in TEMPS},
                      'heard': [h for t in sc.values() for _, h in t][:2]})
     rows.sort(key=lambda r: -(r['mean'] - 0.5 * r['std']))
     res.append({'name': en, 'dev': dev, 'target': target, 'today': SAY.get(en, ''), 'rows': rows})
