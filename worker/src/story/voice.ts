@@ -119,6 +119,9 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
     speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: NAMES, say: SAY,
     beats: beats.map((b) => (b.voice && VOICES[b.voice] && !CLONED[b.voice] ? b : { ...b, voice: undefined })),
   };
+  // A cloned verse voice can only speak the verses when it is also the narrator (one cloned model per run); with
+  // another narrator the verses go to the built-in verse voice instead of failing (Kokoro has no cloned voices)
+  if (CLONED[job.verse_voice ?? ''] && job.verse_voice !== job.voice) job.verse_voice = DEFAULT_VERSE_VOICE;
   // an Indic-Mio voice may also speak the verses (verse voice set to the same voice)
   if (MIO.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
   // an IndicF5 voice may also speak the verses (verse voice set to the same voice): it reads Sanskrit in Devanagari
