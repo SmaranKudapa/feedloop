@@ -1,0 +1,21 @@
+ 99    4.0s  SAID: This is the tale of the one arrow that could kill a ten-headed king.
+            HEARD: This is the tale of the one arrow that could kill a ten headed king.
+ 94    5.7s  SAID: Shri Ram's army had fought the demon king Ravan for days, and nothing could kill him.
+            HEARD: Tree-Rom's army had fought the demon king Ravan for days and nothing could kill him.
+ 97    6.8s  SAID: Shri Ram cut off his heads, one by one, but each time a new one grew back.
+            HEARD: Shreve Ram cut off his heads one by one. But each time a new one grew back.
+ 94    5.4s  SAID: Then Vibhishan, Ravan's own brother, switched sides and came to Shri Ram.
+            HEARD: Then Vibhishan, Robin's own brother, switched sides and came to Sriram.
+100    4.8s  SAID: Aim for his navel, he whispered. That is where his life is hidden.
+            HEARD: Aim for his navel, he whispered. That is where his life is hidden.
+ 97   11.3s  SAID: Brahma had given Ravan a pot of amrit, the nectar of immortality, and Ravan kept it inside his navel. While it was there, he could not die.
+            HEARD: Brahmahar had given Raban a port of Ambrit, the nectar of immortality, and Raban kept it inside his navel. While it was there, he could not die.
+ 98    4.2s  SAID: Shri Ram called on his most powerful weapon, the arrow of Brahma.
+            HEARD: Shriram called on his most powerful weapon, the arrow of Brahmaya.
+ 93    5.9s  SAID: The arrow struck Ravan in the navel. The amrit dried up, and the demon king fell.
+            HEARD: The arrow struck Ravon in the naval, the armoured dried up, and the demon king fell.
+ 95   14.3s  SAID: Shri Ram bowed his head, sad for the great scholar Ravan had once been. In the Ramayana, good wins not through hatred, but by doing what is right.
+            HEARD: Sri Ram bowed his head. Sad for the great scholar, Ravan had one spin. In the Ramayana, good wins not true hatred. But by doing what is right.
+MEAN 96.3  total 67.8s
+out/story-duel/video.mp4 67.8s qa=[["story_framed",0.789],["story_captions_fit",1],["story_pose_ok",1]] (457s)
+render took 7 min
