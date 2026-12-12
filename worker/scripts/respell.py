@@ -181,7 +181,7 @@ def say_name(dev, override=None, joined=True):
     """A hand-written override is used as written; otherwise the automatic respelling, joined into one word by default
     (hyphens made the cloned voice break a name into separate words)."""
     if override:
-        return override
+        return override.replace('-', '') if joined else override
     s = respell(dev)
     return s.replace('-', '') if joined else s
 
@@ -204,6 +204,9 @@ def speakable(text, names, say=None, joined=True):
         key = core.lower()
         if key in say or key in names:
             s = say_name(names.get(key, ''), say.get(key), joined)
+            # a name written with a final a says it (Shiva, Nala, Vamana: the Hindi spelling drops it)
+            if key.endswith('a') and key not in say and not re.search(r'[aeiouhy]$', s):
+                s += 'a'
             if core[:1].islower():
                 s = s[:1].lower() + s[1:]
             out.append(lead + s + poss + trail)

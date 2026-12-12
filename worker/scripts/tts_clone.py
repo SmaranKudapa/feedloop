@@ -256,7 +256,7 @@ def main():
             audio = kokoro_audio(job, 'verse', text, job.get('verse_voice', 'hm_omega'), 0.85, {})
         else:
             spoken = speakable(text, names, say, joined)
-            wav = model.generate(spoken) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
+            wav = model.generate(spoken, temperature=float(job.get('temperature', 0.6))) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
             audio = resample(wav.squeeze(0).cpu().numpy(), model.sr)
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
