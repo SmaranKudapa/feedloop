@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-11"
+updated: "2026-12-12"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -10,7 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 132×)_
+- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 133×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or the answer, and don't use giant, tiny or underdog wording. _(caught 30×)_
   - e.g. merged from earlier reviews
@@ -22,10 +22,12 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Data showdown
-- Pick a stat and setup where the result never contradicts the title or hook. Scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 97×)_
+- Pick a stat and setup where the result never contradicts the title or hook. Scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 98×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear physical fall or exit. Keep survivors from overlapping and the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
+- Pick a stat with a spread of distinct values across competitors; avoid ties and near-ties, so every place follows from the data and the winner isn't obvious. _(caught 1×)_
+  - e.g. Four of the five countries have 1 official language and Pakistan has 2. Four fighters are the same tiny size and Pakistan is the only big one. The 'prediction' is obvious in the first second and there is no tension. The elimination order of the four equal 1-language countries (Egypt 2nd, Turkey 3rd,
 
 ## Will it fit?
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and the pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 41×)_
