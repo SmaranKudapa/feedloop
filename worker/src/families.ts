@@ -31,18 +31,27 @@ const PLAN_FIELDS_SIM = `- The plan is a spec for a 2D simulation engine: compet
 - twist: this engine's mid-video twist feature is switched off: always kind "none" with banner "".
 - endCard: a short question for the comments; it goes in the CAPTION, not on screen. sound.root: MIDI 55-72.`;
 
+/** Fun Sims creative formats: what their last frame is (formats/index.ts has each one's full design). */
+const CREATIVE_END: Record<string, string> = {
+  picture_drop: 'the full jar showing the finished hidden picture, with "IT WAS" and the answer in big letters where the hook was',
+  escape_multiply: 'a dimmed, nearly empty arena (every ball flew off screen when the last ring broke) with "ESCAPED WITH" and "N BALLS" where the hook was',
+  melody_web: 'the finished string-art pattern on the ring, with "THE SONG WAS" and the song title where the hook was',
+  sync_wave: 'every ball lined up on the top line, with "100%" and "IN SYNC" where the hook was',
+};
+
 export const FAMILIES: Record<string, Family> = {
   'physics-sim': {
     id: 'physics-sim', label: '2D physics sims', vaultGroup: 'Sims',
-    about: '2D physics simulations built on real data: races, stat fights, songs, "will it fit" puzzles, countries (Fun Sims)',
+    about: '2D physics simulations: creative satisfying sims (hidden pictures, escapes that multiply, song string art, orbits that line up) plus races, stat fights, songs and "will it fit" puzzles (Fun Sims)',
     ideator: `${PLAN_FIELDS_SIM}
 - The engine draws the hook at the top of the screen (max 8 words; wrap 1-2 words in *asterisks* to colour them), the competitors with their labels, and the answer at the end. Data showdown, Elimination race and String battle end on a full leaderboard of every competitor's place and value: the engine draws it, and it is the answer.
-- Country formats: real country names (short form, max 12 characters) and correct ISO codes; never logos or brands.`,
-    formatLab: 'A format here is a 2D physics simulation (planck.js) with competitors, built on the engine contract below. Real data available for competitors: countries with stats, public-domain melodies, country outlines.',
-    review: (_spec, o) => ({
-      lastFrame: `the end card${o.leaderboard ? ': the final leaderboard' : ''}`,
-      sense: 'what happens matches the hook; the result is clear and consistent with the plan and data; the end card names the right answer',
-      text: `the hook, competitor labels, small counters and the answer${o.leaderboard ? ' (here the answer is the final leaderboard)' : ''}`,
+- Country formats: real country names (short form, max 12 characters) and correct ISO codes; never logos or brands.
+- Creative formats (Hidden picture, Escape & multiply, Song string art, Line them up) have NO competitors (competitors: []), no countries and no stats: the payoff is the guess (the picture, the song) or the wait (the count, the moment they line up). The engine draws the hook at the top, at most one big live counter under the arena, and the answer replacing the hook at the end.`,
+    formatLab: 'A format here is a 2D physics simulation (planck.js) built on the engine contract below: either a creative satisfying sim with no competitors and a payoff viewers guess or wait for (a hidden picture, a count, a song, a moment), or a contest between competitors. Data available: public-domain melodies, countries with stats, country outlines.',
+    review: (spec, o) => ({
+      lastFrame: CREATIVE_END[spec.template] ?? `the end card${o.leaderboard ? ': the final leaderboard' : ''}`,
+      sense: CREATIVE_END[spec.template] ? 'what happens matches the hook and the format; the payoff lands (the picture is recognisable, the count or song is right, the balls line up) and the answer at the end matches the plan' : 'what happens matches the hook; the result is clear and consistent with the plan and data; the end card names the right answer',
+      text: CREATIVE_END[spec.template] ? 'the hook, at most one big live counter under the arena, and the answer that replaces the hook at the end (there are no competitors or labels in this format)' : `the hook, competitor labels, small counters and the answer${o.leaderboard ? ' (here the answer is the final leaderboard)' : ''}`,
       extra: o.leaderboard ? 'The ending is the owner\'s choice: the winner for a moment, then a FULL LEADERBOARD listing every competitor\'s final place, flag, name and value, shown for a quick 1.5 s at the very end (short on purpose; never flag it as too brief). That leaderboard is the answer, not extra text: never call it too much text, a wall of text, subtitles or a dragged-out ending.' : undefined,
     }),
   },

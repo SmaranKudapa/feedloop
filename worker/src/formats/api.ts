@@ -12,8 +12,9 @@ import { countryOutline, flagImage } from '../render/assets.js';
 import { MELODIES, toMidi } from '../render/melodies.js';
 import { AR, AY, CrushSim, gear, HOUSE, rod, steelCap, steelPath } from '../render/crush-core.js';
 import { CRUSH_ENGINES } from '../render/crush-machines.js';
+import { EscapeMultiply, MelodyWeb, PictureDrop, SyncWave } from '../render/creative.js';
 
-const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, string_battle: StringBattle, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar, ...CRUSH_ENGINES };
+const builtins = { stat_arena: StatArena, elimination_race: EliminationRace, note_staircase: NoteStaircase, fit_outline: FitOutline, string_battle: StringBattle, ring_escape: RingEscape, battle_royale: BattleRoyale, growth_bounce: GrowthBounce, territory_war: TerritoryWar, picture_drop: PictureDrop, escape_multiply: EscapeMultiply, melody_web: MelodyWeb, sync_wave: SyncWave, ...CRUSH_ENGINES };
 
 export const api = { Sim, Rng, W, H, CX, CY, R, TAU: Math.PI * 2, hexA, planck, flagBall, flagImage, statRadii, textFit, MELODIES, toMidi, builtins, leaderboardOutro, leaderboardTicks, countryOutline,
   // Crush Labs: subclass CrushSim and only move steel parts (see CRUSH_CONTRACT in agents/inventor.ts)

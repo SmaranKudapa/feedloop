@@ -1,7 +1,8 @@
 export type Template = 'ring_escape' | 'battle_royale' | 'growth_bounce' | 'territory_war'
   | 'stat_arena' | 'elimination_race' | 'note_staircase' | 'fit_outline' | 'string_battle'
   | 'cog_crusher' | 'iris_crusher' | 'scoop_crusher' | 'hydraulic_press' | 'beat_blocks' | 'bracket_pistons' | 'hook_trap'
-  | 'team_crush' | 'last_color_standing' | 'cog_float';
+  | 'team_crush' | 'last_color_standing' | 'cog_float'
+  | 'picture_drop' | 'escape_multiply' | 'melody_web' | 'sync_wave';
 export type TwistKind = 'none' | 'gravity_flip' | 'speed_up' | 'shrink_arena' | 'split' | 'chaos';
 
 export interface Competitor {
@@ -55,7 +56,7 @@ export interface SimSpec {
     ballsPerTeam?: number; // territory_war
   };
   stat?: StatInfo; // data formats
-  melody?: string; // note_staircase: key into the melody library
+  melody?: string; // note_staircase / melody_web / escape_multiply: key into the melody library
   outline?: { country: string }; // fit_outline: ISO alpha-2 of the shape to fill
   pieces?: number; // fit_outline
   brand?: Brand;

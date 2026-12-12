@@ -85,6 +85,31 @@ const samples = {
     params: { grid: 24, speed: 900 },
     endCard: 'Team Cats, Dogs or Birds?', sound: { scale: 'pentatonic', root: 67 },
   },
+  // Fun Sims creative formats (no competitors, no countries)
+  picture_drop: {
+    template: 'picture_drop', seed: 3, durationSec: 26, hook: 'Guess the *picture* before the jar fills',
+    competitors: [], custom: { picture: 'octopus' },
+    palette: { bg: '#0b0d16', fg: '#f2f4fb', accent: '#ffd166' }, twist: { kind: 'none', atSec: 0, banner: '' },
+    params: {}, endCard: 'How fast did you get it?', sound: { scale: 'pentatonic', root: 62 },
+  },
+  escape_multiply: {
+    template: 'escape_multiply', seed: 8, durationSec: 40, hook: 'Every escape = *2 more balls*',
+    competitors: [], custom: { rings: 24, perEscape: 2 }, melody: 'korobeiniki',
+    palette: { bg: '#090a12', fg: '#f2f4fb', accent: '#4cc9f0' }, twist: { kind: 'none', atSec: 0, banner: '' },
+    params: {}, endCard: 'How many balls did you guess?', sound: { scale: 'pentatonic', root: 64 },
+  },
+  melody_web: {
+    template: 'melody_web', seed: 2, durationSec: 20, hook: 'Name the *song* before the art is done',
+    competitors: [], melody: 'fur_elise',
+    palette: { bg: '#0a0a12', fg: '#f2f4fb', accent: '#ff6bd6' }, twist: { kind: 'none', atSec: 0, banner: '' },
+    params: {}, endCard: 'Did you name it in time?', sound: { scale: 'major', root: 60 },
+  },
+  sync_wave: {
+    template: 'sync_wave', seed: 1, durationSec: 32, hook: 'Wait for them to *line up* again',
+    competitors: [], custom: { balls: 20, minLaps: 12 },
+    palette: { bg: '#090b12', fg: '#f2f4fb', accent: '#7cf29c' }, twist: { kind: 'none', atSec: 0, banner: '' },
+    params: {}, endCard: 'Did you watch till 100%?', sound: { scale: 'pentatonic', root: 62 },
+  },
   // Crush Labs (no competitors; nothing drawn above the arena; the hook is the title idea)
   ...crushSample('cog_crusher', 'How many balls until the cog *fits*?'),
   ...crushSample('iris_crusher', 'How many closes until it *explodes*?'),
