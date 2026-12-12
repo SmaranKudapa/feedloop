@@ -102,7 +102,7 @@ export async function seriesPrompt(channel: Channel, formatId: string): Promise<
   }
   return `SERIES (a run of videos that post in order; they alternate with normal videos, never back to back):
 ${lines.join('\n') || '(none running)'}
-To continue one, set custom.series = { "continue": "<id>" } (its title is set for you: "Day N of <series title>", and the narration opens with it). To start a new one (only if it's worth several parts), set custom.series = { "start": { "title": "...", "total_episodes": 2-8 } } and make this video part 1; the series title must read naturally after "Day 1 of", e.g. "Explaining the churning of the ocean". Most videos are stand-alone: leave custom.series out.`;
+To continue one, set custom.series = { "continue": "<id>" } (its title is set for you: "Day N of <series title>", and the narration opens with it, so beat 1 follows that line with no opening words of its own). To start a new one (only if it's worth several parts), set custom.series = { "start": { "title": "...", "total_episodes": 2-8 } } and make this video part 1; the series title must read naturally after "Day 1 of", e.g. "Explaining the churning of the ocean". Most videos are stand-alone: leave custom.series out.`;
 }
 
 /** After planning: links a post to the series its plan asked for (generic formats only). */

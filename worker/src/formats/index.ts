@@ -274,7 +274,7 @@ export const FORMATS: FormatDef[] = [
   story({
     id: 'story_tale', label: 'Tale', series: true,
     pitch: 'A complete story from the epics or the Puranas in about a minute (or a 2-8 part series).',
-    guide: 'One story, told so it lands in under 75 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 asks the question the story answers or drops the viewer into the moment ("Shani Dev walks with a limp. Here\'s why."). Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
+    guide: 'One story, told so it lands in under 75 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 names what the story is about in one gripping idea (the limp Shani Dev has walked with ever since, the river that fell from heaven) and drops the viewer into the moment. Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
     design: 'One story told in beats.',
   }),
   story({

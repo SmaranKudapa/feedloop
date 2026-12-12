@@ -1,9 +1,11 @@
+import { config } from '../config.js';
 import { db, type Channel } from '../db.js';
+import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, canContinue, episodesOf, startSeries } from '../series.js';
 import { characterLine, cleanCharacter, SEED_CHARACTERS, slugKey, type CharDesign } from './characters.js';
 import { dayLine, openWithDay, sagaOf, SAGAS, type Saga } from './sagas.js';
-import { sanitizeStory, storyKeys } from './script.js';
+import { sanitizeStory, storyKeys, type Beat, type Story } from './script.js';
 import { DEFAULT_FEMALE_VOICE, DEFAULT_VERSE_VOICE, DEFAULT_VOICE } from './voice.js';
 import { ASSET_KINDS, cleanAsset, emptyLibrary, libLine, SCENE_OBJECTS, setLibrary, type AssetKind, type Library } from '../render/story/library.js';
 import { SCENES, PALETTES } from '../render/story/scenes.js';
@@ -104,7 +106,7 @@ export async function sagaPrompt(channel: Channel, formatId: string): Promise<st
   return `THIS VIDEO IS PART ${nx.n} OF ${saga.episodes.length} OF THE "${saga.title.toUpperCase()}" SERIES (made strictly in order; the series label is drawn for you).
 ${around ? `Previous parts: ${around}\n` : ''}PART ${nx.n}: ${ep.title}
 Brief: ${ep.brief}${ep.dev ? `\nVERSE (Devanagari, recite it exactly as written in the first beat with lang "hi" and a verse card {kind:"verse", dev, roman}): ${ep.dev}\nTransliteration: ${ep.roman}\nMeaning: ${ep.meaning}` : ''}
-Every idea must be this part (vary only the angle and hook). The title is set for you: "${dayLine(nx.n, saga.day)}". The narration opens with that line (added for you), so the first beat you write follows it.`;
+Every idea must be this part (vary only the angle and hook). The title is set for you: "${dayLine(nx.n, saga.day)}". The narration opens with that line (added for you), so the first beat you write follows it, with no opening words of its own.`;
 }
 
 /**
@@ -121,6 +123,7 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   const story = sanitizeStory(custom.story, roster);
   if (story.beats.length < 3) throw new Error('The story plan had fewer than 3 usable beats');
   const saga = sagaOf(spec.template);
+  const opening = String(((channel.style as any)?.story ?? {}).opening ?? '').trim(); // e.g. "This is the tale of"
   let title: string | undefined; // a series part's title is fixed: "Day N of ..."
   let series: { n: number; label: string; title?: string } | undefined; // for the thumbnail (render/story/thumb.ts)
   if (saga) {
@@ -137,15 +140,17 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
       if (vi >= 0) story.beats[vi] = verseBeat; else story.beats.unshift(verseBeat);
     }
     title = dayLine(n, saga.day);
+    await keepOpening(channel, story, opening, title, postId);
     openWithDay(story, title);
     series = { n, label: saga.label, title: ep?.title };
   } else {
     const { data: p } = await db.from('posts').select('series_id,episode').eq('id', postId).maybeSingle();
     if ((p as any)?.series_id) {
       const { data: s } = await db.from('series').select('title,total_episodes').eq('id', (p as any).series_id).maybeSingle();
-      if (s) { title = dayLine((p as any).episode, (s as any).title); openWithDay(story, title); series = { n: (p as any).episode, label: (s as any).title, title: story.title || undefined }; }
+      if (s) { title = dayLine((p as any).episode, (s as any).title); await keepOpening(channel, story, opening, title, postId); openWithDay(story, title); series = { n: (p as any).episode, label: (s as any).title, title: story.title || undefined }; }
     }
   }
+  if (!title) await keepOpening(channel, story, opening, null, postId);
   const keys = storyKeys(story);
   const cast = roster.filter((c) => keys.includes(c.key));
   const assets = usedAssets(story, cast, lib);
@@ -155,6 +160,55 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
   story.captions = st.captions !== false; // subtitles on unless the owner turns them off (owner, Dec 9: "make sure there's subtitles")
   const words = story.beats.reduce((m, b) => m + b.say.split(/\s+/).length, 0);
   return { ...spec, durationSec: Math.round(Math.min(120, 3 + words / 2.4)), custom: { ...custom, story, cast, assets, ...(title ? { title } : {}), ...(series ? { series } : {}), voice: { voice: st.voice ?? DEFAULT_VOICE, verse: st.verse_voice ?? DEFAULT_VERSE_VOICE, female: st.female_voice ?? DEFAULT_FEMALE_VOICE, speed: st.speed ?? 0.95 } } };
+}
+
+// ---------------------------------------------------------------- opening words
+const opensWith = (say: string, words: string) => say.trim().replace(/^["'\u201c\u2018]+/, '').toLowerCase().startsWith(words.toLowerCase());
+const SMALL = /^(the|a|an|how|why|what|when|where|who|one|two|three|this|that)\b/i;
+
+/**
+ * The channel's opening words (style.story.opening; Guru Tales: "This is the tale of", owner Dec 11 2026). A
+ * stand-alone story's narration must start with them; a series part opens with its "Day N of ..." line instead
+ * (sagas.ts) and must not repeat them. When the plan got this wrong, only the first narrated line is rewritten
+ * (or, if beat 1 is a character's line or a verse, a short narrated line is put before it on the same picture).
+ */
+export async function keepOpening(channel: Channel, story: Story, opening: string, dayLineText: string | null, postId: string, log: (m: string) => unknown = console.log) {
+  const words = opening.trim().replace(/[.\s]+$/, '');
+  if (!words || !story.beats.length) return;
+  const i = story.beats.findIndex((b) => b.lang !== 'hi' && !b.speaker);
+  const b = i >= 0 ? story.beats[i] : undefined;
+  const actWords = (b?.cast ?? []).flatMap((c) => (c.act ?? []).map((a: any) => a.on)).filter(Boolean) as string[];
+  const ask = async (task: string) => {
+    try {
+      const r = await askJSON<{ say: string }>(`${task}\n\nVideo title: ${story.title}\nThe narration, beat by beat:\n${story.beats.slice(0, 4).map((x, k) => `${k + 1}. ${x.speaker ? `[${x.speaker} speaks] ` : ''}${x.say}`).join('\n')}\n\nPlain English a 12-year-old follows, short (max 22 words), same meaning and facts.${actWords.length ? ` Keep these words in it (actions land on them): ${actWords.join(', ')}.` : ''} Return only the new line.`,
+        { type: 'object', required: ['say'], properties: { say: { type: 'string' } } }, 'You fix one line of narration in a short story video. Change as little as possible.', 400, { channelId: channel.id, postId, agent: 'ideator' }, { model: config.storyModel });
+      return String(r?.say ?? '').trim().replace(/\s+/g, ' ');
+    } catch (e) { log(`Opening words: couldn't rewrite the first line (${e instanceof Error ? e.message : e})`); return ''; }
+  };
+  if (dayLineText) {
+    // a series part: "Day N of ..." is said first, so its own first line must not open like a stand-alone story
+    if (!b || i > 1 || !opensWith(b.say, words)) return;
+    const say = await ask(`This video is a part of a series. Its narration opens with "${dayLineText}." and then this line: "${b.say}". Rewrite that line so it follows "${dayLineText}." naturally and does NOT start with "${words}".`);
+    if (say && !opensWith(say, words)) { story.beats[i] = { ...b, say }; log(`Opening words: series part line rewritten to "${say}"`); }
+    return;
+  }
+  if (b && i === 0 && opensWith(b.say, words)) return;
+  if (b && i === 0) {
+    const say = await ask(`Rewrite the FIRST line so it begins with exactly "${words} ..." (the channel opens every stand-alone story this way), e.g. "${words} a boy who took the universe back in three steps." It must still hook (one quick, gripping idea) and lead into the next line. Current first line: "${b.say}"`);
+    if (say && opensWith(say, words)) { story.beats[0] = { ...b, say }; log(`Opening words: first line rewritten to "${say}"`); return; }
+    const t = story.title.trim();
+    if (t && !t.endsWith('?')) { story.beats[0] = { ...b, say: `${words} ${SMALL.test(t) ? t[0].toLowerCase() + t.slice(1) : t}. ${b.say}` }; log('Opening words: added from the title'); return; }
+    log(`Opening words: the first line still doesn't start with "${words}"`);
+    return;
+  }
+  // beat 1 is a character's line or a verse: a short narrated opening goes before it, on the same picture, nobody acting
+  const b0 = story.beats[0];
+  const say = await ask(`Beat 1 is not narration (a character speaks or a verse is recited). Write ONE short narrated line to come before it that begins with exactly "${words} ..." and says what the story is about.`);
+  if (say && opensWith(say, words)) {
+    const lead: Beat = { ...b0, say, lang: 'en', speaker: undefined, text: undefined, event: undefined, fx: [], props: b0.props.filter((p) => !p.move), cast: b0.cast.map((c) => ({ ...c, act: [], move: undefined, speaking: false })) };
+    story.beats.unshift(lead);
+    log(`Opening words: added a narrated first line "${say}"`);
+  }
 }
 
 // ---------------------------------------------------------------- the story library (migration 0011)
