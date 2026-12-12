@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { NAMES, SAY } from './names.js';
+import { NAMES, SAY, SAY_FULL } from './names.js';
 
 /**
  * Narration for Guru Tales: Kokoro TTS (free, open source) running on the worker itself, no API (owner,
@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = join(ROOT, 'scripts/tts.py'), CLONE_SCRIPT = join(ROOT, 'scripts/tts_clone.py');
 /** Cloned voices (Chatterbox, zero-shot from a short reference recording kept in the repo). */
 export const CLONED: Record<string, string> = {
-  storyteller: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_clean: join(ROOT, 'assets/voices/storyteller_clean.wav'),
+  storyteller: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_full: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_clean: join(ROOT, 'assets/voices/storyteller_clean.wav'),
   narrator: join(ROOT, 'assets/voices/narrator.wav'), narrator_mio: join(ROOT, 'assets/voices/narrator.wav'),
   narrator_f5: join(ROOT, 'assets/voices/narrator_f5.wav'),
 };
@@ -31,10 +31,14 @@ export const MIO = new Set(['narrator_mio']);
  * narrator_f5.wav: 8.6 s of the old channel's narrator (the Pashupatastra line, music removed); its transcript, in
  * Devanagari, is narrator_f5.txt. Picked by the owner on Dec 11 2026 ("It's great!"). */
 export const F5 = new Set(['narrator_f5']);
+/** Cloned voices spoken by the full Chatterbox model instead of Turbo: slower (a story ~15-25 min), with expression
+ * controls. storyteller_full is the voice of the first clone test (Dec 9), the owner's favourite (Dec 11 2026). Its
+ * name spellings: SAY, overridden by SAY_FULL where the full model says a name better another way. */
+export const FULL = new Set(['storyteller_full']);
 
 /** Voices the owner can pick (channels.style.story.voice / verse_voice). */
 export const VOICES: Record<string, string> = {
-  storyteller: 'Storyteller (the owner\'s cloned voice)', storyteller_clean: 'Storyteller, clean reference (the owner\'s cloned voice)',
+  storyteller: 'Storyteller (Turbo, the owner\'s cloned voice)', storyteller_full: 'Storyteller (full model, the owner\'s cloned voice)', storyteller_clean: 'Storyteller, clean reference (the owner\'s cloned voice)',
   narrator: 'Old channel narrator (cloned; Chatterbox)', narrator_mio: 'Old channel narrator (cloned; Indic-Mio: Indian English, every Sanskrit sound)',
   narrator_f5: 'Old channel narrator (cloned; IndicF5: Indian English, Sanskrit names said right)',
   hm_omega: 'Indian male (Hindi voice reading English)', hm_psi: 'Indian male, softer', hf_alpha: 'Indian female', hf_beta: 'Indian female, softer',
@@ -116,7 +120,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   mkdirSync(dir, { recursive: true });
   const job = {
     ...files, voice: VOICES[opts.voice ?? ''] ? opts.voice : DEFAULT_VOICE, verse_voice: VOICES[opts.verseVoice ?? ''] ? opts.verseVoice : DEFAULT_VERSE_VOICE,
-    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: NAMES, say: SAY,
+    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: NAMES, say: FULL.has(opts.voice ?? '') ? { ...SAY, ...SAY_FULL } : SAY,
     beats: beats.map((b) => (b.voice && VOICES[b.voice] && !CLONED[b.voice] ? b : { ...b, voice: undefined })),
   };
   // A cloned verse voice can only speak the verses when it is also the narrator (one cloned model per run); with
@@ -129,7 +133,8 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];
   const mio = MIO.has(job.voice ?? ''), f5 = F5.has(job.voice ?? '');
-  const engine = f5 ? 'indicf5' : mio ? 'mio' : process.env.CLONE_ENGINE || 'turbo';
+  const full = FULL.has(job.voice ?? '');
+  const engine = f5 ? 'indicf5' : mio ? 'mio' : full ? 'full' : process.env.CLONE_ENGINE || 'turbo';
   const refText = f5 ? readFileSync(ref.replace(/\.wav$/, '.txt'), 'utf8').trim() : undefined;
   writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45, kokoro_python: process.env.PYTHON || 'python3' } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
@@ -138,7 +143,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   // speech, e.g. speed 0.75, is proportionally longer). It speaks at the channel's speed setting (Kokoro voices too;
   // Chatterbox has no speed control)
   const py = mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);

@@ -60,3 +60,8 @@ export const SAY: Record<string, string> = {
   sumati: 'Sumati', vali: 'Vaalee', valmiki: 'Valmiki', vamana: 'Vaamanah', vanara: 'Vaanarah', vanaras: 'Vaanaras',
   vayu: 'Vahyoo', vibhishan: 'Vibbishan', vishnu: 'Vishnoo', yudhishthir: 'Yoodishtir',
 };
+
+/** Spellings for the full Chatterbox model (voice storyteller_full) where it says a name better than with SAY.
+ * Picked Dec 11 2026 the same way as SAY (phoneme scores + take-to-take spread, branch voice-names-tune). */
+export const SAY_FULL: Record<string, string> = {
+};
