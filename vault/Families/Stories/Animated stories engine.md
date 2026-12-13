@@ -69,3 +69,6 @@ Title during the first beat, a series label in series parts, at most one card pe
 
 ## Narration
 One narrator reads every `say` (a female character's own line is in the channel's female voice). Voices are picked per channel (`style.story.voice`, `worker/src/story/voice.ts`): Kokoro built-ins, Chatterbox clones, Indic-Mio, or IndicF5 (`narrator_f5`, Dec 11 2026). IndicF5 reads only Indian scripts, so its lines are converted to Devanagari as an Indian narrator says them (`worker/scripts/indic_english.py`); captions and word times keep the English words. A name it says wrong: add it to `names.ts` NAMES.
+
+## On-screen Devanagari (Dec 13 2026)
+Cinzel and Cormorant have no Devanagari letters, and the GitHub runner has no system font to fall back on, so Devanagari drawn in them came out as empty boxes (a "राम" name card on "The bridge of floating stones"). All card and thumbnail text now goes through `fillT` / `measureT` in `worker/src/render/story/fonts.ts`: text containing Devanagari switches to the bundled Noto Serif Devanagari (20% bigger, no letter spacing). Painted marks on objects (the "राम" on the Setu stones) use the same font. Never draw Devanagari with `ctx.fillText` in Cinzel or Cormorant directly.

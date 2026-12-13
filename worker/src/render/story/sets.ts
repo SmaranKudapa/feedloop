@@ -4,6 +4,7 @@ import { flame, glowCircle, goldFill } from './items.js';
 import type { Pal, Scene } from './scenes.js';
 import { DIST, H, W, type Cam } from './stage.js';
 import { drawLibProp, LIB, type SceneDef, type SceneObj } from './library.js';
+import { FONT, hasDeva } from './fonts.js';
 
 /**
  * Detailed sets for Guru Tales (owner, Dec 9: "make the backgrounds a lot more detailed and representative of the
@@ -630,7 +631,7 @@ function causeway(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; color: 
     // a seam down the middle on alternate rows (staggered blocks), and the carved name on some
     const mx = (lxa + rxa) / 2 + (i % 2 ? -1 : 1) * (rxa - lxa) * 0.18, mxb = (lxb + rxb) / 2 + (i % 2 ? -1 : 1) * (rxb - lxb) * 0.18;
     ctx.beginPath(); ctx.moveTo(mx, ya); ctx.lineTo(mxb, yb); ctx.stroke();
-    if (b.mark && sa > 0.25 && k > 0.45) { ctx.fillStyle = rgba('#b8322a', 0.8 * (1 - fade)); ctx.font = `bold ${Math.round(80 * sa)}px serif`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((lxa + rxa) / 2 - (mx - (lxa + rxa) / 2), (ya + yb) / 2 + 20 * sa); ctx.scale(1, Math.max(0.25, (ya - yb) / Math.max(1, 90 * sa))); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
+    if (b.mark && sa > 0.25 && k > 0.45) { ctx.fillStyle = rgba('#b8322a', 0.8 * (1 - fade)); ctx.font = `bold ${Math.round(80 * sa)}px ${hasDeva(b.mark) ? FONT.deva : 'serif'}`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((lxa + rxa) / 2 - (mx - (lxa + rxa) / 2), (ya + yb) / 2 + 20 * sa); ctx.scale(1, Math.max(0.25, (ya - yb) / Math.max(1, 90 * sa))); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
   }
   // foam where the deck meets the water
   ctx.strokeStyle = rgba('#f6f2e8', 0.55); ctx.lineWidth = 4;
@@ -656,7 +657,7 @@ function causewaySide(ctx: Ctx, cam: Cam, p: Pal, b: { x: number; w: number; col
     ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.lineTo(ax1, ay1); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = rgba(INK, 0.5); ctx.lineWidth = Math.max(1, 4 * s0);
     ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay1); ctx.stroke();
-    if (b.mark && k > 0.5) { ctx.fillStyle = rgba('#b8322a', 0.75); ctx.font = `bold ${Math.round(60 * s0)}px serif`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((ax0 + bx1) / 2, (ay0 + by1) / 2 + 8 * s0); ctx.scale(1, 0.4); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
+    if (b.mark && k > 0.5) { ctx.fillStyle = rgba('#b8322a', 0.75); ctx.font = `bold ${Math.round(60 * s0)}px ${hasDeva(b.mark) ? FONT.deva : 'serif'}`; ctx.textAlign = 'center'; ctx.save(); ctx.translate((ax0 + bx1) / 2, (ay0 + by1) / 2 + 8 * s0); ctx.scale(1, 0.4); ctx.fillText(b.mark, 0, 0); ctx.restore(); }
   }
   // foam along the near side
   ctx.strokeStyle = rgba('#f6f2e8', 0.6); ctx.lineWidth = 4; ctx.beginPath();
