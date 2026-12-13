@@ -4,7 +4,7 @@ import { flame, glowCircle, goldFill } from './items.js';
 import type { Pal, Scene } from './scenes.js';
 import { DIST, H, W, type Cam } from './stage.js';
 import { drawLibProp, LIB, type SceneDef, type SceneObj } from './library.js';
-import { FONT, hasDeva } from './fonts.js';
+import { FONT, hasDeva } from './textfont.js';
 
 /**
  * Detailed sets for Guru Tales (owner, Dec 9: "make the backgrounds a lot more detailed and representative of the

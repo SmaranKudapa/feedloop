@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import { FONT, fillT, measureT } from './fonts.js';
+import { FONT, fillT, measureT } from './textfont.js';
 
 /**
  * Thumbnail of a series part (owner, Dec 10 2026: "the thumbnails for the series should at least say what part/day
