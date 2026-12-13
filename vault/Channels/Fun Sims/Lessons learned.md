@@ -10,16 +10,18 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 137×)_
+- Plan a tight vertical layout with no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 138×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or the answer, and don't use giant, tiny or underdog wording. _(caught 31×)_
   - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat where race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language) and never pair a pure-luck physics race with a number column. _(caught 111×)_
+- Pick a stat where race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language) and never pair a pure-luck physics race with a number column. _(caught 112×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear physical exit. Keep survivors from overlapping and the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
+- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious; never pair a pure-luck physics race with a number column. _(caught 1×)_
+  - e.g. The final leaderboard ranks Indonesia 1st (285.7M), India 2nd (1.46B), USA 3rd (341.8M), Brazil 4th, Pakistan 5th and China 6th (1.41B). Placing has no link to population, so the number column looks arbitrary and the race feels luck-based.
 
 ## Data showdown
 - Pick a stat and setup where the result never contradicts the title or hook. Scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 98×)_
