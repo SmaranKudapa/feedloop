@@ -3,14 +3,16 @@ import { report } from './health.js';
 
 /**
  * Keeps the Supabase "videos" bucket small (Free plan: 1 GB). Runs once a tick, does nothing most of the time.
- *  1. Rejected iterations: files deleted 7 days after they were made (the row, score and issues stay).
- *  2. Published videos: the mp4 is deleted 14 days after it went live everywhere; the thumbnail stays.
+ *  1. Rejected iterations: files deleted 1 day after they were made (the row, score and issues stay).
+ *  2. Published videos: the mp4 is deleted 3 days after it went live everywhere (the platforms keep the video); the
+ *     thumbnail stays.
+ * (Owner, Dec 13 2026: 3 days / 1 day. 14 / 7 days filled the bucket to 85% at ~14-18 videos a day.)
  *  3. Leftovers: any file nothing points to (deleted posts, replaced renders) is deleted after a 2-hour grace period.
  * Format samples (formats/) and character portraits (characters/) are never touched.
  */
 const DAY = 86400_000;
-export const ITERATION_DAYS = 7;
-export const PUBLISHED_DAYS = 14;
+export const ITERATION_DAYS = 1;
+export const PUBLISHED_DAYS = 3;
 const GRACE_MS = 2 * 3600_000; // an upload lands a moment before the row that points to it
 const EVERY_MS = 6 * 3600_000;
 
@@ -46,13 +48,13 @@ export async function cleanupStorage(force = false) {
     const now = Date.now();
     const toDelete = new Set<string>();
 
-    // 1. iterations older than 7 days (not while their post is being made: "Use this one" may still want them)
+    // 1. iterations older than ITERATION_DAYS (not while their post is being made: "Use this one" may still want them)
     const { data: its } = await db.from('post_iterations').select('id,video_url,thumbnail_url,posts!inner(status)').lt('created_at', new Date(now - ITERATION_DAYS * DAY).toISOString()).not('video_url', 'is', null);
     const oldIts = (its ?? []).filter((i: any) => !['ideating', 'rendering'].includes(i.posts?.status));
     for (const i of oldIts as any[]) for (const k of [keyOf(i.video_url), keyOf(i.thumbnail_url)]) if (k) toDelete.add(k);
     if (oldIts.length) await db.from('post_iterations').update({ video_url: null, thumbnail_url: null }).in('id', oldIts.map((i: any) => i.id));
 
-    // 2. published 14+ days ago on every platform it was sent to: drop the mp4, keep the thumbnail
+    // 2. published PUBLISHED_DAYS+ ago on every platform it was sent to: drop the mp4, keep the thumbnail
     const { data: pubs } = await db.from('posts').select('id,video_url,publications(status)').eq('status', 'published').lt('published_at', new Date(now - PUBLISHED_DAYS * DAY).toISOString()).not('video_url', 'is', null);
     const donePosts = (pubs ?? []).filter((p: any) => (p.publications ?? []).length > 0 && p.publications.every((x: any) => x.status === 'published'));
     for (const p of donePosts as any[]) { const k = keyOf(p.video_url); if (k) toDelete.add(k); }
