@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AgentAvatar, Mascot } from '@/components/avatars';
+import { AgentAvatar, ChannelAvatar } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, agentColor, reaction, views } from '@/lib/game';
 import { ago, clock, compact, full, templateName } from '@/lib/format';
@@ -40,14 +40,15 @@ export function PlatformLinks({ accounts }: { accounts: PlatformAccount[] }) {
 }
 
 /** The channel header: who this is, where it lives, and how far it has come. */
-export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls }: {
+export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls, statsAt, tz }: {
   name: string; brand: Brand; niche: string; streak: { current: number; best: number; postedToday: boolean };
   accounts: PlatformAccount[]; followers: number; delta: number; views7d: number; posted: number; controls: React.ReactNode;
+  statsAt?: string | null; tz?: string;
 }) {
   return (
     <section className="player" aria-label="Channel">
       <div className="player-id">
-        <div className="player-avatar"><Mascot color={brand.mascot.color} accent={brand.secondary} size={76} mood={delta > 0 ? 'cheer' : 'idle'} /></div>
+        <div className="player-avatar"><ChannelAvatar brand={brand} size={76} mood={delta > 0 ? 'cheer' : 'idle'} /></div>
         <div style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 10 }}>
             <h1>{name}</h1>
@@ -62,6 +63,7 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
           <div><b className="num">{compact(views7d)}</b><span>views, 7 days</span></div>
           <div><b className="num">{posted}</b><span>videos posted</span></div>
         </div>
+        <StatsUpdated at={statsAt ?? null} tz={tz} />
         <div style={{ marginTop: 10 }}><Streak {...streak} /></div>
       </div>
       <div className="player-controls">{controls}</div>
@@ -161,5 +163,29 @@ export function VideoCard({ p, plan, tokens, rank }: { p: Post; plan?: number | 
         {tokens != null && <div className="vcost num" title="Claude used to make this video (plan % is an estimate)">{usageLabel(plan ?? null, tokens, 'weekly Claude plan')}</div>}
       </div>
     </article>
+  );
+}
+
+/** "Stats updated 12m ago": when followers or any video's views were last fetched from the platforms. */
+export function StatsUpdated({ at, tz }: { at: string | null; tz?: string }) {
+  const stale = !at || Date.now() - new Date(at).getTime() > 3 * 3600_000; // fetched hourly: 3 h means it has stopped
+  return (
+    <p className={`stats-updated${stale ? ' stale' : ''}`} title={at ? `Last fetched ${clock(at, tz ?? 'America/Los_Angeles', true)}` : undefined}>
+      {at ? `Stats updated ${ago(at)} ago` : 'Stats not fetched yet'}
+    </p>
+  );
+}
+
+/** Autopilot at a glance: the channel's picture gets a ring and a label under it. Green and lit = Autopilot (posts by
+ *  itself), grey = Manual, amber = Paused. */
+export function ModeFace({ paused, autopilot, children }: { paused: boolean; autopilot: boolean; children: React.ReactNode }) {
+  const [cls, label, why] = paused ? ['paused', 'Paused', 'Agents are paused: nothing is made or posted.']
+    : autopilot ? ['auto', 'Autopilot', 'Makes and posts videos by itself.']
+    : ['manual', 'Manual', 'Autopilot is off: videos wait for you.'];
+  return (
+    <span className={`mode-face ${cls}`} title={why}>
+      <span className="mode-ring">{children}</span>
+      <span className="mode-label">{label}</span>
+    </span>
   );
 }

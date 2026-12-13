@@ -1,9 +1,10 @@
+import type { Brand } from '@/lib/types';
 import type { AgentName } from '@/lib/types';
 
 /** Pip, the channel host (same character the renderer draws in every video). */
 export function Mascot({ color = '#ffc93c', accent = '#ff6b6b', size = 64, mood = 'idle' }: { color?: string; accent?: string; size?: number; mood?: 'idle' | 'cheer' | 'gasp' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className={`mascot ${mood}`}>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className={`mascot ${mood}`} style={{ flexShrink: 0 }}>
       <path d="M56 22 Q62 8 70 6" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
       <circle cx="71" cy="6" r="6" fill={accent} />
       <circle cx="50" cy="58" r="38" fill={color} />
@@ -59,4 +60,13 @@ export function AgentAvatar({ agent, color, size = 44, working = false }: { agen
       </g>
     </svg>
   );
+}
+
+/** A channel's face on the dashboard: its profile picture when it has one (style.brand.avatar), else its mascot. */
+export function ChannelAvatar({ brand, size = 64, mood = 'idle' }: { brand: Pick<Brand, 'avatar' | 'mascot' | 'secondary' | 'name'>; size?: number; mood?: 'idle' | 'cheer' | 'gasp' }) {
+  if (brand.avatar) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={brand.avatar} alt="" width={size} height={size} className="channel-pfp" style={{ width: size, height: size, flexShrink: 0 }} />;
+  }
+  return <Mascot color={brand.mascot.color} accent={brand.secondary} size={size} mood={mood} />;
 }

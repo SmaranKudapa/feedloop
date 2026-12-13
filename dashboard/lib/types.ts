@@ -21,6 +21,8 @@ export interface Publication {
   id: string; post_id: string; platform: Platform; url: string | null; status: 'pending' | 'published' | 'failed'; error: string | null;
   views: number; likes: number; comments: number; shares: number; published_at: string | null;
   engaged_views?: number | null; avg_view_pct?: number | null; avg_view_sec?: number | null; subs_gained?: number | null;
+  /** when views/likes were last fetched */
+  stats_at?: string | null;
 }
 /** The strategist's verdict on a published video (worker/src/scoring.ts). quality: 0 = typical for the channel, +1 = twice as good. */
 export interface Perf { score: number; reach: number; quality: number; potential: boolean; signals: Record<string, { value: number; vs: number }>; at?: string }
@@ -45,6 +47,8 @@ export interface Metric { channel_id: string; platform: Platform; followers: num
 
 export interface ChannelSummary extends Channel {
   followers: number; followers7dAgo: number; views7d: number; pipeline: number; published: number; accounts: Platform[];
+  /** when the channel's stats (followers or any video's views) were last fetched from the platforms */
+  statsAt: string | null;
 }
 
 export type CostKind = 'llm' | 'render' | 'tts' | 'storage' | 'api' | 'hosting';
@@ -54,6 +58,8 @@ export interface CostMeta { agent?: string; input?: number; output?: number; fre
 export interface Brand {
   name: string; handle?: string; catchphrase: string; primary: string; secondary: string; intro: boolean;
   mascot: { enabled: boolean; name: string; color: string };
+  /** the channel's profile picture (a URL or a /public path); shown instead of the mascot on the dashboard */
+  avatar?: string;
 }
 export interface Strategy {
   weights: Record<string, number>; updated_at: string; sample: number; confidence: 'low' | 'medium' | 'high';
@@ -70,6 +76,7 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
     name: b.name || c.name, handle: b.handle || undefined, catchphrase: b.catchphrase ?? '',
     primary: b.primary || '#ffc93c', secondary: b.secondary || '#ff6b6b', intro: b.intro ?? false,
     mascot: { enabled: b.mascot?.enabled ?? false, name: b.mascot?.name || '', color: b.mascot?.color || b.primary || '#ffc93c' },
+    avatar: b.avatar || undefined,
   };
 }
 

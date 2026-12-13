@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { updateBrand } from '@/app/actions';
-import { Mascot } from '@/components/avatars';
+import { ChannelAvatar } from '@/components/avatars';
 import type { Brand } from '@/lib/types';
 
 /** How the channel looks on this dashboard: its colours and its mascot. Nothing here changes the videos. */
@@ -13,7 +13,7 @@ export function BrandForm({ channelId, brand }: { channelId: string; brand: Bran
   return (
     <form action={action}>
       <div className="row" style={{ gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div aria-label="Preview of the channel's mascot on the dashboard"><Mascot color={b.primary} accent={b.secondary} size={72} /></div>
+        <div aria-label="Preview of the channel's picture on the dashboard"><ChannelAvatar brand={{ ...brand, secondary: b.secondary, mascot: { ...brand.mascot, color: b.primary } }} size={72} /></div>
         <div style={{ flex: 1, minWidth: 240 }}>
           <div className="field"><label htmlFor="mascot_name">Mascot’s name</label><input id="mascot_name" name="mascot_name" type="text" maxLength={16} value={b.mascot} onChange={set('mascot')} /></div>
           <div className="fields-2 field">

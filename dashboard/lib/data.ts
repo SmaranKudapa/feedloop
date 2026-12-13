@@ -24,6 +24,11 @@ function latestFollowers(metrics: Metric[], before = Infinity) {
 function summarize(c: Channel, posts: Post[], pubs: Publication[], metrics: Metric[], accounts: PlatformAccount[]): ChannelSummary {
   const weekAgo = Date.now() - 7 * DAY;
   const recentPostIds = new Set(posts.filter((p) => p.published_at && new Date(p.published_at).getTime() > weekAgo).map((p) => p.id));
+  const mineIds = new Set(posts.map((p) => p.id));
+  // last time anything about this channel was fetched: follower counts (metrics) or a video's views (publications)
+  const stamps = [...metrics.map((m) => m.captured_at), ...pubs.filter((p) => mineIds.has(p.post_id)).map((p) => p.stats_at)]
+    .filter((t): t is string => !!t).map((t) => new Date(t).getTime());
+  const statsAt = stamps.length ? new Date(Math.max(...stamps)).toISOString() : null;
   return {
     ...c,
     followers: latestFollowers(metrics),
@@ -32,6 +37,7 @@ function summarize(c: Channel, posts: Post[], pubs: Publication[], metrics: Metr
     pipeline: posts.filter((p) => PIPELINE.includes(p.status)).length,
     published: posts.filter((p) => p.status === 'published').length,
     accounts: accounts.filter((a) => a.enabled).map((a) => a.platform),
+    statsAt,
   };
 }
 
@@ -45,11 +51,11 @@ export async function listChannels(): Promise<ChannelSummary[]> {
   const [channels, posts, pubs, metrics, accounts] = await Promise.all([
     db().from('channels').select('*').order('created_at'),
     db().from('posts').select('id,channel_id,status,published_at'),
-    db().from('publications').select('post_id,views').gte('published_at', since),
+    db().from('publications').select('post_id,views,stats_at').gte('published_at', since),
     db().from('metrics').select('channel_id,platform,followers,captured_at').gte('captured_at', since),
     db().from('platform_accounts').select('id,channel_id,platform,enabled'),
   ]);
-  const P = must(posts) as Post[], M = must(metrics) as Metric[], A = must(accounts) as PlatformAccount[], U = must(pubs) as Publication[];
+  const P = must(posts) as Post[], M = must(metrics) as Metric[], A = must(accounts) as PlatformAccount[], U = must(pubs) as unknown as Publication[];
   return (must(channels) as Channel[]).map((c) => summarize(c, P.filter((p) => p.channel_id === c.id), U, M.filter((m) => m.channel_id === c.id), A.filter((a) => a.channel_id === c.id)));
 }
 
