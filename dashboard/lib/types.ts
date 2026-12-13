@@ -58,6 +58,8 @@ export interface CostMeta { agent?: string; input?: number; output?: number; fre
 export interface Brand {
   name: string; handle?: string; catchphrase: string; primary: string; secondary: string; intro: boolean;
   mascot: { enabled: boolean; name: string; color: string };
+  /** the channel's profile picture (a URL or a /public path); shown instead of the mascot on the dashboard */
+  avatar?: string;
 }
 export interface Strategy {
   weights: Record<string, number>; updated_at: string; sample: number; confidence: 'low' | 'medium' | 'high';
@@ -74,6 +76,7 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
     name: b.name || c.name, handle: b.handle || undefined, catchphrase: b.catchphrase ?? '',
     primary: b.primary || '#ffc93c', secondary: b.secondary || '#ff6b6b', intro: b.intro ?? false,
     mascot: { enabled: b.mascot?.enabled ?? false, name: b.mascot?.name || '', color: b.mascot?.color || b.primary || '#ffc93c' },
+    avatar: b.avatar || undefined,
   };
 }
 

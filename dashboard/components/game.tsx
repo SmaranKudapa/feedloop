@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AgentAvatar, Mascot } from '@/components/avatars';
+import { AgentAvatar, ChannelAvatar } from '@/components/avatars';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, agentColor, reaction, views } from '@/lib/game';
 import { ago, clock, compact, full, templateName } from '@/lib/format';
@@ -48,7 +48,7 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
   return (
     <section className="player" aria-label="Channel">
       <div className="player-id">
-        <div className="player-avatar"><Mascot color={brand.mascot.color} accent={brand.secondary} size={76} mood={delta > 0 ? 'cheer' : 'idle'} /></div>
+        <div className="player-avatar"><ChannelAvatar brand={brand} size={76} mood={delta > 0 ? 'cheer' : 'idle'} /></div>
         <div style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 10 }}>
             <h1>{name}</h1>
@@ -173,5 +173,19 @@ export function StatsUpdated({ at, tz }: { at: string | null; tz?: string }) {
     <p className={`stats-updated${stale ? ' stale' : ''}`} title={at ? `Last fetched ${clock(at, tz ?? 'America/Los_Angeles', true)}` : undefined}>
       {at ? `Stats updated ${ago(at)} ago` : 'Stats not fetched yet'}
     </p>
+  );
+}
+
+/** Autopilot at a glance: the channel's picture gets a ring and a label under it. Green and lit = Autopilot (posts by
+ *  itself), grey = Manual, amber = Paused. */
+export function ModeFace({ paused, autopilot, children }: { paused: boolean; autopilot: boolean; children: React.ReactNode }) {
+  const [cls, label, why] = paused ? ['paused', 'Paused', 'Agents are paused: nothing is made or posted.']
+    : autopilot ? ['auto', 'Autopilot', 'Makes and posts videos by itself.']
+    : ['manual', 'Manual', 'Autopilot is off: videos wait for you.'];
+  return (
+    <span className={`mode-face ${cls}`} title={why}>
+      <span className="mode-ring">{children}</span>
+      <span className="mode-label">{label}</span>
+    </span>
   );
 }

@@ -1,3 +1,4 @@
+import type { Brand } from '@/lib/types';
 import type { AgentName } from '@/lib/types';
 
 /** Pip, the channel host (same character the renderer draws in every video). */
@@ -59,4 +60,13 @@ export function AgentAvatar({ agent, color, size = 44, working = false }: { agen
       </g>
     </svg>
   );
+}
+
+/** A channel's face on the dashboard: its profile picture when it has one (style.brand.avatar), else its mascot. */
+export function ChannelAvatar({ brand, size = 64, mood = 'idle' }: { brand: Pick<Brand, 'avatar' | 'mascot' | 'secondary' | 'name'>; size?: number; mood?: 'idle' | 'cheer' | 'gasp' }) {
+  if (brand.avatar) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={brand.avatar} alt="" width={size} height={size} className="channel-pfp" style={{ width: size, height: size, flexShrink: 0 }} />;
+  }
+  return <Mascot color={brand.mascot.color} accent={brand.secondary} size={size} mood={mood} />;
 }
