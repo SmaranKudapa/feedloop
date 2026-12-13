@@ -1,7 +1,7 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import type { Card } from '../../story/script.js';
 import { rgba } from './color.js';
-import { FONT, fillT, measureT } from './fonts.js';
+import { FONT, fillT, measureT } from './textfont.js';
 
 /**
  * On-screen text for Guru Tales, in the reference channels' style: a karaoke caption at the bottom (the word
