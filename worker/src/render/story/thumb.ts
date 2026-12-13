@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
-import { FONT } from './fonts.js';
+import { FONT, fillT, measureT } from './fonts.js';
 
 /**
  * Thumbnail of a series part (owner, Dec 10 2026: "the thumbnails for the series should at least say what part/day
@@ -14,18 +14,18 @@ const GOLD = '#f2c75c';
 function fit(ctx: SKRSContext2D, text: string, weight: number, max: number, width: number, family: string) {
   let size = max;
   ctx.font = `${weight} ${size}px ${family}`;
-  while (size > 30 && ctx.measureText(text).width > width) { size -= 4; ctx.font = `${weight} ${size}px ${family}`; }
+  while (size > 30 && measureT(ctx, text).width > width) { size -= 4; ctx.font = `${weight} ${size}px ${family}`; }
   return size;
 }
 
 /** Splits a name into at most two lines of roughly equal width. */
 function twoLines(ctx: SKRSContext2D, text: string, width: number): string[] {
-  if (ctx.measureText(text).width <= width) return [text];
+  if (measureT(ctx, text).width <= width) return [text];
   const w = text.split(' ');
   let best = [text], score = Infinity;
   for (let i = 1; i < w.length; i++) {
     const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
-    const s = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+    const s = Math.max(measureT(ctx, a).width, measureT(ctx, b).width);
     if (s < score) { score = s; best = [a, b]; }
   }
   return best;
@@ -48,7 +48,7 @@ export async function drawSeriesThumb(framePath: string, out: string, t: SeriesT
   const day = `DAY ${t.n}`;
   const ds = fit(ctx, day, 700, 230 * k, maxW, FONT.title);
   let y = 150 * k + ds * 0.8;
-  glow(() => { ctx.fillStyle = GOLD; ctx.fillText(day, cx, y); }, 30);
+  glow(() => { ctx.fillStyle = GOLD; fillT(ctx, day, cx, y); }, 30);
   ctx.lineWidth = Math.max(2, 3 * k); ctx.strokeStyle = 'rgba(80,45,10,0.9)'; ctx.strokeText(day, cx, y);
   // the series name, between two gold rules
   y += 40 * k;
@@ -58,14 +58,14 @@ export async function drawSeriesThumb(framePath: string, out: string, t: SeriesT
   ctx.font = `700 ${ls}px ${FONT.title}`;
   ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(2, 4 * k);
   ctx.beginPath(); ctx.moveTo(cx - 180 * k, y); ctx.lineTo(cx + 180 * k, y); ctx.stroke();
-  for (const l of lines) { y += ls * 1.12; glow(() => { ctx.fillStyle = '#fff6e2'; ctx.fillText(l, cx, y); }); }
+  for (const l of lines) { y += ls * 1.12; glow(() => { ctx.fillStyle = '#fff6e2'; fillT(ctx, l, cx, y); }); }
   y += ls * 0.42;
   ctx.beginPath(); ctx.moveTo(cx - 180 * k, y); ctx.lineTo(cx + 180 * k, y); ctx.stroke();
   // the part's own title, smaller
   if (t.title) {
     const ts = fit(ctx, t.title, 600, 64 * k, maxW, FONT.italic);
     y += ts * 1.25;
-    glow(() => { ctx.fillStyle = GOLD; ctx.fillText(t.title!, cx, y); });
+    glow(() => { ctx.fillStyle = GOLD; fillT(ctx, t.title!, cx, y); });
   }
   writeFileSync(out, await c.encode('png'));
 }
