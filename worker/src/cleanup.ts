@@ -3,16 +3,16 @@ import { report } from './health.js';
 
 /**
  * Keeps the Supabase "videos" bucket small (Free plan: 1 GB). Runs once a tick, does nothing most of the time.
- *  1. Rejected iterations: files deleted 2 days after they were made (the row, score and issues stay).
- *  2. Published videos: the mp4 is deleted 1 day after it went live everywhere (the platforms keep the video); the
+ *  1. Rejected iterations: files deleted 1 day after they were made (the row, score and issues stay).
+ *  2. Published videos: the mp4 is deleted 3 days after it went live everywhere (the platforms keep the video); the
  *     thumbnail stays.
- * (Dec 13 2026: 14 / 7 days filled the bucket to 85% at ~18 videos a day, ~160 MB a day.)
+ * (Owner, Dec 13 2026: 3 days / 1 day. 14 / 7 days filled the bucket to 85% at ~14-18 videos a day.)
  *  3. Leftovers: any file nothing points to (deleted posts, replaced renders) is deleted after a 2-hour grace period.
  * Format samples (formats/) and character portraits (characters/) are never touched.
  */
 const DAY = 86400_000;
-export const ITERATION_DAYS = 2;
-export const PUBLISHED_DAYS = 1;
+export const ITERATION_DAYS = 1;
+export const PUBLISHED_DAYS = 3;
 const GRACE_MS = 2 * 3600_000; // an upload lands a moment before the row that points to it
 const EVERY_MS = 6 * 3600_000;
 
