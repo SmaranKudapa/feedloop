@@ -35,7 +35,7 @@ export default async function ChannelLayout({ children, params }: { children: Re
       <PlayerCard
         name={channel.name} brand={brand} niche={channel.niche} accounts={accounts.filter((a) => a.enabled)}
         streak={streaks(posts, channel.timezone)} views7d={sum?.views7d ?? 0} posted={posts.filter((p) => p.status === 'published').length}
-        followers={followers} delta={followers - (sum?.followers7dAgo ?? 0)}
+        followers={followers} delta={followers - (sum?.followers7dAgo ?? 0)} statsAt={sum?.statsAt ?? null} tz={channel.timezone}
         controls={<>
           <span className={`tag ${runNote.text.startsWith('Next') || runNote.text.includes('running') ? 'live' : 'wait'}`} title={runNote.why}>{runNote.text}</span>
           {issues.length > 0 && (

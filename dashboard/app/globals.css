@@ -325,6 +325,11 @@ a.plink:hover { border-color: var(--ball); }
 .pc-stats b { display: block; font: 750 1.2rem var(--f-display); }
 .pc-stats span { font-size: 12px; color: var(--trace); }
 .pc-stats em { font-style: normal; }
+/* a long niche line wraps to at most 2 lines, so every card's header (and mascot) is the same size */
+.pc-niche { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stats-updated { font-size: 12px; color: var(--trace); margin-top: -6px; }
+.stats-updated.stale { color: var(--warn, #e8a33a); }
+.player .stats-updated { margin-top: 8px; }
 
 /* video library */
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: var(--s4); }

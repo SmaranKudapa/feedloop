@@ -40,9 +40,10 @@ export function PlatformLinks({ accounts }: { accounts: PlatformAccount[] }) {
 }
 
 /** The channel header: who this is, where it lives, and how far it has come. */
-export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls }: {
+export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls, statsAt, tz }: {
   name: string; brand: Brand; niche: string; streak: { current: number; best: number; postedToday: boolean };
   accounts: PlatformAccount[]; followers: number; delta: number; views7d: number; posted: number; controls: React.ReactNode;
+  statsAt?: string | null; tz?: string;
 }) {
   return (
     <section className="player" aria-label="Channel">
@@ -62,6 +63,7 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
           <div><b className="num">{compact(views7d)}</b><span>views, 7 days</span></div>
           <div><b className="num">{posted}</b><span>videos posted</span></div>
         </div>
+        <StatsUpdated at={statsAt ?? null} tz={tz} />
         <div style={{ marginTop: 10 }}><Streak {...streak} /></div>
       </div>
       <div className="player-controls">{controls}</div>
@@ -161,5 +163,15 @@ export function VideoCard({ p, plan, tokens, rank }: { p: Post; plan?: number | 
         {tokens != null && <div className="vcost num" title="Claude used to make this video (plan % is an estimate)">{usageLabel(plan ?? null, tokens, 'weekly Claude plan')}</div>}
       </div>
     </article>
+  );
+}
+
+/** "Stats updated 12m ago": when followers or any video's views were last fetched from the platforms. */
+export function StatsUpdated({ at, tz }: { at: string | null; tz?: string }) {
+  const stale = !at || Date.now() - new Date(at).getTime() > 3 * 3600_000; // fetched hourly: 3 h means it has stopped
+  return (
+    <p className={`stats-updated${stale ? ' stale' : ''}`} title={at ? `Last fetched ${clock(at, tz ?? 'America/Los_Angeles', true)}` : undefined}>
+      {at ? `Stats updated ${ago(at)} ago` : 'Stats not fetched yet'}
+    </p>
   );
 }

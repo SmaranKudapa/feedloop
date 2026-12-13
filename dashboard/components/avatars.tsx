@@ -3,7 +3,7 @@ import type { AgentName } from '@/lib/types';
 /** Pip, the channel host (same character the renderer draws in every video). */
 export function Mascot({ color = '#ffc93c', accent = '#ff6b6b', size = 64, mood = 'idle' }: { color?: string; accent?: string; size?: number; mood?: 'idle' | 'cheer' | 'gasp' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className={`mascot ${mood}`}>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className={`mascot ${mood}`} style={{ flexShrink: 0 }}>
       <path d="M56 22 Q62 8 70 6" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
       <circle cx="71" cy="6" r="6" fill={accent} />
       <circle cx="50" cy="58" r="38" fill={color} />

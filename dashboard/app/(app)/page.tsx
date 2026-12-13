@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { allPosts, getCosts, getHealth, listChannels } from '@/lib/data';
 import { HealthPanel } from '@/components/health-panel';
-import { compact } from '@/lib/format';
+import { ago, compact } from '@/lib/format';
 import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
 import { Mascot } from '@/components/avatars';
@@ -9,6 +9,7 @@ import { PLATFORM_COLOR } from '@/components/bits';
 import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 import { TimezoneForm } from '@/components/timezone-form';
+import { StatsUpdated } from '@/components/game';
 import { getAlerts, getTimezone, ZONES } from '@/lib/settings';
 
 export default async function Overview() {
@@ -47,7 +48,7 @@ export default async function Overview() {
                 <Mascot color={brand.mascot.color} accent={brand.secondary} size={58} mood={delta > 0 ? 'cheer' : 'idle'} />
                 <div style={{ minWidth: 0 }}>
                   <h2>{c.name}</h2>
-                  <p className="muted" style={{ fontSize: 13.5 }}>{c.niche} · {c.status === 'paused' ? 'Paused' : c.autopilot ? 'Autopilot' : 'Manual'}</p>
+                  <p className="muted pc-niche" style={{ fontSize: 13.5 }} title={c.niche}>{c.niche} · {c.status === 'paused' ? 'Paused' : c.autopilot ? 'Autopilot' : 'Manual'}</p>
                 </div>
               </div>
               <div className="pc-stats">
@@ -55,6 +56,7 @@ export default async function Overview() {
                 <div><b className="num">{compact(c.views7d)}</b><span>views 7d</span></div>
                 <div><b className="num">{c.pipeline}</b><span>in the pipeline</span></div>
               </div>
+              <StatsUpdated at={c.statsAt} tz={tz} />
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <Streak {...streaks(mine, c.timezone)} />
                 <span className="row" style={{ gap: 10, fontSize: 12.5 }}>
