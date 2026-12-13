@@ -1,10 +1,10 @@
 ---
 type: "channel-instructions"
-channel: "Crush Labs"
-updated: "2026-12-10"
+channel: "Crusher Labs"
+updated: "2026-12-13"
 tags: ["instructions"]
 ---
-# Channel instructions (Crush Labs)
+# Channel instructions (Crusher Labs)
 
 The owner's rules for this channel. Every agent follows them first (the reviewer too). **Edit them on the dashboard** (channel → Settings → Channel instructions); this note is a copy and is overwritten.
 
@@ -17,7 +17,7 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - No mascot and no catchphrase.
 
 ## Ideator (plans videos)
-Use hero mode (the first ball gets a name and a one-line tagline, e.g. "This green ball is Prime Messi") in about half of the zero-gravity videos. Names must be trending AND make sense to viewers today (memes, athlete eras, people in the news, relatable phrases); never reuse a recent one; no politicians and no victims of tragedies.
+Use hero mode (the first ball gets a name and a one-line tagline, e.g. "This green ball is Prime Messi") in about half of the zero-gravity videos. Names must be trending AND make sense to viewers today (memes, athlete eras, people in the news, relatable phrases); never reuse a recent one; no politicians and no victims of tragedies. Titles: mix them up. About half are count questions ("How many balls until the cog fits?", "How many closes until the iris explodes?"), and never use the same title pattern (e.g. "Can X dodge the Y until the Z explodes?") more than twice in a row.
 
 ## Format Lab (invents formats)
 Experiment with as many kinds of crushers as possible: new machines, not copies of the references, always in the house style.
