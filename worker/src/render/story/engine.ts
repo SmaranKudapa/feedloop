@@ -136,7 +136,7 @@ export class StorySim {
         if (b.event?.from) key.add(b.event.from);
         if (b.event?.to) key.add(b.event.to);
         for (const c of b.cast) {
-          if (c.speaking || c.act?.length || c.holds?.length || c.move || c.c === b.speaker) key.add(c.c);
+          if (c.speaking || c.act?.length || c.holds?.length || c.move || c.c === b.speaker || (c.face && b.cast.some((o) => o.c === c.face))) { key.add(c.c); if (c.face) key.add(c.face); }
           const uses = c.armed || !!c.hold || ['fight', 'bow_draw'].includes(c.pose ?? '') || c.act?.some((q) => WEAPON_ACTS.has(q.do) || (q.do === 'throw' && !q.obj))
             || (b.event?.from === c.c && ['arrow', 'chakra', 'clash', 'lightning'].includes(b.event.kind)) || b.scene === 'battlefield';
           if (uses) armed.add(c.c);
@@ -153,6 +153,8 @@ export class StorySim {
    * Screen direction (the 180° rule): once a character has a side of the screen, it keeps it. A beat that puts the
    * story's characters on the wrong sides is mirrored as a whole, so Ram never ends up on Ravan's side.
    */
+  private sideOf = new Map<string, number>();
+  private camps = new Map<number, Map<string, number>>();
   private sidesFor() {
     const sides = new Map<string, number>(), mir: boolean[] = [];
     for (const s of this.segs) {
@@ -163,6 +165,7 @@ export class StorySim {
       mir.push(m);
       for (const q of placed) if (!sides.has(q.c)) sides.set(q.c, Math.sign(q.x) * (m ? -1 : 1));
     }
+    this.sideOf = sides;
     return mir;
   }
   private wordTime(s: Seg, word: string | undefined, used: Set<number>) {
@@ -198,7 +201,40 @@ export class StorySim {
       const crew = [...crews.values()].includes(c.c) ? 520 * sz : 0;
       row.push({ c, x: x0, k, w: (c.pose === 'lie' ? 820 : 470 * heads) * sz + 110 + reach + ranged + crew });
     });
-    row.sort((p, q) => p.x - q.x || p.k - q.k);
+    // sides (owner, Dec 14 2026: "if A and B are fighting against C, B should be on the side of A", in conversations
+    // too): who opposes or addresses whom decides the camps; allies stand together on their side, nobody stands
+    // between two people facing off, and a little more room separates the two camps
+    // within a scene everyone keeps the camp they had in its earlier beats
+    const prevSeg = this.segs[s.i - 1], memo = prevSeg && prevSeg.beat.scene === s.beat.scene ? this.camps.get(prevSeg.i) : undefined;
+    const camp = new Map<string, number>([...(memo ?? new Map<string, number>())].filter(([k, v]) => v !== 0 && s.beat.cast.some((c) => c.c === k)));
+    this.camps.set(s.i, camp);
+    const target = (c: CastSlot) => {
+      const t = new Set<string>();
+      if (c.face && this.roster.has(c.face)) t.add(c.face);
+      for (const q of c.act ?? []) if (q.to && this.roster.has(q.to)) t.add(q.to);
+      if (s.beat.event?.from === c.c && s.beat.event.to) t.add(s.beat.event.to);
+      if (s.beat.event?.to === c.c && s.beat.event.from) t.add(s.beat.event.from);
+      return [...t].filter((k) => k !== c.c && s.beat.cast.some((o) => o.c === k));
+    };
+    // two-colour the "faces off / talks to" graph: people linked are on opposite sides, people linked to the same
+    // person are on the same side; each connected group is turned to agree best with the planned left/right marks
+    const keys = row.map((r) => r.c.c), adj = new Map<string, Set<string>>(keys.map((k) => [k, new Set<string>()]));
+    for (const r of row) for (const k of target(r.c)) if (adj.has(k)) { adj.get(r.c.c)!.add(k); adj.get(k)!.add(r.c.c); }
+    for (const k0 of keys) {
+      if (camp.has(k0) || !adj.get(k0)!.size) continue;
+      const col = new Map<string, number>([[k0, 1]]), queue = [k0];
+      let ok = true;
+      while (queue.length) { const u = queue.shift()!; for (const v of adj.get(u)!) { if (!col.has(v)) { col.set(v, -col.get(u)!); queue.push(v); } else if (col.get(v) === col.get(u)) ok = false; } }
+      if (!ok) { for (const k of col.keys()) camp.set(k, 0); continue; } // a three-way tangle: keep the planned order
+      const vote = [...col].reduce((m, [k, c]) => { const r = row.find((q) => q.c.c === k)!; return m + c * (Math.sign(r.x) || this.sideOf.get(k) || 0); }, 0);
+      const flip = vote < 0 || (vote === 0 && (this.sideOf.get(k0) ?? -1) < 0) ? -1 : 1;
+      for (const [k, c] of col) camp.set(k, c * flip);
+    }
+    const offs = [...camp.values()].some((v) => v > 0) && [...camp.values()].some((v) => v < 0);
+    // the rest (not facing anyone) keep their planned side; in the middle they join the side they keep in the video
+    for (const r of row) if (!camp.has(r.c.c)) camp.set(r.c.c, Math.sign(r.x) || (offs ? this.sideOf.get(r.c.c) || -1 : 0));
+    const facingOff = offs;
+    row.sort((p, q) => (facingOff ? (camp.get(p.c.c) ?? 0) - (camp.get(q.c.c) ?? 0) : 0) || p.x - q.x || p.k - q.k);
     // a bigger group (4+) where only some matter: the others stand in a second row behind, in the gaps between the
     // people in front (perspective with a reason, owner Dec 15 2026); a small group or one where everyone matters is one row
     const key = this.matters.get(s.i) ?? new Set<string>();
@@ -208,8 +244,9 @@ export class StorySim {
     if (lineUp.length === 1) out.set(lineUp[0].c.c, { x: Math.max(-260, Math.min(260, lineUp[0].x)), z: 0 });
     else if (lineUp.length > 1) {
       const total = lineUp.reduce((m, r) => m + r.w, 0), mean = lineUp.reduce((m, r) => m + r.x, 0) / lineUp.length;
-      let cur = Math.max(-200, Math.min(200, mean * 0.5)) - total / 2;
-      for (const r of lineUp) { out.set(r.c.c, { x: cur + r.w / 2, z: 0 }); cur += r.w; }
+      const GAP = 240, split = facingOff ? lineUp.findIndex((r) => (camp.get(r.c.c) ?? 0) > 0) : -1, gap = split > 0 ? GAP : 0;
+      let cur = Math.max(-200, Math.min(200, mean * 0.5)) - (total + gap) / 2;
+      lineUp.forEach((r, j) => { if (j === split && split > 0) cur += GAP; out.set(r.c.c, { x: cur + r.w / 2, z: 0 }); cur += r.w; });
     }
     if (twoRows) {
       // gaps between the front people (and beyond each end), as screen positions; a back-row spot at depth z lands
@@ -611,7 +648,7 @@ export class StorySim {
       case 'medium': case 'track': return medium();
       case 'close': return close();
       case 'extreme': return extreme();
-      case 'push_in': return mixCam(wide(), medium(), 0.8 * glide(u / L)); // a gentle push toward the focus, never a lurch into a face
+      case 'push_in': return mixCam(wide(), b.with && withA ? this.solve(s, [focus, withA], { YT: 430, YB: 1760, hc: 620, knee: true }) : medium(), 0.8 * glide(u / L)); // a gentle push toward the focus (or the focus and the one they face off with), never a lurch into a face
       case 'pull_out': return mixCam(close(), wide(), glide(u / L));
       case 'reveal': {
         const a = frame(fx, fz, -(hh * 0.4 + lift), 560, -lift, 1700, 80, W / 2);

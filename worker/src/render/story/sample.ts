@@ -38,6 +38,20 @@ export const SAMPLE_STORIES: Record<string, any> = {
         cast: [{ c: 'hanuman', at: 'center', pose: 'stand', expr: 'calm', glow: 0.8, act: [{ do: 'namaste', on: 'strength' }, { do: 'hand_on_heart', on: 'faith' }] }] },
     ],
   },
+  // regression (owner, Dec 14 2026): an ally planned between his side and the enemy must stand with his side;
+  // a group conversation keeps the listeners together facing the speaker; a fallen warrior's arms go limp
+  allies: {
+    title: 'Lakshman and the demon',
+    mood: 'war',
+    beats: [
+      { say: 'This is the tale of two brothers who fought a demon together in the forest.', scene: 'forest', mood: 'war', shot: 'wide', fx: ['dust'],
+        cast: [{ c: 'rama', at: 'left', pose: 'bow_draw', expr: 'angry', face: 'ravana', act: [{ do: 'shoot', on: 'fought', to: 'ravana' }] }, { c: 'ravana', at: 'center', pose: 'fight', expr: 'fierce' }, { c: 'lakshmana', at: 'right', pose: 'fight', expr: 'angry', act: [{ do: 'strike', on: 'demon', to: 'ravana' }] }] },
+      { say: 'The demon fell, and the sages of the forest gathered to hear Shri Ram speak.', shot: 'wide', fx: ['dust'],
+        cast: [{ c: 'rama', at: 'left', pose: 'bow_draw', expr: 'angry' }, { c: 'ravana', at: 'center', pose: 'fight', expr: 'surprised', act: [{ do: 'fall', on: 'fell' }] }, { c: 'lakshmana', at: 'right', pose: 'fight', expr: 'angry' }] },
+      { say: 'Shri Ram told them they were safe now, and the sages bowed their heads in thanks.', scene: 'ashram', mood: 'dawn', shot: 'wide', focus: 'rama',
+        cast: [{ c: 'vibhishana', at: 'left', pose: 'namaste', expr: 'calm', face: 'rama' }, { c: 'rama', at: 'center', pose: 'bless', expr: 'smile', speaking: true }, { c: 'hanuman', at: 'right', pose: 'namaste', expr: 'calm', face: 'rama' }, { c: 'lakshmana', at: 'far_left', pose: 'stand', expr: 'calm' }] },
+    ],
+  },
   duel: {
     title: 'The arrow that ended Ravan',
     mood: 'war',

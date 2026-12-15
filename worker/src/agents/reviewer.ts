@@ -5,8 +5,8 @@
  * readable, and every lesson learned so far is respected (rules come from worker/src/instructions.ts). Bad videos become
  * "iterations" and get fixed; problems become new lessons so they aren't repeated.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
 import { getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
@@ -55,6 +55,39 @@ function contactSheet(videoPath: string, duration: number, dir: string, n = 12) 
   return [out, last].map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
 }
 
+/**
+ * The frames right before and right after every cut (owner, Dec 14 2026: glitches hide at transitions, e.g. soldiers
+ * flashing in the sky as a shot ended). Cuts come from ffmpeg's scene-change score; each cut gets three frames (0.45 s and 0.12 s before,
+ * 0.15 s after), two cuts to a row. Up to 14 cuts, spread over the video. Null when the video has no cuts or ffmpeg fails.
+ */
+export function cutTimes(videoPath: string, timeline?: string): number[] {
+  // every beat change (a story writes its beat timeline next to the video; shots change about 0.2 s before the words)
+  let beats: number[] = [];
+  try { if (timeline && existsSync(timeline)) beats = (JSON.parse(readFileSync(timeline, 'utf8')).beats ?? []).slice(1).map((b: { start: number }) => Math.max(0.3, b.start - 0.2)); } catch { beats = []; }
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-i', videoPath, '-vf', "scale=270:-1,select='gt(scene,0.18)',showinfo", '-an', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const times = [...beats, ...[...String(r.stderr ?? '').matchAll(/pts_time:([\d.]+)/g)].map((m) => +m[1])].filter((x) => x > 0.3).sort((p, q) => p - q);
+  const cuts: number[] = [];
+  for (const t of times) if (!cuts.length || t - cuts[cuts.length - 1] > 0.6) cuts.push(t);
+  if (cuts.length <= 14) return cuts;
+  return Array.from({ length: 14 }, (_, k) => cuts[Math.round((k * (cuts.length - 1)) / 13)]);
+}
+export function cutSheet(videoPath: string, dir: string, cuts: number[]) {
+  if (!cuts.length) return null;
+  try {
+    const frames: string[] = [];
+    cuts.forEach((t, k) => {
+      for (const [j, at] of [Math.max(0, t - 0.45), Math.max(0, t - 0.12), t + 0.15].entries()) {
+        const f = join(dir, `cut-${String(k * 3 + j).padStart(3, '0')}.png`);
+        execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', at.toFixed(2), '-i', videoPath, '-frames:v', '1', '-vf', 'scale=270:-1', f]);
+        frames.push(f);
+      }
+    });
+    const out = join(dir, 'review-cuts.png'), rows = Math.ceil(frames.length / 6);
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(dir, 'cut-%03d.png'), '-vf', `tile=6x${rows}:padding=6:color=white`, '-frames:v', '1', out]);
+    return `data:image/png;base64,${readFileSync(out).toString('base64')}`;
+  } catch { return null; }
+}
+
 const schema = {
   type: 'object', required: ['pass', 'score', 'summary', 'issues', 'violated_lessons', 'fix'],
   properties: {
@@ -78,7 +111,7 @@ const schema = {
  * then the format's design, then the engine family); this function only adds the video's own facts and the
  * checklist. Nothing about taste is written here: "how much text" etc. is the channel's call.
  */
-export function reviewPrompt(channel: Channel, a: { duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness }): string {
+export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness }): string {
   const { spec } = a;
   const fmt = getFormat(spec.template);
   const fam = familyOf(fmt?.family);
@@ -88,7 +121,7 @@ export function reviewPrompt(channel: Channel, a: { duration: number; winner: st
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim';
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).
+Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt, family: fmt?.family })}
 
@@ -126,9 +159,13 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const images = contactSheet(args.videoPath, args.duration, args.dir, getFormat(spec.template)?.family === STORY_FAMILY ? 24 : 12);
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY;
+  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory ? 24 : 12);
+  const cuts = isStory ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
+  const cutImg = cutSheet(args.videoPath, args.dir, cuts);
+  if (cutImg) images.push(cutImg);
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
-    reviewPrompt(channel, { ...args, lessons, allows, strictness }),
+    reviewPrompt(channel, { ...args, lessons, allows, strictness, cuts: cutImg ? cuts : [] }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
     2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(getFormat(spec.template)?.family === STORY_FAMILY ? { model: config.storyModel } : {}) },
