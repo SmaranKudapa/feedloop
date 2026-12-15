@@ -13,15 +13,18 @@ import { MOODS, SCENES, type Mood, type Scene } from '../render/story/scenes.js'
  * props, one text card). The renderer times every beat to its narration.
  */
 export type Shot = 'flyover' | 'establish' | 'wide' | 'two' | 'medium' | 'close' | 'extreme' | 'low' | 'high' | 'push_in' | 'pull_out' | 'reveal' | 'track';
-export const SHOTS: Record<Shot, string> = {
-  flyover: 'the camera flies forward over the scene, high up, into the distance (an epic reveal: an army crossing a bridge, a city, the ocean)',
-  establish: 'the place first: a big view of the setting with the characters small in it (opening a scene)', wide: 'everyone in the scene, full bodies',
+/**
+ * The shots the planner may use (owner, Dec 14 2026: the "cool perspective" shots never worked out and made the
+ * videos hard to follow). Clean, readable framing only: a place, everyone, two people, one person, a face, and a
+ * slow push toward the focus. Older plans that still use the other shot words are drawn with the nearest clean
+ * shot (CLEAN_SHOT), so they render the same calm way.
+ */
+export const SHOTS: Partial<Record<Shot, string>> = {
+  establish: 'the place first: the whole setting with everyone in it, full bodies (opening a scene)', wide: 'everyone in the scene, full bodies, side by side',
   two: 'two characters (focus + with) facing each other, knees up', medium: 'the focus character from the waist up', close: 'the focus character\'s face and shoulders (emotion, a key line)',
-  extreme: 'the focus character\'s face filling the frame (shock, a vow, a curse)',
-  low: 'low angle looking up at the focus: power, a god, a giant, a threat', high: 'high angle looking down: smallness, defeat, a crowd, a battlefield',
-  push_in: 'slowly from wide into a close shot of the focus (tension, revelation)', pull_out: 'from close out to wide (reveal the scale or the others)',
-  reveal: 'a crane from the feet up to the face of the focus (a god appearing, a true form, a giant)', track: 'the camera follows the focus as it walks',
+  push_in: 'a slow, gentle push from everyone toward the focus (tension, a revelation)',
 };
+export const CLEAN_SHOT: Record<Shot, Shot> = { flyover: 'establish', establish: 'establish', wide: 'wide', two: 'two', medium: 'medium', close: 'close', extreme: 'close', low: 'medium', high: 'wide', push_in: 'push_in', pull_out: 'wide', reveal: 'medium', track: 'medium' };
 export type Move = 'enter_left' | 'enter_right' | 'exit_left' | 'exit_right' | 'cross_left' | 'cross_right' | 'approach' | 'walk_to' | 'fly_in' | 'fly_across' | 'rise' | 'grow' | 'shrink' | 'fade_in' | 'fade_out' | 'glow' | 'float';
 export const MOVES: Record<Move, string> = {
   enter_left: 'walks in from the left', enter_right: 'walks in from the right', exit_left: 'walks out to the left', exit_right: 'walks out to the right', approach: 'walks a few steps toward the others', cross_left: 'walks steadily toward the left through the whole beat (a procession, a crossing, a journey)', cross_right: 'walks steadily toward the right through the whole beat (a procession, a crossing, a journey)',
@@ -126,7 +129,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
         if (!key || seen.has(key)) return null;
         seen.add(key);
         const at = typeof s?.at === 'number' ? num(s.at, -1, 1, 0) : oneOf<Pos>(s?.at, POS_X, 'center');
-        const acts: ActSlot[] = (Array.isArray(s?.act) ? s.act : s?.act ? [s.act] : []).slice(0, 4).map((a: any) => typeof a === 'string' ? { do: a } : a).filter((a: any) => (ACTIONS as any)[a?.do]).map((a: any) => ({ do: a.do as Action, on: a.on ? String(a.on).slice(0, 30) : undefined, to: a.to ? (PLACES.includes(a.to) ? a.to : resolveKey(String(a.to), roster) ?? undefined) : undefined, obj: objKey(a.obj) }));
+        const acts: ActSlot[] = (Array.isArray(s?.act) ? s.act : s?.act ? [s.act] : []).slice(0, 3).map((a: any) => typeof a === 'string' ? { do: a } : a).filter((a: any) => (ACTIONS as any)[a?.do]).map((a: any) => ({ do: a.do as Action, on: a.on ? String(a.on).slice(0, 30) : undefined, to: a.to ? (PLACES.includes(a.to) ? a.to : resolveKey(String(a.to), roster) ?? undefined) : undefined, obj: objKey(a.obj) }));
         const holds: HoldSlot[] = (Array.isArray(s?.holds) ? s.holds : s?.holds ? [s.holds] : []).slice(0, 3).map((h: any) => typeof h === 'string' ? { o: h } : h)
           .map((h: any) => ({ o: objKey(h?.o ?? h?.obj) ?? '', hand: (['right', 'left', 'both'] as const).includes(h?.hand) ? h.hand : 'right', size: num(h?.size, 0.2, 3, 1) } as HoldSlot)).filter((h: HoldSlot) => h.o);
         if (s?.move && MOVE_TO_ACT[s.move]) acts.unshift({ do: MOVE_TO_ACT[s.move] });
@@ -148,9 +151,10 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
       // same cast, but one-off moves don't repeat
       cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false }));
     }
-    shot = oneOf<Shot>(b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot, SHOTS, newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot);
+    const rawShot = b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot;
+    shot = typeof rawShot === 'string' && rawShot in CLEAN_SHOT ? CLEAN_SHOT[rawShot as Shot] : newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot;
     const focus = b?.focus ? resolveKey(String(b.focus), roster) ?? undefined : cast.find((s) => s.speaking)?.c ?? (cast.length === 1 ? cast[0].c : undefined);
-    if (!['establish', 'wide', 'high', 'flyover'].includes(shot) && !focus && !cast.length) shot = 'wide';
+    if (!['establish', 'wide'].includes(shot) && !focus && !cast.length) shot = 'wide';
     const withKey = b?.with ? resolveKey(String(b.with), roster) ?? undefined : cast.find((c) => c.c !== focus)?.c;
     if (shot === 'two' && (!withKey || !cast.some((c) => c.c === withKey))) shot = 'medium';
     const fx = (Array.isArray(b?.fx) ? b.fx : []).map((f: unknown) => oneOf(f, FXS, 'dust')).filter((f: Fx, i: number, a: Fx[]) => a.indexOf(f) === i).slice(0, 3);
@@ -219,7 +223,7 @@ export const storySchema = () => ({
           scene: { type: 'string', enum: Object.keys(SCENES) },
           mood: { type: 'string', enum: Object.keys(MOODS) },
           cast: { type: 'array', description: 'Who is on screen (0-5). Leave out to keep the previous beat\'s cast.', items: { type: 'object', properties: {
-            c: { type: 'string', description: 'character key from the CHARACTERS list' }, at: { type: 'string', enum: Object.keys(POS_X) }, depth: { type: 'string', enum: ['front', 'mid', 'back', 'far'], description: 'how far back on the stage (stage people in depth, not in a line)' },
+            c: { type: 'string', description: 'character key from the CHARACTERS list' }, at: { type: 'string', enum: Object.keys(POS_X) },
             face: { type: 'string', description: 'who or where they face: a character key, "left", "right" or "camera" (default: whoever they address)' },
             pose: { type: 'string', enum: STANCES, description: 'the held pose' }, expr: { type: 'string', enum: EXPRS },
             act: { type: 'array', description: '0-3 timed actions, each landing on a word of this beat\'s narration', items: { type: 'object', properties: { do: { type: 'string', enum: Object.keys(ACTIONS) }, on: { type: 'string', description: 'the word it lands on (copied from "say")' }, to: { type: 'string', description: 'a character key, or a place: left, right, up, down, sea, far, ground' }, obj: { type: 'string', description: 'the object it uses (an item or prop key): what it grabs, throws, gives, eats, lifts or drops' } }, required: ['do'] } },
@@ -250,12 +254,11 @@ export function storyVocabulary() {
 - mood (colour of the scene): ${list(MOODS)}
 - pose (held): ${STANCES.join(', ')} (bow_draw aims a bow, carry lifts a prop held "on" the character, meditate sits cross-legged on the ground, kneel kneels with folded hands, fly flies horizontally, mourn hides the face, lie lies on the ground)
 - act (timed, lands on a word): ${list(ACTIONS)}
-- depth: front, mid, back, far (put people at different depths; the camera's perspective does the rest)
 - face: a character key, left, right or camera (characters turn to whoever they talk to by default)
 - OBJECTS: any item or prop can be held (cast "holds": [{o, hand: right|left|both, size}]) and used by acts with "obj": grab (from the ground, the sky, a prop in the scene, or someone), throw (to a character or a place: left, right, up, down, sea, far, ground), give (to a character, who then holds it), eat (into the mouth), lift (over the head, both hands), drop. A character can hold several things (one per hand, or one big thing in both hands). If the narration says someone carries, throws, gives or eats something, SHOW it with holds and acts.
 - expr: ${EXPRS.join(', ')}
 - at (position): ${Object.keys(POS_X).join(', ')}
-- shot: ${list(SHOTS)}
+- shot: ${list(SHOTS as Record<string, string>)}
 - move: ${list(MOVES)}
 - fx: ${list(FXS)}
 - event (with from/to keys): ${list(EVENTS)}
@@ -263,10 +266,12 @@ export function storyVocabulary() {
 - crowd: ${list(CROWDS)}
 - text card kinds: rank {n, label}; cite {text}; verse {dev, roman}; define {term, meaning}; quote {text}; name {text}; number {value, label}; question {text, sub}
 A beat may leave out scene, mood and cast to keep the previous ones (characters keep their places; a new cast list replaces it).
-STAGING (the engine enforces some of this, plan it right anyway):
+STAGING (owner, Dec 14 2026: the videos must be CLEAN and easy to follow; the engine enforces most of this, plan it right anyway):
+- Everyone stands side by side in ONE row on the ground, a body's width apart, in the order of their "at" (left to right). Nobody is staged behind or in front of someone else, so nobody overlaps or hides anyone. Visions (a small floating god, size under 0.8 with move float) are the only exception.
 - Positions mean something. Each character keeps ITS side of the screen for the whole video: heroes and their allies on one side (usually left), the opponent and his side on the other. Two people talking face each other from opposite sides. Nobody walks in from the enemy's side: a character enters from the side it stands on.
-- The opening beat grabs attention: start in the middle of the action or the most striking image of the story (in medias res: an arrow already flying, a god towering, a palace burning), then go back to tell how it came to this. Never open on characters just standing in a row.
-- Every beat moves: characters act on the key words (a point on "you", a fist on "never", a gasp on "dead"), walk to new marks, turn to each other. Vary the shots (establish a new place, then cut in: two, close, extreme, low, high, push_in, reveal). Close shots show one person.
-- Stage people in depth (front, mid, back), not in a line. Battles and gatherings get a crowd behind the cast (vanaras, soldiers, rakshasas, sages, devotees).
-- Grand moments look grand: light_column, cosmic, a god at size 2-3 in a low shot, a flight across the sky.`;
+- The opening beat shows the most striking image of the story (an arrow already flying, a god towering, a palace burning) in a clean shot, then the story goes back to tell how it came to this.
+- Act only when the narration gives a reason: a point on "you", a fist on "never", a gasp on "dead", a bow on "bowed". At most 3 acts per character per beat (each one tied to a word). No acting just to fill time: a character who isn't doing anything in the narration simply stands, breathes and looks at whoever is talking.
+- Cut between a few clean shots: establish a new place, then wide, two, medium, close. Close and medium shots show one person.
+- The SETTING MUST MAKE SENSE in every frame: people stand on the ground of the scene; a warrior "in his chariot" is a chariot prop at his "at" (he is drawn standing inside it, the front rail covering his legs); props stand behind people, never in front of their faces; a held object is a sensible size for the person holding it (a chariot wheel is held at the waist, not over the face); nothing floats unless the story says so. Battles and gatherings get a crowd far behind the cast (vanaras, soldiers, rakshasas, sages, devotees).
+- Grand moments look grand: light_column, cosmic, a god at size 2-3, a flight across the sky.`;
 }

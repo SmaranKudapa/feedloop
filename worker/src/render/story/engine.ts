@@ -1,6 +1,6 @@
 import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { CharDesign } from '../../story/characters.js';
-import { POS_X, PLACES, type Beat, type CastSlot, type Story } from '../../story/script.js';
+import { CLEAN_SHOT, POS_X, PLACES, type Beat, type CastSlot, type Story } from '../../story/script.js';
 import type { Competitor, SimSpec, SoundEvent } from '../types.js';
 import { mix, rgba } from './color.js';
 import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './acting.js';
@@ -8,7 +8,7 @@ import { bolt, drawFx } from './fx.js';
 import { drawItem, glowCircle } from './items.js';
 import { caption, drawCard, partChip, phrases, title } from './overlay.js';
 import { checkPose } from './posecheck.js';
-import { drawProp } from './props.js';
+import { drawChariot, drawProp } from './props.js';
 import { drawRig, itemsFor, rigFaceY, rigHeight } from './rig.js';
 import { drawBack, drawFront, layer, PALETTES, view } from './scenes.js';
 import { setOpts } from './sets.js';
@@ -37,12 +37,16 @@ const TR = 0.45; // crossfade seconds between scenes
 const GLIDE = 0.75; // glide seconds between similar shots
 const PROJ = 0.75; // seconds an arrow or discus takes from the archer to the target (they stand far apart)
 const FPS = 30;
+const CHARIOT_DECK = 300; // height of a chariot's floor (world units at size 1)
 export interface Timed { start: number; dur: number; words: [string, number, number][] }
-interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number } }
+interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number }; propLay: PropLay[] }
+/** Where a beat prop really stands: x, depth z (0 = the cast's row), and the character riding in it (a chariot). */
+interface PropLay { x: number; z: number; rider?: string; face?: number; size?: number }
 interface Actor {
   slot: CastSlot; d: CharDesign; x: number; z: number; size0: number; size1: number;
   plan: ActorPlan; lift: (t: number) => number; xAt: (t: number) => number | null; alpha: (t: number) => number; glow: (t: number) => number;
   airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number; stepTo?: number;
+  deck?: number; // standing in a chariot: the height of its floor
 }
 interface Drawn { a: Actor; x: number; z: number; size: number; lift: number; alpha: number; sx: number; sy: number; s: number; f: number }
 
@@ -69,13 +73,18 @@ export class StorySim {
   private poseLog: string[] = [];
   private back = createCanvas(W / 2, H / 2);
   private lay = createCanvas(W, H);
-  private qa: { framed: number; captions: number; pose: number };
+  private qa: { framed: number; captions: number; pose: number; clear: number };
   private hits: { t: number; amp: number }[] = [];
   private mir: boolean[] = [];
 
   constructor(public spec: SimSpec, private story: Story, timed: Timed[], private total: number, private roster: Map<string, CharDesign>, private env?: { fps: number; v: Float32Array }) {
     registerStoryFonts();
-    this.segs = story.beats.map((beat, i) => ({ beat, timed: timed[i], i, a: i === 0 ? 0 : Math.max(0, timed[i].start - 0.2), b: 0, actors: [], evT: 0, projDur: PROJ, glideIn: false, tracks: [] }));
+    // clean shots only (owner, Dec 14 2026): older plans' flyovers, low/high angles, cranes and extreme close-ups are
+    // drawn with the nearest clean shot; at most 3 acts per character (no acting for its own sake)
+    this.segs = story.beats.map((b0, i) => {
+      const beat: Beat = { ...b0, shot: CLEAN_SHOT[b0.shot] ?? 'wide', cast: b0.cast.map((c) => ({ ...c, act: (c.act ?? []).slice(0, 3) })) };
+      return { beat, timed: timed[i], i, a: i === 0 ? 0 : Math.max(0, timed[i].start - 0.2), b: 0, actors: [], evT: 0, projDur: PROJ, glideIn: false, tracks: [], propLay: [] };
+    });
     this.segs.forEach((s, i) => { s.b = i < this.segs.length - 1 ? this.segs[i + 1].a : total; });
     this.plan();
     this.thumbT = this.pickThumb();
@@ -93,6 +102,7 @@ export class StorySim {
       { key: 'story_framed', label: 'Characters inside the frame', value: this.qa.framed },
       { key: 'story_captions_fit', label: 'Caption lines fit the screen', value: this.qa.captions },
       { key: 'story_pose_ok', label: 'Character frames with physically possible poses and held objects in hand', value: this.qa.pose, min: 0.97 },
+      { key: 'story_clear', label: 'Frames where no character overlaps or hides another', value: this.qa.clear, min: 0.95 },
     ];
   }
 
@@ -121,6 +131,71 @@ export class StorySim {
     const ws = s.timed.words;
     for (let k = 0; k < ws.length; k++) if (!used.has(k) && (norm(ws[k][0]) === w || norm(ws[k][0]).startsWith(w) || (w.length > 3 && norm(ws[k][0]).includes(w)))) { used.add(k); return ws[k][1]; }
     return null;
+  }
+
+  /**
+   * ONE clean row (owner, Dec 14 2026: "the positioning of characters makes the video extremely hard to follow ... why
+   * are the characters so close together?"). Everyone on the ground stands side by side at the front of the stage, a
+   * body's width apart, in the left-to-right order the plan gave them; nobody stands behind or in front of anyone, so
+   * nobody overlaps or hides anyone. Flyers keep their own x; a small floating vision stays behind the row.
+   */
+  private layout(s: Seg, M: number) {
+    const out = new Map<string, { x: number; z: number }>();
+    const row: { c: CastSlot; x: number; w: number; k: number }[] = [];
+    s.beat.cast.forEach((c, k) => {
+      if (!this.roster.has(c.c)) return;
+      const x0 = M * this.x0(c);
+      if (c.move === 'float' && (c.size ?? 1) < 0.8) { out.set(c.c, { x: x0, z: DEPTH.mid }); return; }
+      if (['fly_across', 'fly_in', 'rise'].includes(c.move ?? '') || c.pose === 'fly') { out.set(c.c, { x: x0, z: 0 }); return; }
+      const sz = Math.max(0.6, c.size ?? 1), d = this.roster.get(c.c)!;
+      // room for what sticks out: many heads, an arm held out (a drawn bow, a point), and a ranged fight's distance
+      const heads = (d.extras?.heads ?? 1) > 1 ? 1.7 : 1, reach = ['bow_draw', 'point', 'fight', 'arms_out', 'explain'].includes(c.pose ?? '') || c.act?.some((q) => ['shoot', 'point', 'reach', 'strike', 'throw', 'raise_weapon'].includes(q.do)) ? 220 : 0;
+      const ranged = ['arrow', 'chakra'].includes(s.beat.event?.kind ?? '') && (s.beat.event?.from === c.c || s.beat.event?.to === c.c) ? 380 : 0;
+      row.push({ c, x: x0, k, w: (c.pose === 'lie' ? 820 : 470 * heads) * sz + 110 + reach + ranged });
+    });
+    row.sort((p, q) => p.x - q.x || p.k - q.k);
+    if (row.length === 1) out.set(row[0].c.c, { x: Math.max(-260, Math.min(260, row[0].x)), z: 0 });
+    else if (row.length > 1) {
+      const total = row.reduce((m, r) => m + r.w, 0), mean = row.reduce((m, r) => m + r.x, 0) / row.length;
+      let cur = Math.max(-200, Math.min(200, mean * 0.5)) - total / 2;
+      for (const r of row) { out.set(r.c.c, { x: cur + r.w / 2, z: 0 }); cur += r.w; }
+    }
+    return out;
+  }
+
+  /**
+   * Where the beat's props stand, so the set makes sense (owner, Dec 14 2026: "if it's a chariot why are they even
+   * standing on a platform?"): a chariot at a standing warrior's mark carries him (he stands IN it, on its floor, the
+   * front rail over his legs, facing the way he faces); any other ground prop that nobody uses stands behind the row
+   * (a parked chariot, a throne, a tree), never in front of a body. Props someone grabs, eats or lifts stay on their mark.
+   */
+  private placeProps(s: Seg): PropLay[] {
+    const M = this.mir[s.i] ? -1 : 1, riders = new Set<Actor>();
+    const STANDING = new Set(['stand', 'hips', 'bow_draw', 'fight', 'raise', 'point', 'explain', 'bless', 'cross', 'hold_up', 'arms_out', 'chest', 'think', 'namaste']);
+    return s.beat.props.map((p) => {
+      const x = M * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']);
+      if (p.high || p.on || p.move) return { x, z: 0 };
+      if (s.actors.some((a) => a.slot.act?.some((q) => q.obj === p.p) || a.slot.holds?.some((h) => h.o === p.p))) return { x, z: 0 };
+      if (p.p === 'chariot') {
+        // the warrior the plan put at the chariot's own mark, else the nearest one standing still (not falling or leaping)
+        const ok = (a: Actor) => !riders.has(a) && a.z === 0 && STANDING.has(a.plan.stance) && !a.plan.walk && !a.slot.move && !a.slot.act?.some((q) => ['fall', 'jump', 'leap', 'kneel_down', 'dive', 'run'].includes(q.do));
+        const r = s.actors.find((a) => ok(a) && a.slot.at === p.at) ?? s.actors.filter((a) => ok(a) && Math.abs(M * this.x0(a.slot) - x) < 200).sort((u, v) => Math.abs(M * this.x0(u.slot) - x) - Math.abs(M * this.x0(v.slot) - x))[0];
+        if (r) {
+          riders.add(r);
+          const face = Math.sign((r.plan.faceX ?? -r.x) - r.x) || 1, size = r.size1;
+          r.deck = CHARIOT_DECK * size;
+          const base = r.lift; r.lift = (t) => base(t) + CHARIOT_DECK; // rig units (the rig is drawn at the rider's size)
+          return { x: r.x - face * 40 * size, z: 0, rider: r.slot.c, face, size };
+        }
+      }
+      // behind the row, and beside the people rather than straight behind one (a chariot behind someone's back reads as a platform)
+      const row = s.actors.filter((a) => a.z === 0 && !riders.has(a));
+      const near = row.filter((a) => Math.abs(a.x - x) < 420);
+      if (!near.length) return { x, z: 520 };
+      const side = Math.sign(x - near.reduce((m, a) => m + a.x, 0) / near.length) || Math.sign(x) || 1;
+      const edge = side > 0 ? Math.max(...row.map((a) => a.x)) : Math.min(...row.map((a) => a.x));
+      return { x: edge + side * 520, z: 520 };
+    });
   }
 
   private plan() {
@@ -153,10 +228,11 @@ export class StorySim {
         if (th !== null && th !== undefined && th - s.evT > 0.35 && th - s.evT < 2.4) s.projDur = th - s.evT;
       }
       s.actors = [];
+      const row = this.layout(s, M);
       b.cast.forEach((slot, ci) => {
         const d = this.roster.get(slot.c);
         if (!d) return;
-        const z = DEPTH[slot.depth ?? 'front'], x = M * this.x0(slot) * (1 + (z / DIST) * 0.75); // people further back spread wider, so they don't bunch up in the middle
+        const { x, z } = row.get(slot.c) ?? { x: M * this.x0(slot), z: 0 };
         // walking in and out happens on the character's OWN side of the screen
         const mv0 = slot.move;
         const mv: typeof mv0 = (mv0 === 'enter_left' || mv0 === 'enter_right') && Math.abs(x) > 40 ? (x < 0 ? 'enter_left' : 'enter_right')
@@ -173,13 +249,9 @@ export class StorySim {
           const ws = s.timed.words, k = Math.min(ws.length - 1, Math.max(0, Math.floor(ws.length * 0.25)));
           acts.push({ act: TD > 4 && (ci % 2) ? 'count' : 'gesture', at: ws[k]?.[1] ?? T0 + 0.4 });
         }
-        if (!slot.speaking && !acts.length && stillPose && TD > 3 && b.cast.length > 1 && b.cast.some((c) => c.speaking)) acts.push({ act: ci % 2 ? 'nod' : 'look_down', at: T0 + TD * 0.62 });
         if (slot.move === 'grow' && !acts.length) acts.push({ act: 'roar', at: T0 + TD * 0.55 });
-        // nobody stands frozen through a long beat: small beats of life every ~2.5 s where nothing else is planned
-        if (stillPose && TD > 2.6 && !['fly_across', 'fly_in'].includes(mv0 ?? '')) {
-          const pool: Action[] = slot.speaking ? ['gesture', 'nod', 'gesture', 'shake_head'] : ['nod', 'look_down', 'nod', 'hand_on_heart'];
-          for (let k = 1, tt = T0 + 1.2; tt < T0 + TD - 0.8; tt += 2.5, k++) if (!acts.some((x) => Math.abs(x.at - tt) < 1.6)) acts.push({ act: pool[(k + ci) % pool.length], at: tt });
-        }
+        // no filler acting (owner, Dec 14 2026: "animations are done for no reason"): someone the narration gives nothing
+        // to do just stands, breathes, blinks and looks at whoever is talking (idle life in acting.ts)
         acts.sort((p, q) => p.at - q.at);
         for (const a of acts) if (actHit(a.act) === 'impact' || actHit(a.act) === 'roar') this.hits.push({ t: a.at, amp: actHit(a.act) === 'roar' ? 10 : 16 });
         // movement
@@ -248,38 +320,15 @@ export class StorySim {
         const prevSlot2 = prev?.beat.cast.find((c) => c.c === slot.c);
         // a pose only blends over from the previous beat when the camera doesn't cut (a cut shows the new pose at once),
         // and never out of a flight or a fall
-        const sameShot = !!prev && prev.beat.scene === b.scene && prev.beat.shot === b.shot && prev.beat.focus === b.focus;
+        // (owner, Dec 14 2026: movement must be fluid, not stiff): within a scene a changed pose always flows into the new one
+        const sameShot = !!prev && prev.beat.scene === b.scene;
         if (sameShot && prevSlot2?.pose && prevSlot2.pose !== plan.stance && !['fly', 'lie'].includes(prevSlot2.pose) && !['fly_across', 'fly_in', 'rise'].includes(prevSlot2.move ?? '')) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
         s.actors.push({ slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir, stepTo: stepDir });
         lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
       });
-      // people at the same depth keep a body's width apart (arms reaching out must not cross the other person)
-      for (const zq of new Set(s.actors.map((a) => a.z))) {
-        const row = s.actors.filter((a) => a.z === zq && (!['fly_across', 'fly_in'].includes(a.slot.move ?? '') || (a.slot.move === 'fly_across' && a.slot.act?.some((x) => x.do === 'leap')))).sort((p, q) => p.x - q.x);
-        for (let k = 1; k < row.length; k++) {
-          const need = 470 * (row[k].size1 + row[k - 1].size1) / 2 * (1 + zq / DIST * 0.5);
-          const gap = row[k].x - row[k - 1].x;
-          if (gap < need) {
-            const push = (need - gap) / 2; row[k - 1].x -= push; row[k].x += push;
-            for (const [a, dx] of [[row[k - 1], -push], [row[k], push]] as const) {
-              if (a.plan.walk) a.plan.walk = { ...a.plan.walk, from: a.plan.walk.from + dx, to: a.plan.walk.to + dx };
-              if (a.slot.move === 'fly_across') { const base = a.xAt; a.xAt = (t) => { const v = base(t); return v === null ? null : v + dx; }; }
-            }
-          }
-        }
-      }
-      // an arrow or discus between two people: they stand far apart (it's a ranged fight) and the camera follows the shot
+      // an arrow or discus between two people flies across the row (they keep their places; the camera holds on both)
       const pf = s.actors.find((a) => a.slot.c === b.event?.from), pt = s.actors.find((a) => a.slot.c === b.event?.to);
-      if ((ev === 'arrow' || ev === 'chakra') && pf && pt && pf !== pt) {
-        const sf = Math.sign(pf.x || -(pt.x || 1)) || -1;
-        pf.x = sf * 1300; pt.x = -sf * 1300;
-        for (const a of [pf, pt]) a.plan.walk = undefined; // already on their marks for the shot
-        s.proj = { from: pf.slot.c, to: pt.slot.c, t0: s.evT, dur: s.projDur };
-      }
-      if (b.shot === 'two') {
-        const f = s.actors.find((a) => a.slot.c === b.focus), w = s.actors.find((a) => a.slot.c === b.with && a !== f);
-        if (f && w) { const mid = (f.x + w.x) / 2, sg = Math.sign(f.x - w.x) || 1; f.x = mid + sg * 215; w.x = mid - sg * 215; for (const a of [f, w]) if (a.plan.walk) a.plan.walk = { ...a.plan.walk, to: a.x }; }
-      }
+      if ((ev === 'arrow' || ev === 'chakra') && pf && pt && pf !== pt) s.proj = { from: pf.slot.c, to: pt.slot.c, t0: s.evT, dur: s.projDur };
       // who faces whom: an explicit face, else the speaker / focus, else the nearest other character.
       // A facing DIRECTION is a point FAR away (FAR): a nearby point gets overtaken by a stride, leap or flight and the
       // character would turn round mid-move (Vishnu's giant steps did exactly that)
@@ -324,6 +373,7 @@ export class StorySim {
         a.plan.faceX = tg.x; a.plan.look = { x: tg.x, y: 0 };
       }
       for (const a of s.actors) { if (a.plan.faceX === null) lastFace.delete(a.slot.c); else lastFace.set(a.slot.c, { dir: (Math.sign(a.plan.faceX - (a.plan.walk?.to ?? a.x)) || 1) * M, scene: b.scene }); } // in story sides (M), as a beat may be mirrored
+      s.propLay = this.placeProps(s);
       // objects: who holds what, and what gets grabbed, thrown, given, eaten, lifted or dropped (objects.ts)
       const refs = s.actors.map((a) => ({ key: a.slot.c, x: a.x, z: a.z, face: Math.sign((a.plan.faceX ?? (a.x > 0 ? -1e4 : 1e4)) - a.x) || 1, acts: a.plan.acts, holds: a.slot.holds ?? [] }));
       const built = buildTracks(b, refs, s.a, (who, pl) => this.placeOf(s, who, pl));
@@ -390,7 +440,7 @@ export class StorySim {
     const sz = a.slot.move === 'grow' ? lerp(1, a.size1 === 1 ? 2.2 : a.size1, final ? 1 : 0.55) : a.size1;
     return rigHeight(a.d) * sz * (RAISED.includes(a.plan.stance) ? 1.35 : (a.d.extras?.heads ?? 1) > 1 || a.d.crown?.type === 'tall' ? 1.25 : 1.15);
   }
-  private staticLift(a: Actor) { return a.slot.move === 'float' ? 120 : a.slot.move === 'rise' ? 380 : a.slot.move === 'fly_across' ? 380 : a.plan.stance === 'fly' ? 260 : 0; }
+  private staticLift(a: Actor) { return (a.deck ?? 0) + (a.slot.move === 'float' ? 120 : a.slot.move === 'rise' ? 380 : a.slot.move === 'fly_across' ? 380 : a.plan.stance === 'fly' ? 260 : 0); }
 
   private mouth(t: number) {
     if (this.env) { const i = Math.floor(t * this.env.fps); const v = this.env.v[i] ?? 0; return clamp(v * 2.4); }
@@ -419,6 +469,11 @@ export class StorySim {
     let lo = 250, hi = 14000;
     for (let k = 0; k < 26; k++) { const m = Math.sqrt(lo * hi); if (ok(m)) lo = m; else hi = m; }
     const cam: Cam = { x: cx, F: lo, horizon: horizonFor(lo), hc: o.hc, roll: 0 };
+    // a group too wide for a tall frame can't fill it: instead of leaving them at the bottom under an empty sky, the
+    // camera tilts down so they sit in the middle of the picture, full bodies on the ground (owner, Dec 14 2026)
+    const tops = B.map((b) => cam.horizon + (o.hc - b.h - b.lift) * (lo / (b.z + DIST))), feet = B.map((b) => cam.horizon + o.hc * (lo / (b.z + DIST)));
+    const top = Math.min(...tops), bottom = Math.min(1700, Math.max(...feet));
+    if (o.YT < 600 && top > o.YT + 60) cam.horizon -= Math.min(top - o.YT - 60, Math.max(0, (top + bottom) / 2 - 1000));
     if (o.SX !== undefined) cam.x = cx - (o.SX - W / 2) / (lo / (B[0].z + DIST));
     return cam;
   }
@@ -456,17 +511,8 @@ export class StorySim {
     const medium = () => frame(fx, fz, -(h + lift) - 20, 470, seatDrop >= 0.4 ? -lift + 40 : -(hh * 0.47 + lift), 1380, hh * 0.72, room);
     const close = () => frame(fx, fz, faceY - hh * 0.15, 620, faceY + hh * 0.16, 1290, -faceY, room);
     const extreme = () => frame(fx, fz, faceY - hh * 0.06, 640, faceY + hh * 0.095, 1400, -faceY, W / 2);
-    // an arrow / discus: hold on the archer, whip along with the shot, land on the target as it hits
-    if (s.proj) {
-      const A = acts.find((a) => a.slot.c === s.proj!.from), B = acts.find((a) => a.slot.c === s.proj!.to);
-      if (A && B) {
-        const camOf = (x: Actor) => { const hh2 = rigHeight(x.d) * x.size1, fc = Math.sign(-x.x) || 1; return frame(x.x, x.z, -hh2 * 1.12, 470, -hh2 * 0.4, 1420, hh2 * 0.7, W / 2 - fc * 150); };
-        const u = (t - s.proj.t0 + 0.05) / (s.proj.dur + 0.1);
-        const fb = B.plan.acts.find((x) => x.act === 'fall');
-        if (fb && t > fb.at) { const hb = rigHeight(B.d) * B.size1, away = Math.sign(B.x - A.x) || 1; return mixCam(camOf(B), frame(B.x + away * hb * 0.45, B.z, -hb, 640, 0, 1500, 300, W / 2), glide((t - fb.at + 0.1) / 0.6)); }
-        return u <= 0 ? camOf(A) : u >= 1 ? camOf(B) : mixCam(camOf(A), camOf(B), glide(u));
-      }
-    }
+    // an arrow / discus flies across the row: the shot holds on both (no whip pans: they were hard to follow)
+    if (s.proj && b.shot !== 'close') return wide();
     // a flight across the sky: the camera follows the flyer (a static wide shot would be empty most of the beat)
     if (focus.slot.move === 'fly_across' && ['wide', 'establish', 'track', 'medium'].includes(b.shot)) {
       const xf = this.posAt(focus, t), lf = focus.lift(t);
@@ -491,7 +537,7 @@ export class StorySim {
       case 'medium': case 'track': return medium();
       case 'close': return close();
       case 'extreme': return extreme();
-      case 'push_in': return mixCam(wide(), close(), glide(u / L));
+      case 'push_in': return mixCam(wide(), medium(), 0.8 * glide(u / L)); // a gentle push toward the focus, never a lurch into a face
       case 'pull_out': return mixCam(close(), wide(), glide(u / L));
       case 'reveal': {
         const a = frame(fx, fz, -(hh * 0.4 + lift), 560, -lift, 1700, 80, W / 2);
@@ -505,8 +551,8 @@ export class StorySim {
   private camAt(i: number, t: number): Cam {
     const s = this.segs[i], u = t - s.a;
     let cam = this.shotCam(s, t);
-    if (!MOVING.has(s.beat.shot)) cam = pushed(cam, u, s.beat.shot === 'establish' ? 0.012 : 0.028);
-    if (i === 0 && u < 1.5) { const k = 1 - (1 - u / 1.5) ** 3; cam = mixCam({ ...cam, F: cam.F * 0.55, horizon: H * 0.45 + (cam.horizon - H * 0.45) * 0.55, x: cam.x * 0.6 }, cam, k); }
+    if (!MOVING.has(s.beat.shot)) cam = pushed(cam, u, s.beat.shot === 'establish' ? 0.008 : 0.014);
+    if (i === 0 && u < 1.2) { const k = glide(u / 1.2); cam = mixCam({ ...cam, F: cam.F * 0.86, horizon: H * 0.45 + (cam.horizon - H * 0.45) * 0.86, x: cam.x * 0.9 }, cam, k); } // a soft settle-in, not a punch
     if (s.glideIn && u < GLIDE) { const p = this.segs[i - 1]; cam = mixCam(pushed(this.shotCam(p, s.a), s.a - p.a, 0.028), cam, glide(u / GLIDE)); }
     return cam;
   }
@@ -524,25 +570,11 @@ export class StorySim {
   }
 
   // ------------------------------------------------------------ drawing
-  private blurCanvas?: Canvas;
   draw(ctx: Ctx) {
     const t = Math.min(this.t, this.total - 1e-3);
     const i = this.segAt(t), s = this.segs[i], u = t - s.a, prev = this.segs[i - 1];
     const fade = !!prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood);
     this.drawBeat(ctx, i, t);
-    // whip pans get directional motion blur (like a real camera): the frame is smeared along the camera's move
-    if (u > 1 / FPS && !s.actors.some((a) => a.flyTo !== undefined)) { // not when the camera rides with a flyer (he must stay sharp)
-      const c1 = this.camAt(i, t), c0 = this.camAt(i, t - 1 / FPS), k = c1.F / DIST;
-      const dx = (c0.x - c1.x) * k, dy = c1.horizon - c0.horizon, mv = Math.hypot(dx, dy);
-      if (mv > 30) {
-        const tmp: Canvas = (this.blurCanvas ??= createCanvas(W, H) as Canvas), tc = tmp.getContext('2d');
-        tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, W, H); tc.drawImage(ctx.canvas as never, 0, 0);
-        const n = 5, len = Math.min(140, mv * 0.9);
-        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (let j = 1; j <= n; j++) { ctx.globalAlpha = 0.5 / j; ctx.drawImage(tmp, -dx / mv * len * j / n, -dy / mv * len * j / n); }
-        ctx.restore();
-      }
-    }
     if (fade && u < TR) {
       if (!this.cache || this.cache.i !== i - 1) {
         const canvas = this.cache?.canvas ?? createCanvas(W, H);
@@ -652,6 +684,7 @@ export class StorySim {
       if (haze > 0.05) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = rgba(pal.fog, haze * 0.7); c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if (blur > 0.6) ctx.filter = `blur(${blur.toFixed(1)}px)`; ctx.drawImage(this.lay, 0, 0); ctx.restore();
     }
+    this.drawChariotFronts(ctx, s, cam);
     this.drawObjects(ctx, s, t, now, cam);
     this.drawEvent(ctx, s, t, now, cam);
     if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, true);
@@ -732,7 +765,7 @@ export class StorySim {
 
   /** A beat prop's position and scale on screen (where a grabbed or eaten prop starts from). */
   private propPoint(s: Seg, idx: number, cam: Cam) {
-    const p = s.beat.props[idx], px = (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']), zoom = cam.F / DIST, sz0 = p.size ?? 1;
+    const p = s.beat.props[idx], px = s.propLay[idx]?.x ?? (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']), zoom = cam.F / DIST, sz0 = p.size ?? 1;
     if (p.high) { const z = DIST * (1 / 0.3 - 1), sz = cam.F / (z - (cam.z ?? 0) + DIST); return { x: W / 2 - cam.x * sz + zoom * px * 1.6, y: cam.horizon + cam.hc * sz + zoom * (-1150 - propHeight(p.p) / 2 * sz0), s: zoom * sz0 }; }
     return { x: W / 2 + (px - cam.x) * zoom, y: cam.horizon + cam.hc * zoom - propHeight(p.p) / 2 * sz0 * zoom, s: zoom * sz0 };
   }
@@ -778,12 +811,29 @@ export class StorySim {
     const pal = PALETTES[s.beat.mood];
     for (const [i, p] of s.beat.props.entries()) {
       if (p.on || !!p.high !== high || this.propHidden(s, i, t)) continue;
+      const L = s.propLay[i] ?? { x: 0, z: 0 };
       const M = this.mir[s.i] ? -1 : 1, dir = p.move ? (p.move === 'left' ? -1 : 1) * M : 0;
       // a moving prop (a horse, a chariot, a bird) travels across the shot, centred on its mark mid-beat
-      const px = M * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']) + dir * (p.speed === 'run' ? 950 : 380) * (t - (s.a + s.b) / 2);
-      const fl = (p.flip ? -1 : 1) * (dir ? dir : M), sz = p.size ?? 1, bob = dir ? Math.abs(Math.sin(t * (p.speed === 'run' ? 14 : 7))) * (p.speed === 'run' ? 22 : 8) : 0;
+      const px = L.x + dir * (p.speed === 'run' ? 950 : 380) * (t - (s.a + s.b) / 2);
+      const fl = L.face ?? (p.flip ? -1 : 1) * (dir ? dir : M), sz = L.size ?? p.size ?? 1, bob = dir ? Math.abs(Math.sin(t * (p.speed === 'run' ? 14 : 7))) * (p.speed === 'run' ? 22 : 8) : 0;
       if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150 - bob); ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
-      else { layer(ctx, cam, 1); ctx.save(); ctx.translate(px, -bob); ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
+      else {
+        layer(ctx, cam, DIST / (L.z + DIST)); ctx.save(); ctx.translate(px, -bob); ctx.scale(sz * fl, sz);
+        // only a moving chariot's wheels turn; a chariot with a rider is drawn in two parts around him (its front after him)
+        if (p.p === 'chariot') drawChariot(ctx, pal, dir ? t * 2 : 0, L.rider ? 'back' : 'all', t);
+        else drawProp(ctx, p.p, pal, t * (dir ? 2 : 1));
+        ctx.restore();
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  /** The front of each chariot that carries someone (rail and near wheel), drawn over the rider's legs. */
+  private drawChariotFronts(ctx: Ctx, s: Seg, cam: Cam) {
+    const pal = PALETTES[s.beat.mood];
+    for (const [i, p] of s.beat.props.entries()) {
+      const L = s.propLay[i];
+      if (!L?.rider || p.p !== 'chariot') continue;
+      layer(ctx, cam, 1); ctx.save(); ctx.translate(L.x, 0); ctx.scale((L.size ?? 1) * (L.face ?? 1), L.size ?? 1); drawChariot(ctx, pal, 0, 'front'); ctx.restore();
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -969,7 +1019,7 @@ export class StorySim {
 
   // ------------------------------------------------------------ QA (measured from the plan, exact)
   private measure() {
-    let framed = 0, total = 0, captionsOk = 0, captionsN = 0, poseN = 0, poseBad = 0;
+    let framed = 0, total = 0, captionsOk = 0, captionsN = 0, poseN = 0, poseBad = 0, clearN = 0, clearBad = 0;
     const scratch = createCanvas(W, 200).getContext('2d');
     for (const s of this.segs) {
       const L = s.b - s.a;
@@ -989,6 +1039,16 @@ export class StorySim {
       // the pose check on every character every 0.2 s (owner, Dec 10: no physically impossible arms, no floating objects)
       for (let tt = s.a + 0.05; tt < s.b; tt += 0.2) {
         const cam = this.camAt(s.i, tt);
+        // the frame-by-frame staging check (owner, Dec 14 2026): two people on the ground in the same shot never overlap
+        // (their bodies, about 400 wide, share less than a third of the narrower one); shots of one person don't count
+        if (!SOLO.has(s.beat.shot)) {
+          const row = this.placed(s, cam, tt).filter((d) => d.alpha > 0.5 && !d.a.airborne(tt) && d.a.plan.stance !== 'fly' && d.a.z === 0);
+          clearN++;
+          if (row.some((p, k) => row.some((q, j) => j > k && Math.max(0, Math.min(p.sx + 200 * p.s, q.sx + 200 * q.s) - Math.max(p.sx - 200 * p.s, q.sx - 200 * q.s)) > 0.33 * 400 * Math.min(p.s, q.s)))) {
+            clearBad++;
+            if (this.poseLog.length < 12) this.poseLog.push(`${tt.toFixed(1)}s overlap in beat ${s.i + 1}`);
+          }
+        }
         for (const d of this.placed(s, cam, tt)) {
           poseN++;
           const bad = checkPose(d.a.d, this.rigFor(s, d, tt));
@@ -1001,7 +1061,7 @@ export class StorySim {
       }
     }
     if (this.poseLog.length) console.warn(`pose check: ${poseBad} of ${poseN} character frames have a problem\n  ${this.poseLog.join('\n  ')}`);
-    return { framed: total ? framed / total : 1, captions: captionsN ? captionsOk / captionsN : 1, pose: poseN ? 1 - poseBad / poseN : 1 };
+    return { framed: total ? framed / total : 1, captions: captionsN ? captionsOk / captionsN : 1, pose: poseN ? 1 - poseBad / poseN : 1, clear: clearN ? 1 - clearBad / clearN : 1 };
   }
 }
 

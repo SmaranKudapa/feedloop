@@ -209,6 +209,11 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
     const atBody = (x?: ArmRig) => !!x?.to && ['chin', 'mouth', 'face', 'brow', 'heart', 'sternum', 'belly', 'shoulder_opp', 'elbow_opp'].includes(x.to) && x.hand !== 'pray';
     if (!p.bothHold && holdN && atBody(out.near)) out.near = RELAX_N;
     if (!p.bothHold && holdF && atBody(out.far)) out.far = RELAX_F;
+    // folded hands (namaste, a bow, kneeling in prayer) with a weapon or object in one hand: that hand keeps holding it
+    // down at the side and the free hand alone comes to the chest (owner, Dec 14 2026: things vanished and reappeared
+    // whenever someone did a pose, because joined hands used to put the held thing away for the pose)
+    if (!p.bothHold && holdN && out.near?.hand === 'pray') out.near = RELAX_N;
+    if (!p.bothHold && holdF && out.far?.hand === 'pray') out.far = RELAX_F;
     return out;
   };
   const res = (q0: Partial2): Partial2 => {
@@ -219,14 +224,15 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   };
   // the held pose; a pose carried over from the previous beat blends into the new one instead of snapping
   const base = res(stance(p.stance));
-  if (p.prevStance && p.prevStance !== p.stance && p.stanceT0 !== undefined && t < p.stanceT0 + 0.5) {
+  if (p.prevStance && p.prevStance !== p.stance && p.stanceT0 !== undefined && t < p.stanceT0 + 0.7) {
     apply(r, res(stance(p.prevStance)), 1);
-    apply(r, base, smooth((t - p.stanceT0) / 0.5));
+    apply(r, base, smooth((t - p.stanceT0) / 0.7));
   } else apply(r, base, 1);
   r.expr = base.expr ?? p.expr;
   r.glow = p.glow;
   // carrying something in both hands: the arms hold it in front of the chest (poses that already raise both arms keep theirs)
-  if (p.bothHold && !(r.near.a > 2.2 && r.far.a > 2.2)) apply(r, res({ near: T('front_mid', 'grip', -100, 70), far: T('front_mid', 'grip', -30, 70) }), 1);
+  // at the waist, so even a big thing (a chariot wheel) never covers the face (owner, Dec 14 2026)
+  if (p.bothHold && !(r.near.a > 2.2 && r.far.a > 2.2)) apply(r, res({ near: T('front_low', 'grip', -70, 0), far: T('front_low', 'grip', 0, 0) }), 1);
   if (walking) {
     const run = !!p.walk!.run;
     const ph = (t - p.walk!.t0) / (run ? 0.18 : 0.36) * Math.PI;

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { config } from '../config.js';
 import { db, must, Run, type Post } from '../db.js';
 import { fmt, STATS } from '../data/countries.js';
-import { getFormat, hasLeaderboard, LEADERBOARD_FORMATS, renderVersion } from '../formats/index.js';
+import { getFormat, isMythFormat, refreshable, renderVersion } from '../formats/index.js';
+import { mythOpening } from '../story/store.js';
 import type { SimSpec } from '../render/types.js';
 import { upload } from './producer.js';
 
@@ -18,8 +19,8 @@ const PER_RUN = 4; // renders are ~10-60 s each and need no AI
 export async function refreshEndings(): Promise<boolean> {
   const soon = new Date(Date.now() + 20 * 60_000).toISOString();
   const { data } = await db.from('posts').select('*').eq('status', 'scheduled').not('video_url', 'is', null).gt('scheduled_for', soon)
-    .in('spec->>template', LEADERBOARD_FORMATS).order('scheduled_for').limit(30);
-  const todo = ((data as Post[] | null) ?? []).filter((p) => hasLeaderboard(p.spec?.template) && !String(p.spec?.ending ?? '').startsWith(renderVersion(p.spec.template))).slice(0, PER_RUN);
+    .order('scheduled_for').limit(30);
+  const todo = ((data as Post[] | null) ?? []).filter((p) => refreshable(p.spec?.template) && !String(p.spec?.ending ?? '').startsWith(renderVersion(p.spec.template))).slice(0, PER_RUN);
   for (const p of todo) {
     const old = p.spec as SimSpec & { ending?: string };
     const fmtDef = getFormat(old.template);
@@ -29,6 +30,9 @@ export async function refreshEndings(): Promise<boolean> {
     const competitors = old.competitors.map((c) => (unit && typeof c.stat === 'number' ? { ...c, statText: fmt(c.stat, unit) } : c));
     const version = renderVersion(old.template);
     const spec = { ...old, competitors, ending: version };
+    // a queued myth-vs-scripture video gets the "Did ... really ...?" opening line too (no AI: from its own title)
+    const story = (spec.custom as any)?.story;
+    if (story?.beats?.length && isMythFormat(spec.template)) mythOpening(story);
     const run = await Run.start('renderer', p.channel_id, p.id, `Re-rendering queued "${p.title}" with the latest ${fmtDef.label} look`);
     const dir = join(config.workDir, `refresh-${p.id}`);
     try {

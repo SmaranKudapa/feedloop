@@ -69,9 +69,14 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
  */
-const RENDER_VERSIONS: Record<string, string> = { story_tale: 'story-12', story_why: 'story-12', story_ranking: 'story-12', story_myth: 'story-12', chalisa_verse: 'story-12', gita_verse: 'story-12', story_festival: 'story-12', story_origin: 'story-12', ramayana_saga: 'story-12', mahabharata_saga: 'story-12', stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
+/** Guru Tales engine version (all story formats, Format Lab variants included). story-13 (Dec 14 2026): one clean row
+ *  of characters, clean shots only, warriors stand in their chariots, held things kept off faces, no filler acting. */
+export const STORY_VERSION = 'story-13';
+const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
-export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ENDING_VERSION;
+export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? (getFormat(template)?.family === STORY_FAMILY ? STORY_VERSION : ENDING_VERSION);
+/** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
+export const refreshable = (template: string) => hasLeaderboard(template) || getFormat(template)?.family === STORY_FAMILY;
 /** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
 export const renderVersion = (template: string) => { const p = activePatch(template); return p ? `${codeVersion(template)}+fix-${p.n}` : codeVersion(template); };
 
@@ -319,8 +324,8 @@ export const FORMATS: FormatDef[] = [
   story({
     id: 'story_myth', label: 'Myth vs scripture',
     pitch: 'Something everyone believes about the epics, checked against what the texts actually say.',
-    guide: 'Start from a popular belief (from TV serials, films or retellings) and show what the original text says: "Everyone thinks Lakshman drew a line around Sita\'s hut. Valmiki never mentions it." Beat 1 states the belief; beat 2 "But in the [text]..."; then the actual story with a cite card; then where the popular version came from (a later retelling) and why it matters. Be fair: later versions are part of the tradition too, never mock them. Only claims you are sure of; when unsure, pick another topic.',
-    design: 'A belief checked against the texts: the belief first, then what the source says (with a source line).',
+    guide: 'Start from a popular belief (from TV serials, films or retellings) and show what the original text says: "Everyone thinks Lakshman drew a line around Sita\'s hut. Valmiki never mentions it." Beat 1 opens with the belief as a yes/no question, and the title is that same question: "Did Lakshman really draw a line around Sita\'s hut?" (the narration says it first, word for word); then the belief; beat 2 "But in the [text]..."; then the actual story with a cite card; then where the popular version came from (a later retelling) and why it matters. Be fair: later versions are part of the tradition too, never mock them. Only claims you are sure of; when unsure, pick another topic.',
+    design: 'A belief checked against the texts: it opens on a "Did ... really ...?" question, states the belief, then what the source says (with a source line).',
   }),
   story({
     id: 'story_origin', label: 'Origin',
@@ -434,6 +439,8 @@ export async function loadRegistry(force = false) {
 
 export const allFormats = () => registry;
 export const getFormat = (id: string) => registry.find((f) => f.id === id);
+/** Myth vs scripture (or a Format Lab variant of it): the video opens on its question, "Did ... really ...?" (owner, Dec 14 2026). */
+export const isMythFormat = (id: string) => id === 'story_myth' || (getFormat(id) as { engine?: string } | undefined)?.engine === 'story_myth';
 export const recipeOf = (id: string) => recipes.get(id);
 /** The engine that actually draws a format (variants reuse a built-in one). */
 export const engineOf = (id: string) => getFormat(id)?.engine ?? id;
