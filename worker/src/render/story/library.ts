@@ -194,10 +194,28 @@ export function drawShapes(ctx: Ctx, shapes: Shape[], tones: Tones, t: number, t
   ctx.restore();
 }
 
-/** A library item in a hand (gripped at 0,0, pointing up). */
+/** The bounding box of a library item's shapes (item units; the grip is at 0,0): centre, width and height. */
+export function libItemBox(key: string) {
+  const it = LIB.items.get(key);
+  if (!it) return null;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const add = (x: number, y: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (const sh of it.shapes) {
+    if (sh.t === 'glow') continue;
+    if (sh.pts?.length) for (const [x, y] of sh.pts) add(x, y);
+    else if (sh.t === 'rect') { add(sh.x ?? 0, sh.y ?? 0); add((sh.x ?? 0) + (sh.w ?? 0), (sh.y ?? 0) + (sh.h ?? 0)); }
+    else { const rx = sh.rx ?? sh.r ?? 50, ry = sh.ry ?? sh.r ?? 50; add((sh.x ?? 0) - rx, (sh.y ?? 0) - ry); add((sh.x ?? 0) + rx, (sh.y ?? 0) + ry); }
+  }
+  if (!Number.isFinite(x0)) return null;
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A library item in a hand (gripped at 0,0, pointing up), never taller than a bow (~0.7 of a body). */
 export function drawLibItem(ctx: Ctx, key: string, s: number, t: number, accent = '#e8b84a'): boolean {
   const it = LIB.items.get(key);
   if (!it) return false;
+  const box = libItemBox(key);
+  if (box) s *= Math.min(1, 640 / Math.max(1, box.w, box.h));
   ctx.save(); ctx.scale(s, s);
   if (it.glow) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, 0, -300, 420, it.glow, 0.35); ctx.restore(); }
   drawShapes(ctx, it.shapes, { accent, light: '#fff1c8', near: '#5a3a24', mid: '#8a6a4a', far: '#a89070', ground: '#5a4a3a', fog: '#e8d8b8' }, t);

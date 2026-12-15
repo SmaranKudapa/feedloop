@@ -6,7 +6,7 @@ import { resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { FORMATS, getFormat, hasLeaderboard, MATH_FAMILY, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { FORMATS, getFormat, MATH_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
 import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
@@ -72,7 +72,7 @@ export async function produce(channel: Channel, post: Post) {
     attempt++;
     must(await db.from('posts').update({
       status: 'rendering', title: (spec.custom as any)?.title ?? idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
-      idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template, theme: idea.theme, tags: idea.tags }, spec: hasLeaderboard(spec.template) ? { ...spec, ending: renderVersion(spec.template) } : spec, predicted_score: idea.predicted_score,
+      idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template, theme: idea.theme, tags: idea.tags }, spec: refreshable(spec.template) ? { ...spec, ending: renderVersion(spec.template) } : spec, predicted_score: idea.predicted_score,
     }).eq('id', post.id));
 
     const format = getFormat(spec.template) ?? FORMATS[0];

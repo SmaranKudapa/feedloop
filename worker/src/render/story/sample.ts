@@ -282,6 +282,63 @@ export const SAMPLE_STORIES: Record<string, any> = {
         cast: [{ c: 'rama', at: 'right', pose: 'bless', expr: 'smile', glow: 0.6, face: 'shabari' }, { c: 'shabari', at: 'left', pose: 'namaste', expr: 'smile', face: 'rama' }, { c: 'lakshmana', at: 'far_right', depth: 'mid', pose: 'namaste', expr: 'calm' }] },
     ],
   },
+  // the Karna / Arjun video posted Dec 14 2026 (owner: "the chariot wheel completely covers Karna"; "why are they standing
+  // on a platform?"), kept as a regression sample for staging, chariots and held objects
+  karna: {
+    title: 'Should Arjun have waited for Karna?',
+    newAssets: { items: [{ key: 'chariot_wheel', hand: 'left', about: 'A wooden war-chariot wheel with eight spokes, gold hub and iron rim', shapes: [
+      { t: 'ellipse', x: 0, y: -230, rx: 225, ry: 225, fill: '#4a2f17' }, { t: 'ellipse', x: 0, y: -230, rx: 190, ry: 190, fill: '#8a6a45' },
+      { t: 'line', pts: [[0, -420], [0, -40]], line: '#24151c', width: 22 }, { t: 'line', pts: [[-190, -230], [190, -230]], line: '#24151c', width: 22 },
+      { t: 'line', pts: [[-134, -364], [134, -96]], line: '#24151c', width: 22 }, { t: 'line', pts: [[134, -364], [-134, -96]], line: '#24151c', width: 22 },
+      { t: 'ellipse', x: 0, y: -230, rx: 48, ry: 48, fill: 'gold' }] }] },
+    beats: [
+      { say: 'This is the tale of the arrow Arjun shot while Karna begged him to wait. Was it fair?', scene: 'battlefield', mood: 'war', shot: 'push_in', focus: 'karna', with: 'krishna', fx: ['dust', 'embers'], crowd: { left: 'pandavas', right: 'kauravas' },
+        props: [{ p: 'chariot', at: 'left' }, { p: 'chariot', at: 'right', flip: true }],
+        cast: [{ c: 'krishna', at: 'left_center', depth: 'back', pose: 'stand', expr: 'calm', face: 'karna' }, { c: 'arjuna', at: 'left', depth: 'mid', pose: 'bow_draw', expr: 'fierce', face: 'karna', act: [{ do: 'raise_weapon', on: 'arrow' }] },
+          { c: 'karna', at: 'right_center', pose: 'kneel', expr: 'surprised', face: 'arjuna', holds: [{ o: 'chariot_wheel', hand: 'both', size: 1 }], act: [{ do: 'reach', on: 'wait', to: 'arjuna' }] }] },
+      { say: 'Day seventeen at Kurukshetra. Arjun and Karna, the two greatest archers, finally met.', scene: 'battlefield', mood: 'war', shot: 'flyover', fx: ['dust', 'smoke'], crowd: { left: 'pandavas', right: 'kauravas', march: 'toward' }, cast: [] },
+      { say: 'Then Karna\'s chariot wheel sank into the earth, just as a brahmin had once cursed.', shot: 'wide', focus: 'karna', fx: ['shake', 'dust'], props: [{ p: 'chariot', at: 'left' }, { p: 'chariot', at: 'right', flip: true }],
+        cast: [{ c: 'krishna', at: 'left_center', depth: 'back', pose: 'stand', expr: 'calm' }, { c: 'arjuna', at: 'left', depth: 'mid', pose: 'stand', expr: 'fierce' }, { c: 'karna', at: 'right_center', pose: 'fight', expr: 'surprised', act: [{ do: 'look_down', on: 'sank' }, { do: 'tremble', on: 'cursed' }] }] },
+      { say: 'First, Karna\'s side. He leapt down and grabbed the wheel.', mood: 'mystery', shot: 'medium', focus: 'karna', fx: ['fog', 'dust'],
+        cast: [{ c: 'karna', at: 'right_center', pose: 'stand', expr: 'fierce', act: [{ do: 'jump', on: 'leapt' }, { do: 'grab', on: 'grabbed', obj: 'chariot_wheel' }] }] },
+      { say: 'Arjun, wait! A true warrior never strikes a man on the ground.', speaker: 'karna', shot: 'close', focus: 'karna',
+        cast: [{ c: 'karna', at: 'right_center', pose: 'kneel', expr: 'sad', speaking: true, holds: [{ o: 'chariot_wheel', hand: 'both', size: 1 }], act: [{ do: 'reach', on: 'wait', to: 'arjuna' }, { do: 'shake_head', on: 'never' }] }] },
+      { say: 'Now, Krishna\'s side. Krishna, driving Arjun\'s chariot, turned to Karna.', mood: 'divine', shot: 'medium', focus: 'krishna', fx: ['rays'],
+        cast: [{ c: 'krishna', at: 'left_center', pose: 'stand', expr: 'calm', act: [{ do: 'turn_to', on: 'turned', to: 'karna' }] }] },
+      { say: 'Now you remember dharma? Where was it when Draupadi was dragged into the court?', speaker: 'krishna', shot: 'close', focus: 'krishna',
+        cast: [{ c: 'krishna', at: 'left_center', pose: 'explain', expr: 'fierce', face: 'karna', speaking: true, act: [{ do: 'point', on: 'Draupadi', to: 'karna' }] }] },
+      { say: 'Krishna named it all: the loaded dice, Draupadi\'s insult, and young Abhimanyu, killed by many warriors at once.', shot: 'two', focus: 'krishna', with: 'karna',
+        cast: [{ c: 'krishna', at: 'left_center', pose: 'explain', expr: 'fierce', face: 'karna', act: [{ do: 'count', on: 'dice' }] }, { c: 'karna', at: 'right_center', pose: 'kneel', expr: 'sad', face: 'krishna', holds: [{ o: 'chariot_wheel', hand: 'both', size: 1 }], act: [{ do: 'recoil', on: 'Abhimanyu' }] }] },
+      { say: 'Then Arjun loosed his arrow, and the son of the Sun God fell.', mood: 'divine', shot: 'push_in', focus: 'karna', fx: ['embers', 'rays'], event: { kind: 'arrow', from: 'arjuna', to: 'karna' }, props: [{ p: 'chariot', at: 'left' }, { p: 'chariot', at: 'right', flip: true }],
+        cast: [{ c: 'krishna', at: 'left_center', depth: 'back', pose: 'stand', expr: 'calm' }, { c: 'arjuna', at: 'left', depth: 'mid', pose: 'bow_draw', expr: 'fierce', face: 'karna', act: [{ do: 'shoot', on: 'loosed', to: 'karna' }] }, { c: 'karna', at: 'right_center', pose: 'stand', expr: 'closed', act: [{ do: 'fall', on: 'fell' }] }] },
+      { say: 'The Mahabharata hides neither Karna\'s plea nor Krishna\'s answer. In Hindu thought, dharma is judged by a whole life, not one moment.', mood: 'dusk', shot: 'high', focus: 'karna', fx: ['petals', 'glow'], text: { kind: 'cite', text: 'Vyasa\'s Mahabharata · Karna Parva' },
+        cast: [{ c: 'krishna', at: 'left_center', pose: 'stand', expr: 'calm', act: [{ do: 'hand_on_heart', on: 'life' }] }, { c: 'arjuna', at: 'left', depth: 'back', pose: 'stand', expr: 'sad', act: [{ do: 'bow', on: 'moment' }] }, { c: 'karna', at: 'right_center', pose: 'lie', expr: 'closed' }] },
+    ],
+  },
+  // the myth-vs-scripture video of Dec 14 2026 (Hanuman ji's pearl necklace): a necklace and mace that vanished on poses
+  myth: {
+    title: 'Did Hanuman ji really open his chest?',
+    newAssets: { items: [{ key: 'pearl_mala', hand: 'left', glow: '#fff6e0', about: 'A royal pearl necklace with a red gem pendant', shapes: [
+      { t: 'line', pts: [[0, -10], [45, -25], [78, -65], [90, -120], [78, -175], [45, -215], [0, -230], [-45, -215], [-78, -175], [-90, -120], [-78, -65], [-45, -25], [0, -10]], fill: 'gold', line: '#24151c', width: 4 },
+      ...[[0, -10], [45, -25], [78, -65], [90, -120], [78, -175], [45, -215], [-45, -215], [-78, -175], [-90, -120], [-78, -65], [-45, -25]].map(([x, y]) => ({ t: 'ellipse', x, y, rx: 13, ry: 13, fill: '#f4efe4' })),
+      { t: 'ellipse', x: 0, y: -238, rx: 11, ry: 15, fill: '#c0182a' }] }] },
+    beats: [
+      { say: 'Did Hanuman ji really tear open his chest to show Ram inside? Everyone knows the scene.', scene: 'throne', mood: 'divine', shot: 'push_in', focus: 'hanuman', fx: ['rays', 'sparkles'], crowd: { all: 'devotees' }, event: { kind: 'burst', from: 'hanuman' },
+        cast: [{ c: 'hanuman', at: 'left_center', pose: 'kneel', expr: 'closed', move: 'glow', act: [{ do: 'hand_on_heart', on: 'chest' }] }, { c: 'rama', at: 'center', depth: 'back', pose: 'bless', expr: 'calm', size: 0.45, move: 'float' }, { c: 'sita', at: 'right_center', depth: 'back', pose: 'namaste', expr: 'calm', size: 0.45, move: 'float' }] },
+      { say: 'But Valmiki\'s Ramayana never tells it. It tells something quieter.', scene: 'ashram', mood: 'mystery', shot: 'medium', focus: 'valmiki', text: { kind: 'cite', text: 'Valmiki Ramayana · Yuddha Kanda' },
+        cast: [{ c: 'valmiki', at: 'center', pose: 'explain', expr: 'calm', act: [{ do: 'shake_head', on: 'never' }, { do: 'gesture', on: 'quieter' }] }] },
+      { say: 'After the war, Ram was crowned king, and gave gifts to everyone who had fought for him.', scene: 'throne', mood: 'divine', shot: 'establish', focus: 'rama', fx: ['petals'], crowd: { all: 'devotees' }, props: [{ p: 'throne', at: 'center', size: 1.1 }],
+        cast: [{ c: 'rama', at: 'center', depth: 'back', pose: 'bless', expr: 'smile', act: [{ do: 'bless', on: 'gifts', to: 'hanuman' }] }, { c: 'sita', at: 'right_center', depth: 'back', pose: 'stand', expr: 'smile' }, { c: 'hanuman', at: 'left', depth: 'mid', pose: 'kneel', expr: 'calm', act: [{ do: 'bow', on: 'fought' }] }, { c: 'sugriva', at: 'far_left', depth: 'mid', pose: 'namaste', expr: 'smile' }, { c: 'vibhishana', at: 'left_center', depth: 'back', pose: 'namaste', expr: 'calm' }] },
+      { say: 'Sita took off her own pearl necklace, and gave it to Hanuman ji. He wore it, and shone.', shot: 'two', focus: 'sita', with: 'hanuman', fx: ['sparkles'],
+        cast: [{ c: 'sita', at: 'right_center', pose: 'stand', expr: 'smile', face: 'hanuman', holds: [{ o: 'pearl_mala', hand: 'left', size: 1 }], act: [{ do: 'give', on: 'gave', to: 'hanuman', obj: 'pearl_mala' }] }, { c: 'hanuman', at: 'left', pose: 'kneel', expr: 'smile', move: 'glow', act: [{ do: 'bow', on: 'wore' }, { do: 'hand_on_heart', on: 'shone' }] }] },
+      { say: 'The famous scene comes from later tellings. There, Hanuman ji breaks the pearls open, one by one.', mood: 'dusk', shot: 'medium', focus: 'hanuman',
+        cast: [{ c: 'hanuman', at: 'left', pose: 'stand', expr: 'neutral', holds: [{ o: 'pearl_mala', hand: 'left', size: 1 }], act: [{ do: 'look_down', on: 'open' }] }] },
+      { say: 'I am looking for Ram in them. Without Ram, it has no value to me.', speaker: 'hanuman', shot: 'two', focus: 'hanuman', with: 'sage',
+        cast: [{ c: 'hanuman', at: 'left', pose: 'stand', expr: 'calm', face: 'sage', speaking: true, holds: [{ o: 'pearl_mala', hand: 'left', size: 1 }], act: [{ do: 'hand_on_heart', on: 'Ram' }, { do: 'shake_head', on: 'value' }] }, { c: 'sage', at: 'right', pose: 'stand', expr: 'surprised' }] },
+      { say: 'One telling is a quiet gift, the other a heart thrown open. Both say that in bhakti, nothing is precious unless God lives in it.', mood: 'dawn', shot: 'pull_out', focus: 'hanuman',
+        cast: [{ c: 'hanuman', at: 'left', pose: 'namaste', expr: 'smile', act: [{ do: 'namaste', on: 'bhakti' }] }, { c: 'rama', at: 'center', depth: 'back', pose: 'bless', expr: 'smile', act: [{ do: 'bless', on: 'God', to: 'hanuman' }] }, { c: 'sita', at: 'right_center', depth: 'back', pose: 'stand', expr: 'smile' }] },
+    ],
+  },
 };
 
 /** Make a sample's own designs (characters and assets) usable, as the worker does for a plan. */

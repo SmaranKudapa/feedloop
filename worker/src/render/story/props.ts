@@ -10,6 +10,52 @@ import { LIB } from './library.js';
 type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
 
+/**
+ * A war chariot (ratha) in side view, facing +x (owner, Dec 14 2026: a chariot must look like a chariot, and someone
+ * in it must stand IN it, not on a platform). The car's floor is 300 up; a rider stands on it between the BACK part
+ * (flag pole, far wheel, the far wall of the car) and the FRONT part (the near wall, which covers his legs to mid
+ * thigh, the near wheel and the yoke pole). Wheels turn only when the chariot moves (spin); the flag always waves (t).
+ */
+export function drawChariot(ctx: Ctx, pal: Pal, spin: number, part: 'back' | 'front' | 'all', t = 0) {
+  const INK = '#24151c', wood = '#6b3f22', gold = pal.accent;
+  const wheel = (cx: number, cy: number, r: number, dark: number) => {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(spin);
+    ctx.strokeStyle = INK; ctx.lineWidth = 30; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = shade(wood, dark); ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = shade(gold, dark - 0.1); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, r - 13, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = shade(wood, dark - 0.05); ctx.lineWidth = 11;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * (r - 12), Math.sin(a) * (r - 12)); ctx.stroke(); }
+    ctx.fillStyle = shade(gold, dark); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (part !== 'front') {
+    // flag pole and pennant behind the rider
+    ctx.strokeStyle = INK; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(-205, -300); ctx.lineTo(-205, -1330); ctx.stroke();
+    ctx.strokeStyle = shade(wood, 0.1); ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-205, -300); ctx.lineTo(-205, -1330); ctx.stroke();
+    const w = Math.sin(t * 3) * 14;
+    ctx.fillStyle = '#c8283c'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-205, -1320); ctx.quadraticCurveTo(-110, -1300 + w, -20, -1265 + w * 1.4); ctx.quadraticCurveTo(-110, -1240 + w, -205, -1200); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(-205, -1340, 16, 0, TAU); ctx.fill(); ctx.stroke();
+    wheel(40, -185, 175, -0.35); // the far wheel
+    // the far wall of the car and its floor
+    ctx.fillStyle = shade(gold, -0.45); ctx.strokeStyle = INK; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-240, -290); ctx.lineTo(-240, -560); ctx.quadraticCurveTo(0, -600, 225, -660); ctx.lineTo(225, -290); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shade(wood, -0.2); ctx.fillRect(-245, -312, 475, 26); ctx.strokeRect(-245, -312, 475, 26);
+  }
+  if (part !== 'back') {
+    // the yoke pole running forward to where the horses would be harnessed
+    ctx.strokeStyle = INK; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(200, -250); ctx.quadraticCurveTo(450, -250, 640, -350); ctx.stroke();
+    ctx.strokeStyle = wood; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(200, -250); ctx.quadraticCurveTo(450, -250, 640, -350); ctx.stroke();
+    // the near wall: gold, with a carved band, curving up at the front
+    ctx.fillStyle = goldFill(ctx, -240, -640, 230, -290, gold); ctx.strokeStyle = INK; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-250, -285); ctx.lineTo(-250, -545); ctx.quadraticCurveTo(-10, -575, 235, -665); ctx.quadraticCurveTo(250, -470, 230, -285); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shade(gold, -0.3); ctx.beginPath(); ctx.moveTo(-232, -470); ctx.quadraticCurveTo(0, -500, 228, -560); ctx.lineTo(229, -525); ctx.quadraticCurveTo(0, -465, -232, -440); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8283c'; for (const x of [-170, -60, 50, 160]) { ctx.beginPath(); ctx.arc(x, -380, 15, 0, TAU); ctx.fill(); ctx.stroke(); }
+    wheel(-10, -180, 180, 0); // the near wheel
+  }
+  ctx.restore();
+}
+
 /** Draws a prop with its base at (0,0) in world units (the caller translates/scales). */
 export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
   if (drawLibProp(ctx, p, pal, t)) return; // an object from the story library
@@ -34,15 +80,7 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
       ctx.fillStyle = '#e8b84a'; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(i * 40, -46, 9, 0, TAU); ctx.fill(); }
       break;
     }
-    case 'chariot': {
-      ctx.fillStyle = goldFill(ctx, -300, -400, 300, -120, pal.accent);
-      ctx.beginPath(); ctx.moveTo(-300, -140); ctx.lineTo(-260, -420); ctx.lineTo(260, -420); ctx.lineTo(300, -140); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = shade(pal.accent, -0.4); ctx.lineWidth = 6; ctx.stroke();
-      for (const x of [-200, 200]) { ctx.save(); ctx.translate(x, -120); ctx.rotate(t); ctx.strokeStyle = '#6b3f22'; ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(0, 0, 120, 0, TAU); ctx.stroke(); ctx.lineWidth = 8; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 112, Math.sin(a) * 112); ctx.stroke(); } ctx.restore(); }
-      ctx.strokeStyle = shade(pal.near, -0.2); ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-240, -420); ctx.lineTo(-240, -900); ctx.stroke();
-      ctx.fillStyle = '#c8283c'; ctx.beginPath(); ctx.moveTo(-240, -900); ctx.lineTo(-90 + Math.sin(t * 3) * 10, -860); ctx.lineTo(-240, -800); ctx.closePath(); ctx.fill();
-      break;
-    }
+    case 'chariot': drawChariot(ctx, pal, 0, 'all', t); break;
     case 'tree': {
       ctx.fillStyle = shade(pal.near, -0.1); ctx.fillRect(-36, -520, 72, 520);
       ctx.fillStyle = mix(pal.mid, '#3f6a3a', 0.4);
@@ -183,7 +221,7 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
 }
 
 /** Roughly how tall each built-in prop stands (to hold it by its middle). */
-const PROP_H: Record<string, number> = { mountain: 760, shivling: 260, chariot: 620, tree: 900, yagna: 200, diyas: 60, sun: 600, moon: 600, planets: 600, kundli: 200, bridge: 100, deer: 360, ring: 40, sandals: 30, big_bow: 520, lotus: 120, cow: 420, horse: 520, serpent: 200, kalash: 230, boulder: 300, book: 80, throne: 900 };
+const PROP_H: Record<string, number> = { mountain: 760, shivling: 260, chariot: 700, tree: 900, yagna: 200, diyas: 60, sun: 600, moon: 600, planets: 600, kundli: 200, bridge: 100, deer: 360, ring: 40, sandals: 30, big_bow: 520, lotus: 120, cow: 420, horse: 520, serpent: 200, kalash: 230, boulder: 300, book: 80, throne: 900 };
 export function propHeight(key: string) {
   const lp = LIB.props.get(key);
   if (lp) { let lo = 0; for (const sh of lp.shapes) { const ys = sh.pts ? sh.pts.map((q) => q[1]) : [sh.y ?? 0, (sh.y ?? 0) - (sh.ry ?? sh.r ?? 0)]; lo = Math.min(lo, ...ys); } return -lo; }

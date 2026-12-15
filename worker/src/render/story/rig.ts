@@ -5,6 +5,7 @@ import type { CharDesign, Item } from '../../story/characters.js';
 import { mix, rgba, shade } from './color.js';
 import { INK, ink, inked, noInk } from './ink.js';
 import { itemFlags, drawItem, glowCircle, goldFill } from './items.js';
+import { libItemBox } from './library.js';
 import {
   backHair, belt, birdHead, crownOf, elephantHead, geom, hairCap, halo, limb, lionHead, lower, necklace, quiver, snake, tail, wings, type Expr, type G,
 } from './puppet.js';
@@ -174,6 +175,15 @@ const WEAPONS = new Set(['gada', 'sword', 'axe', 'spear', 'trishul', 'vajra', 'g
 /** A held thing: an item (built-in or library) gripped at the hand, or a prop (built-in or library) centred in the hand. */
 export const heldDraw: { prop: ((ctx: Ctx, key: string, size: number, t: number) => boolean) | null } = { prop: null };
 function drawHeld(ctx: Ctx, key: string, scale: number, t: number, gold: string, size = 1) {
+  // a story-library object held in both hands is centred between the hands and kept a sensible size for a person:
+  // at most ~0.4 of their height (owner, Dec 14 2026: Karna's chariot wheel was drawn upward from his hands, bigger
+  // than him, over his face)
+  const box = LIB.items.has(key) ? libItemBox(key) : null;
+  if (box) {
+    const k = Math.min(size, (0.4 * 900) / Math.max(1, box.h, box.w));
+    ctx.save(); ctx.translate(-box.cx * scale * k, -box.cy * scale * k); drawItem(ctx, key as Item, scale * k, t, gold); ctx.restore();
+    return;
+  }
   if ((ITEMS as string[]).includes(key) || LIB.items.has(key)) { drawItem(ctx, key as Item, scale * size, t, gold); return; }
   heldDraw.prop?.(ctx, key, scale * size, t);
 }
@@ -569,7 +579,6 @@ function arm(ctx: Ctx, g: G, d: CharDesign, s: { x: number; y: number }, a: ArmR
   });
   const { ang, hx, hy } = armFK(g, s, a, f, t, behind);
   // hands joined in namaste put down whatever they held (a weapon across the chest or the face reads as a mistake)
-  if (a.hand === 'pray') item = undefined;
   const hand = item && item !== 'none' && a.hand !== 'fist' ? 'grip' : a.hand;
   if (item && item !== 'none') {
     ctx.save(); ctx.translate(hx + Math.cos(ang) * g.hand * 0.6, hy + Math.sin(ang) * g.hand * 0.6);

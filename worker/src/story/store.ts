@@ -150,7 +150,9 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
       if (s) { title = dayLine((p as any).episode, (s as any).title); await keepOpening(channel, story, opening, title, postId); openWithDay(story, title); series = { n: (p as any).episode, label: (s as any).title, title: story.title || undefined }; }
     }
   }
-  if (!title) await keepOpening(channel, story, opening, null, postId);
+  const { isMythFormat } = await import('../formats/index.js');
+  if (!title && isMythFormat(spec.template)) await keepMythOpening(channel, story, opening, postId);
+  else if (!title) await keepOpening(channel, story, opening, null, postId);
   const keys = storyKeys(story);
   const cast = roster.filter((c) => keys.includes(c.key));
   const assets = usedAssets(story, cast, lib);
@@ -163,6 +165,39 @@ export async function prepareStory(channel: Channel, spec: SimSpec, postId: stri
 }
 
 // ---------------------------------------------------------------- opening words
+/**
+ * Myth vs scripture videos open on their question (owner, Dec 14 2026: 'start the video with "Did [this] (really
+ * happen)?"'), e.g. "Did Hanuman ji really open his chest?", instead of the channel's usual opening words. No AI: when
+ * the title is that question, it becomes the first words, replacing a first sentence that opened like a plain tale.
+ * Returns whether the first narrated line now opens with "Did".
+ */
+export function mythOpening(story: Story, opening = 'This is the tale of'): boolean {
+  const i = story.beats.findIndex((b) => b.lang !== 'hi' && !b.speaker);
+  if (i < 0) return false;
+  const b = story.beats[i];
+  if (/^\W*did\b/i.test(b.say)) return true;
+  const q = story.title.trim();
+  if (!/^did\b[^?]*\?$/i.test(q)) return false;
+  const sentences = b.say.match(/[^.!?]+[.!?]+|[^.!?]+$/g)?.map((x) => x.trim()) ?? [b.say];
+  const rest = opening && sentences.length > 1 && opensWith(sentences[0], opening.replace(/[.\s]+$/, '')) ? sentences.slice(1).join(' ') : b.say;
+  story.beats[i] = { ...b, say: `${q} ${rest}`.slice(0, 320) };
+  return true;
+}
+
+/** The myth opening for a new plan: from the title when it is the question, else Claude rewrites the first line. */
+async function keepMythOpening(channel: Channel, story: Story, opening: string, postId: string, log: (m: string) => unknown = console.log) {
+  if (mythOpening(story, opening)) { log('Opening words: myth video opens on its "Did ...?" question'); return; }
+  const i = story.beats.findIndex((b) => b.lang !== 'hi' && !b.speaker);
+  if (i < 0) return;
+  const b = story.beats[i];
+  const actWords = b.cast.flatMap((c) => (c.act ?? []).map((a) => a.on)).filter(Boolean) as string[];
+  try {
+    const r = await askJSON<{ say: string }>(`This short video checks a popular belief against the scriptures. Rewrite its FIRST narrated line so it opens with the belief as a question that starts with "Did" and asks whether it really happened, e.g. "Did Hanuman ji really open his chest to show Ram inside?", then hooks into the next line. Video title: ${story.title}\nCurrent first line: "${b.say}"\nNext line: "${story.beats[i + 1]?.say ?? ''}"\nPlain English a 12-year-old follows, max 26 words, same facts.${actWords.length ? ` Keep these words in it (actions land on them): ${actWords.join(', ')}.` : ''} Return only the new line.`,
+      { type: 'object', required: ['say'], properties: { say: { type: 'string' } } }, 'You fix one line of narration in a short story video. Change as little as possible.', 400, { channelId: channel.id, postId, agent: 'ideator' }, { model: config.storyModel });
+    const say = String(r?.say ?? '').trim().replace(/\s+/g, ' ');
+    if (/^\W*did\b/i.test(say)) { story.beats[i] = { ...b, say }; log(`Opening words: myth line rewritten to "${say}"`); }
+  } catch (e) { log(`Opening words: couldn't rewrite the myth line (${e instanceof Error ? e.message : e})`); }
+}
 const opensWith = (say: string, words: string) => say.trim().replace(/^["'\u201c\u2018]+/, '').toLowerCase().startsWith(words.toLowerCase());
 const SMALL = /^(the|a|an|how|why|what|when|where|who|one|two|three|this|that)\b/i;
 

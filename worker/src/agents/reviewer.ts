@@ -1,6 +1,6 @@
 /**
  * Reviewer: watches every rendered video before it can be queued.
- * Looks at a 12-frame contact sheet plus the plan (hook, competitors, data, winner, caption) and
+ * Looks at a 12-frame (24 for stories) contact sheet plus the plan (hook, competitors, data, winner, caption) and
  * checks it makes sense, the important action is visible, the channel's own rules are followed, the text is
  * readable, and every lesson learned so far is respected (rules come from worker/src/instructions.ts). Bad videos become
  * "iterations" and get fixed; problems become new lessons so they aren't repeated.
@@ -24,6 +24,7 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   math_contained: { min: 0.99, problem: 'A math ball left the Math War arena', rule: 'Math duel physics must keep every ball inside the graph-paper arena' },
   math_finished: { min: 1, problem: 'The math fight ran out of time instead of ending by knockout', rule: 'Math duels must end by knockout (the engine tunes the fight length)' },
   story_framed: { min: 0.9, problem: 'A character the shot is about was outside the frame', rule: 'The story camera must keep the focus character\'s face inside the frame in every shot' },
+  story_clear: { min: 0.95, problem: 'Characters overlapped or hid each other', rule: 'The story engine must stand everyone side by side in one row, a body\'s width apart' },
   story_captions_fit: { min: 1, problem: 'A caption line was too wide for the screen', rule: 'Story captions must break into phrases that fit the screen width' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
 };
@@ -43,11 +44,12 @@ const STRICT_NOTE: Record<Strictness, string> = {
 
 export interface Verdict { pass: boolean; score: number; summary: string; issues: Issue[]; violated: Lesson[]; fix: string }
 
-function contactSheet(videoPath: string, duration: number, dir: string) {
+function contactSheet(videoPath: string, duration: number, dir: string, n = 12) {
   const out = join(dir, 'review-sheet.png');
-  const n = 12;
+  // story videos get 24 frames (6x4) so a hidden character, a popping prop or a bad camera cut is not missed
+  const tile = n === 24 ? '4x6' : '4x3';
   // 360px-wide frames so flags, labels and small marbles are actually legible to the reviewer
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=360:-1,tile=4x3:padding=6:color=white`, '-frames:v', '1', out]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=360:-1,tile=${tile}:padding=6:color=white`, '-frames:v', '1', out]);
   const last = join(dir, 'review-end.png');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-sseof', '-0.6', '-i', videoPath, '-frames:v', '1', '-vf', 'scale=720:-1', last]); // big enough to read a full leaderboard
   return [out, last].map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
@@ -86,7 +88,7 @@ export function reviewPrompt(channel: Channel, a: { duration: number; winner: st
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim';
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: 12 frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).
+Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).
 
 ${instructionsFor('reviewer', channel, { format: fmt, family: fmt?.family })}
 
@@ -124,7 +126,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const images = contactSheet(args.videoPath, args.duration, args.dir);
+  const images = contactSheet(args.videoPath, args.duration, args.dir, getFormat(spec.template)?.family === STORY_FAMILY ? 24 : 12);
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
     reviewPrompt(channel, { ...args, lessons, allows, strictness }),
     schema,
