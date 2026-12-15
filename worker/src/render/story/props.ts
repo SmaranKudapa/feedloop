@@ -16,7 +16,9 @@ const TAU = Math.PI * 2;
  * (flag pole, far wheel, the far wall of the car) and the FRONT part (the near wall, which covers his legs to mid
  * thigh, the near wheel and the yoke pole). Wheels turn only when the chariot moves (spin); the flag always waves (t).
  */
-export function drawChariot(ctx: Ctx, pal: Pal, spin: number, part: 'back' | 'front' | 'all', t = 0) {
+export function drawChariot(ctx: Ctx, pal: Pal, spin: number, part: 'back' | 'front' | 'all', t = 0, long = false) {
+  // long: a car for two (the warrior and his charioteer), stretched front to back; wheels stay round
+  const K = long ? 1.75 : 1, X = (x: number) => x * K;
   const INK = '#24151c', wood = '#6b3f22', gold = pal.accent;
   const wheel = (cx: number, cy: number, r: number, dark: number) => {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(spin);
@@ -31,27 +33,27 @@ export function drawChariot(ctx: Ctx, pal: Pal, spin: number, part: 'back' | 'fr
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (part !== 'front') {
     // flag pole and pennant behind the rider
-    ctx.strokeStyle = INK; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(-205, -300); ctx.lineTo(-205, -1330); ctx.stroke();
-    ctx.strokeStyle = shade(wood, 0.1); ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-205, -300); ctx.lineTo(-205, -1330); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(X(-205), -300); ctx.lineTo(X(-205), -1330); ctx.stroke();
+    ctx.strokeStyle = shade(wood, 0.1); ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(X(-205), -300); ctx.lineTo(X(-205), -1330); ctx.stroke();
     const w = Math.sin(t * 3) * 14;
-    ctx.fillStyle = '#c8283c'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-205, -1320); ctx.quadraticCurveTo(-110, -1300 + w, -20, -1265 + w * 1.4); ctx.quadraticCurveTo(-110, -1240 + w, -205, -1200); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(-205, -1340, 16, 0, TAU); ctx.fill(); ctx.stroke();
-    wheel(40, -185, 175, -0.35); // the far wheel
+    ctx.fillStyle = '#c8283c'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(-205), -1320); ctx.quadraticCurveTo(X(-110), -1300 + w, X(-20), -1265 + w * 1.4); ctx.quadraticCurveTo(X(-110), -1240 + w, X(-205), -1200); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(X(-205), -1340, 16, 0, TAU); ctx.fill(); ctx.stroke();
+    wheel(X(40), -185, 175, -0.35); // the far wheel
     // the far wall of the car and its floor
     ctx.fillStyle = shade(gold, -0.45); ctx.strokeStyle = INK; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(-240, -290); ctx.lineTo(-240, -560); ctx.quadraticCurveTo(0, -600, 225, -660); ctx.lineTo(225, -290); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = shade(wood, -0.2); ctx.fillRect(-245, -312, 475, 26); ctx.strokeRect(-245, -312, 475, 26);
+    ctx.beginPath(); ctx.moveTo(X(-240), -290); ctx.lineTo(X(-240), -560); ctx.quadraticCurveTo(X(0), -600, X(225), -660); ctx.lineTo(X(225), -290); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shade(wood, -0.2); ctx.fillRect(X(-245), -312, X(475), 26); ctx.strokeRect(X(-245), -312, X(475), 26);
   }
   if (part !== 'back') {
     // the yoke pole running forward to where the horses would be harnessed
-    ctx.strokeStyle = INK; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(200, -250); ctx.quadraticCurveTo(450, -250, 640, -350); ctx.stroke();
-    ctx.strokeStyle = wood; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(200, -250); ctx.quadraticCurveTo(450, -250, 640, -350); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(X(200), -250); ctx.quadraticCurveTo(X(450), -250, X(640), -350); ctx.stroke();
+    ctx.strokeStyle = wood; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(X(200), -250); ctx.quadraticCurveTo(X(450), -250, X(640), -350); ctx.stroke();
     // the near wall: gold, with a carved band, curving up at the front
-    ctx.fillStyle = goldFill(ctx, -240, -640, 230, -290, gold); ctx.strokeStyle = INK; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(-250, -285); ctx.lineTo(-250, -545); ctx.quadraticCurveTo(-10, -575, 235, -665); ctx.quadraticCurveTo(250, -470, 230, -285); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = shade(gold, -0.3); ctx.beginPath(); ctx.moveTo(-232, -470); ctx.quadraticCurveTo(0, -500, 228, -560); ctx.lineTo(229, -525); ctx.quadraticCurveTo(0, -465, -232, -440); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c8283c'; for (const x of [-170, -60, 50, 160]) { ctx.beginPath(); ctx.arc(x, -380, 15, 0, TAU); ctx.fill(); ctx.stroke(); }
-    wheel(-10, -180, 180, 0); // the near wheel
+    ctx.fillStyle = goldFill(ctx, X(-240), -640, X(230), -290, gold); ctx.strokeStyle = INK; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(X(-250), -285); ctx.lineTo(X(-250), -545); ctx.quadraticCurveTo(X(-10), -575, X(235), -665); ctx.quadraticCurveTo(X(250), -470, X(230), -285); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shade(gold, -0.3); ctx.beginPath(); ctx.moveTo(X(-232), -470); ctx.quadraticCurveTo(X(0), -500, X(228), -560); ctx.lineTo(X(229), -525); ctx.quadraticCurveTo(X(0), -465, X(-232), -440); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8283c'; for (const x of (long ? [-300, -180, -60, 60, 180, 300] : [-170, -60, 50, 160])) { ctx.beginPath(); ctx.arc(x, -380, 15, 0, TAU); ctx.fill(); ctx.stroke(); }
+    wheel(X(-10), -180, 180, 0); // the near wheel
   }
   ctx.restore();
 }
