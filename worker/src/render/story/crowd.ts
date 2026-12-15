@@ -56,9 +56,12 @@ export function drawCrowd(ctx: Ctx, spec: CrowdSpec, cam: Cam, t: number, pal: P
   const drift = spec.march === 'left' ? -520 * t * mirror : spec.march === 'right' ? 520 * t * mirror : 0;
   for (let row = 3; row >= 0; row--) {
     const z = 1500 + row * 520 + (spec.march === 'away' ? ((t * 300) % 520) : spec.march === 'toward' ? -((t * 300) % 520) : 0);
+    // a row the camera has passed (or is about to pass) is not drawn: projected from behind the camera it came out
+    // upside down in the sky (owner, Dec 14 2026: "it flashed a bunch of soldiers in the sky")
+    if (z - (cam.z ?? 0) + DIST < 1100) continue;
     const sc = cam.F / (z - (cam.z ?? 0) + DIST);
     const gy = cam.horizon + cam.hc * sc;
-    if (gy < -50) continue;
+    if (gy < -50 || gy < cam.horizon) continue;
     const haze = 0.25 + row * 0.13;
     for (const [kind, x0, x1] of groups) {
       const step = kind === 'devas' ? 330 : kind === 'sages' || kind === 'devotees' || kind === 'villagers' ? 190 : 150;

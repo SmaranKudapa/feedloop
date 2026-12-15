@@ -106,7 +106,8 @@ const ACTS: Record<Action, ActDef> = {
   kneel_down: { keys: [[-0.3, {}], [0, { seat: 'kneel', near: T('sternum', 'pray', 18, 10), far: T('sternum', 'pray', 18, 10) }]], end: 99 },
   stand_up: { keys: [[-0.3, { seat: 'kneel' }], [0, { seat: 'stand' }]], end: 99 },
   jump: { keys: [[-0.3, {}], [-0.12, { crouch: 0.45 }], [0, { bob: 60, crouch: 0 }], [0.25, { bob: 180, near: A(2.6, 0.3, 'fist'), far: A(2.5, 0.4, 'open') }], [0.5, { bob: 60 }], [0.62, { bob: 0, crouch: 0.35 }], [0.85, { crouch: 0 }]], end: 1.0 },
-  fall: { keys: [[-0.25, { expr: 'surprised' }], [0, { lie: 0.4, expr: 'surprised' }], [0.35, { lie: 1, expr: 'closed' }]], end: 99, hit: 'impact' },
+  // the body goes limp as it falls (owner, Dec 14 2026: a fallen warrior's arms must not stay raised): arms swing loose, then lie along the body
+  fall: { keys: [[-0.25, { expr: 'surprised' }], [0, { lie: 0.4, expr: 'surprised', nock: 0, near: A(1.2, 0.5, 'open'), far: A(0.9, 0.6, 'open') }], [0.35, { lie: 1, expr: 'closed', nock: 0, near: A(0.3, 0.2), far: A(0.2, 0.3) }]], end: 99, hit: 'impact' },
   recoil: { keys: [[-0.05, {}], [0, { lean: -0.25, expr: 'surprised', near: A(0.9, 1.5, 'open'), head: { nod: -0.3 } }], [0.5, { lean: -0.08, expr: 'angry' }]], end: 1.0 },
   hand_on_heart: { keys: [[-0.35, {}], [0, { near: T('heart', 'flat'), expr: 'calm', head: { tilt: 0.06 } }], [1.6, { near: T('heart', 'flat') }]], end: 2.0 },
   think: { keys: [[-0.35, {}], [0, { near: T('chin', 'fist'), far: T('belly', 'grip', -10), head: { tilt: 0.1, nod: 0.05 } }], [1.8, { near: T('chin', 'fist'), far: T('belly', 'grip', -10) }]], end: 2.2 },

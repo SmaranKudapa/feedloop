@@ -71,7 +71,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  */
 /** Guru Tales engine version (all story formats, Format Lab variants included). story-13 (Dec 14 2026): one clean row
  *  of characters, clean shots only, warriors stand in their chariots, held things kept off faces, no filler acting. */
-export const STORY_VERSION = 'story-14';
+export const STORY_VERSION = 'story-15';
 const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? (getFormat(template)?.family === STORY_FAMILY ? STORY_VERSION : ENDING_VERSION);
