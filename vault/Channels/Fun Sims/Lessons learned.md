@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-15"
+updated: "2026-12-16"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -16,12 +16,14 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat where race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language) and never pair a pure-luck physics race with a number column. _(caught 113×)_
+- Pick a stat where race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language) and never pair a pure-luck physics race with a number column. _(caught 114×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear physical exit. Keep survivors from overlapping and the pace tight. _(caught 46×)_
   - e.g. merged from earlier reviews
-- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious; never pair a pure-luck physics race with a number column. _(caught 2×)_
+- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious; never pair a pure-luck physics race with a number column. _(caught 3×)_
   - e.g. The final leaderboard ranks Indonesia 1st (285.7M), India 2nd (1.46B), USA 3rd (341.8M), Brazil 4th, Pakistan 5th and China 6th (1.41B). Placing has no link to population, so the number column looks arbitrary and the race feels luck-based.
+- For elimination races with a stat, choose a stat or ordering where the finish order matches the stat, or don't show a value column. Don't pair a luck race with numbers. _(caught 1×)_
+  - e.g. The final leaderboard ranks Russia (143.5M) 1st, Japan (123.4M) 2nd, China (1.41B) 3rd, India (1.46B) 4th, USA 5th and Brazil 6th. The population values run in no order, so a viewer sees the ranking as wrong or cheating. The result is a pure-luck physics race paired with a number column.
 
 ## Data showdown
 - Pick a stat and setup where the result never contradicts the title or hook. Scale competitor sizes visibly by the data so the winner clearly follows from the stat. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 98×)_
