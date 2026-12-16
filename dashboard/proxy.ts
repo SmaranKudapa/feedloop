@@ -10,5 +10,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!tiktok|login|about|privacy|terms|api/tick|_next/static|_next/image|favicon.ico|icon.svg).*)'],
+  matcher: ['/((?!tiktok|login|about|privacy|terms|api/tick|_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|apple-touch-icon|manifest.webmanifest).*)'],
 };
