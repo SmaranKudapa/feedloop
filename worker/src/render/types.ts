@@ -21,6 +21,7 @@ export interface Brand {
   primary: string;
   secondary: string;
   intro: boolean;
+  music?: boolean; // false = no background music (sound effects stay); a channel setting (style.video.music)
   mascot: { enabled: boolean; name: string; color: string };
 }
 

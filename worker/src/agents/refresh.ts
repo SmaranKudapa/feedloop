@@ -1,7 +1,8 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
-import { db, must, Run, type Post } from '../db.js';
+import { db, must, Run, type Channel, type Post } from '../db.js';
+import { brandFor } from '../brand.js';
 import { fmt, STATS } from '../data/countries.js';
 import { getFormat, isMythFormat, refreshable, renderVersion } from '../formats/index.js';
 import { mythOpening } from '../story/store.js';
@@ -29,7 +30,9 @@ export async function refreshEndings(): Promise<boolean> {
     const unit = old.stat ? STATS[old.stat.key]?.unit ?? old.stat.unit : undefined;
     const competitors = old.competitors.map((c) => (unit && typeof c.stat === 'number' ? { ...c, statText: fmt(c.stat, unit) } : c));
     const version = renderVersion(old.template);
-    const spec = { ...old, competitors, ending: version };
+    // today's channel extras (mascot, jingle, music on/off), not the ones it was first rendered with
+    const { data: ch } = await db.from('channels').select('*').eq('id', p.channel_id).maybeSingle();
+    const spec = { ...old, competitors, ending: version, ...(ch ? { brand: brandFor(ch as Channel) } : {}) };
     // a queued myth-vs-scripture video gets the "Did ... really ...?" opening line too (no AI: from its own title)
     const story = (spec.custom as any)?.story;
     if (story?.beats?.length && isMythFormat(spec.template)) mythOpening(story);
