@@ -1,0 +1,21 @@
+---
+type: "reference"
+niche: "2D crusher simulations"
+source: "scout"
+url: "https://www.tiktok.com/@nexusboxlab/video/7718565213120908558"
+views: 9706706
+published: "2026-12-12"
+velocity: 99545
+score: 71
+pinned: false
+tags: ["reference","trending"]
+---
+# The Spiral Crusher #satisfying #hydraulicpress #oddlysatisfyingvideo #asmr #fyp #physics #simulation #duplication
+
+- **Link:** https://www.tiktok.com/@nexusboxlab/video/7718565213120908558
+- **Views:** 9,706,706
+- **Views/hour:** 99,545
+- **Viral potential:** 71/100
+
+## Why it works / what to take from it
+Found by the scout. Add your take here; the ideator reads it.
