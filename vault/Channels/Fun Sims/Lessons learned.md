@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-16"
+updated: "2026-12-17"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -12,8 +12,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 162×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 64×)_
+- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 65×)_
   - e.g. merged from earlier reviews
+- The hook, title and caption must name the same stat the fighters are sized by (e.g. "Does the biggest country win?" for land area). Never write a hook about a different stat than the data. _(caught 1×)_
+  - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
 
 ## Elimination race
 - Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 119×)_
@@ -22,7 +24,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Data showdown
-- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 99×)_
+- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 100×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear fall off the edge. Keep survivors from overlapping and the pace tight. _(caught 48×)_
   - e.g. merged from earlier reviews
