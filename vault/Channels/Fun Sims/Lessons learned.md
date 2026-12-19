@@ -24,7 +24,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Data showdown
-- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 100×)_
+- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 101×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear fall off the edge. Keep survivors from overlapping and the pace tight. _(caught 48×)_
   - e.g. merged from earlier reviews
