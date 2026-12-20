@@ -10,7 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 182×)_
+- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 183×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 69×)_
   - e.g. merged from earlier reviews
@@ -18,7 +18,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
 
 ## Elimination race
-- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 120×)_
+- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 121×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear physical exit. Keep survivors from overlapping and the pace tight. _(caught 47×)_
   - e.g. merged from earlier reviews
