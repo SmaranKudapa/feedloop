@@ -87,17 +87,21 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  * Bumping it also brings the format back if the Reviewer paused it for renderer problems (engine-recover.ts).
  * stat_arena cues-1 (Dec 2026): power rings, aim/launch arrows, motion trails, hit flashes.
  * stat_arena cam-2 (Dec 2026): camera fits big fighters on the rim, so they stay in frame.
+ * bracket_pistons bubble-2 (Dec 21 2026): hollow balls easier to see; bumped only here because the one queued video with them is this format.
  */
 /** Guru Tales engine version (all story formats, Format Lab variants included). story-13 (Dec 14 2026): one clean row
  *  of characters, clean shots only, warriors stand in their chariots, held things kept off faces, no filler acting. */
 export const STORY_VERSION = 'story-16';
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
-const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
+const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ({ [STORY_FAMILY]: STORY_VERSION, [CRUSH_FAMILY]: CRUSH_VERSION }[getFormat(template)?.family ?? ''] ?? ENDING_VERSION);
 /** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
-export const refreshable = (template: string) => hasLeaderboard(template) || [STORY_FAMILY, CRUSH_FAMILY].includes(getFormat(template)?.family ?? '');
+export const refreshable = (template: string) => hasLeaderboard(template) || [STORY_FAMILY, CRUSH_FAMILY].includes(getFormat(template)?.family ?? '') || inventedCrusher(template);
+/** Invented Crush Labs engines are saved with family 'generated', so tell them by the base class they extend. Their version stays
+ *  ENDING_VERSION on purpose: changing it would drop their saved self-repair patches (activePatch). */
+const inventedCrusher = (template: string) => /\bapi\.Crush(Sim|Scene)\b/.test(getFormat(template)?.code ?? '');
 /** codeVersion plus "+fix-N" while a self-repair patch is in use, so queued videos re-render with it. */
 export const renderVersion = (template: string) => { const p = activePatch(template); return p ? `${codeVersion(template)}+fix-${p.n}` : codeVersion(template); };
 
