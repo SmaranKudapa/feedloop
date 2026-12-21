@@ -6,6 +6,7 @@ import { diagnose, report } from '../health.js';
 import { channelDir, referenceNote, writeNote } from '../vault.js';
 import { monidTrends, type Found } from './trends.js';
 import { refreshHeroIdeas } from './taglines.js';
+import { refreshScreenCast } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY } from '../formats/index.js';
 
@@ -51,6 +52,8 @@ export async function scout(channel: Channel) {
   try {
     // Crush Labs: trending names for hero taglines and team names (free sources; works without API keys)
     if (channelFamily(channel) === CRUSH_FAMILY) await refreshHeroIdeas(channel, run).catch((e) => run.log(`Trending names failed: ${e instanceof Error ? e.message : e}`, 'warn'));
+    // ...and characters from new movies, shows and trailers (once a day)
+    if (channelFamily(channel) === CRUSH_FAMILY) await refreshScreenCast(channel, run).catch((e) => run.log(`New movie characters failed: ${e instanceof Error ? e.message : e}`, 'warn'));
     if (!config.youtubeApiKey && !config.monidApiKey) {
       void report('youtube_api', 'Trend scouting', 'warn', 'No YouTube API key, so the scout is off.', 'Add YOUTUBE_API_KEY as a GitHub secret (Google Cloud console → YouTube Data API v3 → Credentials).');
       await run.ok('Skipped: set YOUTUBE_API_KEY to enable trend scouting. Your own references are still used.');

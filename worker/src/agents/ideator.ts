@@ -1,5 +1,6 @@
 import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
+import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
@@ -18,7 +19,7 @@ import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
 import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
-import { makeDistinct, recentVideos, titleClash, varietyNote, wantsVariety } from './variety.js';
+import { makeDistinct, recentVideos, titleClash, varietyNote, wantsVariety, type Recent } from './variety.js';
 import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
 
 
@@ -86,7 +87,7 @@ export interface Idea {
   theme?: string; tags?: Record<string, string>;
 }
 
-async function context(channel: Channel) {
+async function context(channel: Channel, recent: Recent[] = []) {
   const [{ data: refs }, { data: past }] = await Promise.all([
     db.from('refs').select('source,platform,url,title,notes,views,velocity,score,pinned').eq('channel_id', channel.id).eq('active', true)
       .order('pinned', { ascending: false }).order('score', { ascending: false, nullsFirst: false }).limit(40),
@@ -106,7 +107,7 @@ async function context(channel: Channel) {
   // Crush Labs: trending names for hero taglines / team names, and the ones we used lately (don't repeat)
   const hi = heroIdeas(channel);
   const usedNames = (past ?? []).flatMap((p: any) => [p.spec?.custom?.hero, ...(MODE_FORMATS.includes(p.spec?.template) ? (p.spec?.competitors ?? []).map((c: any) => c.label) : [])]).filter(Boolean);
-  const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}`;
+  const names = channelFamily(channel) !== CRUSH_FAMILY ? '' : `\n\nTRENDING NAMES FOR TAGLINES AND TEAMS (found by the scout ${hi ? new Date(hi.at).toISOString().slice(0, 10) : '-'}; pick ones that fit and make sense to viewers today, mix trending with evergreen, never reuse a recent one):\n${hi?.items.map((i) => `- ${i.name} (${i.kind}): ${i.why}`).join('\n') || '(none yet: use names that are clearly trending this week, or evergreen ones like Goku / Prime Messi)'}\nRecently used names (don't repeat): ${[...new Set(usedNames)].slice(0, 20).join(', ') || '(none)'}${screenCastPrompt(channel, recent)}`;
   const math = channelFamily(channel) === MATH_FAMILY ? `\n\n${await rosterPrompt(channel)}` : '';
   // story channels: the library becomes active first, so the vocabulary and schema include everything made before
   const story = channelFamily(channel) === STORY_FAMILY ? `\n\n${await libraryPrompt(channel)}\n\n${await characterPrompt(channel)}\n\n${storyVocabulary()}` : '';
@@ -285,7 +286,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // one place for every rule: channel > format > engine > learned > shared (worker/src/instructions.ts)
     const rules = instructionsFor('ideator', channel, { format: target, family: channelFamily(channel) });
     const plan = async (extra = '') => askJSON<{ ideas: Idea[] }>(
-      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${extra}${tagNote}${seriesNote}`,
+      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel, recent)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${extra}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims, storyCh),
       `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
       storyCh ? 16000 : 8000,
