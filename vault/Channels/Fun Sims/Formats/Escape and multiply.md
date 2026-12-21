@@ -1,15 +1,15 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "experimental"
+status: "active"
 engine: "escape_multiply"
-tags: ["format", "experimental", "creative"]
+tags: ["format", "active", "creative"]
 ---
 # Escape and multiply
 
 **What it is:** one ball inside ~24 spinning neon rings, each with a gap. When a ball slips out through the innermost ring's gap, the ring shatters and 2 new balls appear in the middle. A big counter shows the ball count. It ends when the last ring breaks ("ESCAPED WITH 47 BALLS").
 
-**State in Dec 2026:** Built-in engine `escape_multiply`, added Dec 11 (creative formats request). A remake of the retired Ring escape with the "every escape = more balls" rule from the most-viewed sims. Starts on trial.
+**State in Dec 2026:** Built-in engine `escape_multiply`, added Dec 11 (creative formats request). A remake of the retired Ring escape with the "every escape = more balls" rule from the most-viewed sims. Active since then.
 
 **How our engine plays it:**
 - No gravity, constant ball speed, balls bounce off each other.

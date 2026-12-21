@@ -158,3 +158,8 @@ export const reviewFor = (fam: Family, tags: string[] | undefined, spec: SimSpec
   tags?.includes('concept') ? CONCEPT_REVIEW : fam.review(spec, o);
 
 export const familyOf = (id: string | null | undefined): Family => (id && FAMILIES[id]) || NO_FAMILY;
+
+/** The engine family behind a format. Invented formats are saved with family 'generated' (their code is their own, but it is
+ *  built on the channel's engine), so they get the notes of the channel's family. */
+export const familyFor = (family: string | null | undefined, channel: { style: unknown }): Family =>
+  (family && FAMILIES[family]) || familyOf((channel.style as { format_family?: string } | null)?.format_family);

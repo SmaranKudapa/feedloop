@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "rising"
+status: "retired on this channel"
+engine: "fit_outline"
 tags: ["format", "rising"]
 ---
 # Perfect fit puzzle

@@ -153,8 +153,10 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
     for (const code of ['us', 'br', 'in', 'jp', 'de', 'fr', 'mx', 'ng']) if (comps.length < minComp && !comps.some((c: any) => c.code === code)) comps.push({ label: shortName(code), color: '#888888', code, stat: undefined });
   }
   while (comps.length < minComp) comps.push({ label: `#${comps.length + 1}`, color: fallback[comps.length % fallback.length], code: undefined, stat: undefined });
-  const statKey = String(spec.stat?.key ?? '');
-  const stat = (template === 'stat_arena' || template === 'elimination_race') && (STATS[statKey] || (statKey === 'custom' && comps.every((c: any) => typeof c.stat === 'number')))
+  const statKey = String(def.stat ?? spec.stat?.key ?? '');
+  // invented country formats that compare a real stat: the numbers come from the data source, never from the plan
+  const inventedData = def.kind === 'generated' && countryFormat && !!STATS[statKey];
+  const stat = (template === 'stat_arena' || template === 'elimination_race' || inventedData) && (STATS[statKey] || (statKey === 'custom' && comps.every((c: any) => typeof c.stat === 'number')))
     ? { key: statKey, label: String(spec.stat?.label ?? STATS[statKey]?.label ?? 'Value'), unit: spec.stat?.unit ? String(spec.stat.unit) : undefined, source: String(spec.stat?.source ?? 'owner brief'), effect: 'size' as const }
     : template === 'stat_arena' ? { key: 'area', label: 'Land area', source: '', effect: 'size' as const } : undefined;
   const p = spec.params ?? {};
@@ -286,7 +288,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // one place for every rule: channel > format > engine > learned > shared (worker/src/instructions.ts)
     const rules = instructionsFor('ideator', channel, { format: target, family: channelFamily(channel) });
     const plan = async (extra = '') => askJSON<{ ideas: Idea[] }>(
-      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel, recent)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${extra}${tagNote}${seriesNote}`,
+      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault, live)}\n\n${await context(channel, recent)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${extra}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims, storyCh),
       `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
       storyCh ? 16000 : 8000,

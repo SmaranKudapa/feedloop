@@ -54,17 +54,20 @@ async function saveState(s: RepairState) {
 function builtinSource(engineId: string) {
   const Cls = (api.builtins as Record<string, { name: string }>)[engineId];
   if (!Cls) return null;
-  const files = ['render/formats.ts', 'render/sims.ts', 'render/crush-scene.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8'));
+  const files = ['render/formats.ts', 'render/sims.ts', 'render/string-battle.ts', 'render/creative.ts', 'render/crush-core.ts', 'render/crush-machines.ts', 'render/crush-scene.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8'));
   const grab = (name: string) => {
     for (const src of files) {
-      const i = src.indexOf(`export class ${name} extends`) >= 0 ? src.indexOf(`export class ${name} extends`) : src.indexOf(`export abstract class ${name}`);
+      const i = src.search(new RegExp(`export (abstract )?class ${name}\\b`));
       if (i < 0) continue;
       const next = src.slice(i + 10).search(/\n(export |\/\/ -{10})/);
       return src.slice(i, next < 0 ? undefined : i + 10 + next);
     }
     return '';
   };
-  return { className: Cls.name, cls: grab(Cls.name), base: grab('Sim') };
+  // the engine plus the classes between it and Sim (Floating cog -> Cog crusher -> CrushSim)
+  const chain: string[] = [];
+  for (let C: any = Cls; C?.name && C !== api.Sim; C = Object.getPrototypeOf(C)) chain.push(C.name);
+  return { className: Cls.name, cls: chain.map(grab).join('\n\n'), base: grab('Sim'), contract: chain.includes('CrushScene') ? SCENE_CONTRACT : chain.includes('CrushSim') ? CRUSH_CONTRACT : CONTRACT };
 }
 
 const patchSchema = {
@@ -125,9 +128,9 @@ BASE CLASS Sim (read-only source):
 ${builtin.base.slice(0, 22000)}
 \`\`\`${patchCode ? `\n\nAn earlier self-repair patch is in use; start from it (return a complete new patch module):\n\`\`\`ts\n${patchCode}\n\`\`\`` : ''}`
     : `This format's engine was written by the Format Lab. Return the COMPLETE corrected module (same contract).\n\nCURRENT ENGINE:\n\`\`\`ts\n${patchCode ?? def.code ?? ''}\n\`\`\``;
-  // an invented Crush Labs engine is repaired against the contract it was written for
+  // a Crush Labs engine is repaired against the contract it was written for
   const src = patchCode ?? def.code ?? '';
-  const contract = builtin ? CONTRACT : /api\.CrushScene\b/.test(src) ? SCENE_CONTRACT : /api\.CrushSim\b/.test(src) ? CRUSH_CONTRACT : CONTRACT;
+  const contract = builtin ? builtin.contract : /api\.CrushScene\b/.test(src) ? SCENE_CONTRACT : /api\.CrushSim\b/.test(src) ? CRUSH_CONTRACT : CONTRACT;
   return `${contract}
 
 THE FORMAT: ${def.label} — ${def.pitch}

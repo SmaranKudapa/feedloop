@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { db, type Channel } from './db.js';
-import { familyOf } from './families.js';
+import { familyFor } from './families.js';
 import type { FormatDef } from './formats/index.js';
 import { channelDir, putNote } from './vault.js';
 
@@ -24,12 +24,18 @@ export type AgentKey = 'ideator' | 'reviewer' | 'strategist' | 'scout' | 'format
 export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)' };
 export interface ChannelInstructions { house: string[]; agents: Partial<Record<AgentKey, string>>; updated_at?: string; mirrored?: string }
 
+/** The house rules as a list. A value saved as text (a JSON list, or one rule per line) counts too: the owner's rules must never be dropped because of how they were stored. */
+function houseRules(raw: unknown): string[] {
+  let v = raw;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = String(v).split('\n'); } }
+  return (Array.isArray(v) ? v : []).map((r) => String(r).trim()).filter(Boolean);
+}
+
 export function instructionsOf(channel: Pick<Channel, 'style'>): ChannelInstructions {
   const raw = ((channel.style as any)?.instructions ?? {}) as Partial<ChannelInstructions>;
-  const house = (Array.isArray(raw.house) ? raw.house : []).map((r) => String(r).trim()).filter(Boolean);
   const agents: ChannelInstructions['agents'] = {};
   for (const k of Object.keys(AGENT_LABEL) as AgentKey[]) { const v = String(raw.agents?.[k] ?? '').trim(); if (v) agents[k] = v; }
-  return { house, agents, updated_at: raw.updated_at, mirrored: raw.mirrored };
+  return { house: houseRules(raw.house), agents, updated_at: raw.updated_at, mirrored: raw.mirrored };
 }
 
 /** Basics that are true for every channel, whatever it makes. */
@@ -66,7 +72,7 @@ export function channelRules(channel: Pick<Channel, 'name' | 'style'>, agent: Ag
 
 /** The layered instructions for one agent (format = the format this run is about, if any). */
 export function instructionsFor(agent: AgentKey, channel: Pick<Channel, 'name' | 'style'>, o: { format?: FormatDef | null; family?: string | null } = {}): string {
-  const fam = familyOf(o.family ?? o.format?.family ?? (channel.style as any)?.format_family);
+  const fam = familyFor(o.family ?? o.format?.family, channel);
   const fmt = o.format;
   const formatText = !fmt ? '' : agent === 'reviewer'
     ? `FORMAT "${fmt.label}" (by design, never flag): ${fmt.design ?? fmt.pitch}`

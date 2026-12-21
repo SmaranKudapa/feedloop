@@ -1,15 +1,15 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "experimental"
+status: "active"
 engine: "picture_drop"
-tags: ["format", "experimental", "creative"]
+tags: ["format", "active", "creative"]
 ---
 # Hidden picture
 
 **What it is:** ~1,500 small balls pour from a sweeping spout into a glass jar. Every ball is already the colour of the spot it will end up in, so a hidden picture builds up from the bottom and is complete when the jar is full. The end names it ("IT WAS ... OCTOPUS").
 
-**State in Dec 2026:** Built-in engine `picture_drop`, added Dec 11 when Smaran asked for creative, non-country formats ("the country aspect is getting old"). Starts on trial.
+**State in Dec 2026:** Built-in engine `picture_drop`, added Dec 11 when Smaran asked for creative, non-country formats ("the country aspect is getting old"). Active since then.
 
 **How our engine plays it:**
 - The engine runs the whole pour once without drawing to learn where each ball lands, then colours every ball from the picture at its final spot. The render repeats the same physics exactly, so the picture forms.

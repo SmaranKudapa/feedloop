@@ -86,11 +86,17 @@ export const AGENT_KEYS = ['ideator', 'reviewer', 'strategist', 'scout', 'format
 export type AgentKey = (typeof AGENT_KEYS)[number];
 export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)' };
 export interface ChannelInstructions { house: string[]; agents: Partial<Record<AgentKey, string>>; updated_at?: string; mirrored?: string }
+/** The house rules as a list. A value saved as text (a JSON list, or one rule per line) counts too: the owner's rules must never be dropped because of how they were stored. */
+function houseRules(raw: unknown): string[] {
+  let v = raw;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = String(v).split('\n'); } }
+  return (Array.isArray(v) ? v : []).map((r) => String(r).trim()).filter(Boolean);
+}
 export function instructionsOf(c: Pick<Channel, 'style'>): ChannelInstructions {
   const raw = ((c.style as { instructions?: Partial<ChannelInstructions> })?.instructions ?? {}) as Partial<ChannelInstructions>;
   const agents: ChannelInstructions['agents'] = {};
   for (const k of AGENT_KEYS) { const v = String(raw.agents?.[k] ?? '').trim(); if (v) agents[k] = v; }
-  return { house: (Array.isArray(raw.house) ? raw.house : []).map((r) => String(r).trim()).filter(Boolean), agents, updated_at: raw.updated_at, mirrored: raw.mirrored };
+  return { house: houseRules(raw.house), agents, updated_at: raw.updated_at, mirrored: raw.mirrored };
 }
 export const strategyOf = (c: Pick<Channel, 'style'>) => ((c.style as { strategy?: Strategy })?.strategy ?? null);
 export const formatsOf = (c: Pick<Channel, 'style'>) => ((c.style as { formats?: string[] })?.formats ?? null);

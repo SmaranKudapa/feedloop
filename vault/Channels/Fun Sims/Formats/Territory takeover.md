@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "experimental"
+status: "retired on this channel"
+engine: "territory_war"
 tags: ["format", "experimental"]
 ---
 # Territory takeover

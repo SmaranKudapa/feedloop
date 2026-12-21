@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "active"
+status: "retired on this channel"
+engine: "battle_royale"
 tags: ["format", "active"]
 ---
 # Battle royale arena

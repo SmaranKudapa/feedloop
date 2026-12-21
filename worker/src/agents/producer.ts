@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
 import { db, must, Run, type Channel, type Post } from '../db.js';
-import { resolveStats } from '../data/countries.js';
+import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
@@ -42,6 +42,12 @@ const MAX_ATTEMPTS = 3;
 async function withStats(spec: SimSpec): Promise<SimSpec> {
   // real numbers only: the data step fills in each competitor's stat from the dataset / World Bank
   if (!spec.stat) return spec;
+  if (getFormat(spec.template)?.kind === 'generated') {
+    // an invented data format draws these numbers as its answer: better no video than one with made-up numbers.
+    // Its text spots are small, so the values come in short form ("345.4M")
+    const r = await resolveStats(spec.competitors, spec.stat);
+    return { ...spec, stat: r.stat, competitors: r.competitors.map((c) => ({ ...c, statText: compactStat(c.stat ?? 0, r.stat?.unit ?? '') })) };
+  }
   try {
     const r = await resolveStats(spec.competitors, spec.stat);
     return { ...spec, competitors: r.competitors, stat: r.stat };
@@ -194,7 +200,8 @@ async function storyReady(channel: Channel, spec: SimSpec, postId: string) {
 /** The words that used to be on screen live in the caption now: the question + where the data came from. */
 function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
-  if (spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
+  if (getFormat(spec.template)?.family !== STORY_FAMILY && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
   if (spec.stat?.source) lines.push(`Data: ${spec.stat.label} (${spec.stat.source})`);
   return lines.filter(Boolean).join('\n');
 }

@@ -32,6 +32,9 @@ Every time a format, engine, renderer, roster or on-screen element changes, upda
 4. The channel's vault notes (`vault/Channels/<channel>/`) when it changes how the channel works (rules
    themselves live only in the channel instructions).
 5. Bump the format's entry in `RENDER_VERSIONS` when the drawing changes.
+6. Invented formats live in the `formats` table, not in code: when their engine is repaired or changed, update the
+   row's `guide` and `recipe.design` (what the finished engine really draws and how it ends) too. They get the engine
+   notes of the channel's family (`familyFor()` in `families.ts`).
 Then read the guide, design and reviewer text side by side and check that nothing contradicts what the
 engine actually draws. A reviewer that calls an intended look a bug pauses the format.
 

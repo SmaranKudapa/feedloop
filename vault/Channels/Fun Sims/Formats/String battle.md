@@ -1,7 +1,7 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "experimental"
+status: "active"
 engine: "string_battle"
 tags: ["format", "experimental", "countries"]
 ---
@@ -9,7 +9,7 @@ tags: ["format", "experimental", "countries"]
 
 **What it is:** 2-12 country flag balls in a round arena, each tied to the ring by a fan of strings in its colour. Bounces tie new strings, touching a rival's string cuts it, no strings = out, last one holding on wins. Ends on the final standings.
 
-**State in Dec 2026:** Added as a built-in engine (`string_battle`) on Dec 7 from Smaran's reference. Starts as an experiment; its first video gets the next automatic slot.
+**State in Dec 2026:** Added as a built-in engine (`string_battle`) on Dec 7 from Smaran's reference. Active in the rotation.
 
 **How our engine plays it:**
 - One chip per country under the arena: flag, name, live string count (crossed out when out).

@@ -1,5 +1,6 @@
 import { db, type Channel } from './db.js';
 import { getFormat } from './formats/index.js';
+import { channelRules } from './instructions.js';
 import { channelDir, putNote } from './vault.js';
 
 /**
@@ -60,15 +61,18 @@ export async function consolidate(channel: Channel) {
   const mine = all.filter((l) => l.source === 'reviewer');
   if (mine.length <= 12) return;
   const { askJSON } = await import('./llm.js');
-  const { allFormats } = await import('./formats/index.js');
+  const { data: own } = await db.from('channel_formats').select('format_id').eq('channel_id', channel.id).neq('status', 'retired');
+  const formats = ((own ?? []) as { format_id: string }[]).map((r) => getFormat(r.format_id)).filter((f) => !!f?.design);
   const out = await askJSON<{ rules: { rule: string; format_id: string | null; merged: number[] }[] }>(
     `These rules were written by a video reviewer for channel "${channel.name}". Many overlap. Merge them into at most 10 clear, non-overlapping rules about how to PLAN videos (competitor choice, data, hooks, length, captions, clarity). Drop rules that contradict the channel rules, the owner's rules or a format's by-design mechanics.
+
+${channelRules(channel, 'reviewer')}
 
 OWNER RULES (keep intact, don't repeat):
 ${all.filter((l) => l.source === 'owner').map((l) => `- ${l.rule}`).join('\n')}
 
 BY-DESIGN MECHANICS:
-${allFormats().filter((f) => f.design).map((f) => `- ${f.id}: ${f.design}`).join('\n')}
+${formats.map((f) => `- ${f!.id}: ${f!.design}`).join('\n')}
 
 REVIEWER RULES (numbered):
 ${mine.map((l, i) => `${i + 1}. [${l.format_id ?? 'all'}] ${l.rule} (caught ${l.hits}x)`).join('\n')}`,

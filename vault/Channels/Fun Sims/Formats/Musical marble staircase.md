@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "rising"
+status: "faded on this channel"
+engine: "note_staircase"
 tags: ["format", "rising"]
 ---
 # Musical marble staircase
