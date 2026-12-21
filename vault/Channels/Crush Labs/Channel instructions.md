@@ -10,7 +10,7 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 
 ## House rules
 - Keep on-screen text minimal: nothing above the arena and no end card. The only text is the live counter under the arena (one count per colour in team modes), plus one tagline line in hero videos.
-- Every video looks like the same channel: one dark background, one font (Inter Black), glossy balls and the live counter. Ring crusher formats also share one neon ring, the same counter spot and the same explosion; other kinds of videos (concept formats) build their own scene.
+- Videos must not look alike: each one has its own colours, backdrop, ball finish and ring or wall style. The same in every video: one font (Inter Black), one live counter in the same spot, and in ring crusher formats a round arena and the explosion.
 - No random mid-video events: the machine moves on a fixed rhythm and chance decides who gets caught.
 - Ring crusher formats end on the explosion: only when the balls overstuff the arena to about 125% (the ring bulges and reddens), then it explodes instantly and the video ends about 1.8 s later. Other kinds of videos (concept formats) end on their own payoff.
 - Spawned balls fly off in random directions. Machines move faster than the balls.
