@@ -40,7 +40,7 @@ const CREATIVE_END: Record<string, string> = {
 };
 
 /** Crush Labs: looks differ per video (render/crush-look.ts), in every format, invented ones included. */
-const CRUSH_LOOKS = 'Every video has its own look on purpose: its colour theme (near-black, deep blue, red, green, purple, pink, gold, grey, light blue, sunset or cream), a faint still backdrop (plain glow, grid, dots, rays, stars, circles or stripes), its ball finish (glossy, hollow bubble, dark outline, white core or two-tone) and its ring or wall style (thin, thick, double, dashed or studded). Never flag a look for differing from other videos.';
+const CRUSH_LOOKS = 'Every video has its own look on purpose: its colour theme (near-black, deep blue, red, green, purple, pink, gold, grey, light blue, sunset or cream), a faint still backdrop (plain glow, grid, dots, rays, stars, circles or stripes), its ball finish (glossy, hollow bubble (small balls: just a darker centre), dark outline, white core or two-tone) and its ring or wall style (thin, thick, double, dashed or studded). Never flag a look for differing from other videos.';
 
 /** Crush Labs concepts (render/crush-scene.ts): own world, rule and ending; their format design says what those are. */
 const CONCEPT_REVIEW: FamilyReview = {

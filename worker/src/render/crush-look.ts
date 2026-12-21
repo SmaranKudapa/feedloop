@@ -56,8 +56,8 @@ export const HOUSE = { ...THEMES.lab, dim: '', glow: '', backdrop: 'glow', balls
 /** Point HOUSE at this video's look. Engines call it when they are built and at the start of every frame. */
 export function useLook(spec: SimSpec, look: Look) {
   const t = THEMES[look.theme], [r, g, b] = rgb(t.text), own = ownColors(spec);
-  // a hero must be the only ball in its colour
-  const gens = t.gens.filter((c) => own.every((o) => colorDist(o, c) > 90));
+  // a hero must be the only ball in its colour, and no ball may sink into the background
+  const gens = t.gens.filter((c) => own.every((o) => colorDist(o, c) > 90) && colorDist(c, t.bg2) > 140);
   Object.assign(HOUSE, t, { gens: gens.length >= 4 ? gens : t.gens, dim: `rgba(${r},${g},${b},0.6)`, glow: t.glow ?? spec.brand?.secondary ?? spec.palette?.accent ?? '#6bceff', backdrop: look.backdrop, balls: look.balls, ringStyle: look.ring });
 }
 
@@ -99,6 +99,7 @@ export function drawBackdrop(ctx: SKRSContext2D, W: number, H: number, cx: numbe
   ctx.restore();
 }
 
+const SMALL = 16;
 /** The finish on top of flat coloured balls: one path for all of them, so thousands stay cheap. */
 export function ballFinish(ctx: SKRSContext2D, balls: Iterable<{ x: number; y: number; r: number }>) {
   const kind = HOUSE.balls;
@@ -106,14 +107,15 @@ export function ballFinish(ctx: SKRSContext2D, balls: Iterable<{ x: number; y: n
   let r0 = 0;
   for (const { x, y, r } of balls) {
     r0 ||= r;
-    if (kind === 'bubble') { ctx.moveTo(x + r * 0.62, y); ctx.arc(x, y, r * 0.62, 0, TAU); }
+    // small balls stay mostly solid, or a hollow ball is only a hairline on a phone
+    if (kind === 'bubble') { const h = r * (r < SMALL ? 0.45 : 0.62); ctx.moveTo(x + h, y); ctx.arc(x, y, h, 0, TAU); }
     else if (kind === 'outlined') { ctx.moveTo(x + r * 0.86, y); ctx.arc(x, y, r * 0.86, 0, TAU); }
     else if (kind === 'core') { ctx.moveTo(x + r * 0.42, y); ctx.arc(x, y, r * 0.42, 0, TAU); }
     else if (kind === 'split') { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI); ctx.closePath(); }
     else { const hx = x - r * 0.33, hy = y - r * 0.33; ctx.moveTo(hx + r * 0.32, hy); ctx.arc(hx, hy, r * 0.32, 0, TAU); }
   }
   if (!r0) return;
-  if (kind === 'bubble') { ctx.fillStyle = HOUSE.bg; ctx.globalAlpha = 0.72; ctx.fill(); ctx.globalAlpha = 1; }
+  if (kind === 'bubble') { ctx.fillStyle = HOUSE.bg; ctx.globalAlpha = r0 < SMALL ? 0.4 : 0.72; ctx.fill(); ctx.globalAlpha = 1; }
   else if (kind === 'outlined') { ctx.strokeStyle = 'rgba(10,10,20,0.75)'; ctx.lineWidth = Math.max(2, r0 * 0.26); ctx.stroke(); }
   else if (kind === 'split') { ctx.fillStyle = 'rgba(10,10,20,0.38)'; ctx.fill(); }
   else { ctx.fillStyle = kind === 'core' ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.42)'; ctx.fill(); }
