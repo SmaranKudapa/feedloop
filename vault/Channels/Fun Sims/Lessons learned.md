@@ -10,7 +10,7 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 189×)_
+- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 190×)_
   - e.g. merged from earlier reviews
 - Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 70×)_
   - e.g. merged from earlier reviews
@@ -51,6 +51,8 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [String battle] After the string-adding cutoff, counts must only fall. Make sure the end state resolves visibly toward the winner. _(seen 1×)_
 - [Escape & multiply] If the hook asks viewers to guess something, the final answer card must reveal every part of it. Either add the song title to the answer or drop the song question from the hook. _(seen 1×)_
 - [Will it fit?] Give the hole and pieces strong contrast against the wood and each other, and make pieces large enough to read on a phone. _(seen 1×)_
-- [Elimination race] Show the winner crossing the finish line, or the final elimination, on screen before the end card. The marble leaderboard-1st must be visible then (lessons 2 and 5). _(seen 1×)_
 - [Will it fit?] Plan a tight vertical layout with no large empty areas, and make the pieces large. _(seen 1×)_
+- [Which side is heavier?] Scale the arena to fill the vertical frame, with larger pans and balls, so there is no big dead area and the flags are readable on a phone. _(seen 1×)_
+- [Elimination race] Show the winner crossing the finish line, or the final elimination, on screen before the end card. The marble leaderboard-1st must be visible then (lessons 2 and 5). _(seen 1×)_
+- [Which side is heavier?] Anchor Pip to the true bottom-left corner of the frame, clear of the arena, counters and leaderboard. _(seen 1×)_
 - [Elimination race] Make marbles large relative to the track width. Scale their size strongly by the data, and keep the flags and labels readable. _(seen 1×)_
