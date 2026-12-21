@@ -8,8 +8,8 @@ import { db, type Channel } from './db.js';
  * GitHub API (so it always sees your latest edits from Obsidian) and writes new notes
  * back as commits. Without GITHUB_TOKEN these functions quietly do nothing.
  */
-const enabled = () => !!(config.github.token && config.github.repo);
-const api = (path: string, init?: RequestInit) =>
+export const enabled = () => !!(config.github.token && config.github.repo);
+export const api = (path: string, init?: RequestInit) =>
   fetch(`https://api.github.com/repos/${config.github.repo}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${config.github.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(init?.headers ?? {}) },

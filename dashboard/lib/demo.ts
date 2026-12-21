@@ -1,8 +1,10 @@
 // Sample data for DEMO mode (no Supabase env set). Clearly labelled as a sample; lets you click
 // through the dashboard before connecting anything. Lives in server memory only.
+import type { Changelog } from './changelog';
 import type { AgentEvent, AgentRun, Channel, ChannelFormat, Iteration, Lesson, SystemCheck, Cost, Metric, PlatformAccount, Post, Publication, Ref, Strategy } from './types';
 
 export interface DemoState {
+  changelog: Changelog;
   channels: Channel[]; accounts: PlatformAccount[]; refs: Ref[]; posts: Post[]; publications: Publication[];
   runs: AgentRun[]; events: AgentEvent[]; checks: SystemCheck[]; iterations: Iteration[]; lessons: Lesson[]; metrics: Metric[]; costs: Cost[]; channelFormats: ChannelFormat[]; commands: { type: string; channel_id: string; payload: unknown }[];
 }
@@ -177,7 +179,15 @@ function build(): DemoState {
     lesson('Captions and titles never name or hint the song, country or winner.', 'reviewer', 2, null, 'Caption said "boot-shaped" for Italy'),
     lesson('Use at least 6 competitors in Data showdown so viewers find their country.', 'reviewer', 1, 'stat_arena', 'Only 4 countries: the video felt empty'),
   ];
-  return { channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, iterations, lessons, commands: [] };
+  const changelog: DemoState['changelog'] = {
+    synced_at: iso(0.4 * H),
+    code: [
+      { sha: 'sample1', at: iso(2 * H), title: 'Data showdown: keep big fighters in frame (#18)', body: 'The camera now also fits the fighters themselves, not only the platform, so nobody sticks out past the sides.', files: ['worker/src/render/formats.ts', 'worker/src/formats/index.ts'] },
+      { sha: 'sample2', at: iso(3 * D), title: 'Telegram message for every published video (#8)', body: '', files: ['worker/src/alerts.ts', 'worker/src/agents/publisher.ts'] },
+    ],
+    rules: [{ sha: 'sample3', at: iso(30 * H), channel_id: ch.id, added: ['Every video has its own colours and backdrop.'], removed: ['Every video uses the same dark background.'] }],
+  };
+  return { changelog, channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, iterations, lessons, commands: [] };
 }
 
 const g = globalThis as unknown as { __feedloopDemo?: DemoState };

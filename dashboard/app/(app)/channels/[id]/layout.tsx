@@ -1,18 +1,19 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getAccounts, getChannel, getHealth, getPosts, getRunPlan, listChannels } from '@/lib/data';
+import { getChanges } from '@/lib/changelog';
 import { clock } from '@/lib/format';
 import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
 import { FlagSwitch, LiveRefresh, PauseButton } from '@/components/client';
-import { PlayerCard } from '@/components/game';
+import { EngineUpdated, PlayerCard } from '@/components/game';
 import { Tabs } from '@/components/nav';
 
 export default async function ChannelLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const channel = await getChannel(id);
   if (!channel) notFound();
-  const [posts, accounts, summaries, health, plan] = await Promise.all([getPosts(id, 300), getAccounts(id), listChannels(), getHealth(), getRunPlan()]);
+  const [posts, accounts, summaries, health, plan, changes] = await Promise.all([getPosts(id, 300), getAccounts(id), listChannels(), getHealth(), getRunPlan(), getChanges()]);
   // system problems that affect this channel: its own checks plus shared ones (worker, Claude plan, keys)
   const issues = health.checks.filter((c) => c.status !== 'ok' && (!c.channel_id || c.channel_id === id));
   const worst = issues.some((c) => c.status === 'error') ? 'error' : 'warn';
@@ -36,6 +37,7 @@ export default async function ChannelLayout({ children, params }: { children: Re
         name={channel.name} brand={brand} niche={channel.niche} accounts={accounts.filter((a) => a.enabled)}
         streak={streaks(posts, channel.timezone)} views7d={sum?.views7d ?? 0} posted={posts.filter((p) => p.status === 'published').length}
         followers={followers} delta={followers - (sum?.followers7dAgo ?? 0)} statsAt={sum?.statsAt ?? null} tz={channel.timezone}
+        engine={<EngineUpdated channelId={id} last={changes.of(id)[0] ?? null} tz={tz} />}
         controls={<>
           <span className={`tag ${runNote.text.startsWith('Next') || runNote.text.includes('running') ? 'live' : 'wait'}`} title={runNote.why}>{runNote.text}</span>
           {issues.length > 0 && (

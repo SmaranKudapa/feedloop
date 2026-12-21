@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { allPosts, getCosts, getHealth, listChannels } from '@/lib/data';
 import { HealthPanel } from '@/components/health-panel';
+import { getChanges } from '@/lib/changelog';
 import { ago, compact } from '@/lib/format';
 import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
@@ -9,11 +10,11 @@ import { PLATFORM_COLOR } from '@/components/bits';
 import { Streak } from '@/components/game';
 import { PLATFORM_LABEL } from '@/lib/types';
 import { TimezoneForm } from '@/components/timezone-form';
-import { ModeFace, StatsUpdated } from '@/components/game';
+import { EngineUpdated, ModeFace, StatsUpdated } from '@/components/game';
 import { getAlerts, getTimezone, ZONES } from '@/lib/settings';
 
 export default async function Overview() {
-  const [channels, posts, costs, health, tz, alerts] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth(), getTimezone(), getAlerts()]);
+  const [channels, posts, costs, health, tz, alerts, changes] = await Promise.all([listChannels(), allPosts(), getCosts(null, 30), getHealth(), getTimezone(), getAlerts(), getChanges()]);
   if (!channels.length) {
     return (
       <div className="panel empty">
@@ -56,7 +57,10 @@ export default async function Overview() {
                 <div><b className="num">{compact(c.views7d)}</b><span>views 7d</span></div>
                 <div><b className="num">{compact(c.published)}</b><span>videos posted</span></div>
               </div>
-              <StatsUpdated at={c.statsAt} tz={tz} />
+              <div className="pc-fresh">
+                <StatsUpdated at={c.statsAt} tz={tz} />
+                <EngineUpdated channelId={c.id} last={changes.of(c.id)[0] ?? null} tz={tz} link={false} />
+              </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <Streak {...streaks(mine, c.timezone)} />
                 <span className="row" style={{ gap: 10, fontSize: 12.5 }}>
