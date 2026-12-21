@@ -4,6 +4,7 @@ import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, agentColor, reaction, views } from '@/lib/game';
 import { ago, clock, compact, full, templateName } from '@/lib/format';
 import type { AgentSchedule, NextRun } from '@/lib/agent-schedule';
+import type { Change } from '@/lib/changelog';
 import { usageLabel } from '@/lib/plan';
 import type { AgentEvent, AgentRun, Brand, Platform, PlatformAccount, Post } from '@/lib/types';
 import { PLATFORM_LABEL } from '@/lib/types';
@@ -40,10 +41,10 @@ export function PlatformLinks({ accounts }: { accounts: PlatformAccount[] }) {
 }
 
 /** The channel header: who this is, where it lives, and how far it has come. */
-export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls, statsAt, tz }: {
+export function PlayerCard({ name, brand, niche, streak, accounts, followers, delta, views7d, posted, controls, statsAt, tz, engine }: {
   name: string; brand: Brand; niche: string; streak: { current: number; best: number; postedToday: boolean };
   accounts: PlatformAccount[]; followers: number; delta: number; views7d: number; posted: number; controls: React.ReactNode;
-  statsAt?: string | null; tz?: string;
+  statsAt?: string | null; tz?: string; engine?: React.ReactNode;
 }) {
   return (
     <section className="player" aria-label="Channel">
@@ -64,6 +65,7 @@ export function PlayerCard({ name, brand, niche, streak, accounts, followers, de
           <div><b className="num">{posted}</b><span>videos posted</span></div>
         </div>
         <StatsUpdated at={statsAt ?? null} tz={tz} />
+        {engine}
         <div style={{ marginTop: 10 }}><Streak {...streak} /></div>
       </div>
       <div className="player-controls">{controls}</div>
@@ -174,6 +176,16 @@ export function StatsUpdated({ at, tz }: { at: string | null; tz?: string }) {
       {at ? `Stats updated ${ago(at)} ago` : 'Stats not fetched yet'}
     </p>
   );
+}
+
+/** "Engine updated 2h ago": the last change behind the channel (code, self-repair, new format, rules). Opens the Updates tab. */
+export function EngineUpdated({ channelId, last, tz, link = true }: { channelId: string; last: Change | null; tz: string; link?: boolean }) {
+  if (!last) return null;
+  const text = `Engine updated ${ago(last.at)} ago`;
+  const title = `${clock(last.at, tz, true)}: ${last.title}`;
+  return link
+    ? <Link className="stats-updated engine" href={`/channels/${channelId}/updates`} title={title}>{text} <span aria-hidden="true">→</span></Link>
+    : <p className="stats-updated" title={title}>{text}</p>;
 }
 
 /** Autopilot at a glance: the channel's picture gets a ring and a label under it. Green and lit = Autopilot (posts by

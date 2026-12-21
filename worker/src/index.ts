@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { cleanupStorage } from './cleanup.js';
+import { syncChangelog } from './changelog.js';
 import { syncPortraits } from './story/portraits.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -311,6 +312,8 @@ async function main() {
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
+  // what changed behind each channel, for the dashboard's Updates tab
+  await syncChangelog().catch((e) => console.error('changelog sync failed', e));
   // merge the reviewer's rules if they've piled up (keeps the ideator's instructions short and sane)
   if (!(await pausedUntil())) for (const ch of await channels()) await consolidate(ch).catch((e) => console.error('lesson merge failed', e));
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
