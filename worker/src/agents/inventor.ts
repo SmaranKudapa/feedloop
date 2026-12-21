@@ -83,7 +83,7 @@ update(t) {  // called 120x per second; set this.caps = [...] for time t (same n
   // Use this.pace (0.35-2.6, chosen by tuning) to scale every speed/period: e.g. period = 2.5 / this.pace.
 }
 crushOn() { return true }   // optional: only allow crushes while the machine is closing (avoids crushes from gentle contact)
-drawMachine(ctx) { for (const c of this.caps) api.steelCap(ctx, c); }  // ALWAYS draw with api.steelCap / api.steelPath / api.rod / api.gear so every format matches
+drawMachine(ctx) { for (const c of this.caps) api.steelCap(ctx, c); }  // ALWAYS draw with api.steelCap / api.steelPath / api.rod / api.gear so parts take the video's own colours (they differ per video; never hard-code or copy a colour)
 spawn(x, y, gen, nx, ny) // optional: where the new balls appear (default: fanned out where the ball was crushed)
 
 Arena: centre (api.CX, api.AY), radius api.AR (balls stay inside). this.t, this.n (balls), this.r (ball radius), this.emit('thunk', 1) for a slam sound.
@@ -95,9 +95,9 @@ A COMPLETE, WORKING EXAMPLE (the hydraulic press):
 ${CRUSH_EXAMPLE}
 \`\`\``;
 
-/** Crush Labs concepts: a new idea in the house look; the model writes the world and its rule. */
-export const SCENE_CONTRACT = `HOW A CONCEPT ENGINE IS WRITTEN (TypeScript, one file, no imports). The house look (background, glossy balls, steel,
-font, counter, ending glow) is shared; you design the world, the rule and the ending.
+/** Crush Labs concepts: a new idea in the shared drawing style; the model writes the world and its rule. */
+export const SCENE_CONTRACT = `HOW A CONCEPT ENGINE IS WRITTEN (TypeScript, one file, no imports). Background, balls, steel,
+font, counter and ending glow are drawn for you, in different colours in every video; you design the world, the rule and the ending.
 
 export default function create(api) { return class extends api.CrushScene { ... } }
 
@@ -108,7 +108,7 @@ MUST implement:
 - counter() -> { value: number, label: 'left' }: the ONE live number under the action (one short word). It is the answer to the title's question; the engine draws it and makes it grow and glow at the end.
 MAY override: paces() -> list of speeds to try (use this.pace to scale every period, spawn rate or toughness; needed unless the run length is fixed by spec.durationSec); dullness() -> penalty for a boring finished run (nobody or everybody survived, a stage where nothing happened); onCrush(ball) (default: the ball pops and is gone).
 You have:
-- this.addOrb(x, y, r, color, vx, vy) -> ball {x,y,vx,vy,r,color,alive,hero}; this.orbs (all balls), this.alive() (how many are left), this.pop(ball), this.houseColor(i) (ALWAYS use these colours)
+- this.addOrb(x, y, r, color, vx, vy) -> ball {x,y,vx,vy,r,color,alive,hero}; this.orbs (all balls), this.alive() (how many are left), this.pop(ball), this.houseColor(i) (ALWAYS use these colours; for anything else read api.HOUSE.ring / steel / steelDark / text / glow while drawing. They change per video and some backgrounds are light, so never hard-code or copy a colour)
 - this.moveOrbs(dt, bounce=0.3): gravity (this.gy, default 1500 px/s², 0 = floating), ball-ball collisions, walls at this.wallL / this.wallR (110 / 970; steel walls: this.drawWalls(ctx)), and the steel parts in this.caps. Fine up to ~250 live balls.
 - this.caps = [...] steel parts at time t (SAME number and order every call; their motion is measured from it): { ax, ay, bx, by, rad, body, press?, grind?, solid? } = a thick line segment. A ball squeezed between a part with press:true (set it only while the part is closing in) and any other body or wall is crushed; grind:true crushes on touch; solid:false = drawn only. this.drawCaps(ctx) draws them all; also api.steelCap(ctx, cap, glow0to1), api.steelPath(ctx, points, rad), api.rod(ctx, ax, ay, bx, by), api.gear(ctx, x, y, r, teeth, angle)
 - this.camY: the world y at the top of the screen; ease it to follow the action in a tall world. this.t, this.rng.next()/range(a,b), this.burst(x, y, color, n) debris, this.hero / this.heroColor (set from spec.custom.hero; make one ball hero: true with that colour)

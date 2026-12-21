@@ -1,6 +1,8 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { CX, H, hexA, Rng, Sim, W } from './sims.js';
 import type { SimSpec } from './types.js';
+import { ballFinish, drawBackdrop, HOUSE, lookOf, ringPath, useLook, type Look } from './crush-look.js';
+export { HOUSE } from './crush-look.js';
 
 /**
  * Crush Labs engine core (Dec 2026, from Smaran's crusher references: cog in a ring gear, 6-arm iris,
@@ -15,10 +17,9 @@ import type { SimSpec } from './types.js';
  * pressed by two different bodies whose push directions oppose (n1·n2 < -0.35), i.e. it has nowhere to
  * go. Balls can and do slip away; chance decides who gets caught.
  *
- * HOUSE STYLE (owner, Dec 7: every Crush Labs format must look like the same channel): this file owns the
- * whole look. Background, arena ring, ball style, generation colours, fonts (Inter 900 only), the hook,
- * the tagline, the counter and the explosion are identical in every format. A machine only draws its own
- * parts, using the shared steel style (steel / steelEdge helpers below).
+ * LOOK: this file owns the layout, the font (Inter 900 only), the tagline, the counter and the explosion, the
+ * same in every format. Colours, backdrop, ball finish and ring style differ from video to video (crush-look.ts;
+ * owner, Dec 21). A machine only draws its own parts, using the shared steel helpers below.
  *
  * A machine (crush-machines.ts) implements: update(t) -> sets this.caps (kinematic capsules, stable order),
  * and optionally drawMachine(ctx) for extra decoration. Capsules cover everything: plates, bars, blocks,
@@ -33,20 +34,6 @@ const PHYS_HZ = 120;
 export const STRAIN = 0.0001;
 /** Formats that are a game mode on top of any machine (custom.machine picks the crusher). */
 export const MODE_OF: Partial<Record<string, 'teams' | 'survival'>> = { team_crush: 'teams', last_color_standing: 'survival' };
-
-// ------------------------------------------------------------------ house style
-export const HOUSE = {
-  bg: '#07080d',
-  bg2: '#10131f',
-  ring: '#e9eefc',
-  steel: '#c9cfdc',
-  steelDark: '#6d7488',
-  text: '#f4f6ff',
-  dim: 'rgba(244,246,255,0.55)',
-  // generation colours: every crush makes the next colour (same order in every video, so the channel
-  // has one recognisable look); the start index varies per video so feeds don't look identical
-  gens: ['#ff3b5c', '#3d8bff', '#ffb627', '#a35cff', '#2fdc85', '#ff4fb8', '#3fe0ff', '#fff04d', '#ff7a2f', '#8cff3f'],
-};
 
 export interface Cap {
   ax: number; ay: number; bx: number; by: number; rad: number;
@@ -91,6 +78,7 @@ export abstract class CrushSim extends Sim {
   crushed = 0;
   maxGen = 0;
   colors: string[];
+  look: Look;
   hero: { label: string; color: string; alive: boolean; crushT: number } | null = null;
   tagline: string;
   /** multiply (default): crushed balls pop into more balls until it's full and explodes.
@@ -132,6 +120,7 @@ export abstract class CrushSim extends Sim {
     super(spec);
     const cu = (spec.custom ?? {}) as Record<string, unknown>;
     this.o = o;
+    this.look = lookOf(spec); useLook(spec, this.look);
     this.r = clamp(cu.ballSize, 6, 12, 8);
     this.mode = MODE_OF[spec.template] ?? 'multiply';
     this.mult = this.mode === 'survival' ? 0 : Math.round(clamp(cu.multiply, 2, 6, o.mult));
@@ -607,11 +596,8 @@ export abstract class CrushSim extends Sim {
 
   // ------------------------------------------------------------------ drawing (house style)
   draw(ctx: SKRSContext2D) {
-    // background: same in every Crush Labs video
-    ctx.fillStyle = HOUSE.bg; ctx.fillRect(0, 0, W, H);
-    const g = ctx.createRadialGradient(CX, AY, 60, CX, AY, 900);
-    g.addColorStop(0, HOUSE.bg2); g.addColorStop(1, HOUSE.bg);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    useLook(this.spec, this.look);
+    drawBackdrop(ctx, W, H, CX, AY);
 
     let sx = 0, sy = 0;
     if (!this.seeded) this.seed();
@@ -641,7 +627,7 @@ export abstract class CrushSim extends Sim {
     this.drawBrand(ctx);
   }
 
-  accent() { return this.spec.brand?.secondary ?? this.spec.palette.accent ?? '#6bceff'; } // channels.style.video.accent
+  accent() { return HOUSE.glow; } // the look's glow colour (the 'lab' theme uses channels.style.video.accent)
 
   drawRing(ctx: SKRSContext2D) {
     if (this.o.ringStyle === 'none') return;
@@ -650,7 +636,7 @@ export abstract class CrushSim extends Sim {
     ctx.save();
     ctx.shadowColor = strain > 0 ? '#ff3b3b' : this.accent(); ctx.shadowBlur = 26 + 30 * strain;
     ctx.strokeStyle = col; ctx.lineWidth = 6 - 2 * this.bulge; // stretched thinner as it bulges
-    ctx.beginPath(); ctx.arc(CX, AY, (AR + 3) * (1 + 0.04 * this.bulge), 0, TAU); ctx.stroke();
+    ringPath(ctx, CX, AY, (AR + 3) * (1 + 0.04 * this.bulge));
     ctx.restore();
     if (strain > 0.3) { // cracks
       ctx.strokeStyle = `rgba(255,255,255,${strain})`; ctx.lineWidth = 3;
@@ -688,10 +674,7 @@ export abstract class CrushSim extends Sim {
       }
       if (any) { ctx.fillStyle = palette[g]; ctx.fill(); }
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) { const hx = this.X[i] - r * 0.33, hy = this.Y[i] - r * 0.33; ctx.moveTo(hx + r * 0.32, hy); ctx.arc(hx, hy, r * 0.32, 0, TAU); }
-    ctx.fill();
+    ballFinish(ctx, Array.from({ length: n }, (_, i) => i).filter((i) => !this.HERO[i]).map((i) => ({ x: this.X[i], y: this.Y[i], r })));
     // hero ball: same ball, own colour, soft glow so it can be followed
     if (this.hero?.alive) for (let i = 0; i < n; i++) if (this.HERO[i]) {
       ctx.save(); ctx.shadowColor = this.hero.color; ctx.shadowBlur = 26;

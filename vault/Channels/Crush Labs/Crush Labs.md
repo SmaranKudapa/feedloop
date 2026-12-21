@@ -9,7 +9,7 @@ tags: [channel]
 ## About this channel
 Satisfying crushing and smashing simulations, of two kinds.
 
-**Concepts** have their own world, rule and ending in the same house look, e.g. [[Crusher gauntlet]] and [[Smash through]]; the Format Lab keeps inventing new ones.
+**Concepts** have their own world, rule and ending in the same drawing style, e.g. [[Crusher gauntlet]] and [[Smash through]]; the Format Lab keeps inventing new ones.
 
 **Ring crushers:** every video starts with ONE ball in a round arena with a steel machine (a press, an iris, scoops, slamming blocks, pistons, a growing cog). Balls squeezed by the machine are crushed and pop into more balls in the next colour, so growth is exponential: a lone ball dodging becomes thousands, the arena packs full, strains red and explodes. Viewers stay to see when it bursts (and whether the hero ball survives).
 
