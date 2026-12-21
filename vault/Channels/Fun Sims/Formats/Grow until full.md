@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "saturated"
+status: "retired on this channel"
+engine: "growth_bounce"
 tags: ["format", "saturated"]
 ---
 # Grow until full

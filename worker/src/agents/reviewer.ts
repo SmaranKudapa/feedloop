@@ -9,9 +9,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
+import { engineOf, getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
-import { familyOf, reviewFor } from '../families.js';
+import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
@@ -24,7 +24,7 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   math_contained: { min: 0.99, problem: 'A math ball left the Math War arena', rule: 'Math duel physics must keep every ball inside the graph-paper arena' },
   math_finished: { min: 1, problem: 'The math fight ran out of time instead of ending by knockout', rule: 'Math duels must end by knockout (the engine tunes the fight length)' },
   story_framed: { min: 0.9, problem: 'A character the shot is about was outside the frame', rule: 'The story camera must keep the focus character\'s face inside the frame in every shot' },
-  story_clear: { min: 0.95, problem: 'Characters overlapped or hid each other', rule: 'The story engine must stand everyone side by side in one row, a body\'s width apart' },
+  story_clear: { min: 0.95, problem: 'Characters overlapped or hid each other', rule: 'The story engine must stand the people who matter side by side, a body\'s width apart (in groups of 4+ the others in a second row, in the gaps)' },
   story_captions_fit: { min: 1, problem: 'A caption line was too wide for the screen', rule: 'Story captions must break into phrases that fit the screen width' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },
 };
@@ -114,16 +114,17 @@ const schema = {
 export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness }): string {
   const { spec } = a;
   const fmt = getFormat(spec.template);
-  const fam = familyOf(fmt?.family);
-  const leaderboard = hasLeaderboard(spec.template);
-  const r = reviewFor(fam, fmt?.tags, spec, { leaderboard });
+  const fam = familyFor(fmt?.family, channel);
+  const engine = engineOf(spec.template); // a variant ends the way the engine it reuses does
+  const leaderboard = hasLeaderboard(engine);
+  const r = reviewFor(fam, fmt?.tags, { ...spec, template: engine as SimSpec['template'] }, { leaderboard });
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim';
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
 Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
-${instructionsFor('reviewer', channel, { format: fmt, family: fmt?.family })}
+${instructionsFor('reviewer', channel, { format: fmt })}
 
 ENGINE NOTES FOR REVIEWING (by design, never flag): on screen the engine draws ${r.text}.${r.notRandom ? ` ${r.notRandom}` : ''}${r.extra ? ` ${r.extra}` : ''}${mascot}${a.allows.length ? `\n\nTHE OWNER SAID THESE ARE FINE (never flag them again): ${a.allows.map((x) => x.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}
 

@@ -1,6 +1,6 @@
 ---
 type: "format"
-status: "experimental"
+status: "active"
 origin: "generated"
 format_id: "tilt_scale"
 channel: "Fun Sims"
@@ -9,7 +9,7 @@ tags: ["format", "invented"]
 ---
 # Which side is heavier?
 
-**State:** experimental since 2026-12-21
+**State:** active (invented 2026-12-21)
 
 Two countries drop flag balls, one per million people, onto the two pans of a big balance scale, and viewers pick which side tips down.
 

@@ -7,7 +7,7 @@ tags: [channel]
 # Guru Tales
 
 ## About this channel
-Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the Puranas and the Hanuman Chalisa, told in about a minute each. Every character is a SAVED, RIGGED design, so Hanuman ji looks the same in every video and can act: walk to his mark, turn to whoever he talks to, point, count on his fingers, gasp, strike, kneel, bow. Each beat of the narration is a real SHOT (establishing, two-shot, close-up, low angle on a god, crane reveal) in a detailed, moving set, like the reference channels [[divine_katha]] and pata_katha.
+Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the Puranas and the Hanuman Chalisa, told in about a minute each. Every character is a SAVED, RIGGED design, so Hanuman ji looks the same in every video and can act: walk to his mark, turn to whoever he talks to, point, count on his fingers, gasp, strike, kneel, bow. Each beat of the narration is a real SHOT (establishing, two-shot, medium shot, close-up, a slow gentle push in) in a detailed, moving set, like the reference channels [[divine_katha]] and pata_katha.
 
 - **House rules:** see [[Channel instructions]]. They are edited on the dashboard (channel → Settings → Channel instructions); that note is a copy the worker keeps in sync. Don't write rules here, so there is only one place they live.
 - How it works (system facts, not rules):
@@ -32,7 +32,7 @@ Narrated 2D animated stories from Hinduism: the Ramayana, the Mahabharata, the P
 ## What's in this folder
 - `Decisions/`: the current strategy.
 - `Research/`: what the reference channels do, studied frame by frame.
-- `Formats/`: one note per format (3 locked sagas, 4 open formats).
+- `Formats/`: one note per format (4 locked sagas, 6 open formats and 1 invented one).
 - `Characters/`: how the saved, rigged character designs work.
 - `Hooks/`: title patterns that fit this channel.
 - `Benchmarks/`: channels worth learning from.

@@ -1,6 +1,6 @@
 ---
 type: "format"
-status: "experimental"
+status: "active"
 origin: "generated"
 format_id: "pour_the_pile"
 channel: "Fun Sims"
@@ -9,7 +9,7 @@ tags: ["format", "invented"]
 ---
 # Which pile is bigger?
 
-**State:** experimental since 2026-12-14
+**State:** active (invented 2026-12-14)
 
 Two countries each pour a pile of flag balls, one ball per million people, into twin glass tubes, and viewers pick which tube fills higher.
 

@@ -117,7 +117,8 @@ export function fromTemplate(relPath: string, text: string, ch: Pick<Channel, 'n
 }
 
 /** Compact briefing for the ideator: decision + research + formats + hooks + best references. */
-export function briefing(notes: Note[]): string {
+/** live = the channel's formats as they stand now; a note about one of them shows that status, not the one written in the note. */
+export function briefing(notes: Note[], live: { def: { id: string }; row?: { status?: string } | null }[] = []): string {
   if (!notes.length) return '';
   const strip = (s: string, n: number) => s.replace(/```[\s\S]*?```/g, '').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
   // notes marked draft (template stubs not filled in yet) are skipped
@@ -125,11 +126,16 @@ export function briefing(notes: Note[]): string {
   const about = by('channel-home')[0]?.body.match(/## About this channel\n([\s\S]*?)(?=\n## |\n\*\*|$)/)?.[1];
   const decisions = by('decision').sort((a, b) => String(b.props.date).localeCompare(String(a.props.date)));
   const refs = by('reference').sort((a, b) => Number(!!b.props.pinned) - Number(!!a.props.pinned) || (b.props.views ?? 0) - (a.props.views ?? 0));
+  const formatLine = (n: Note) => {
+    const now = live.find((x) => x.def.id === (n.props.format_id ?? n.props.engine));
+    if (now) return `- ${n.name} [${now.row?.status ?? 'active'}]`;
+    return `- ${n.name} [${n.props.status ?? '?'}]: ${strip(n.body.split('\n').find((l) => l.startsWith('**State')) ?? '', 200)}`;
+  };
   const parts = [
     about?.trim() && `ABOUT THIS CHANNEL (from the vault; the CHANNEL RULES above win if anything here disagrees):\n${strip(about, 1500)}`,
     decisions[0] && `CURRENT STRATEGY (from the vault, follow it unless the channel rules say otherwise):\n${strip(decisions[0].body, 3500)}`,
     by('research')[0] && `RESEARCH SUMMARY:\n${strip(by('research')[0].body, 2000)}`,
-    `FORMATS (status in brackets):\n${by('format').map((f) => `- ${f.name} [${f.props.status ?? '?'}]: ${strip(f.body.split('\n').find((l) => l.startsWith('**State')) ?? '', 200)}`).join('\n')}`,
+    `FORMATS (status in brackets):\n${by('format').map(formatLine).join('\n')}`,
     `HOOKS THAT WORK:\n${by('hook').map((h) => `- ${h.name.replace('Hook - ', '')}: ${strip(h.body.split('\n').slice(2).join(' '), 180)}`).join('\n')}`,
     `REFERENCES (pinned first, then by views):\n${refs.slice(0, 30).map((r) => `- "${r.name}"${r.props.views ? ` ${Number(r.props.views).toLocaleString()} views` : ''}${r.props.source === 'you' ? ' [ADDED BY OWNER]' : ''} — ${strip(r.body.split('## Why it works')[1] ?? r.body.split('## Why it works / what to take from it')[1] ?? '', 220)}`).join('\n')}`,
   ];

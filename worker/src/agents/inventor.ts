@@ -54,7 +54,7 @@ You MAY override: drawScoreboard(ctx) (default draws name chips at the bottom; o
 
 RULES:
 - Keep the action between y=540 and y=1460 (and away from the bottom-left corner if the channel shows a mascot).
-- Text: the engine draws the hook; add only competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT") unless the channel rules ask for more.
+- Text: the engine draws the hook (if you ever draw spec.hook yourself, take out its *asterisks* first: they only mark coloured words); add only competitor names under balls (flagBall does it) and at most one short number (e.g. "4 LEFT") unless the channel rules ask for more.
 - Must resolve in 15-45 seconds with a clear winner/answer that follows from the setup/data; a viewer should want to pick a side in the first second.
 - Ignore spec.twist entirely (sim plans never carry a twist). Tension comes from the mechanic itself; no sudden speed-ups, gravity flips, shrinking or chaos unless the CHANNEL RULES above ask for them.
 - The thing viewers care about (the leader / the contested object) must be visible; if the world is bigger than the screen, the camera follows it (the channel rules may be stricter).
@@ -129,9 +129,9 @@ const proposalSchema = {
     label: { type: 'string', description: 'Short name, max 22 chars, e.g. "Gravity plinko"' },
     pitch: { type: 'string', description: 'One sentence a human understands' },
     why: { type: 'string', description: 'Evidence: which trends/references/results suggest this will do well here' },
-    design: { type: 'string', description: 'Exact mechanics: setup, what competitors are, how they interact, how tension builds, how it ends, what sounds happen, the twist, the hook question. Detailed enough to implement.' },
+    design: { type: 'string', description: 'Exact mechanics: setup, what competitors are, how they interact, how tension builds, how it ends, what sounds happen, the hook question. No mid-video twist (the engine has none). Detailed enough to implement.' },
     base: { type: 'string', description: 'variant only: engine id it remixes' },
-    fixed: { type: 'object', description: 'variant only: spec fields forced for every video, e.g. {"params":{"gravity":1200},"twist":{"kind":"gravity_flip"},"stat":{"key":"population"}}' },
+    fixed: { type: 'object', description: 'variant only: spec fields forced for every video, e.g. {"params":{"gravity":1200},"stat":{"key":"population"}}' },
     guide: { type: 'string', description: 'variant only: instructions for the ideator (how many competitors, what to pick, how to phrase the hook)' },
     min_competitors: { type: 'number' }, max_competitors: { type: 'number' }, countries: { type: 'boolean' },
   },
@@ -142,13 +142,14 @@ const crushProposalSchema = (conceptOnly: boolean) => ({ ...proposalSchema, prop
 
 const codeSchema = {
   type: 'object',
-  required: ['code', 'guide', 'min_competitors', 'max_competitors', 'countries', 'sample_spec'],
+  required: ['code', 'guide', 'design', 'min_competitors', 'max_competitors', 'countries', 'sample_spec'],
   properties: {
     code: { type: 'string', description: 'The complete TypeScript module' },
-    guide: { type: 'string', description: 'Instructions for the ideator: competitor count/type, which spec fields matter, custom knobs and ranges, how to phrase the hook, typical length' },
+    guide: { type: 'string', description: 'Instructions for the ideator: competitor count/type, which spec fields matter, custom knobs and ranges, how to phrase the hook, typical length. Plans never carry a twist, and competitor numbers are never typed: if the format compares real data on countries, say to set stat.key and the numbers are filled in from the data source' },
+    design: { type: 'string', description: 'For the reviewer, 2-4 sentences: what the FINISHED engine draws and does on purpose (setup, what moves, every text or counter on screen, how it ends, what the last frame shows), so none of it is flagged as a mistake' },
     min_competitors: { type: 'number' }, max_competitors: { type: 'number' },
     countries: { type: 'boolean', description: 'true if competitors must be countries with ISO codes (flags)' },
-    sample_spec: { type: 'object', description: 'A full spec to test it with: {hook, durationSec, competitors:[{label,color,code?}], palette:{bg,fg,accent}, twist:{kind,atSec,banner}, params:{speed,gravity}, sound:{scale,root}, stat?:{key}, melody?, custom?}' },
+    sample_spec: { type: 'object', description: 'A full spec to test it with: {hook, durationSec, competitors:[{label,color,code?}], palette:{bg,fg,accent}, params:{speed,gravity}, sound:{scale,root}, stat?:{key}, melody?, custom?}' },
   },
 };
 
@@ -224,7 +225,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     const learned = lessonsText(await lessonsFor(channel));
     const engineMistakes = await engineLessonsText(channel);
     const p = await askJSON<any>(
-      `${instructionsFor('formatLab', channel, { family: fam })}\n\nCHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${fam === 'physics-sim' ? `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.` : ''}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. ${crushy ? `${conceptOnly ? 'It must be a CONCEPT (kind "new_concept"): the channel already has plenty of ring crushers and they all look like the same video.' : 'Prefer a CONCEPT (kind "new_concept") unless the results clearly favour ring crushers.'} The channel\'s results so far come from ring crushers only, so don\'t copy their recipe; use the references for what people like to watch.` : ''} Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must follow the CHANNEL RULES above (they decide the look, how much text, and anything else about taste).\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
+      `${instructionsFor('formatLab', channel, { family: fam })}\n\nCHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault, rows.map((r) => ({ def: { id: r.format_id }, row: r }))).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${fam === 'physics-sim' ? `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.` : ''}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. ${crushy ? `${conceptOnly ? 'It must be a CONCEPT (kind "new_concept"): the channel already has plenty of ring crushers and they all look like the same video.' : 'Prefer a CONCEPT (kind "new_concept") unless the results clearly favour ring crushers.'} The channel\'s results so far come from ring crushers only, so don\'t copy their recipe; use the references for what people like to watch.` : ''} Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must follow the CHANNEL RULES above (they decide the look, how much text, and anything else about taste).\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
       crushy ? crushProposalSchema(conceptOnly) : proposalSchema,
       `You are the head of format R&D for "${channel.name}". You follow the channel's rules and invent formats from evidence, not taste.`,
       3000, { channelId: channel.id, agent: 'inventor' },
@@ -254,7 +255,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
           : `${contract}\n\nYour engine for "${p.label}" failed testing:\n${qa.problems.map((x) => `- ${x}`).join('\n')}\n\nCURRENT CODE:\n\`\`\`ts\n${code}\n\`\`\`\nFix every problem and return the complete corrected module (plus guide, limits and sample spec).`;
         meta = await askJSON<any>(prompt, codeSchema, 'You are a senior creative-coding engineer. You write compact, correct, deterministic canvas + physics code that runs first time.', 12000, { channelId: channel.id, agent: 'inventor' }, { model: config.codeModel });
         code = String(meta.code ?? '').replace(/^```[a-z]*\n?|```\s*$/g, '');
-        const def: FormatDef = { id, family: 'generated', label: p.label, pitch: p.pitch, tags: [], kind: 'generated', code, guide: meta.guide, minCompetitors: meta.min_competitors ?? 0, maxCompetitors: meta.max_competitors ?? 16, countries: !!meta.countries, render: async () => { throw new Error('unused'); } };
+        const def: FormatDef = { id, family: 'generated', label: p.label, pitch: p.pitch, tags: [], kind: 'generated', code, guide: meta.guide, minCompetitors: crushy ? 0 : meta.min_competitors ?? 0, maxCompetitors: crushy ? 0 : meta.max_competitors ?? 16, countries: !!meta.countries && !crushy, render: async () => { throw new Error('unused'); } };
         const spec = { ...sanitize({ ...meta.sample_spec, template: id }, 11, undefined, def), brand: brandFor(channel) };
         rmSync(dir, { recursive: true, force: true });
         qa = await qaGenerated(code, spec, dir, channel, concept);
@@ -265,7 +266,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
         }
       }
       if (!qa.ok) { await run.fail(new Error(`Gave up on "${p.label}" after 3 attempts: ${qa.problems.join('; ').slice(0, 300)}. Will try a different idea tomorrow.`)); return false; }
-      row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: concept ? ['generated', CONCEPT_TAG] : ['generated'], origin: 'generated', code, recipe: concept ? { design: `${p.design} ${SCENE_STYLE}` } : null, guide: meta.guide, min_competitors: meta.min_competitors ?? 0, max_competitors: meta.max_competitors ?? 16, countries: !!meta.countries, broken: false };
+      row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: concept ? ['generated', CONCEPT_TAG] : ['generated'], origin: 'generated', code, recipe: { design: meta.design || p.design }, guide: meta.guide, min_competitors: crushy ? 0 : meta.min_competitors ?? 0, max_competitors: crushy ? 0 : meta.max_competitors ?? 16, countries: !!meta.countries && !crushy, broken: false };
     }
 
     await db.from('formats').upsert({ ...row, sample_url: sampleUrl, notes: p.why, created_by_channel: channel.id, updated_at: new Date().toISOString() });

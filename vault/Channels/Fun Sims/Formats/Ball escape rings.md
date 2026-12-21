@@ -1,7 +1,8 @@
 ---
 type: "format"
 niche: "2D Simulations"
-status: "saturated"
+status: "retired on this channel"
+engine: "ring_escape"
 tags: ["format", "saturated"]
 ---
 # Ball escape rings

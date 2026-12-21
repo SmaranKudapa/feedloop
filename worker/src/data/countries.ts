@@ -39,6 +39,13 @@ export const fmt = (n: number, unit: string) => {
   return `${Math.round(n).toLocaleString('en-US')} ${unit}`;
 };
 
+/** Short form for tight spots: 345.4M, $2.17T, 8.52M km². */
+export const compactStat = (n: number, unit: string) => {
+  const [v, s] = n >= 1e12 ? [n / 1e12, 'T'] : n >= 1e9 ? [n / 1e9, 'B'] : n >= 1e6 ? [n / 1e6, 'M'] : n >= 1e4 ? [n / 1e3, 'K'] : [n, ''];
+  const num = `${s ? (v >= 100 ? v.toFixed(1) : v.toFixed(2)) : Number(v.toPrecision(4))}${s}`;
+  return unit === 'USD' ? `$${num}` : unit === 'km²' ? `${num} km²` : num;
+};
+
 /**
  * Fills competitor.stat / statText from real data so the physics is honest.
  * Competitors with a country code use the dataset; 'custom' stats must come from the owner's brief.

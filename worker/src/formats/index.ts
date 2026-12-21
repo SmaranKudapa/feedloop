@@ -31,6 +31,7 @@ export interface FormatDef {
   minCompetitors: number;
   maxCompetitors: number;
   countries?: boolean; // competitors must carry ISO codes
+  stat?: string; // generated: the one real stat this engine compares (data/countries.ts), whatever the plan says
   kind?: 'builtin' | 'variant' | 'generated';
   engine?: string; // variants: the built-in engine they remix
   code?: string; // generated: renderer source
@@ -48,7 +49,7 @@ export const CRUSH_FAMILY = 'crush-sim';
 /** Looks differ per video (render/crush-look.ts, agents/variety.ts; Smaran, Dec 21 2026). */
 const CRUSH_LOOK_GUIDE = ' The engine gives every video its own look (colours, backdrop, ball finish, ring style; leave custom.look out), so never name background or ball colours in the title or caption, except a hero\'s or a team\'s own colour.';
 const CRUSH_LOOK_DESIGN = 'Colours, backdrop, ball finish and ring or wall style differ from video to video on purpose.';
-const CRUSH_COMMON = 'No competitors (competitors: []). NOTHING is written above the arena and there is no end card: the hook is used only as the video TITLE idea (write it as a question viewers answer by watching, e.g. "How many balls until it explodes?"). Optional custom knobs: multiply 2-6 (new balls per crushed ball; leave out for the format default), startBalls 1-3, ballSize 6-12 (default 8); HERO mode (zero-gravity crushers only: scoop, press, beat blocks, brackets, hook trap; in the cog and iris everything gets crushed every pass, so no hero there): custom.hero = a relatable name for the first ball (a meme, athlete era, "me on Monday", "my last brain cell") with custom.heroColor (hex) and custom.tagline = one short line shown under the arena, max 40 chars, that names it (e.g. "This green ball is Prime Messi"); the hero glows and starts with two ordinary balls; the crowd multiplies around it while it dodges, until it is crushed or the arena explodes. Leave custom.pace out (the engine times the run to durationSec). durationSec 25-45 (it explodes at ~86% of it).' + CRUSH_LOOK_GUIDE;
+const CRUSH_COMMON = 'No competitors (competitors: []). NOTHING is written above the arena and there is no end card: the hook is used only as the video TITLE idea (write it as a question viewers answer by watching, e.g. "How many balls until it explodes?"). Optional custom knobs: multiply 2-6 (new balls per crushed ball; leave out for the format default), startBalls 1-3, ballSize 6-12 (default 8); HERO mode (zero-gravity crushers only, e.g. scoop, press, beat blocks, brackets, hook trap, floating cog; in the cog crusher and the iris everything gets crushed every pass, so no hero there): custom.hero = a relatable name for the first ball (a meme, athlete era, "me on Monday", "my last brain cell") with custom.heroColor (hex) and custom.tagline = one short line shown under the arena, max 40 chars, that names it (e.g. "This green ball is Prime Messi"); the hero glows and starts with two ordinary balls; the crowd multiplies around it while it dodges, until it is crushed or the arena explodes. Leave custom.pace out (the engine times the run to durationSec). durationSec 25-45 (it explodes at ~86% of it).' + CRUSH_LOOK_GUIDE;
 const CRUSH_TEAM_COMMON = 'NOTHING is written above the arena and there is no end card: the hook is used only as the video TITLE idea (a pick-a-side question). The team names ARE the tagline: make them things people have feelings about and argue over in the comments, and keep them short. Leave custom.pace out (the engine times the run to durationSec). durationSec 25-45.' + CRUSH_LOOK_GUIDE;
 const CRUSH_STYLE = 'Crush Labs ring crusher (owner\'s choices, Dec 2026): one round arena, balls whose colour is their generation (or their team in team modes), metal machine parts that move on a steady rhythm. ' + CRUSH_LOOK_DESIGN + ' On purpose there is NO text above the arena and NO end card. Balls are crushed only when squeezed between two machine parts or a part and the rim, pressed by a moving part into a packed crowd, or touching a grinder/spike; some escape by chance.';
 const CRUSH_DESIGN = `${CRUSH_STYLE} The only text is one live counter under the arena ("N BALLS", or "N CRUSHED" for the two cog formats) and, in hero videos, one tagline line naming the glowing hero ball (the hero starts with two plain balls and dodges until it is crushed or the arena explodes). Each crushed ball pops into new balls in the next colour that fly off in random directions, so growth is exponential. Only when the balls are overstuffed to ~125% of the room (squeezing into each other, the ring bulging and reddening under the pressure) does the ring EXPLODE, instantly: balls and ring pieces fly off screen and the video ends about 1.8 s later. That explosion is the ending, not a glitch: the abrupt end right after it and the nearly empty last frame (everything flew off screen) are intended.`;
@@ -90,7 +91,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
 /** Guru Tales engine version (all story formats, Format Lab variants included). story-13 (Dec 14 2026): one clean row
  *  of characters, clean shots only, warriors stand in their chariots, held things kept off faces, no filler acting. */
 export const STORY_VERSION = 'story-16';
-/** Every Crush Labs format, invented ones included. look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
+/** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
 const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
@@ -238,7 +239,7 @@ export const FORMATS: FormatDef[] = [
   }),
   crush({
     id: 'cog_crusher', label: 'Cog crusher',
-    pitch: 'A cog rolls inside a ring gear crushing balls; every crush makes the cog bigger until it fills the ring.',
+    pitch: 'A cog rolls inside a ring gear crushing balls; every crush makes the cog bigger (up to half the ring) until the packed ring explodes.',
     design: 'Gravity on: balls settle into the divots between the ring gear\'s teeth. The cog (real teeth, meshing with the ring) rolls around inside; a ball is crushed when a cog tooth meshes into its divot. New balls come out of the middle of the ring and fly off in random directions. Every crush grows the cog by whole teeth, up to half the ring (that growth IS the format), so it starts slow and ends in a rush. The counter counts balls crushed. When the ring is packed full it explodes.',
     guide: 'A small cog rolls around inside a toothed ring (gravity on); balls in the divots between the teeth are crushed into 2 new balls when a cog tooth meshes in; new balls come out of the middle; each crush grows the cog, up to half the ring; when the ring is packed full it explodes. Counter = balls crushed. Hooks: "How many balls until it explodes?". Optional custom.target 600-3000 (crushes until the cog is at full size, default 1500).',
   }),
@@ -344,14 +345,14 @@ export const FORMATS: FormatDef[] = [
   story({
     id: 'story_why', label: 'Why?',
     pitch: 'A famous "why" question from the epics, answered from the texts (the reference channel\'s best performer).',
-    guide: 'The title is a "why" question people actually argue about ("Why didn\'t Parshuram kill Ravan?", "Why did Krishna lift a weapon after promising not to?", "Why did Bhishma tell the Pandavas how to defeat him?"). Beat 1 states the puzzle sharply; then what the texts actually say (cite card), the common explanations, and a clear answer, or, if the texts don\'t settle it, the best-supported view honestly labelled as one view. Use mood "mystery" for the puzzle beats and a story mood for the answer. End by asking viewers what they think.',
+    guide: 'The title is a "why" question people actually argue about ("Why didn\'t Parshuram kill Ravan?", "Why did Krishna lift a weapon after promising not to?", "Why did Bhishma tell the Pandavas how to defeat him?"). Beat 1 states the puzzle sharply; then what the texts actually say (cite card), the common explanations, and a clear answer, or, if the texts don\'t settle it, the best-supported view honestly labelled as one view. Use mood "mystery" for the puzzle beats and a story mood for the answer. End on what the answer means (the channel rules decide how a story closes).',
     design: 'A question explained: the puzzle beats are often grey-and-gold (mood "mystery"), the answer in story colours.',
   }),
   story({
     id: 'story_ranking', label: 'Countdown',
     pitch: 'Rank 3-5 characters, weapons or feats from the epics, counting down to number one.',
-    guide: 'A ranking people will argue about: strongest warriors of the Ramayana, deadliest astras of the Mahabharata, Vishnu\'s avatars by..., the most loyal characters... Beat 1 shows everyone in a lineup (wide shot, 4-5 cast) with the title question. Then one entry per 1-2 beats, from the lowest rank to number 1: a rank card {kind:"rank", n, label} on the entry\'s first beat and ONE concrete feat from the texts as the reason (a cite card when it helps). The last beat shows the lineup again with a question card ("Do you agree?" / "Who is your number one?"). Justify the order with the texts, not opinion.',
-    design: 'A countdown: an opening lineup, one rank medallion per entry counting down to 1, and a closing lineup with a question.',
+    guide: 'A ranking people will argue about: strongest warriors of the Ramayana, deadliest astras of the Mahabharata, Vishnu\'s avatars by..., the most loyal characters... Beat 1 shows everyone in a lineup (wide shot, 4-5 cast) with the title question. Then one entry per 1-2 beats, from the lowest rank to number 1: a rank card {kind:"rank", n, label} on the entry\'s first beat and ONE concrete feat from the texts as the reason (a cite card when it helps). The last beat shows the lineup again and says in one line why number one stands above the rest or what the list teaches (the channel rules decide how a story closes). Justify the order with the texts, not opinion.',
+    design: 'A countdown: an opening lineup, one rank medallion per entry counting down to 1, and a closing lineup.',
   }),
   story({
     id: 'story_myth', label: 'Myth vs scripture',
@@ -423,27 +424,31 @@ export function fromRow(r: FormatRow): FormatDef | null {
     if (!base) return null;
     return {
       id: r.id, family: base.family, label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'variant', engine: base.id,
-      // story variants keep their base's design (what the reviewer treats as intended)
-      guide: r.guide ?? base.guide, design: base.family === STORY_FAMILY ? base.design : undefined, series: base.family === STORY_FAMILY ? true : undefined,
+      // its own idea plus its base's design (what the reviewer treats as intended)
+      guide: r.guide ?? base.guide, design: [r.pitch, r.recipe?.design, base.design].filter(Boolean).join(' '), series: base.family === STORY_FAMILY ? true : undefined,
       minCompetitors: r.min_competitors ?? base.minCompetitors, maxCompetitors: r.max_competitors ?? base.maxCompetitors, countries: r.countries || base.countries,
       render: (spec, outDir, opts) => base.render(applyRecipe({ ...spec, template: base.id }, r.recipe?.fixed), outDir, opts),
     };
   }
   if (r.origin === 'generated' && r.code) {
     const code = r.code;
+    // engines built on the Crush Labs base classes get what those always draw, like the built-in ones
+    const crush = /api\.CrushScene\b/.test(code) ? { plan: SCENE_COMMON, look: SCENE_STYLE } : /api\.CrushSim\b/.test(code) ? { plan: CRUSH_COMMON, look: CRUSH_DESIGN } : null;
+    const own = r.recipe?.design ?? r.pitch;
     return {
-      id: r.id, family: r.family || 'generated', label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'generated', code,
-      guide: r.guide ?? r.pitch, design: r.recipe?.design, minCompetitors: r.min_competitors ?? 0, maxCompetitors: r.max_competitors ?? 16, countries: r.countries,
+      id: r.id, family: r.family || 'generated', label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'generated', code, stat: r.recipe?.fixed?.stat?.key,
+      guide: [r.guide ?? r.pitch, crush?.plan].filter(Boolean).join(' '), design: [own, crush && !own.includes(crush.look) && crush.look].filter(Boolean).join(' '),
+      minCompetitors: crush ? 0 : r.min_competitors ?? 0, maxCompetitors: crush ? 0 : r.max_competitors ?? 16, countries: r.countries,
       render: async (spec, outDir, opts) => (await import('./generated.js')).renderGenerated(code, spec, outDir, opts),
     };
   }
   return null;
 }
 
-/** Fixed fields from a variant's recipe win over whatever the ideator chose. */
+/** Fixed fields from a variant's recipe win over whatever the ideator chose (except a twist: plans never carry one). */
 export function applyRecipe(spec: SimSpec, fixed?: Partial<SimSpec>): SimSpec {
   if (!fixed) return spec;
-  return { ...spec, ...fixed, params: { ...spec.params, ...(fixed.params ?? {}) }, twist: fixed.twist ? { ...spec.twist, ...fixed.twist } : spec.twist, custom: { ...(spec.custom ?? {}), ...(fixed.custom ?? {}) }, template: spec.template };
+  return { ...spec, ...fixed, params: { ...spec.params, ...(fixed.params ?? {}) }, twist: spec.twist, custom: { ...(spec.custom ?? {}), ...(fixed.custom ?? {}) }, template: spec.template };
 }
 
 /** Refresh invented formats from the database (cheap; call at the start of each tick). */
