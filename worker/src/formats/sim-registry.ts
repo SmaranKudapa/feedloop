@@ -2,6 +2,7 @@ import { EliminationRace, FitOutline, NoteStaircase, StatArena } from '../render
 import { BattleRoyale, GrowthBounce, RingEscape, Sim, TerritoryWar } from '../render/sims.js';
 import { StringBattle } from '../render/string-battle.js';
 import { CRUSH_ENGINES, makeCrush } from '../render/crush-machines.js';
+import { makeScene, SCENE_ENGINES } from '../render/crush-scene.js';
 import { MODE_OF } from '../render/crush-core.js';
 import type { SimSpec } from '../render/types.js';
 import { makeMath } from '../render/math-duel.js';
@@ -25,6 +26,7 @@ export function createSim(spec: SimSpec): Sim {
     case 'math_duel': case 'math_boss': case 'math_ffa': case 'math_tournament': return makeMath(spec);
     default:
       if (CRUSH_ENGINES[spec.template] || MODE_OF[spec.template]) return makeCrush(spec);
+      if (SCENE_ENGINES[spec.template]) return makeScene(spec);
       throw new Error(`Unknown template ${(spec as SimSpec).template}`);
   }
 }

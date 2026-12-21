@@ -15,8 +15,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
-import { channelFamily, channelFormats } from '../formats/lifecycle.js';
+import { allFormats, CONCEPT_TAG, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { channelFamily, channelFormats, needsConcept } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
 import { channelRules, instructionsFor } from '../instructions.js';
@@ -27,6 +27,7 @@ import { engineLessonsText, lessonsFor, lessonsText } from '../lessons.js';
 import { brandFor } from '../brand.js';
 
 const CRUSH_EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/crusher.ts'), 'utf8');
+const SCENE_EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/scene.ts'), 'utf8');
 const EXAMPLE = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/formats/examples/drain.ts'), 'utf8');
 
 export const CONTRACT = `HOW A FORMAT ENGINE IS WRITTEN (TypeScript, one file, no imports):
@@ -94,6 +95,31 @@ A COMPLETE, WORKING EXAMPLE (the hydraulic press):
 ${CRUSH_EXAMPLE}
 \`\`\``;
 
+/** Crush Labs concepts: a new idea in the house look; the model writes the world and its rule. */
+export const SCENE_CONTRACT = `HOW A CONCEPT ENGINE IS WRITTEN (TypeScript, one file, no imports). The house look (background, glossy balls, steel,
+font, counter, ending glow) is shared; you design the world, the rule and the ending.
+
+export default function create(api) { return class extends api.CrushScene { ... } }
+
+constructor(spec, tuned) { super(spec, tuned); ... }   // ALWAYS pass tuned through: the engine tries seeds and paces and keeps the run that ends nearest durationSec
+MUST implement:
+- physics(dt): called 240x per second until the end. Usually: set this.caps for this.t, spawn balls, this.moveOrbs(dt), check the rule, and call this.end() exactly once when the outcome is decided (this.end(true) adds a white flash for a big final hit).
+- drawScene(ctx): draw the world in world coordinates (the camera is applied for you), then this.drawOrbs(ctx).
+- counter() -> { value: number, label: 'left' }: the ONE live number under the action (one short word). It is the answer to the title's question; the engine draws it and makes it grow and glow at the end.
+MAY override: paces() -> list of speeds to try (use this.pace to scale every period, spawn rate or toughness; needed unless the run length is fixed by spec.durationSec); dullness() -> penalty for a boring finished run (nobody or everybody survived, a stage where nothing happened); onCrush(ball) (default: the ball pops and is gone).
+You have:
+- this.addOrb(x, y, r, color, vx, vy) -> ball {x,y,vx,vy,r,color,alive,hero}; this.orbs (all balls), this.alive() (how many are left), this.pop(ball), this.houseColor(i) (ALWAYS use these colours)
+- this.moveOrbs(dt, bounce=0.3): gravity (this.gy, default 1500 px/s², 0 = floating), ball-ball collisions, walls at this.wallL / this.wallR (110 / 970; steel walls: this.drawWalls(ctx)), and the steel parts in this.caps. Fine up to ~250 live balls.
+- this.caps = [...] steel parts at time t (SAME number and order every call; their motion is measured from it): { ax, ay, bx, by, rad, body, press?, grind?, solid? } = a thick line segment. A ball squeezed between a part with press:true (set it only while the part is closing in) and any other body or wall is crushed; grind:true crushes on touch; solid:false = drawn only. this.drawCaps(ctx) draws them all; also api.steelCap(ctx, cap, glow0to1), api.steelPath(ctx, points, rad), api.rod(ctx, ax, ay, bx, by), api.gear(ctx, x, y, r, teeth, angle)
+- this.camY: the world y at the top of the screen; ease it to follow the action in a tall world. this.t, this.rng.next()/range(a,b), this.burst(x, y, color, n) debris, this.hero / this.heroColor (set from spec.custom.hero; make one ball hero: true with that colour)
+- this.emit(kind, strength): 'thunk' (slam), 'pop', 'hit', 'break', 'bounce', 'death' (big blast)
+RULES: the action fills the full width between screen y 120 and 1290 from the first second (below that is the counter: never draw text or a counter yourself, no hook, no end card); balls big enough for a phone (radius 18+ unless there are hundreds); one simple fixed rule, no random events; it must resolve by itself in 20-45 s with an outcome that isn't obvious; deterministic (this.rng only, no Math.random/Date); cheap physics; spec knobs of your own come from this.spec.custom with defaults.
+
+A COMPLETE, WORKING EXAMPLE ("Stamp line"):
+\`\`\`ts
+${SCENE_EXAMPLE}
+\`\`\``;
+
 const proposalSchema = {
   type: 'object',
   required: ['kind', 'id', 'label', 'pitch', 'why', 'design'],
@@ -110,6 +136,9 @@ const proposalSchema = {
     min_competitors: { type: 'number' }, max_competitors: { type: 'number' }, countries: { type: 'boolean' },
   },
 };
+
+/** Crush Labs may also propose concepts; when it is short of them, only concepts. */
+const crushProposalSchema = (conceptOnly: boolean) => ({ ...proposalSchema, properties: { ...proposalSchema.properties, kind: { type: 'string', enum: conceptOnly ? ['new_concept'] : ['new_concept', 'new_engine', 'variant'] } } });
 
 const codeSchema = {
   type: 'object',
@@ -130,7 +159,7 @@ const visionSchema = {
 
 interface QA { ok: boolean; problems: string[]; score?: number }
 
-export async function qaGenerated(code: string, spec: any, dir: string, channel: Channel): Promise<QA> {
+export async function qaGenerated(code: string, spec: any, dir: string, channel: Channel, concept = false): Promise<QA> {
   const problems: string[] = [];
   let pre;
   try { pre = await simulateGenerated(code, spec, dir); } catch (e) { return { ok: false, problems: [String((e as Error).message).slice(0, 1500)] }; }
@@ -149,9 +178,9 @@ export async function qaGenerated(code: string, spec: any, dir: string, channel:
   if (moved.length && Math.max(...moved) < 1.2) problems.push('nothing visibly moves between 25%, 50% and 75% of the video');
   if (problems.length) return { ok: false, problems };
   const images = samples.images.map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
-  const crushy = channelFamily(channel) === CRUSH_FAMILY;
+  const crushy = !concept && channelFamily(channel) === CRUSH_FAMILY;
   const v = await askJSON<{ score: number; watchable: boolean; text_heavy?: boolean; problems: string[] }>(
-    `These are 5 frames (start, 25%, 50%, 75%, ${crushy ? 'just after the arena exploded (a nearly empty frame is intended there)' : 'end card'}) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}.${crushy ? ' Crusher videos have no text except a small counter, start with ONE ball and fill up exponentially: early frames with few balls are intended.' : ''} Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, more text than the channel rules allow (text_heavy), ugly or amateur visuals.\n\n${channelRules(channel, 'reviewer')}`,
+    `These are 5 frames (start, 25%, 50%, 75%, ${crushy ? 'just after the arena exploded (a nearly empty frame is intended there)' : concept ? 'the end: the final count grown and glowing under the action' : 'end card'}) from an auto-generated vertical short video for the channel "${channel.name}". Concept: ${spec.hook}.${crushy ? ' Crusher videos have no text except a small counter, start with ONE ball and fill up exponentially: early frames with few balls are intended.' : ''}${concept ? ` ${SCENE_STYLE}` : ''} Judge it like a TikTok viewer and a QA tester. Fail it for: broken rendering, elements off-screen or overlapping, nothing happening, unclear what is going on, more text than the channel rules allow (text_heavy), ugly or amateur visuals.\n\n${channelRules(channel, 'reviewer')}`,
     visionSchema, `You are the QA reviewer for "${channel.name}". The channel's rules come first.`, 800, { channelId: channel.id, agent: 'inventor' }, { images },
   );
   if (!v.watchable || v.score < 6 || v.text_heavy) return { ok: false, problems: [`visual review ${v.score}/10${v.text_heavy ? ', too much text' : ''}: ${v.problems.join('; ')}`], score: v.score };
@@ -187,20 +216,24 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     const fam = channelFamily(channel), crushy = fam === CRUSH_FAMILY;
     const own = FORMATS.filter((f) => f.family === fam);
     const engines = own.map((f) => `${f.id}: ${f.guide}`).join('\n');
-    const contract = crushy ? CRUSH_CONTRACT : CONTRACT;
+    // short of concepts: this one must be a new kind of video, not another machine (also when asked from the dashboard)
+    const conceptOnly = !!needsConcept(channel, rows);
     const variants = allFormats().filter((f) => f.kind === 'variant').length, generated = allFormats().filter((f) => f.kind === 'generated').length;
 
     // everything the reviewer has taught us, so a new format doesn't repeat old mistakes
     const learned = lessonsText(await lessonsFor(channel));
     const engineMistakes = await engineLessonsText(channel);
     const p = await askJSON<any>(
-      `${instructionsFor('formatLab', channel, { family: fam })}\n\nCHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${fam === 'physics-sim' ? `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.` : ''}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must follow the CHANNEL RULES above (they decide the look, how much text, and anything else about taste).\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
-      proposalSchema,
+      `${instructionsFor('formatLab', channel, { family: fam })}\n\nCHANNEL: ${channel.name} (niche: ${channel.niche}). Twist: ${channel.twist ?? '-'}\n\nWHY WE NEED A NEW FORMAT: ${reason}\n\nFORMATS SO FAR ON THIS CHANNEL (with results):\n${status}\n\n${playbook ? `WHAT THE STRATEGIST LEARNED:\n${(playbook.insights ?? []).join('\n')}\nDo: ${(playbook.do ?? []).join(' | ')}\nDon't: ${(playbook.dont ?? []).join(' | ')}\n\n` : ''}TRENDING / REFERENCE VIDEOS:\n${(refs ?? []).map((r: any) => `- "${r.title}" ${r.views ? Number(r.views).toLocaleString() + ' views' : ''}${r.velocity ? ` (${r.velocity}/hr)` : ''}${r.notes ? ` - ${r.notes}` : ''}`).join('\n')}\n\n${briefing(vault).slice(0, 6000)}\n\nEXISTING ENGINES (for variants):\n${engines}\n\n${fam === 'physics-sim' ? `Real data available for competitors: countries with stats ${Object.keys(STATS).join(', ')}; public-domain melodies; country outlines.` : ''}\nSo far ${variants} variants and ${generated} new engines have been invented.\n\nTASK: propose ONE new format that is genuinely different from everything above (especially from retired ones) and likely to beat the channel average. ${crushy ? `${conceptOnly ? 'It must be a CONCEPT (kind "new_concept"): the channel already has plenty of ring crushers and they all look like the same video.' : 'Prefer a CONCEPT (kind "new_concept") unless the results clearly favour ring crushers.'} The channel\'s results so far come from ring crushers only, so don\'t copy their recipe; use the references for what people like to watch.` : ''} Prefer "new_engine" (a new mechanic people haven't seen on this channel) unless a small rule change to a winning engine is clearly the better bet. It must follow the CHANNEL RULES above (they decide the look, how much text, and anything else about taste).\n\nLESSONS FROM THE REVIEWER (the new format must respect all of them):\n${learned}${engineMistakes ? `\n\nRENDERER MISTAKES THE REVIEWER CAUGHT IN OTHER FORMATS (design so these can't happen):\n${engineMistakes}` : ''}`,
+      crushy ? crushProposalSchema(conceptOnly) : proposalSchema,
       `You are the head of format R&D for "${channel.name}". You follow the channel's rules and invent formats from evidence, not taste.`,
       3000, { channelId: channel.id, agent: 'inventor' },
     );
+    const concept = crushy && (conceptOnly || p.kind === 'new_concept');
+    if (concept) p.kind = 'new_concept';
+    const contract = concept ? SCENE_CONTRACT : crushy ? CRUSH_CONTRACT : CONTRACT;
     const id = await uniqueId(p.id || p.label);
-    await run.log(`Idea: ${p.label} (${p.kind === 'variant' ? `remix of ${p.base}` : 'new engine'}): ${p.pitch}`, 'info', { why: p.why, design: p.design, kind: p.kind, base: p.base, fixed: p.fixed });
+    await run.log(`Idea: ${p.label} (${p.kind === 'variant' ? `remix of ${p.base}` : concept ? 'new concept' : 'new engine'}): ${p.pitch}`, 'info', { why: p.why, design: p.design, kind: p.kind, base: p.base, fixed: p.fixed });
 
     let row: Partial<FormatRow> & Record<string, unknown>;
     let sampleUrl: string | null = null;
@@ -224,7 +257,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
         const def: FormatDef = { id, family: 'generated', label: p.label, pitch: p.pitch, tags: [], kind: 'generated', code, guide: meta.guide, minCompetitors: meta.min_competitors ?? 0, maxCompetitors: meta.max_competitors ?? 16, countries: !!meta.countries, render: async () => { throw new Error('unused'); } };
         const spec = { ...sanitize({ ...meta.sample_spec, template: id }, 11, undefined, def), brand: brandFor(channel) };
         rmSync(dir, { recursive: true, force: true });
-        qa = await qaGenerated(code, spec, dir, channel);
+        qa = await qaGenerated(code, spec, dir, channel, concept);
         await run.log(qa.ok ? `Attempt ${attempt} passed testing (visual score ${qa.score}/10)` : `Attempt ${attempt} failed: ${qa.problems.join('; ').slice(0, 400)}`, qa.ok ? 'info' : 'warn', { problems: qa.problems, visual_score: qa.score, guide: meta.guide, sample_spec: meta.sample_spec, code });
         if (qa.ok) {
           const res = await renderGenerated(code, spec, dir);
@@ -232,7 +265,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
         }
       }
       if (!qa.ok) { await run.fail(new Error(`Gave up on "${p.label}" after 3 attempts: ${qa.problems.join('; ').slice(0, 300)}. Will try a different idea tomorrow.`)); return false; }
-      row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['generated'], origin: 'generated', code, guide: meta.guide, min_competitors: meta.min_competitors ?? 0, max_competitors: meta.max_competitors ?? 16, countries: !!meta.countries, broken: false };
+      row = { id, family: 'generated', label: String(p.label).slice(0, 28), pitch: p.pitch, tags: concept ? ['generated', CONCEPT_TAG] : ['generated'], origin: 'generated', code, recipe: concept ? { design: `${p.design} ${SCENE_STYLE}` } : null, guide: meta.guide, min_competitors: meta.min_competitors ?? 0, max_competitors: meta.max_competitors ?? 16, countries: !!meta.countries, broken: false };
     }
 
     await db.from('formats').upsert({ ...row, sample_url: sampleUrl, notes: p.why, created_by_channel: channel.id, updated_at: new Date().toISOString() });

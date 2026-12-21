@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import type { Channel } from '../db.js';
 import { getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
-import { familyOf } from '../families.js';
+import { familyOf, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
@@ -116,7 +116,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const fmt = getFormat(spec.template);
   const fam = familyOf(fmt?.family);
   const leaderboard = hasLeaderboard(spec.template);
-  const r = fam.review(spec, { leaderboard });
+  const r = reviewFor(fam, fmt?.tags, spec, { leaderboard });
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim';

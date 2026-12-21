@@ -14,7 +14,7 @@
  * keeps a locked format paused instead of retiring it).
  */
 import { db, type Channel } from '../db.js';
-import { allFormats, FORMATS, loadRegistry, type FormatDef } from './index.js';
+import { allFormats, CONCEPT_TAG, CRUSH_FAMILY, FORMATS, loadRegistry, type FormatDef } from './index.js';
 import { askJSON } from '../llm.js';
 import { FAMILIES, NO_FAMILY } from '../families.js';
 
@@ -181,7 +181,8 @@ export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, n
   const active = next.filter((r) => r.status === 'active');
   const exps = next.filter((r) => r.status === 'experimental');
   const faded = next.filter((r) => r.status === 'faded');
-  const expShare = Math.min(exps.length * EXPERIMENT_SHARE, 0.3);
+  // more than the usual two trials (a channel branching out into new kinds of videos) get up to half the videos
+  const expShare = Math.min(exps.length * EXPERIMENT_SHARE, exps.length > MAX_EXPERIMENTS ? 0.5 : 0.3);
   const fadedRaw = faded.map((r) => {
     const days = (now - new Date(r.status_since).getTime()) / 86400_000;
     return 0.06 * Math.pow(0.6, days); // shrinks every day it stays faded
@@ -195,6 +196,20 @@ export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, n
   exps.forEach((r) => { r.weight = active.length ? expShare / exps.length : (1 - fadedShare) / exps.length; });
   faded.forEach((r, i) => { r.weight = active.length || exps.length ? fadedRaw[i] : 1 / faded.length; });
   return { next, changes };
+}
+
+/**
+ * Crush Labs (Smaran, Dec 21 2026): it had a dozen formats that were all the same video with another machine, and two
+ * more machines on trial blocked the Format Lab. So it invents new CONCEPTS (formats tagged 'concept') until
+ * WANT_CONCEPTS are in rotation, whatever machines are on trial, with at most MAX_CONCEPT_TRIALS at once and
+ * one a day (the strategist's rhythm). A concept that fails its trial frees its place for a new idea.
+ */
+const WANT_CONCEPTS = 6, MAX_CONCEPT_TRIALS = 3;
+export function needsConcept(channel: Channel, rows: ChannelFormat[]) {
+  if (channelFamily(channel) !== CRUSH_FAMILY) return null;
+  const mine = rows.filter((r) => (r.status === 'active' || r.status === 'experimental') && allFormats().find((f) => f.id === r.format_id)?.tags.includes(CONCEPT_TAG));
+  if (mine.length >= WANT_CONCEPTS || mine.filter((r) => r.status === 'experimental').length >= MAX_CONCEPT_TRIALS) return null;
+  return `only ${mine.length} kinds of videos besides the ring crushers`;
 }
 
 /** Should the Format Lab invent something now? */

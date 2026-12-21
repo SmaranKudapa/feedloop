@@ -25,7 +25,7 @@ import { report } from '../health.js';
 import { askJSON } from '../llm.js';
 import { isPlanLimit } from '../limits.js';
 import type { SimSpec } from '../render/types.js';
-import { CONTRACT } from '../agents/inventor.js';
+import { CONTRACT, CRUSH_CONTRACT, SCENE_CONTRACT } from '../agents/inventor.js';
 import { QA_MIN, reviewVideo } from '../agents/reviewer.js';
 import { upload } from '../agents/producer.js';
 import { api } from './api.js';
@@ -54,7 +54,7 @@ async function saveState(s: RepairState) {
 function builtinSource(engineId: string) {
   const Cls = (api.builtins as Record<string, { name: string }>)[engineId];
   if (!Cls) return null;
-  const files = ['render/formats.ts', 'render/sims.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8'));
+  const files = ['render/formats.ts', 'render/sims.ts', 'render/crush-scene.ts'].map((f) => readFileSync(join(ROOT, f), 'utf8'));
   const grab = (name: string) => {
     for (const src of files) {
       const i = src.indexOf(`export class ${name} extends`) >= 0 ? src.indexOf(`export class ${name} extends`) : src.indexOf(`export abstract class ${name}`);
@@ -125,7 +125,10 @@ BASE CLASS Sim (read-only source):
 ${builtin.base.slice(0, 22000)}
 \`\`\`${patchCode ? `\n\nAn earlier self-repair patch is in use; start from it (return a complete new patch module):\n\`\`\`ts\n${patchCode}\n\`\`\`` : ''}`
     : `This format's engine was written by the Format Lab. Return the COMPLETE corrected module (same contract).\n\nCURRENT ENGINE:\n\`\`\`ts\n${patchCode ?? def.code ?? ''}\n\`\`\``;
-  return `${CONTRACT}
+  // an invented Crush Labs engine is repaired against the contract it was written for
+  const src = patchCode ?? def.code ?? '';
+  const contract = builtin ? CONTRACT : /api\.CrushScene\b/.test(src) ? SCENE_CONTRACT : /api\.CrushSim\b/.test(src) ? CRUSH_CONTRACT : CONTRACT;
+  return `${contract}
 
 THE FORMAT: ${def.label} — ${def.pitch}
 BY DESIGN (must stay exactly like this): ${def.design ?? def.guide}

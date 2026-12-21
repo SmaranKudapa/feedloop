@@ -1,6 +1,6 @@
 import { db, Run, type Channel } from '../db.js';
 import { allFormats, getFormat } from '../formats/index.js';
-import { channelFormats, evolve, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
+import { channelFormats, evolve, needsConcept, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
 import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { channelDir, writeNote } from '../vault.js';
@@ -162,7 +162,8 @@ export async function strategize(channel: Channel) {
       return;
     }
     const lastInv = Number(prev.last_invention_at ?? 0);
-    const why = needsInvention(next, lastInv, trendDown);
+    const concept = needsConcept(channel, next);
+    const why = concept ?? needsInvention(next, lastInv, trendDown);
     if (why) {
       await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy: { ...strategy, last_invention_at: Date.now() } } }).eq('id', channel.id);
       const ok = await inventFormat({ ...channel, style: { ...(channel.style ?? {}), strategy } } as Channel, why, playbook, allFormats().length);

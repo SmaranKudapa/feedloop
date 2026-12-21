@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { api } from './api.js';
 import { CrushSim } from '../render/crush-core.js';
+import { CrushScene } from '../render/crush-scene.js';
 import { preloadAssets } from '../render/assets.js';
 import { frameStream, simulate, toPng, type SimFactory } from '../render/render.js';
 
@@ -22,7 +23,9 @@ const Cls = make(api);
 // crushers are tuned (seed + machine pace) so they overflow near the planned length, like the built-ins
 const factory: SimFactory = Cls.prototype instanceof CrushSim
   ? (s) => { CrushSim.tune(s, (t) => new Cls(s, t)); return new Cls(s); }
-  : (s) => new Cls(s);
+  : Cls.prototype instanceof CrushScene
+    ? (s) => { CrushScene.tune(s, (t) => new Cls(s, t)); return new Cls(s); }
+    : (s) => new Cls(s);
 await preloadAssets(spec);
 
 if (mode === 'simulate') {
