@@ -1,14 +1,12 @@
 import Link from 'next/link';
-import { AgentAvatar, ChannelAvatar } from '@/components/avatars';
+import { AgentAvatar } from '@/components/avatars';
 import { Icon } from '@/components/icons';
-import { HeroShell } from '@/components/nav';
-import { Roll } from '@/components/ui';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { AGENTS, reaction, views } from '@/lib/game';
 import { ago, clock, compact, full } from '@/lib/format';
 import type { AgentSchedule, NextRun } from '@/lib/agent-schedule';
 import type { Change } from '@/lib/changelog';
-import type { AgentRun, Brand, Platform, PlatformAccount, Post } from '@/lib/types';
+import type { AgentRun, Platform, PlatformAccount, Post } from '@/lib/types';
 import { PLATFORM_LABEL } from '@/lib/types';
 
 export function profileUrl(a: Pick<PlatformAccount, 'platform' | 'handle' | 'external_id'>): string | null {
@@ -49,31 +47,6 @@ export function PlatformLinks({ accounts, base }: { accounts: PlatformAccount[];
           : <span key={a.id} className="plink">{body}</span>;
       })}
     </>
-  );
-}
-
-/** The channel's block of colour: who this is and how it's doing. Shrinks to the name on every tab but HQ. */
-export function ChannelHero({ base, name, brand, streak, accounts, followers, delta, views7d, posted, controls, statsAt, tz, engine }: {
-  base: string; name: string; brand: Brand; streak: { current: number; best: number; postedToday: boolean };
-  accounts: PlatformAccount[]; followers: number; delta: number; views7d: number; posted: number; controls: React.ReactNode;
-  statsAt: string | null; tz: string; engine?: React.ReactNode;
-}) {
-  return (
-    <HeroShell base={base} top={
-      <div className="hero-id">
-        <span className="hero-face"><ChannelAvatar brand={brand} size={72} mood={delta > 0 ? 'cheer' : 'idle'} /></span>
-        <h1>{name}</h1>
-        <Streak {...streak} />
-      </div>
-    }>
-      <div className="big3">
-        <div><b><Roll value={compact(views7d)} /></b><span>views 7d</span></div>
-        <div><b><Roll value={compact(followers)} /></b><span>followers <Delta n={delta} /></span></div>
-        <div><b><Roll value={compact(posted)} /></b><span>videos</span></div>
-      </div>
-      <div className="hero-ctl">{controls}</div>
-      <div className="hero-foot"><PlatformLinks accounts={accounts} base={base} /><span className="fresh"><StatsUpdated at={statsAt} tz={tz} />{engine}</span></div>
-    </HeroShell>
   );
 }
 

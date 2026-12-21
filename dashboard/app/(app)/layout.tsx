@@ -1,15 +1,34 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { getHealth, getRunPlan, listChannels, workerStatus } from '@/lib/data';
+import { allPosts, getHealth, getRunPlan, listChannels, workerStatus } from '@/lib/data';
+import { getChanges } from '@/lib/changelog';
 import { getTimezone } from '@/lib/settings';
 import { ago, clock } from '@/lib/format';
+import { streaks } from '@/lib/game';
 import { brandOf } from '@/lib/types';
 import { themeOf } from '@/lib/theme';
 import { ChannelAvatar } from '@/components/avatars';
 import { Logo } from '@/components/bits';
+import { OverviewProvider, type Overview } from '@/components/channel-frame';
+import { EngineUpdated, StatsUpdated, Streak } from '@/components/game';
+import { HealthPanel } from '@/components/health-panel';
 import { Icon } from '@/components/icons';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { ChannelSwitcher } from '@/components/nav';
+
+/** Loaded once with the frame and again on every live refresh; Home and each channel's block draw straight from it. */
+async function loadOverview(): Promise<Overview> {
+  const [channels, posts, health, tz, plan, changes] = await Promise.all([listChannels(), allPosts(), getHealth(), getTimezone(), getRunPlan(), getChanges()]);
+  return {
+    channels: channels.map((c) => ({
+      id: c.id, name: c.name, brand: brandOf(c), paused: c.status === 'paused', autopilot: c.autopilot,
+      followers: c.followers, delta: c.followers - c.followers7dAgo, views7d: c.views7d, published: c.published, platforms: c.accounts,
+      streak: <Streak {...streaks(posts.filter((p) => p.channel_id === c.id), c.timezone)} />,
+      fresh: <span className="fresh"><StatsUpdated at={c.statsAt} tz={tz} /><EngineUpdated channelId={c.id} last={changes.of(c.id)[0] ?? null} tz={tz} link={false} /></span>,
+    })),
+    health: <HealthPanel checks={health.checks} failed24h={health.failed24h} channels={channels.map((c) => ({ id: c.id, name: c.name }))} next={plan.running ? 'Working now' : plan.next ? `Next run ${clock(plan.next, tz)}` : null} />,
+  };
+}
 
 // Everything here is live data, so the static shell is just the frame; content streams in.
 async function TopbarLive() {
@@ -35,15 +54,15 @@ function Skeleton() {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <OverviewProvider value={loadOverview()}>
       <PullToRefresh />
       <header className="topbar">
-        <Link href="/" className="brand" aria-label="Feedloop home"><Logo size={26} /><span>Feedloop</span></Link>
+        <Link href="/" transitionTypes={['open']} className="brand" aria-label="Feedloop home"><Logo size={26} /><span>Feedloop</span></Link>
         <Suspense fallback={<div style={{ flex: 1 }} />}><TopbarLive /></Suspense>
       </header>
       <main>
         <Suspense fallback={<Skeleton />}>{children}</Suspense>
       </main>
-    </>
+    </OverviewProvider>
   );
 }

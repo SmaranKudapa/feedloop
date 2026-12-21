@@ -30,7 +30,8 @@ function Bars({ rows, max }: { rows: { p: Post; v: number }[]; max: number }) {
 
 export default async function Growth({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [metrics, posts] = await Promise.all([getMetrics(id), getPosts(id, 100)]);
+  const [metrics, all] = await Promise.all([getMetrics(id), getPosts(id)]);
+  const posts = all.slice(0, 100);
   const sorted = [...metrics].sort((a, b) => +new Date(a.captured_at) - +new Date(b.captured_at));
   const weekAgo = Date.now() - 7 * 86400_000;
   const plats = PLATFORMS.filter((p) => sorted.some((m) => m.platform === p));

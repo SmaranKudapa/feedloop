@@ -7,7 +7,7 @@ import { Empty } from '@/components/ui';
 export default async function Videos({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sort?: string }> }) {
   const { id } = await params;
   const { sort } = await searchParams;
-  const posts = await getPosts(id, 300);
+  const posts = await getPosts(id);
   const published = posts.filter((p) => p.status === 'published');
   const byBest = [...published].sort((a, b) => best(b) - best(a));
   const rankOf = new Map(byBest.map((p, i) => [p.id, i]));

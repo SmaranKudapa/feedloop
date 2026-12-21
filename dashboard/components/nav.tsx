@@ -5,17 +5,41 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './icons';
 
+/** Which way the next page comes in from: the side you moved towards (set on tap, used when the page changes). */
+let heading = 0;
+const steer = (way: number) => { heading = way; };
+
+/** On every page change: sets the side it comes in from and starts at the top. Back and forward keep their place. */
+function useArrival(path: string) {
+  const was = useRef(path), history = useRef(false);
+  useEffect(() => {
+    const back = () => { history.current = true; };
+    addEventListener('popstate', back);
+    return () => removeEventListener('popstate', back);
+  }, []);
+  useLayoutEffect(() => {
+    if (was.current === path) return;
+    was.current = path;
+    const root = document.documentElement;
+    if (heading && !history.current) root.dataset.way = heading > 0 ? 'next' : 'prev'; else delete root.dataset.way;
+    if (!history.current && !location.hash) window.scrollTo(0, 0);
+    heading = 0; history.current = false;
+  }, [path]);
+}
+
 /** Every channel is one tap away: home, each channel's face, usage. */
 export function ChannelSwitcher({ channels }: { channels: { id: string; name: string; theme: React.CSSProperties; face: React.ReactNode }[] }) {
   const path = usePathname();
   const strip = useRef<HTMLElement>(null);
+  useArrival(path);
   useEffect(() => center(strip.current), [path]);
+  const now = channels.findIndex((c) => path.startsWith(`/channels/${c.id}`));
   return (
     <nav className="switcher" aria-label="Channels" ref={strip}>
-      {channels.map((c) => {
-        const on = path.startsWith(`/channels/${c.id}`);
+      {channels.map((c, i) => {
+        const on = i === now;
         return (
-          <Link key={c.id} href={`/channels/${c.id}`} className="face" style={c.theme} aria-label={c.name} title={c.name} aria-current={on ? 'page' : undefined}>
+          <Link key={c.id} href={`/channels/${c.id}`} className="face" style={c.theme} onNavigate={() => steer(now < 0 ? 0 : i - now)} aria-label={c.name} title={c.name} aria-current={on ? 'page' : undefined}>
             <span className="face-pic">{c.face}</span><span className="face-name" aria-hidden="true"><span>{c.name}</span></span>
           </Link>
         );
@@ -61,7 +85,7 @@ export function Tabs({ base }: { base: string }) {
   const inMore = REST.find(([href]) => here === base + href);
   const slot = inMore ? 4 : Math.max(0, MAIN.findIndex(([href]) => here === base + href));
   const link = ([href, label, icon]: Tab, extra?: () => void) => (
-    <Link key={label} href={base + href} aria-current={here === base + href ? 'page' : undefined} onNavigate={() => { setGoing(base + href); extra?.(); }}>
+    <Link key={label} href={base + href} aria-current={here === base + href ? 'page' : undefined} onNavigate={() => { steer(all.findIndex((t) => t[0] === href) - all.findIndex((t) => base + t[0] === here)); setGoing(base + href); extra?.(); }}>
       <Icon name={icon} /><span>{label}</span>
     </Link>
   );
@@ -90,6 +114,7 @@ export function HeroShell({ base, top, children }: { base: string; top: React.Re
   const mini = usePathname() !== base;
   return (
     <header className={`hero ${mini ? 'mini' : ''}`}>
+      <span className="drift" aria-hidden="true"><i /><i /><i /></span>
       {top}
       <div className="hero-more" inert={mini}><div>{children}</div></div>
     </header>
