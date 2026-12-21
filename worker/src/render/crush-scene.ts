@@ -1,13 +1,14 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { AR, AY, gear, HOUSE, mix, steelCap, TAU, type Cap } from './crush-core.js';
+import { ballFinish, drawBackdrop, lookOf, useLook, wallPath, type Look } from './crush-look.js';
 import { CX, H, hexA, Rng, Sim, W } from './sims.js';
 import type { SimSpec } from './types.js';
 
 /**
  * Crush Labs concept formats (Dec 2026, Smaran: "allow it to create new formats just like Fun Sims").
  * crush-core.ts is ONE idea with many machines (balls multiply in a ring until it explodes). A CrushScene
- * is any OTHER idea about crushing or smashing: its own world, rules and ending. It shares only the house look:
- * background, glossy balls, steel, font, and the live counter in the same spot under the action. No hook on
+ * is any OTHER idea about crushing or smashing: its own world, rules and ending. It shares the per-video
+ * look (crush-look.ts), steel, font, and the live counter in the same spot under the action. No hook on
  * screen and no end card: the counter grows and glows at the end, and that is the answer.
  *
  * A scene implements physics(dt), drawScene(ctx) and counter(). World coordinates scroll with camY.
@@ -28,12 +29,14 @@ export abstract class CrushScene extends Sim {
   /** Balls stay between these x positions (steel walls); widen them for no walls. */
   wallL = 110; wallR = 970;
   pace: number;
+  look: Look;
   hero = ''; heroColor = '#39ff7a'; tagline = '';
   flashT = -1;
   flashes: { x: number; y: number; r: number; t: number; c: string }[] = [];
 
   constructor(spec: SimSpec, tuned?: SceneTuned) {
     super(spec);
+    this.look = lookOf(spec); useLook(spec, this.look);
     const t = tuned ?? TUNED.get(CrushScene.key(spec)) ?? { seed: spec.seed, pace: 1 };
     this.rng = new Rng(t.seed);
     this.pace = t.pace;
@@ -171,11 +174,12 @@ export abstract class CrushScene extends Sim {
   drawWalls(ctx: SKRSContext2D) {
     ctx.save(); ctx.shadowColor = this.accent(); ctx.shadowBlur = 22;
     ctx.strokeStyle = HOUSE.ring; ctx.lineWidth = 6;
-    for (const x of [this.wallL - 3, this.wallR + 3]) { ctx.beginPath(); ctx.moveTo(x, this.camY - 20); ctx.lineTo(x, this.camY + H + 20); ctx.stroke(); }
+    wallPath(ctx, this.wallL - 3, -1, this.camY - 20, this.camY + H + 20);
+    wallPath(ctx, this.wallR + 3, 1, this.camY - 20, this.camY + H + 20);
     ctx.restore();
   }
   drawCaps(ctx: SKRSContext2D) { for (const c of this.caps) if (c.ay > this.camY - 400 && c.ay < this.camY + H + 400) steelCap(ctx, c, c.press ? 0.4 : 0); }
-  accent() { return this.spec.brand?.secondary ?? this.spec.palette.accent ?? '#6bceff'; }
+  accent() { return HOUSE.glow; }
 
   drawOrbs(ctx: SKRSContext2D) {
     const seen = this.orbs.filter((b) => b.alive && b.y > this.camY - 80 && b.y < this.camY + H + 80);
@@ -184,9 +188,7 @@ export abstract class CrushScene extends Sim {
       ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
       if (b.hero) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath();
-    for (const b of seen) { const x = b.x - b.r * 0.33, y = b.y - b.r * 0.33; ctx.moveTo(x + b.r * 0.32, y); ctx.arc(x, y, b.r * 0.32, 0, TAU); }
-    ctx.fill();
+    ballFinish(ctx, seen);
     ctx.lineWidth = 4;
     for (const f of this.flashes) {
       const k = (this.t - f.t) / 0.3; if (k < 0 || k > 1) continue;
@@ -195,10 +197,8 @@ export abstract class CrushScene extends Sim {
   }
 
   draw(ctx: SKRSContext2D) {
-    ctx.fillStyle = HOUSE.bg; ctx.fillRect(0, 0, W, H);
-    const g = ctx.createRadialGradient(CX, AY, 60, CX, AY, 900);
-    g.addColorStop(0, HOUSE.bg2); g.addColorStop(1, HOUSE.bg);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    useLook(this.spec, this.look);
+    drawBackdrop(ctx, W, H, CX, AY);
     ctx.save(); ctx.translate(0, -this.camY);
     this.drawScene(ctx);
     for (const p of this.particles) {
@@ -377,7 +377,7 @@ export class SmashThrough extends CrushScene {
     b.hp--; b.hitT = this.t; this.hits++;
     if (b.hp > 0) { this.emit('hit', 0.35); return; }
     this.emit(b.gold ? 'break' : 'pop', 0.6);
-    if (this.particles.length < 500) this.burst(x, y, b.gold ? '#ffd54a' : '#c9cfdc', b.gold ? 18 : 7, 480);
+    if (this.particles.length < 500) this.burst(x, y, b.gold ? '#ffd54a' : HOUSE.steel, b.gold ? 18 : 7, 480);
     if (b.gold && this.alive() < 26) { this.addOrb(x, y, 24, this.houseColor(this.c0 + this.orbs.length), this.rng.range(-350, 350), -350); }
   }
   physics(dt: number) {

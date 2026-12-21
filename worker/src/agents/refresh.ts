@@ -8,6 +8,7 @@ import { getFormat, isMythFormat, refreshable, renderVersion } from '../formats/
 import { mythOpening } from '../story/store.js';
 import type { SimSpec } from '../render/types.js';
 import { upload } from './producer.js';
+import { nextLook, recentVideos, wantsVariety } from './variety.js';
 
 const PER_RUN = 4; // renders are ~10-60 s each and need no AI
 
@@ -32,7 +33,9 @@ export async function refreshEndings(): Promise<boolean> {
     const version = renderVersion(old.template);
     // today's channel extras (mascot, jingle, music on/off), not the ones it was first rendered with
     const { data: ch } = await db.from('channels').select('*').eq('id', p.channel_id).maybeSingle();
-    const spec = { ...old, competitors, ending: version, ...(ch ? { brand: brandFor(ch as Channel) } : {}) };
+    const spec: SimSpec & { ending?: string } = { ...old, competitors, ending: version, ...(ch ? { brand: brandFor(ch as Channel) } : {}) };
+    // Crush Labs videos planned before looks existed get one, different from their neighbours'
+    if (ch && wantsVariety(ch as Channel) && !(spec.custom as any)?.look) spec.custom = { ...(spec.custom ?? {}), look: nextLook(spec, await recentVideos(ch as Channel, p.id)) } as SimSpec['custom'];
     // a queued myth-vs-scripture video gets the "Did ... really ...?" opening line too (no AI: from its own title)
     const story = (spec.custom as any)?.story;
     if (story?.beats?.length && isMythFormat(spec.template)) mythOpening(story);

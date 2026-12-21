@@ -39,12 +39,16 @@ const CREATIVE_END: Record<string, string> = {
   sync_wave: 'every ball lined up on the top line, with "100%" and "IN SYNC" where the hook was',
 };
 
+/** Crush Labs: looks differ per video (render/crush-look.ts), in every format, invented ones included. */
+const CRUSH_LOOKS = 'Every video has its own look on purpose: its colour theme (near-black, deep blue, red, green, purple, pink, gold, grey, light blue, sunset or cream), a faint still backdrop (plain glow, grid, dots, rays, stars, circles or stripes), its ball finish (glossy, hollow bubble, dark outline, white core or two-tone) and its ring or wall style (thin, thick, double, dashed or studded). Never flag a look for differing from other videos.';
+
 /** Crush Labs concepts (render/crush-scene.ts): own world, rule and ending; their format design says what those are. */
 const CONCEPT_REVIEW: FamilyReview = {
   lastFrame: 'the end of the run, with the final count grown and glowing under the action (no end card)',
   sense: 'what happens follows the rule in the format\'s design from start to finish, balls or blocks are destroyed only where something visibly crushes or hits them, and the final count answers the title\'s question',
   notRandom: 'Machines moving on their rhythm and the format\'s own fixed rule are the engine, not twists.',
   text: 'one live counter under the action, plus a hero tagline in hero videos',
+  extra: CRUSH_LOOKS,
 };
 
 export const FAMILIES: Record<string, Family> = {
@@ -67,10 +71,10 @@ export const FAMILIES: Record<string, Family> = {
     id: 'crush-sim', label: 'Crusher sims', vaultGroup: 'Sims',
     about: 'crushing and smashing sims: balls in a round arena with a steel machine that multiplies them until it explodes, plus other ideas about crushing (a gauntlet of crushers, smashing down through blocks) (Crush Labs)',
     ideator: `${PLAN_FIELDS_SIM}
-- This engine draws NO hook on screen and no end card: the hook is only the idea for the title. It draws its own house style (palette is ignored), a counter under the action, and in hero videos one tagline line.
+- This engine draws NO hook on screen and no end card: the hook is only the idea for the title. It draws its own look, different in every video (palette is ignored), a counter under the action, and in hero videos one tagline line.
 - Two kinds of formats: CRUSHERS (a machine in the round arena; balls multiply until it explodes) and CONCEPTS (their own world, rule and ending; no arena, no explosion). Titles and captions only promise what that format does.`,
     formatLab: `Two kinds of formats:
-- CONCEPT (kind "new_concept"): a NEW KIND of video about crushing, smashing, squeezing or breaking, in the house look but with its own world, rule and ending: not balls multiplying in a ring until it explodes. Think of one simple rule viewers get in a second and a number or outcome they guess and wait for (examples of the size of idea, already built: 100 balls falling through a gauntlet of crushers, a ball smashing down through floors). Vary what matters: what gets crushed, the shape of the world (shaft, belt, tower, tank, maze), whether the count goes up or down, what the end is.
+- CONCEPT (kind "new_concept"): a NEW KIND of video about crushing, smashing, squeezing or breaking, in the same drawing style but with its own world, rule and ending: not balls multiplying in a ring until it explodes. Think of one simple rule viewers get in a second and a number or outcome they guess and wait for (examples of the size of idea, already built: 100 balls falling through a gauntlet of crushers, a ball smashing down through floors). Vary what matters: what gets crushed, the shape of the world (shaft, belt, tower, tank, maze), whether the count goes up or down, what the end is.
 - CRUSHER: one ball in a round arena, a steel machine that squeezes balls on a rhythm, each crushed ball pops into more balls, the arena fills and explodes. "new_engine" = a new crushing MACHINE (shape or motion); "variant" = an existing crusher with fixed custom knobs.
 No competitors; optional hero ball + tagline.`,
     review: (spec) => {
@@ -84,6 +88,7 @@ No competitors; optional hero ball + tagline.`,
             : 'balls get crushed only where the machine squeezes them, crushes multiply the balls, the arena fills up past full and then explodes',
         notRandom: 'The machine moving on its rhythm, crushes multiplying balls, and the ring bulging and reddening as it overfills are the engine, not twists.',
         text: team || survival ? 'one live count per colour under the arena' : 'one live counter under the arena, plus a hero tagline in hero videos',
+        extra: CRUSH_LOOKS,
       };
     },
   },

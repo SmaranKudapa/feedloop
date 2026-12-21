@@ -1,6 +1,6 @@
 // Example Crush Labs CONCEPT for the Format Lab: "Stamp line", written against the sandbox api.
 // A belt carries balls under a steel stamp that slams on a fixed beat; whatever is under it is crushed.
-// The house look, ball physics, squeeze test, counter and ending glow all come from api.CrushScene.
+// The look, ball physics, squeeze test, counter and ending glow all come from api.CrushScene.
 export default function create(api: any) {
   return class StampLine extends api.CrushScene {
     made = 0; nextT = 0.3; safe = 0; slam = -1; total = 40;

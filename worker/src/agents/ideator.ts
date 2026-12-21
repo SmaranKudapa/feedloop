@@ -18,6 +18,7 @@ import type { SimSpec, Template, TwistKind } from '../render/types.js';
 import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
 import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
+import { makeDistinct, recentVideos, titleClash, varietyNote, wantsVariety } from './variety.js';
 import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
 
 
@@ -271,26 +272,39 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // Hidden picture: same rule, the hidden picture is never one a recent video used
     const picTarget = !!target && (target.engine ?? target.id) === 'picture_drop';
     const usedPics = picTarget ? await recentPictures(channel, post.id) : [];
+    // Crush Labs: every video gets its own look, setup and title (agents/variety.ts)
+    const recent = wantsVariety(channel) ? await recentVideos(channel, post.id) : [];
+    const differ = target ? varietyNote(target.id, recent) : '';
     const shapeNote = (usedPics.length ? ` Pictures we already used (NEVER pick these again; each idea must use a different one): ${usedPics.join(', ')}.` : '') + (usedShapes.length ? ` Country shapes we already used (NEVER pick these again; each idea must use a different country from this list and from each other): ${usedShapes.map((c) => shortName(c)).join(', ')}.` : '');
     const brief = post.origin === 'user'
       ? `The channel owner wrote this brief for the next video. Follow it faithfully; only fill in what it leaves open:\n"""${post.prompt}"""\nReturn 1 idea.`
-      : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts.${shapeNote} Rank honestly with predicted_score.`;
+      : `Come up with ${storyCh ? 2 : 3} different video ideas in the "${target!.id}" format, with different topics and hooks.${theme ? ` All of them must fit this IDEA THEME: "${theme.label}" - ${theme.brief}` : ''} Lean on the strategist playbook, the trend data and our own best performers, apply the channel twist, and avoid repeating our recent posts.${shapeNote}${differ} Rank honestly with predicted_score.`;
     const tagNote = dims.length ? `\n\nTAGS: label each idea honestly with one value per dimension (${dims.map((d) => `${d.key}: ${d.values.join(' / ')}`).join('; ')}). The strategist uses them to learn which kinds of ideas do best.` : '';
     const lessons = await lessonsFor(channel, target?.id);
     const seriesNote = (target?.series ? `\n\n${await seriesPrompt(channel, target.id)}` : '') + (storyCh && target ? (await sagaPrompt(channel, target.id)).replace(/^/, '\n\n') : '');
     // one place for every rule: channel > format > engine > learned > shared (worker/src/instructions.ts)
     const rules = instructionsFor('ideator', channel, { format: target, family: channelFamily(channel) });
-    const out = await askJSON<{ ideas: Idea[] }>(
-      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${tagNote}${seriesNote}`,
+    const plan = async (extra = '') => askJSON<{ ideas: Idea[] }>(
+      `${rules}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS (every idea must respect them, unless a channel rule says otherwise):\n${lessonsText(lessons)}\n\n${playbook}\n\n${briefing(vault)}\n\n${await context(channel)}\n\nAVAILABLE FORMATS:\n${catalog(formats)}\n\nTASK: ${brief}${extra}${tagNote}${seriesNote}`,
       ideaSchema(formats.map((f) => f.id), dims, storyCh),
       `You are the creative director of "${channel.name}", a short-form video channel on YouTube Shorts, TikTok and Instagram Reels (niche: ${channel.niche}). You follow the channel's rules first, then the format, then what was learned. Be specific and original.`,
       storyCh ? 16000 : 8000,
       { channelId: channel.id, postId: post.id, agent: 'ideator' },
       storyCh ? { model: config.storyModel } : {},
     );
+    let out = await plan();
     if (!out.ideas?.length) throw new Error('No ideas returned');
-    const ranked = [...out.ideas].sort((a, b) => (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
+    // the owner's own brief may ask for any title; everything else must not read like a recent video
+    const clash = (i: Idea) => (recent.length && post.origin !== 'user' ? titleClash(String(i.title ?? ''), recent) : null);
+    if (out.ideas.every(clash)) {
+      const why = out.ideas.map((i) => `"${i.title}" (${clash(i)})`).join('; ');
+      await run.log(`Every title was too close to a recent video, so planning again: ${why}`);
+      const again = await plan(` These titles were rejected as repeats, so come up with different ones: ${why}.`);
+      if (again.ideas?.length) out = again;
+    }
+    const ranked = [...out.ideas].sort((a, b) => Number(!!clash(a)) - Number(!!clash(b)) || (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
     let idea = ranked[0];
+    if (clash(idea)) await run.log(`"${idea.title}" is still ${clash(idea)}; using it anyway.`, 'warn');
     if (usedShapes.length) {
       const shapeOf = (i: Idea) => String((i.spec as any)?.outline?.country ?? (i.spec as any)?.competitors?.[0]?.code ?? '').toLowerCase();
       const fresh = ranked.find((i) => country(shapeOf(i)) && !usedShapes.includes(shapeOf(i)));
@@ -321,7 +335,11 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
     if (storyCh) { idea.spec = await absorbNewAssets(channel, idea.spec, post.id, (m) => run.log(m)); idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m)); }
-    const spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
+    let spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
+    if (wantsVariety(channel)) {
+      spec = makeDistinct(spec, recent);
+      await run.log(`Look for this video: ${Object.values((spec.custom as any).look).join(', ')}`);
+    }
     if (out.ideas.length > 1) await run.log(`Considered: ${out.ideas.map((i) => `"${i.title}" (${i.predicted_score})`).join(', ')}`, 'info', { ideas: out.ideas.map((i) => ({ title: i.title, predicted: i.predicted_score, concept: i.concept, why_viral: i.why_viral, hook: i.spec?.hook, caption: i.caption })) });
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
@@ -350,6 +368,9 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     );
     let fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
     if (storyPlan) { fixed = await absorbNewAssets(channel, fixed, post.id, (m) => run.log(m)); fixed = await absorbNewCharacters(channel, fixed, (m) => run.log(m)); }
+    // a fixed plan keeps the look it was given
+    const look = (spec.custom as any)?.look;
+    if (look) fixed = { ...fixed, custom: { ...(fixed.custom ?? {}), look } };
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {
