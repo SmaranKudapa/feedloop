@@ -9,7 +9,7 @@ import { recordLlm, type CostMeta } from './costs.js';
 import { diagnose, report } from './health.js';
 
 let anthropic: Anthropic | null = null;
-export interface AskOpts { model?: string; images?: string[] /* data: URLs */ }
+export interface AskOpts { model?: string; images?: string[] /* data: URLs */; web?: boolean /* may search and read the web (Claude Code only) */ }
 
 /**
  * Structured output from whichever LLM is configured: forces one tool/function call whose
@@ -37,7 +37,7 @@ export async function askJSON<T>(prompt: string, schema: Record<string, unknown>
 }
 
 async function ask<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, maxTokens: number, meta: CostMeta | undefined, opts: AskOpts, model: string): Promise<T> {
-  if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images);
+  if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images, opts.web);
   if (config.llmProvider === 'openai') return askOpenAI<T>(prompt, schema, system, maxTokens, meta, model, opts.images);
   if (!config.anthropicKey) throw new Error('No LLM key: set OPENAI_API_KEY (or ANTHROPIC_API_KEY)');
   anthropic ??= new Anthropic({ apiKey: config.anthropicKey });
@@ -84,9 +84,9 @@ async function askOpenAI<T>(prompt: string, schema: Record<string, unknown>, sys
 /**
  * Claude Code in print mode, signed in with your Claude subscription (CLAUDE_CODE_OAUTH_TOKEN).
  * Uses your plan's usage limits instead of API credits. Runs with no tools (or only Read, to look
- * at QA frames) in an empty folder, and returns the schema-validated structured output.
+ * at QA frames, or only web search and fetch) in an empty folder, and returns the schema-validated structured output.
  */
-async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, meta: CostMeta | undefined, model: string, images?: string[]): Promise<T> {
+async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, meta: CostMeta | undefined, model: string, images?: string[], web = false): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'feedloop-cc-'));
   try {
     let text = prompt;
@@ -94,8 +94,9 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
       const paths = images.map((u, i) => { const p = join(dir, `frame-${i}.png`); writeFileSync(p, Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')); return p; });
       text = `Look at these image files first (use the Read tool on each):\n${paths.join('\n')}\n\n${prompt}`;
     }
+    const tools = [...(images?.length ? ['Read'] : []), ...(web ? ['WebSearch', 'WebFetch'] : [])].join(',');
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), '--model', model,
-      '--tools', images?.length ? 'Read' : '', ...(images?.length ? ['--allowedTools', 'Read'] : []), '--max-turns', images?.length ? '10' : '4'];
+      '--tools', tools, ...(tools ? ['--allowedTools', tools] : []), '--max-turns', web ? '40' : images?.length ? '10' : '4'];
     if (system) args.push('--system-prompt', `${system}\nAnswer only through the structured output. Do not ask questions.`);
     const env = { ...process.env };
     delete env.ANTHROPIC_API_KEY; // never let the CLI fall back to paid API billing
