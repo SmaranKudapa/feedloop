@@ -57,6 +57,21 @@ const crush = (d: Omit<FormatDef, 'family' | 'render' | 'minCompetitors' | 'maxC
   render: (spec, dir, opts) => renderSim(spec, dir, opts),
 });
 
+/**
+ * Crush Labs concepts (render/crush-scene.ts; Smaran, Dec 21 2026: new kinds of videos, like Fun Sims' creative formats,
+ * not only new machines in the same ring). Same family and house look, but each has its own world, rule and ending.
+ * Tag 'concept' marks them (Format Lab concepts carry it too): lifecycle.ts keeps a few in rotation.
+ */
+export const CONCEPT_TAG = 'concept';
+export const SCENE_STYLE = 'A Crush Labs concept: same house look as the crushers (near-black background, glossy balls in the house colours, steel parts, one font) but NOT the ring-that-explodes idea, so no arena ring, no multiplying and no explosion are missing: its own rule and ending below are intended. On purpose there is NO text above the action and NO end card. The only text is one live counter under the action (plus a tagline line in hero videos); at the end that counter grows and glows for about 1.8 s, and that is the answer.';
+const SCENE_COMMON = 'No competitors (competitors: []). NOTHING is written above the action and there is no end card: the hook is only the TITLE idea, a question viewers guess at and answer by watching. durationSec 26-36.';
+const scene = (d: Omit<FormatDef, 'family' | 'render' | 'minCompetitors' | 'maxCompetitors' | 'tags'>): FormatDef => ({
+  minCompetitors: 0, maxCompetitors: 0,
+  ...d, tags: ['v1', 'crush', CONCEPT_TAG], kind: 'builtin', family: CRUSH_FAMILY,
+  guide: `${d.guide} ${SCENE_COMMON}`, design: `${d.design ?? ''} ${SCENE_STYLE}`.trim(),
+  render: (spec, dir, opts) => renderSim(spec, dir, opts),
+});
+
 /** Formats whose video ends on a full leaderboard (every competitor's place + its fact value). */
 export const LEADERBOARD_FORMATS = ['stat_arena', 'elimination_race', 'string_battle'];
 export const hasLeaderboard = (id: string) => LEADERBOARD_FORMATS.includes(id);
@@ -203,6 +218,18 @@ export const FORMATS: FormatDef[] = [
     pitch: 'Balls orbit at different speeds, make waves and spirals, then all line up at the same moment.',
     design: 'Concentric thin rings with one coloured ball on each; a faint vertical line from the centre to the top is the trigger: a ball flashes its ring and plays its own note each time it passes it. A thin line threads every ball from the centre outward so waves, spirals and lines show. Inner balls are faster on purpose. Moments in the middle where the balls form lines or a half alignment are the maths of the cycle, not events. Under the rings: one big live "N% IN SYNC" counter. At the very end every ball reaches the top line at the same moment: a white flash, and the hook is replaced by "100%" and "IN SYNC"; the video ends ~2.4 s later.',
     guide: 'No competitors (competitors: []). custom.balls (8-32, default 20) balls each orbit their own ring, inner rings faster: in one cycle ring i runs minLaps + (balls - 1 - i) laps (custom.minLaps 4-30, default 12). Every time a ball crosses the line at the top it plays its own note, so the music shifts as waves, spirals and lines form; a big live "N% IN SYNC" counter shows how lined up they are; at the end of the cycle (durationSec - 2.4 s) they all line up at the top at once: flash, "100% IN SYNC". durationSec 20-50 (longer = more patterns). Hooks about waiting for the moment they line up ("Wait for 100%", "They all line up at the end").',
+  }),
+  scene({
+    id: 'crusher_gauntlet', label: 'Crusher gauntlet',
+    pitch: '100 balls drop through a shaft of crushers, one gate at a time. How many make it to the bottom?',
+    design: 'A tall steel shaft; the camera drops one stage at a time. Each stage is a gate (two doors that slide open), a machine and the next gate: slamming press plates, two gears that chew whatever falls between them, a spinning bar that crushes balls against the walls, or stamps slamming onto three anvils. The machines repeat in the same order. Balls are crushed only when squeezed by a moving machine; crushed balls pop and are gone, the rest land on the next gate and wait for it to open. A few late balls above the camera are intended. The counter shows "N LEFT" and ends as "N SURVIVED" when the last balls rest at the bottom.',
+    guide: '100 balls fall through a shaft of 5-9 crushers (press plates, gears, a spinning bar, stamps), gate by gate; crushed balls are gone; the counter shows how many are left. Optional custom: {stages 5-9 (default by length), balls 40-140 (default 100)}; HERO mode: custom.hero (max 20 characters), custom.heroColor, custom.tagline (max 48) make one glowing ball the hero ("This ball is ...") that may or may not make it. Hooks: "100 balls vs 8 crushers. How many survive?", "Does one single ball make it to the bottom?".',
+  }),
+  scene({
+    id: 'smash_through', label: 'Smash through',
+    pitch: 'One steel ball smashes down through rows of blocks; gold blocks add a ball. How many hits to break out?',
+    design: 'A steel ball bounces its way down a shaft filled with coloured blocks; the camera follows the deepest ball. Every bounce damages the block it hits (cracks spread, then it breaks); blocks get tougher further down (a new colour every four rows). A gold block with a white ball in it releases one more ball when it breaks: that is the format\'s fixed rule, not a random event. Blocks left standing at the sides are intended. At the bottom a thick steel plate cracks and reddens until it breaks: a white flash, the balls fall out of the screen and the video ends, so a nearly empty shaft at the end is intended. Counter = "N HITS".',
+    guide: 'One steel ball smashes down through rows of blocks that get tougher; each gold block releases another ball; at the bottom a thick steel plate has to be broken. The counter counts every hit. Optional custom.rows 14-40 (default 26); HERO mode: custom.hero (max 20 characters), custom.heroColor, custom.tagline (max 48) name the first ball. Hooks: "How many hits until it breaks out?", "Can one ball smash through 26 floors?" (say the real number of rows).',
   }),
   crush({
     id: 'cog_crusher', label: 'Cog crusher',
@@ -379,7 +406,7 @@ let loadedAt = 0;
 
 export interface FormatRow {
   id: string; family: string; label: string; pitch: string; tags: string[]; origin: 'builtin' | 'variant' | 'generated';
-  base: string | null; recipe: { fixed?: Partial<SimSpec> } | null; code: string | null; guide: string | null;
+  base: string | null; recipe: { fixed?: Partial<SimSpec>; design?: string } | null; code: string | null; guide: string | null;
   min_competitors: number | null; max_competitors: number | null; countries: boolean; broken: boolean;
 }
 const recipes = new Map<string, Partial<SimSpec> | undefined>();
@@ -401,7 +428,7 @@ export function fromRow(r: FormatRow): FormatDef | null {
     const code = r.code;
     return {
       id: r.id, family: r.family || 'generated', label: r.label, pitch: r.pitch, tags: r.tags ?? [], kind: 'generated', code,
-      guide: r.guide ?? r.pitch, minCompetitors: r.min_competitors ?? 0, maxCompetitors: r.max_competitors ?? 16, countries: r.countries,
+      guide: r.guide ?? r.pitch, design: r.recipe?.design, minCompetitors: r.min_competitors ?? 0, maxCompetitors: r.max_competitors ?? 16, countries: r.countries,
       render: async (spec, outDir, opts) => (await import('./generated.js')).renderGenerated(code, spec, outDir, opts),
     };
   }

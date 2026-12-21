@@ -12,6 +12,8 @@ export const FORMATS: FormatInfo[] = [
   { id: 'escape_multiply', family: 'physics-sim', label: 'Escape & multiply', pitch: 'Balls slip out through spinning rings; every escape breaks the ring and adds more balls.', tags: ['v1'] },
   { id: 'melody_web', family: 'physics-sim', label: 'Song string art', pitch: 'A ball darts around a ring in the rhythm of a famous song, weaving string art. Name the song.', tags: ['v1'] },
   { id: 'sync_wave', family: 'physics-sim', label: 'Line them up', pitch: 'Balls orbit at different speeds, make waves, then all line up at the same moment.', tags: ['v1'] },
+  { id: 'crusher_gauntlet', family: 'crush-sim', label: 'Crusher gauntlet', pitch: '100 balls drop through a shaft of crushers, one gate at a time. How many make it?', tags: ['v1', 'crush', 'concept'] },
+  { id: 'smash_through', family: 'crush-sim', label: 'Smash through', pitch: 'One steel ball smashes down through rows of blocks; gold blocks add a ball.', tags: ['v1', 'crush', 'concept'] },
   { id: 'cog_crusher', family: 'crush-sim', label: 'Cog crusher', pitch: 'A cog rolls inside a ring gear crushing balls; every crush makes the cog bigger.', tags: ['v1', 'crush'] },
   { id: 'iris_crusher', family: 'crush-sim', label: 'Iris crusher', pitch: 'Bars close like a camera iris and crush everything inside.', tags: ['v1', 'crush'] },
   { id: 'scoop_crusher', family: 'crush-sim', label: 'Scoop crusher', pitch: 'Curved arms spin around a gear and fling balls into the rim.', tags: ['v1', 'crush'] },

@@ -119,6 +119,8 @@ const samples = {
   ...crushSample('bracket_pistons', 'Trapped in the box = *crushed*'),
   ...crushSample('hook_trap', 'How long can *Prime Messi* dodge?', { hero: 'Prime Messi', heroColor: '#39ff7a', tagline: 'This green ball is Prime Messi' }),
   ...crushSample('team_crush', 'Goku or Vegeta: who takes over?', { machine: 'beat_blocks' }, [{ label: 'Goku', color: '#ffb627' }, { label: 'Vegeta', color: '#3d8bff' }]),
+  ...crushSample('crusher_gauntlet', '100 balls vs 8 crushers. How many survive?'),
+  ...crushSample('smash_through', 'How many hits to break out?'),
   ...crushSample('last_color_standing', 'Pick a colour: who survives?', { machine: 'hydraulic_press' }, [{ label: 'Red', color: '#ff3b5c' }, { label: 'Blue', color: '#3d8bff' }, { label: 'Gold', color: '#ffb627' }, { label: 'Green', color: '#2fdc85' }]),
 };
 
@@ -130,7 +132,7 @@ const which = (process.argv[2] as Template) || 'ring_escape';
 const t0 = Date.now();
 const CRUSH_BRAND = { name: 'Crush Labs', catchphrase: '', primary: '#3d77ff', secondary: '#6bceff', intro: true, mascot: { enabled: false, name: 'Crusher', color: '#3d77ff' } };
 const BRAND = { name: 'Fun Sims', catchphrase: 'You pick. Physics decides.', primary: '#ffc93c', secondary: '#ff6b6b', intro: true, mascot: { enabled: true, name: 'Pip', color: '#ffc93c' } };
-const spec = { ...(samples as Record<string, SimSpec>)[which], brand: which.includes('crush') || ['hydraulic_press', 'beat_blocks', 'bracket_pistons', 'hook_trap', 'last_color_standing'].includes(which) ? CRUSH_BRAND : BRAND };
+const spec = { ...(samples as Record<string, SimSpec>)[which], brand: which.includes('crush') || ['hydraulic_press', 'beat_blocks', 'bracket_pistons', 'hook_trap', 'last_color_standing', 'smash_through', 'crusher_gauntlet'].includes(which) ? CRUSH_BRAND : BRAND };
 resolveStats(spec.competitors, spec.stat).then(({ competitors, stat }) => renderSim({ ...spec, competitors, stat }, `out/sample-${which}`, { onProgress: (p) => process.stdout.write(`\r${which}: ${p}%  `) })
   ).then((r) => console.log(`\n${r.videoPath}  ${r.durationSec.toFixed(1)}s  winner=${r.winner}  qa=${JSON.stringify(r.qa.map((q) => [q.key, +q.value.toFixed(3)]))}  (${((Date.now() - t0) / 1000).toFixed(0)}s to render)`))
   .catch((e) => { console.error(e); process.exit(1); });
