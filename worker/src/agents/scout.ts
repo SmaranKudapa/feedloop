@@ -47,6 +47,9 @@ async function youtubeStats(ids: string[]) {
   return out;
 }
 
+/** A title cut in the middle of an emoji (or with a stray null) is refused by the database, and the whole scan with it. */
+const whole = (t: string) => String(t ?? '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g, '');
+
 export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
   try {
@@ -97,7 +100,7 @@ export async function scout(channel: Channel) {
       maxE[x.platform] = Math.max(maxE[x.platform] ?? 0.0001, x.engagement);
     }
     const rows = scored.map((s) => ({
-      channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: s.title,
+      channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: whole(s.title),
       views: s.views, likes: s.likes, comments: s.comments, published_at: s.published_at,
       velocity: Math.round(s.velocity),
       score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV[s.platform] + 0.25 * Math.min(1, s.engagement / maxE[s.platform]) + 0.15 * s.fresh)),

@@ -176,11 +176,11 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
     if (failed.length >= RETIRE_AFTER || !def) {
       const unlocked = def ? paused.filter((r) => !r.locked).map((r) => r.channel_id) : channelIds;
       if (!unlocked.length) continue;
-      const why = def ? `Retired: self-repair couldn't fix the renderer in ${failed.length} tries (${failed.at(-1)?.summary ?? 'see Activity'}). Needs a code fix by hand; set it back to active after that.` : 'Retired: its engine no longer exists.';
+      const why = def ? `Retired: self-repair couldn't fix the renderer in ${failed.length} tries (${failed.at(-1)?.summary ?? 'see Activity'}). The Engine overseer works on a proper fix.` : 'Retired: its engine no longer exists.';
       await db.from('channel_formats').update({ status: 'retired', weight: 0, reason: why.slice(0, 400), status_since: new Date().toISOString() }).in('channel_id', unlocked).eq('format_id', formatId).eq('status', 'faded');
       const run = await Run.start('inventor', unlocked[0], null, `Self-repair: retiring ${label}`);
       await run.ok(why);
-      await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are retired: self-repair couldn't fix how this format is drawn after ${failed.length} tries. Other formats keep posting.`, `Ask Claude to fix the ${label} renderer by hand (details in Activity → Format Lab and your vault's Lessons learned.md), then set the format back to active on the Strategy tab.`);
+      await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are retired: self-repair couldn't fix how this format is drawn after ${failed.length} tries. Other formats keep posting.`, `Nothing to do: the Engine overseer works on a proper fix and sends you a link to merge. Don't want this format any more? Strategy tab → Retired → Retire for good.`);
       return true;
     }
     if (log.filter((a) => new Date(a.at).getTime() > dayAgo).length >= PER_DAY) continue; // daily cap

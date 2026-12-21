@@ -79,6 +79,8 @@ export type Status = 'experimental' | 'active' | 'faded' | 'retired';
 export interface ChannelFormat {
   channel_id: string; format_id: string; status: Status; weight: number; videos: number; avg_views: number | null;
   lift: number | null; reason: string | null; locked: boolean; status_since: string; updated_at: string;
+  /** the owner retired it for good: a database trigger keeps it retired (migration 0013) */
+  gone?: boolean;
 }
 export interface FormatStats { n: number; lift: number; avgViews: number }
 
@@ -226,5 +228,5 @@ export function needsInvention(rows: ChannelFormat[], lastInventionAt: number, t
 
 export async function saveRows(rows: ChannelFormat[]) {
   if (!rows.length) return;
-  await db.from('channel_formats').upsert(rows.map((r) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: 'channel_id,format_id' });
+  await db.from('channel_formats').upsert(rows.map(({ gone: _gone, ...r }) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: 'channel_id,format_id' });
 }

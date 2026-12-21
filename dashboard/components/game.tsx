@@ -57,13 +57,13 @@ function nextText(n: NextRun, tz: string) {
   return `${clock(n.at, tz, !sameDay)} (${ago(n.at)})`;
 }
 
-/** The nine agents as a crew. Tap one for what it just did, when it's up next, and to send it off now. */
+/** The channel's nine agents as a crew (the overseers have their own page). Tap one for what it just did, when it's up next, and to send it off now. */
 export function Crew({ runs, next, tz, actions, children }: { runs: AgentRun[]; next?: AgentSchedule; tz: string; actions: Partial<Record<AgentRun['agent'], React.ReactNode>>; children?: React.ReactNode }) {
   return (
     <section className="panel" aria-labelledby="party-h">
       <div className="panel-head"><h2 id="party-h">Agents</h2>{children}</div>
       <ul className="crew">
-        {AGENTS.map((a, i) => {
+        {AGENTS.filter((a) => a.key !== 'overseer').map((a, i) => {
           const last = runs.find((r) => r.agent === a.key);
           const working = last?.status === 'running';
           const failed = last?.status === 'failed';

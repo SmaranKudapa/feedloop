@@ -15,13 +15,14 @@ import { channelDir, putNote } from './vault.js';
  *                colours, "no random events"...
  *   2. FORMAT    the format's own guide (planning) and design (what the reviewer treats as intended).
  *   3. FAMILY    facts about the engine (worker/src/families.ts): what it draws, how its plans are shaped.
- *   4. LEARNED   reviewer lessons, the strategist's playbook, idea themes: never override 1-3.
+ *   4. LEARNED   reviewer lessons, the strategist's playbook, idea themes, the Channel overseer's temporary
+ *                recovery plan (channels.style.recovery): never override 1-3.
  *   + SHARED     basics true for every channel (below). Nothing about style or taste may go here.
  *
  * Agents add their own data (references, past videos, numbers) but never their own rules.
  */
-export type AgentKey = 'ideator' | 'reviewer' | 'strategist' | 'scout' | 'formatLab';
-export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)' };
+export type AgentKey = 'ideator' | 'reviewer' | 'strategist' | 'scout' | 'formatLab' | 'overseer';
+export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)', overseer: 'Overseers (watch the channel, step in)' };
 export interface ChannelInstructions { house: string[]; agents: Partial<Record<AgentKey, string>>; updated_at?: string; mirrored?: string }
 
 /** The house rules as a list. A value saved as text (a JSON list, or one rule per line) counts too: the owner's rules must never be dropped because of how they were stored. */
@@ -54,13 +55,18 @@ const SHARED: Record<AgentKey, string[]> = {
   strategist: ['Never claim a pattern the numbers don\'t support; say when a pattern rests on 1-2 videos.'],
   scout: ['Look for what is getting views right now in this channel\'s niche, in the kind of video this channel makes.'],
   formatLab: ['A new format must be genuinely different from the channel\'s current and retired formats, with a question viewers answer in the first second, rising tension and a clear payoff.'],
+  overseer: [
+    'Work from the numbers and facts given. Say how sure you are; a guess is called a guess.',
+    'Write for the owner, who reads this on a phone: plain words, short sentences, no jargon, no ids.',
+    'What you change must never contradict the channel rules. If a channel rule itself looks like the cause, say so to the owner instead of working around it.',
+  ],
 };
 
 export const PRECEDENCE = `HOW THESE INSTRUCTIONS FIT TOGETHER (when two disagree, the higher one wins):
 1. CHANNEL RULES from the owner
 2. the FORMAT's own guide / design
 3. the ENGINE notes for this kind of video
-4. what was LEARNED (reviewer lessons, the strategist's playbook): never overrides 1-3
+4. what was LEARNED (reviewer lessons, the strategist's playbook, a recovery plan): never overrides 1-3
 5. the SHARED BASICS`;
 
 /** The owner's rules for this channel, plus the note for this agent. */
@@ -70,6 +76,13 @@ export function channelRules(channel: Pick<Channel, 'name' | 'style'>, agent: Ag
   return `CHANNEL RULES FOR "${channel.name}" (from the owner, highest priority):\n${ins.house.map((r) => `- ${r}`).join('\n') || '- (none set)'}${note ? `\n\nOWNER'S NOTE FOR THE ${agent === 'formatLab' ? 'FORMAT LAB' : agent.toUpperCase()}:\n${note}` : ''}`;
 }
 
+/** The Channel overseer's directions while a channel is losing views or subs (worker/src/overseers/). They expire by themselves. */
+export function recoveryNote(channel: Pick<Channel, 'style'>, agent: AgentKey): string {
+  const r = (channel.style as any)?.recovery;
+  const note = String(r?.notes?.[agent] ?? '').trim();
+  return note && Date.parse(r.until) > Date.now() ? `LEARNED - RECOVERY PLAN (from the Channel overseer until ${String(r.until).slice(0, 10)}, because the channel is struggling; follow it over the other learned notes):\n${note}` : '';
+}
+
 /** The layered instructions for one agent (format = the format this run is about, if any). */
 export function instructionsFor(agent: AgentKey, channel: Pick<Channel, 'name' | 'style'>, o: { format?: FormatDef | null; family?: string | null } = {}): string {
   const fam = familyFor(o.family ?? o.format?.family, channel);
@@ -77,12 +90,13 @@ export function instructionsFor(agent: AgentKey, channel: Pick<Channel, 'name' |
   const formatText = !fmt ? '' : agent === 'reviewer'
     ? `FORMAT "${fmt.label}" (by design, never flag): ${fmt.design ?? fmt.pitch}`
     : `FORMAT "${fmt.label}" (${fmt.id}): ${fmt.guide}`;
-  const famText = agent === 'ideator' ? fam.ideator : agent === 'formatLab' ? fam.formatLab ?? '' : agent === 'reviewer' || agent === 'strategist' || agent === 'scout' ? `This channel's videos are made with the "${fam.label}" engine: ${fam.about}.` : '';
+  const famText = agent === 'ideator' ? fam.ideator : agent === 'formatLab' ? fam.formatLab ?? '' : agent === 'reviewer' || agent === 'strategist' || agent === 'scout' || agent === 'overseer' ? `This channel's videos are made with the "${fam.label}" engine: ${fam.about}.` : '';
   return [
     PRECEDENCE,
     channelRules(channel, agent),
     formatText,
     famText && `ENGINE NOTES (${fam.label}):\n${famText}`,
+    recoveryNote(channel, agent),
     `SHARED BASICS:\n${SHARED[agent].map((s) => `- ${s}`).join('\n')}`,
   ].filter(Boolean).join('\n\n');
 }

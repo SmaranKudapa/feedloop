@@ -3,7 +3,7 @@ export const PLATFORMS: Platform[] = ['youtube', 'tiktok', 'instagram'];
 export const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube Shorts', tiktok: 'TikTok', instagram: 'Instagram Reels' };
 
 export type PostStatus = 'queued' | 'ideating' | 'rendering' | 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
-export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor' | 'reviewer';
+export type AgentName = 'scout' | 'ideator' | 'renderer' | 'publisher' | 'analyst' | 'planner' | 'strategist' | 'inventor' | 'reviewer' | 'overseer';
 
 export interface Channel {
   id: string; name: string; niche: string; twist: string | null; style: Record<string, unknown>;
@@ -42,6 +42,16 @@ export interface AgentRun {
 }
 export interface AgentEvent { id: number; run_id?: string | null; channel_id: string | null; agent: AgentName | null; level: 'info' | 'warn' | 'error'; message: string; detail?: unknown; created_at: string }
 export interface RunWithEvents extends AgentRun { events: AgentEvent[] }
+export type OverseerKey = 'channel' | 'engine' | 'workflow';
+/** One problem an overseer found and what it is doing about it (worker/src/overseers/store.ts). */
+export interface OverseerCase {
+  id: string; overseer: OverseerKey; channel_id: string | null; key: string; status: 'open' | 'working' | 'needs_you' | 'yours' | 'resolved'; title: string;
+  signal: { text?: string }; analysis: { headline: string; happening: string; causes: { cause: string; evidence: string; confidence: string }[]; plan: string[]; owner_todo: string[] } | null;
+  actions: { at: string; type: string; text: string; why: string; undo?: unknown; undone?: string }[];
+  fix: { state: 'requested' | 'running' | 'proposed' | 'merged' | 'closed' | 'failed'; title: string; url?: string } | null;
+  act_at: string | null; check_at: string | null; outcome: string | null; opened_at: string; resolved_at: string | null;
+}
+export interface OverseerState { switches?: Partial<Record<OverseerKey, { on?: boolean; act?: boolean }>>; checked?: Partial<Record<OverseerKey, string>> }
 export interface SystemCheck { key: string; area: string; status: 'ok' | 'warn' | 'error'; message: string; fix: string | null; channel_id: string | null; updated_at: string }
 export interface Metric { channel_id: string; platform: Platform; followers: number | null; total_views: number | null; captured_at: string }
 
@@ -82,9 +92,9 @@ export function brandOf(c: Pick<Channel, 'name' | 'style'>): Brand {
 
 /** The owner's instructions for a channel (worker/src/instructions.ts): house rules every agent follows first,
  *  plus an optional note per agent. The one place channel taste lives; mirrored to the vault. */
-export const AGENT_KEYS = ['ideator', 'reviewer', 'strategist', 'scout', 'formatLab'] as const;
+export const AGENT_KEYS = ['ideator', 'reviewer', 'strategist', 'scout', 'formatLab', 'overseer'] as const;
 export type AgentKey = (typeof AGENT_KEYS)[number];
-export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)' };
+export const AGENT_LABEL: Record<AgentKey, string> = { ideator: 'Ideator (plans videos)', reviewer: 'Reviewer (checks videos)', strategist: 'Strategist (reads results)', scout: 'Scout (finds trends)', formatLab: 'Format Lab (invents formats)', overseer: 'Overseer (steps in on problems)' };
 export interface ChannelInstructions { house: string[]; agents: Partial<Record<AgentKey, string>>; updated_at?: string; mirrored?: string }
 /** The house rules as a list. A value saved as text (a JSON list, or one rule per line) counts too: the owner's rules must never be dropped because of how they were stored. */
 function houseRules(raw: unknown): string[] {
@@ -116,6 +126,8 @@ export interface IdeaDim { key: string; label: string; values: string[] }
 export const ideasOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { ideas?: { themes?: Theme[]; dims?: IdeaDim[] } })?.ideas ?? {}; return { themes: v.themes ?? [], dims: v.dims ?? [] }; };
 
 export type FormatStatus = 'experimental' | 'active' | 'faded' | 'retired';
+/** Set by the database on a format the owner retired for good; nothing can bring it back (migration 0013). */
+export const GONE = 'Retired for good by you';
 export interface ChannelFormat {
   format_id: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null;
   reason: string | null; locked: boolean; status_since: string;

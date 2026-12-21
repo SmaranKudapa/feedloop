@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import { AGENT_KEYS, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type Post, type Ref } from '@/lib/types';
+import { AGENT_KEYS, GONE, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -370,9 +370,11 @@ export async function runWorkerNow() {
  * Owner override for a format on one channel: retire it now, bring it back, lock it in (results can promote
  * it but never fade or retire it) or unlock it so results decide again. Locking in a format that is fading
  * on results brings it straight back to active; one paused for a renderer bug stays paused until fixed.
+ * 'gone' retires it for good: the database then refuses to bring it back, whoever asks (migration 0013).
  */
-export async function formatAction(channelId: string, formatId: string, action: 'retire' | 'restore' | 'lock' | 'unlock') {
+export async function formatAction(channelId: string, formatId: string, action: 'retire' | 'restore' | 'lock' | 'unlock' | 'gone') {
   await guard();
+  if (action === 'gone') { await retireForGood(channelId, formatId); refresh(); return; }
   let patch: Record<string, unknown> = action === 'retire' ? { status: 'retired', locked: false, weight: 0, reason: 'Retired by you' }
     : action === 'restore' ? { status: 'experimental', locked: false, weight: 0.12, reason: 'Brought back by you for another trial' }
     : { locked: action === 'lock' };
@@ -387,6 +389,55 @@ export async function formatAction(channelId: string, formatId: string, action: 
   }
   if (isDemo) Object.assign(demo().channelFormats.find((r) => r.format_id === formatId)!, patch, stamp);
   else must(await db().from('channel_formats').update({ ...patch, ...stamp, updated_at: new Date().toISOString() }).eq('channel_id', channelId).eq('format_id', formatId));
+  refresh();
+}
+
+async function retireForGood(channelId: string, formatId: string) {
+  if (isDemo) {
+    const s = demo();
+    Object.assign(s.channelFormats.find((r) => r.format_id === formatId)!, { status: 'retired', weight: 0, locked: false, reason: GONE });
+    s.overseerCases = s.overseerCases.filter((c) => c.key !== `engine:${formatId}`);
+    return;
+  }
+  must(await db().from('channel_formats').update({ gone: true, status: 'retired', status_since: now(), updated_at: now() }).eq('channel_id', channelId).eq('format_id', formatId).select('format_id'));
+  // nothing is broken any more once no channel wants this format back
+  const { data } = await db().from('channel_formats').select('channel_id').eq('format_id', formatId).eq('gone', false).or('status.neq.retired,reason.like.Retired: self-repair*').limit(1);
+  if (data?.length) return;
+  await db().from('system_checks').update({ status: 'ok', message: 'A format with a drawing bug was retired for good.', fix: null, updated_at: now() }).eq('key', `engine:${formatId}`).neq('status', 'ok');
+  await db().from('overseer_cases').update({ status: 'resolved', outcome: 'You retired the format for good.', resolved_at: now(), updated_at: now() }).eq('key', `engine:${formatId}`).neq('status', 'resolved');
+}
+
+/** Overseers page: a case's buttons. Changing a channel (stepping in, undoing) is the worker's job, the rest is just the case's state. */
+export async function overseerAction(caseId: string, action: 'act' | 'undo' | 'mine' | 'theirs' | 'done', index?: number) {
+  await guard();
+  const patch = action === 'mine' ? { status: 'yours' as const, act_at: null, check_at: null }
+    : action === 'theirs' ? { status: 'open' as const, act_at: now() }
+    : action === 'done' ? { status: 'resolved' as const, resolved_at: now(), outcome: 'You marked it as done.' } : null;
+  if (isDemo) {
+    const c = demo().overseerCases.find((x) => x.id === caseId);
+    if (!c) return;
+    if (patch) Object.assign(c, patch);
+    if (action === 'undo') c.actions = c.actions.map((a, i) => (i === index ? { ...a, undone: now() } : a));
+  } else if (patch) must(await db().from('overseer_cases').update({ ...patch, updated_at: now() }).eq('id', caseId).select('id'));
+  else {
+    const { data } = await db().from('overseer_cases').select('channel_id').eq('id', caseId).maybeSingle();
+    const channel_id = (data as { channel_id: string | null } | null)?.channel_id;
+    if (!channel_id) return;
+    must(await db().from('commands').insert({ channel_id, type: action === 'act' ? 'overseer_act' : 'overseer_undo', payload: { case_id: caseId, ...(action === 'undo' ? { action: index } : {}) } }));
+    await kickWorker();
+  }
+  refresh();
+}
+
+/** Turn an overseer on or off, or let it only tell and never change anything. */
+export async function setOverseer(key: OverseerKey, patch: { on?: boolean; act?: boolean }) {
+  await guard();
+  const merge = (s: OverseerState): OverseerState => ({ ...s, switches: { ...s.switches, [key]: { ...s.switches?.[key], ...patch } } });
+  if (isDemo) demo().overseerState = merge(demo().overseerState);
+  else {
+    const { data } = await db().from('worker_state').select('value').eq('key', 'overseers').maybeSingle();
+    must(await db().from('worker_state').upsert({ key: 'overseers', value: merge(((data as { value?: OverseerState } | null)?.value ?? {})), updated_at: now() }).select('key'));
+  }
   refresh();
 }
 

@@ -6,7 +6,7 @@ import { demo } from './demo';
 import { FORMATS } from './formats';
 import { ago } from './format';
 import { weightOf, type PlanCalibration } from './plan';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -235,6 +235,25 @@ export const getHealth = cache(async (): Promise<{ checks: SystemCheck[]; failed
     return { checks: [workerCheck, ...s.checks].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: s.runs.filter((r) => r.status === 'failed').map((r) => ({ agent: r.agent, summary: r.summary, started_at: r.started_at, channel_id: r.channel_id })) };
   }
   return { checks: [workerCheck, ...((checks?.data ?? []) as SystemCheck[])].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: (failed?.data ?? []) as any };
+});
+
+/** The overseers: problems they are on, the ones they closed lately, and their switches. `ready` is false until their table exists. */
+export async function getOverseers(): Promise<{ ready: boolean; cases: OverseerCase[]; state: OverseerState }> {
+  await connection();
+  if (isDemo) { const s = demo(); return { ready: true, cases: s.overseerCases, state: s.overseerState }; }
+  const [open, closed, st] = await Promise.all([
+    db().from('overseer_cases').select('*').neq('status', 'resolved').order('opened_at', { ascending: false }),
+    db().from('overseer_cases').select('*').eq('status', 'resolved').order('resolved_at', { ascending: false }).limit(15),
+    db().from('worker_state').select('value').eq('key', 'overseers').maybeSingle(),
+  ]);
+  return { ready: !open.error, cases: [...(open.data ?? []), ...(closed.data ?? [])] as OverseerCase[], state: ((st.data as { value?: OverseerState } | null)?.value ?? {}) };
+}
+
+/** How many problems the overseers are on, and how many wait for the owner (nav and Home). */
+export const overseerCount = cache(async (): Promise<{ open: number; needsYou: number }> => {
+  await connection();
+  const rows = isDemo ? demo().overseerCases.filter((c) => c.status !== 'resolved') : (await db().from('overseer_cases').select('status').neq('status', 'resolved')).data ?? [];
+  return { open: rows.length, needsYou: rows.filter((r) => (r as { status: string }).status === 'needs_you').length };
 });
 
 /** Rules learned from reviewing videos, plus the owner's own. */

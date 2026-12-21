@@ -1,6 +1,6 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { Box, Circle, Edge, Vec2, World, type Body } from 'planck';
-import { countryOutline, flagImage, pointInRing } from './assets.js';
+import { countryOutline, flagImage, pointInRing, outlineArea } from './assets.js';
 import { MELODIES, toMidi } from './melodies.js';
 import { CX, H, hexA, Rng, Sim, W } from './sims.js';
 import type { Competitor, SimSpec } from './types.js';
@@ -800,7 +800,7 @@ export class FitOutline extends Sim {
   cells: boolean[][] = [];
   owner: number[][] = [];
   pieces: Piece[] = [];
-  G: number;
+  cols: number; rows: number;
   cell: number;
   ox: number; oy: number;
   name: string;
@@ -811,15 +811,29 @@ export class FitOutline extends Sim {
     const code = spec.outline?.country ?? 'it';
     this.name = spec.competitors[0]?.label ?? code.toUpperCase();
     const ring = countryOutline(code);
-    this.G = Math.round(Math.min(34, Math.max(14, spec.params.grid ?? 24)));
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     const wN = Math.max(...xs), hN = Math.max(...ys);
     // fill the play area (960 wide, ~880 tall between the hook and the piece counter)
     const box = Math.min(1100, 960 / Math.max(0.05, wN), 880 / Math.max(0.05, hN));
-    this.cell = box / this.G;
-    this.ox = CX - (wN * box) / 2; this.oy = 1010 - (hN * box) / 2;
-    for (let gy = 0; gy < this.G; gy++) { this.cells.push([]); this.owner.push([]); for (let gx = 0; gx < this.G; gx++) { this.cells[gy].push(pointInRing((gx + 0.5) / this.G, (gy + 0.5) / this.G, ring)); this.owner[gy].push(-1); } }
-    this.keepLargestComponent();
+    // the squares are sized by the country's own area, not by its longest side: a long, narrow country gets as many
+    // (smaller) squares as a round one, so every coastline stays recognisable
+    const grid = Math.min(34, Math.max(14, spec.params.grid ?? 24));
+    this.cell = Math.min(34, Math.max(9, Math.sqrt((outlineArea(ring) * box * box) / (1.1 * grid * grid))));
+    this.cols = Math.ceil((wN * box) / this.cell); this.rows = Math.ceil((hN * box) / this.cell);
+    this.ox = CX - (this.cols * this.cell) / 2; this.oy = 1010 - (this.rows * this.cell) / 2;
+    // a square counts when enough of it is land; if that cuts the country in two at a narrow strip (Thailand, Chile),
+    // less land is enough, so no part of the shape goes missing
+    for (const need of [4, 3, 2, 1]) {
+      this.cells = Array.from({ length: this.rows }, (_, gy) => Array.from({ length: this.cols }, (_, gx) => {
+        let land = 0;
+        for (const dx of [0.17, 0.5, 0.83]) for (const dy of [0.17, 0.5, 0.83]) if (pointInRing(((gx + dx) * this.cell) / box, ((gy + dy) * this.cell) / box, ring)) land++;
+        return land >= need;
+      }));
+      const count = () => this.cells.reduce((m, row) => m + row.filter(Boolean).length, 0), all = count();
+      this.keepLargestComponent();
+      if (count() >= all * 0.98) break;
+    }
+    this.owner = this.cells.map((row) => row.map(() => -1));
     this.cutPieces(Math.max(5, Math.min(16, spec.pieces ?? 10)));
     // light and dark stains, coloured so neighbouring pieces never match (clear placements)
     const tones = ['#ffd9a0', '#c4733a', '#f3b46b', '#8e4f24', '#ffe9c4', '#dd9450'];
@@ -842,20 +856,20 @@ export class FitOutline extends Sim {
   keepLargestComponent() {
     const seen = this.cells.map((row) => row.map(() => false));
     let best: [number, number][] = [];
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) {
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) {
       if (!this.cells[y][x] || seen[y][x]) continue;
       const comp: [number, number][] = [], stack: [number, number][] = [[x, y]]; seen[y][x] = true;
-      while (stack.length) { const [cx, cy] = stack.pop()!; comp.push([cx, cy]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < this.G && ny < this.G && this.cells[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; stack.push([nx, ny]); } } }
+      while (stack.length) { const [cx, cy] = stack.pop()!; comp.push([cx, cy]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < this.cols && ny < this.rows && this.cells[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; stack.push([nx, ny]); } } }
       if (comp.length > best.length) best = comp;
     }
     const keep = new Set(best.map(([x, y]) => `${x},${y}`));
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) this.cells[y][x] = keep.has(`${x},${y}`);
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) this.cells[y][x] = keep.has(`${x},${y}`);
   }
 
   /** Grow N compact regions from spread-out seeds: these are the puzzle pieces. */
   cutPieces(n: number) {
     const all: [number, number][] = [];
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) all.push([x, y]);
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) if (this.cells[y][x]) all.push([x, y]);
     const seeds: [number, number][] = [all[Math.floor(this.rng.next() * all.length)]];
     while (seeds.length < Math.min(n, all.length)) {
       let bp = all[0], bd = -1;
@@ -870,13 +884,13 @@ export class FitOutline extends Sim {
         const next: [number, number][] = [];
         for (const [x, y] of front) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => this.rng.next() - 0.5)) {
           const nx = x + dx, ny = y + dy;
-          if (nx >= 0 && ny >= 0 && nx < this.G && ny < this.G && this.cells[ny][nx] && this.owner[ny][nx] < 0) { this.owner[ny][nx] = i; next.push([nx, ny]); grew = true; }
+          if (nx >= 0 && ny >= 0 && nx < this.cols && ny < this.rows && this.cells[ny][nx] && this.owner[ny][nx] < 0) { this.owner[ny][nx] = i; next.push([nx, ny]); grew = true; }
         }
         fronts[i] = next;
       });
     }
     const groups: [number, number][][] = seeds.map(() => []);
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.owner[y][x] >= 0) groups[this.owner[y][x]].push([x, y]);
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) if (this.owner[y][x] >= 0) groups[this.owner[y][x]].push([x, y]);
     // place big pieces first and save a mid-sized one for the dramatic last slot
     const sorted = groups.map((cells, i) => ({ cells, i })).filter((g) => g.cells.length).sort((a, b) => b.cells.length - a.cells.length);
     const lastIdx = Math.floor(sorted.length / 2);
@@ -910,15 +924,19 @@ export class FitOutline extends Sim {
     // wood floor
     ctx.fillStyle = '#5e3f26'; ctx.fillRect(0, 0, W, H);
     for (const g of this.grain) { ctx.fillStyle = `rgba(30,15,5,${g.a})`; ctx.fillRect(g.x, g.y, g.w, 3); }
-    const c = this.cell;
+    const c = this.cell, zoom = this.zoom();
+    ctx.save(); ctx.translate(CX, 1010); ctx.scale(zoom, zoom); ctx.translate(-CX, -1010);
+    // a pale rim routed into the wood, so the silhouette reads at a glance, empty or full
+    ctx.fillStyle = '#f0d3a2';
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) if (this.cells[y][x]) ctx.fillRect(this.ox + x * c - 7, this.oy + y * c - 7, c + 14, c + 14);
     // the hole
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) { ctx.fillStyle = '#1b120b'; ctx.fillRect(this.ox + x * c, this.oy + y * c, c + 0.6, c + 0.6); }
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) if (this.cells[y][x]) { ctx.fillStyle = '#1b120b'; ctx.fillRect(this.ox + x * c, this.oy + y * c, c + 0.6, c + 0.6); }
     ctx.lineWidth = 3;
-    for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) {
+    for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) {
       if (!this.cells[y][x]) continue;
       const px = this.ox + x * c, py = this.oy + y * c;
       if (y === 0 || !this.cells[y - 1][x]) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(px, py + 1); ctx.lineTo(px + c, py + 1); ctx.stroke(); }
-      if (y === this.G - 1 || !this.cells[y + 1][x]) { ctx.strokeStyle = 'rgba(255,220,170,0.25)'; ctx.beginPath(); ctx.moveTo(px, py + c); ctx.lineTo(px + c, py + c); ctx.stroke(); }
+      if (y === this.rows - 1 || !this.cells[y + 1][x]) { ctx.strokeStyle = 'rgba(255,220,170,0.25)'; ctx.beginPath(); ctx.moveTo(px, py + c); ctx.lineTo(px + c, py + c); ctx.stroke(); }
     }
     // pieces
     this.pieces.forEach((p, k) => {
@@ -952,9 +970,16 @@ export class FitOutline extends Sim {
       const k = Math.min(1, (this.t - this.finishT) / 0.5);
       ctx.globalAlpha = 0.5 * (1 - k);
       ctx.fillStyle = '#fff2c8';
-      for (let y = 0; y < this.G; y++) for (let x = 0; x < this.G; x++) if (this.cells[y][x]) ctx.fillRect(this.ox + x * c, this.oy + y * c, c, c);
+      for (let y = 0; y < this.rows; y++) for (let x = 0; x < this.cols; x++) if (this.cells[y][x]) ctx.fillRect(this.ox + x * c, this.oy + y * c, c, c);
       ctx.globalAlpha = 1;
     }
+    ctx.restore();
+  }
+
+  /** Eases in on the shape while the last piece slides home, and back out for the answer. */
+  zoom() {
+    const p = this.pieces[this.pieces.length - 1], s = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    return 1 + 0.1 * s((this.t - p.t0) / (p.t1 - p.t0)) * (this.finished ? 1 - s((this.t - this.finishT - 0.3) / 0.6) : 1);
   }
 
   drawScoreboard(ctx: SKRSContext2D) {
@@ -974,9 +999,9 @@ export class FitOutline extends Sim {
     // hold on the finished shape first, then reveal the answer ABOVE it so the shape stays visible
     const k = Math.min(1, (this.t - this.finishT - 0.9) / 0.4);
     if (k <= 0) return;
-    const g = ctx.createLinearGradient(0, 0, 0, 600);
+    const g = ctx.createLinearGradient(0, 0, 0, 550);
     g.addColorStop(0, `rgba(0,0,0,${0.92 * k})`); g.addColorStop(0.8, `rgba(0,0,0,${0.85 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 600);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 550);
     ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (this.comps[0]) flagBall(ctx, CX, 250, 90 * easeBack(k), this.comps[0], 1, false);
     const size = textFit(ctx, this.name.toUpperCase(), 900, 100, 960);
