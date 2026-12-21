@@ -21,6 +21,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - In hero videos, only use a run where the hero survives well into the video (at least about half of it, through several box closes with a crowd around it). _(caught 1×)_
   - e.g. Wolverine is on screen only in frames 1-2 (count 1). By frame 3 (count 6) the yellow ball has been crushed, and frames 3-12 are an anonymous crowd. The title's question is answered within roughly the first 8-12s, leaving no one to root for over the remaining 35s or so.
 
+## All videos
+- Titles and captions should only ask viewers to guess a number the video actually shows, such as the final ball count in ring crusher formats. _(caught 1×)_
+  - e.g. The title ("How many hammer slams until the ring explodes?") and the caption ("Guess the slam count before it blows") promise a slam-count answer. The only counter counts balls (1 up to 3,451), so a viewer who guessed never gets the answer unless they counted every slam by hand.
+
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Beat blocks] The hero ball must stay identifiable all video (bigger, a strong glow or halo, a colour not reused by generation balls). When it is crushed, show it clearly, or show that it is still alive at the explosion. _(seen 1×)_
 - [Hook trap] The hero ball must be clearly distinguishable at all times: larger, with a strong halo or trail, and never a colour shared with generation balls. The tagline must not name a colour that other balls also use. _(seen 1×)_
