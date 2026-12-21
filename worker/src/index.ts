@@ -27,6 +27,7 @@ import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { cleanupStorage } from './cleanup.js';
 import { syncChangelog } from './changelog.js';
+import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
 
@@ -316,6 +317,8 @@ async function main() {
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
+  // before any long work, so it arrives at 8 and not when the run ends
+  await morningDigest().catch((e) => console.error('morning summary failed', e));
   // what changed behind each channel, for the dashboard's Updates tab
   await syncChangelog().catch((e) => console.error('changelog sync failed', e));
   // merge the reviewer's rules if they've piled up (keeps the ideator's instructions short and sane)
@@ -348,6 +351,7 @@ async function main() {
     }
     await sendAlerts();
     await formatChanges();
+    await morningDigest().catch((e) => console.error('morning summary failed', e));
     await new Promise((r) => setTimeout(r, Math.max(1000, config.tickMs - (Date.now() - t0))));
   }
 }
