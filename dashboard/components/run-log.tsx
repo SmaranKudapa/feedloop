@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Icon } from '@/components/icons';
 import { agentColor, AGENTS } from '@/lib/game';
 import { ago } from '@/lib/format';
 import type { RunWithEvents } from '@/lib/types';
@@ -32,13 +32,12 @@ export function Detail({ value, depth = 0 }: { value: unknown; depth?: number })
 }
 
 /** One row per agent run; open it to see every step it took and what it produced. */
-export function RunLog({ runs, compact = false, channelId, tz }: { runs: RunWithEvents[]; compact?: boolean; channelId?: string; tz: string }) {
-  if (!runs.length) return <p className="muted">Nothing yet. Once the worker runs, every step the agents take shows up here.</p>;
+export function RunLog({ runs, tz }: { runs: RunWithEvents[]; tz: string }) {
+  if (!runs.length) return <p className="muted">Nothing yet.</p>;
   return (
     <ol className="runs">
       {runs.map((r) => {
         const secs = r.finished_at ? Math.round((+new Date(r.finished_at) - +new Date(r.started_at)) / 1000) : null;
-        const steps = r.events.filter((e) => e.message !== r.summary || e.detail != null);
         const name = AGENTS.find((a) => a.key === r.agent)?.name ?? r.agent;
         return (
           <li key={r.id} className={`run ${r.status}`}>
@@ -47,12 +46,12 @@ export function RunLog({ runs, compact = false, channelId, tz }: { runs: RunWith
                 <span className="rdot" style={{ background: agentColor(r.agent) }} aria-hidden="true" />
                 <span className="rbody">
                   <span className="rhead"><b style={{ color: agentColor(r.agent) }}>{name}</b>
-                    <span className={`tag ${r.status === 'running' ? 'live' : r.status === 'failed' ? 'bad' : ''}`}>{r.status === 'running' ? 'Working' : r.status === 'failed' ? 'Failed' : 'Done'}</span>
-                    <span className="faint mono">{ago(r.started_at)} ago{secs != null ? ` · ${secs < 90 ? `${secs}s` : `${Math.round(secs / 60)}m`}` : ''}</span>
+                    {r.status !== 'succeeded' && <span className={`tag ${r.status === 'running' ? 'live' : r.status === 'failed' ? 'bad' : ''}`}>{r.status === 'running' ? 'Working' : r.status === 'failed' ? 'Failed' : r.status}</span>}
+                    <span className="faint num" title={secs != null ? `Took ${secs < 90 ? `${secs}s` : `${Math.round(secs / 60)}m`}` : undefined}>{ago(r.started_at)}</span>
                   </span>
-                  <span className={`rsum ${compact ? 'clamp' : ''}`}>{r.summary || r.events.at(-1)?.message || '…'}</span>
+                  <span className="rsum clamp">{r.summary || r.events.at(-1)?.message || '…'}</span>
                 </span>
-                <span className="rmore" aria-hidden="true">{steps.length ? `${steps.length} step${steps.length > 1 ? 's' : ''}` : 'details'}</span>
+                <span className="chev"><Icon name="chevron" size={18} /></span>
               </summary>
               <ol className="steps">
                 {r.events.map((e) => (
@@ -69,7 +68,6 @@ export function RunLog({ runs, compact = false, channelId, tz }: { runs: RunWith
           </li>
         );
       })}
-      {compact && channelId && <li className="runs-more"><Link href={`/channels/${channelId}/activity`}>See full activity history →</Link></li>}
     </ol>
   );
 }

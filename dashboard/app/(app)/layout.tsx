@@ -1,63 +1,47 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { logout } from '@/app/actions';
-import { authMode } from '@/lib/auth';
 import { getHealth, getRunPlan, listChannels, workerStatus } from '@/lib/data';
 import { getTimezone } from '@/lib/settings';
 import { ago, clock } from '@/lib/format';
+import { brandOf } from '@/lib/types';
+import { themeOf } from '@/lib/theme';
+import { ChannelAvatar } from '@/components/avatars';
 import { Logo } from '@/components/bits';
+import { Icon } from '@/components/icons';
+import { PullToRefresh } from '@/components/pull-to-refresh';
 import { ChannelSwitcher } from '@/components/nav';
 
 // Everything here is live data, so the static shell is just the frame; content streams in.
 async function TopbarLive() {
   const [channels, worker, health, tz, plan] = await Promise.all([listChannels(), workerStatus(), getHealth(), getTimezone(), getRunPlan()]);
   const issues = health.checks.filter((c) => c.status !== 'ok');
+  const [cls, text, title] = worker.demo ? ['', 'Demo', 'Sample data. Add your Supabase keys to connect your real channels (README, step 2).']
+    : plan.running ? ['on pulse', 'Working', 'The agents are working now']
+    : plan.aiPausedUntil ? ['wait', `AI back ${clock(plan.aiPausedUntil, tz, true)}`, 'Your Claude plan limit was reached']
+    : worker.seenAt ? [worker.online ? 'on' : 'off', clock(plan.next!, tz), `Next run. Last one ${ago(worker.seenAt)} ago`]
+    : ['off', 'Not started', 'The worker hasn’t started'];
   return (
     <>
-      <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name }))} />
-      <span className="worker" title={worker.seenAt ? `Last heartbeat ${clock(worker.seenAt, tz, true)}` : 'No heartbeat yet'}>
-        <span className={`dot ${worker.demo ? '' : plan.running ? 'on pulse' : plan.aiPausedUntil ? 'wait' : worker.online ? 'on' : 'off'}`} aria-hidden="true" />
-        {worker.demo ? 'Demo data'
-          : plan.running ? 'Agents running now'
-          : plan.aiPausedUntil ? `Claude limit · AI resumes ${clock(plan.aiPausedUntil, tz, true)}`
-          : worker.seenAt ? `Next run ${clock(plan.next!, tz)} · last ${ago(worker.seenAt)} ago`
-          : 'Worker not started'}
-      </span>
-      {issues.length > 0 && <Link href="/#health" className={`issues ${issues.some((c) => c.status === 'error') ? 'error' : 'warn'}`}>{issues.length} issue{issues.length > 1 ? 's' : ''}</Link>}
-      {authMode() === 'password' && <form action={logout}><button className="btn ghost sm">Sign out</button></form>}
+      <ChannelSwitcher channels={channels.map((c) => ({ id: c.id, name: c.name, theme: themeOf(brandOf(c)), face: <ChannelAvatar brand={brandOf(c)} size={30} /> }))} />
+      {issues.length > 0 && <Link href="/#health" className={`issues ${issues.some((c) => c.status === 'error') ? 'error' : 'warn'}`} aria-label={`${issues.length} issue${issues.length > 1 ? 's' : ''}`}><Icon name="alert" size={15} />{issues.length}</Link>}
+      <span className={`worker ${/^(on|)$/.test(cls) ? 'calm' : ''}`} title={title}><span className={`dot ${cls}`} aria-hidden="true" /><span className="sr-only">{title}.</span><span className="worker-t">{text}</span></span>
     </>
   );
 }
 
-async function DemoBanner() {
-  const worker = await workerStatus();
-  if (!worker.demo) return null;
-  return (
-    <div className="banner" role="note">
-      You’re looking at sample data. Add your Supabase keys to the dashboard’s environment to connect your real channels (README, step 2).
-    </div>
-  );
-}
-
 function Skeleton() {
-  return (
-    <div aria-busy="true" aria-label="Loading">
-      <div style={{ height: 34, width: 260, background: 'var(--slab)', borderRadius: 8, marginBottom: 24 }} />
-      <div className="panel" style={{ height: 180 }} />
-      <div className="panel" style={{ height: 260 }} />
-    </div>
-  );
+  return <div className="skel" aria-busy="true" aria-label="Loading"><i style={{ height: 190 }} /><i style={{ height: 120 }} /><i style={{ height: 260 }} /></div>;
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <PullToRefresh />
       <header className="topbar">
-        <Link href="/" className="brand"><Logo /> Feedloop</Link>
+        <Link href="/" className="brand" aria-label="Feedloop home"><Logo size={26} /><span>Feedloop</span></Link>
         <Suspense fallback={<div style={{ flex: 1 }} />}><TopbarLive /></Suspense>
       </header>
       <main>
-        <Suspense fallback={null}><DemoBanner /></Suspense>
         <Suspense fallback={<Skeleton />}>{children}</Suspense>
       </main>
     </>

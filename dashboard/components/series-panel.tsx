@@ -11,9 +11,6 @@ export function SeriesPanel({ rows, tz }: { rows: SeriesRow[]; tz: string }) {
         <h2 id="series-h">Series</h2>
         <span className="muted" style={{ fontSize: 13 }}>{rows.filter((r) => r.status === 'active').length} running</span>
       </div>
-      <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>
-        A series is a run of videos that belong together, like a tournament. Its episodes post in order, one at a time, mixed in with normal videos (never two in a row).
-      </p>
       {rows.length === 0 && <p className="faint" style={{ fontSize: 13.5 }}>No series yet.</p>}
       <div className="stack" style={{ gap: 12 }}>
         {rows.map((s) => {
@@ -27,7 +24,7 @@ export function SeriesPanel({ rows, tz }: { rows: SeriesRow[]; tz: string }) {
               </div>
               <p className="faint" style={{ fontSize: 12.5, margin: '4px 0 8px' }}>
                 {posted}{s.total_episodes ? ` of ${s.total_episodes}` : ''} posted
-                {s.status === 'active' && (waiting ? ` · next up: part ${waiting.episode ?? '?'} (${(STATUS[waiting.status] ?? waiting.status).toLowerCase()})` : ' · the next part is made after another video')}
+                {s.status === 'active' && (waiting ? ` · next up: part ${waiting.episode ?? '?'} (${(STATUS[waiting.status] ?? waiting.status).toLowerCase()})` : '')}
                 {s.data?.champion ? ` · champion: ${s.data.champion}` : ''}
               </p>
               {s.episodes.length > 0 && (

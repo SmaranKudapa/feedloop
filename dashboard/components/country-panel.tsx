@@ -7,9 +7,8 @@ export function CountryPanel({ rows }: { rows: CountryBallRow[] }) {
     <section className="panel" aria-labelledby="balls-h">
       <div className="panel-head">
         <h2 id="balls-h">Country balls</h2>
-        <span className="muted" style={{ fontSize: 13 }}>{rows.length} countries</span>
+        <span className="muted" style={{ fontSize: 13 }}>{rows.length}</span>
       </div>
-      <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>Every country that has competed in this channel&apos;s videos, and how many videos it was in. New countries join when an idea uses them.</p>
       {rows.length ? (
         <ul className="cast-grid">
           {rows.map((r) => (
@@ -22,7 +21,7 @@ export function CountryPanel({ rows }: { rows: CountryBallRow[] }) {
             </li>
           ))}
         </ul>
-      ) : <p className="faint" style={{ fontSize: 13 }}>No country balls yet. They show up once a video with countries is made.</p>}
+      ) : <p className="faint" style={{ fontSize: 13 }}>None yet.</p>}
     </section>
   );
 }

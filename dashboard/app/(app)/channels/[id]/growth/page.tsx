@@ -1,11 +1,31 @@
 import { getMetrics, getPosts } from '@/lib/data';
-import { compact, full, templateName } from '@/lib/format';
-import { PLATFORM_LABEL, PLATFORMS, type Metric, type Platform } from '@/lib/types';
+import { compact, full } from '@/lib/format';
+import { views } from '@/lib/game';
+import { PLATFORM_LABEL, PLATFORMS, type Metric, type Platform, type Post } from '@/lib/types';
 import { PLATFORM_COLOR } from '@/components/bits';
+import { Delta } from '@/components/game';
 import { GrowthChart } from '@/components/growth-chart';
+import { Empty, Roll } from '@/components/ui';
 
 function latest(ms: Metric[], p: Platform, before = Infinity) {
   return ms.filter((m) => m.platform === p && new Date(m.captured_at).getTime() <= before).at(-1)?.followers ?? null;
+}
+
+function Bars({ rows, max }: { rows: { p: Post; v: number }[]; max: number }) {
+  return (
+    <ol className="vbars">
+      {rows.map(({ p, v }) => {
+        const url = p.publications?.find((x) => x.url)?.url;
+        return (
+          <li key={p.id}>
+            <span className="vb-t">{url ? <a href={url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}</span>
+            <b className="num">{compact(v)}</b>
+            <span className="kb"><i style={{ width: `${(v / max) * 100}%` }} /></span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export default async function Growth({ params }: { params: Promise<{ id: string }> }) {
@@ -14,62 +34,30 @@ export default async function Growth({ params }: { params: Promise<{ id: string 
   const sorted = [...metrics].sort((a, b) => +new Date(a.captured_at) - +new Date(b.captured_at));
   const weekAgo = Date.now() - 7 * 86400_000;
   const plats = PLATFORMS.filter((p) => sorted.some((m) => m.platform === p));
-  const published = posts.filter((p) => p.status === 'published');
-  const ranked = published.map((p) => {
-    const pubs = p.publications ?? [];
-    const views = pubs.reduce((s, x) => s + (x.views ?? 0), 0);
-    const eng = pubs.reduce((s, x) => s + x.likes + x.comments + x.shares, 0);
-    return { p, views, rate: views ? eng / views : 0 };
-  }).sort((a, b) => b.views - a.views);
-  const total = ranked.reduce((s, r) => s + r.views, 0);
+  const ranked = posts.filter((p) => p.status === 'published').map((p) => {
+    const v = views(p);
+    return { p, v };
+  }).sort((a, b) => b.v - a.v);
+  const total = ranked.reduce((s, r) => s + r.v, 0);
+  const max = Math.max(1, ranked[0]?.v ?? 1);
 
   return (
     <div className="stack">
-      <div className="kpis">
+      <div className="facts">
         {plats.map((p) => {
           const now = latest(sorted, p) ?? 0;
-          const then = latest(sorted, p, weekAgo) ?? 0;
-          const d = now - then;
-          return (
-            <div className="kpi" key={p}>
-              <div className="label"><i className="pdot" style={{ background: PLATFORM_COLOR[p] }} />{PLATFORM_LABEL[p]} followers</div>
-              <div className="value">{full(now)}</div>
-              <div className="delta"><span className={d >= 0 ? 'up' : 'down'}>{d >= 0 ? '+' : ''}{full(d)}</span> vs 7 days ago</div>
-            </div>
-          );
+          return <div key={p}><span><i className="pdot" style={{ background: PLATFORM_COLOR[p] }} />{PLATFORM_LABEL[p].split(' ')[0]}</span><b><Roll value={full(now)} /></b><span>followers <Delta n={now - (latest(sorted, p, weekAgo) ?? 0)} /></span></div>;
         })}
-        <div className="kpi">
-          <div className="label">Views across all posts</div>
-          <div className="value">{compact(total)}</div>
-          <div className="delta">{published.length} videos · avg {compact(published.length ? total / published.length : 0)} each</div>
-        </div>
+        <div><span>All videos</span><b><Roll value={compact(total)} /></b><span>views, {compact(ranked.length ? total / ranked.length : 0)} avg</span></div>
       </div>
-
       <section className="panel" aria-labelledby="g-h">
-        <div className="panel-head"><h2 id="g-h">Followers over time</h2></div>
+        <div className="panel-head"><h2 id="g-h">Followers</h2></div>
         <GrowthChart metrics={sorted} />
       </section>
-
       <section className="panel" aria-labelledby="top-h">
-        <div className="panel-head"><h2 id="top-h">What’s working</h2><span className="muted" style={{ fontSize: 13 }}>The ideator reads this list and doubles down on the winners</span></div>
-        {ranked.length ? (
-          <div className="table-scroll">
-            <table>
-              <thead><tr><th>Video</th><th>Template</th><th className="r">Predicted</th><th className="r">Views</th><th className="r">Engagement</th></tr></thead>
-              <tbody>
-                {ranked.map(({ p, views, rate }) => (
-                  <tr key={p.id}>
-                    <td style={{ minWidth: 220 }}>{p.title}</td>
-                    <td className="muted">{templateName(p.spec?.template)}</td>
-                    <td className="r">{p.predicted_score != null ? Math.round(p.predicted_score) : '-'}</td>
-                    <td className="r">{full(views)}</td>
-                    <td className="r">{(rate * 100).toFixed(1)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <p className="muted">No published videos yet.</p>}
+        <div className="panel-head"><h2 id="top-h">Top videos</h2></div>
+        {ranked.length ? <Bars rows={ranked.slice(0, 8)} max={max} /> : <Empty icon="videos">No videos posted yet.</Empty>}
+        {ranked.length > 8 && <details className="morerows"><summary>{ranked.length - 8} more</summary><Bars rows={ranked.slice(8)} max={max} /></details>}
       </section>
     </div>
   );

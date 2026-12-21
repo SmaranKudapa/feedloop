@@ -18,7 +18,6 @@ export function TimezoneForm({ current, zones }: { current: string; zones: strin
       <button className="btn sm" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>
       {state.ok && <span className="form-ok" role="status">Saved{state.moved ? `, ${state.moved} waiting video${state.moved > 1 ? 's' : ''} re-timed` : ''}.</span>}
       {state.error && <span className="form-error" role="alert">{state.error}</span>}
-      {browser && browser !== current && !state.ok && <span className="hint">This device is on {label(browser)}.</span>}
     </form>
   );
 }

@@ -10,16 +10,11 @@ export default async function Activity({ params, searchParams }: { params: Promi
   const [runs, tz] = await Promise.all([getRuns(id, { limit: 150, agent, failed: failed === '1' }), getTimezone()]);
   const href = (a?: string, f?: boolean) => `?${new URLSearchParams({ ...(a ? { agent: a } : {}), ...(f ? { failed: '1' } : {}) })}`;
   return (
-    <section className="panel" aria-labelledby="act-h">
-      <div className="panel-head">
-        <h2 id="act-h">Everything the agents did</h2>
-        <span className="muted" style={{ fontSize: 13 }}>Open any row to see each step, what it read and what it produced</span>
-      </div>
+    <section aria-label="Activity">
       <nav className="filters" aria-label="Filter activity">
-        <Link href={href(undefined, failed === '1')} className={!agent ? 'on' : ''}>All agents</Link>
-        {AGENTS.map((a) => <Link key={a.key} href={href(a.key, failed === '1')} className={agent === a.key ? 'on' : ''}>{a.name}</Link>)}
-        <span className="sep" />
-        <Link href={href(agent, failed !== '1')} className={failed === '1' ? 'on bad' : ''}>Failures only</Link>
+        <Link href={href(undefined, failed === '1')} scroll={false} className={!agent ? 'on' : ''}>All</Link>
+        <Link href={href(agent, failed !== '1')} scroll={false} className={failed === '1' ? 'on bad' : ''}>Failed</Link>
+        {AGENTS.map((a) => <Link key={a.key} href={href(a.key, failed === '1')} scroll={false} className={agent === a.key ? 'on' : ''}><i className="pdot" style={{ background: a.color }} />{a.name}</Link>)}
       </nav>
       <RunLog runs={runs} tz={tz} />
     </section>

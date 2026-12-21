@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { Icon } from './icons';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat, setReviewer } from '@/app/actions';
 
@@ -47,7 +48,7 @@ export function PauseButton({ channelId, paused }: { channelId: string; paused: 
   const [pending, start] = useTransition();
   return (
     <button className={`btn ${paused ? 'primary' : ''}`} disabled={pending} onClick={() => start(() => setChannelFlag(channelId, { status: paused ? 'active' : 'paused' }))}>
-      {paused ? 'Resume agents' : 'Pause agents'}
+      <Icon name={paused ? 'play' : 'pause'} size={16} fill={paused} />{paused ? 'Resume' : 'Pause'}
     </button>
   );
 }
@@ -58,18 +59,17 @@ export function ComposeNext({ channelId }: { channelId: string }) {
   useEffect(() => { if (state.ok) form.current?.reset(); }, [state]);
   return (
     <form action={action} ref={form}>
-      <label htmlFor="prompt">Make the next video yourself</label>
-      <textarea id="prompt" name="prompt" placeholder="e.g. Battle royale of the 6 most-searched snacks this week. Arena shrinks at 10s. End card: which snack did you pick?" required minLength={8} />
-      <p className="hint">Your brief jumps ahead of the agent’s own ideas. It still picks the template, colors and timing unless you specify them.</p>
+      <h2><label htmlFor="prompt">Make a video</label></h2>
+      <textarea id="prompt" name="prompt" rows={2} placeholder="6 most-searched snacks in a battle royale" required minLength={8} />
       <div className="row" style={{ marginTop: 12, justifyContent: 'space-between' }}>
         <div className="seg" role="radiogroup" aria-label="When to post">
-          <label><input type="radio" name="when" value="slot" defaultChecked /><span>Next posting slot</span></label>
-          <label><input type="radio" name="when" value="now" /><span>Post when it’s ready</span></label>
+          <label><input type="radio" name="when" value="slot" defaultChecked /><span>Next slot</span></label>
+          <label><input type="radio" name="when" value="now" /><span>When ready</span></label>
         </div>
-        <button className="btn primary" disabled={pending}>{pending ? 'Queuing…' : 'Queue my video'}</button>
+        <button className="btn primary" disabled={pending}>{pending ? 'Queuing…' : 'Queue video'}</button>
       </div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      {state.ok && <p className="form-ok" role="status">Queued. It’s next in line for the ideator.</p>}
+      {state.ok && <p className="form-ok" role="status">Queued. It’s next in line.</p>}
     </form>
   );
 }
@@ -79,7 +79,7 @@ export function AgentButton({ channelId, type, children }: { channelId: string; 
   const [sent, setSent] = useState(false);
   return (
     <button className="btn sm" disabled={pending || sent} onClick={() => start(async () => { await runAgentNow(channelId, type); setSent(true); setTimeout(() => setSent(false), 8000); })}>
-      {sent ? 'Sent to worker' : children}
+      {sent ? <><Icon name="check" size={16} />Sent</> : children}
     </button>
   );
 }
@@ -105,12 +105,11 @@ export function AddRef({ channelId }: { channelId: string }) {
     <form action={action} ref={form}>
       <div className="field">
         <label htmlFor="url">Link</label>
-        <input id="url" name="url" type="url" placeholder="https://youtube.com/shorts/… or a TikTok / Reels link" />
+        <input id="url" name="url" type="url" placeholder="YouTube, TikTok or Reels link" />
       </div>
       <div className="field">
-        <label htmlFor="notes">What should the agent take from it?</label>
-        <textarea id="notes" name="notes" placeholder="e.g. the bass hit when a ring breaks, or: do more country-vs-country battles" />
-        <p className="hint">Saved as a pinned note in your Obsidian vault and shown to the ideator ahead of anything the scout finds.</p>
+        <label htmlFor="notes">What to take from it</label>
+        <textarea id="notes" name="notes" rows={2} placeholder="The bass hit when a ring breaks" />
       </div>
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn primary" disabled={pending}>{pending ? 'Adding…' : 'Add reference'}</button>
@@ -123,16 +122,16 @@ export function AddRef({ channelId }: { channelId: string }) {
 export function RefButtons({ refId, pinned }: { refId: string; pinned: boolean }) {
   const [pending, start] = useTransition();
   return (
-    <div className="row" style={{ justifyContent: 'flex-end' }}>
-      <button className="btn ghost sm" disabled={pending} onClick={() => start(() => refAction(refId, pinned ? 'unpin' : 'pin'))}>{pinned ? 'Unpin' : 'Pin'}</button>
-      <button className="btn ghost sm" disabled={pending} onClick={() => start(() => refAction(refId, 'remove'))} aria-label="Remove reference">Remove</button>
+    <div className="row tight">
+      <button className={`iconbtn ${pinned ? 'on' : ''}`} disabled={pending} aria-pressed={pinned} aria-label={pinned ? 'Unpin' : 'Pin'} title={pinned ? 'Unpin' : 'Pin'} onClick={() => start(() => refAction(refId, pinned ? 'unpin' : 'pin'))}><Icon name="pin" size={18} fill={pinned} /></button>
+      <button className="iconbtn" disabled={pending} onClick={() => start(() => refAction(refId, 'remove'))} aria-label="Remove reference" title="Remove"><Icon name="close" size={18} /></button>
     </div>
   );
 }
 
 export function AccountControls({ accountId, enabled, platform, privacy }: { accountId: string; enabled: boolean; platform: string; privacy: string | null }) {
   const [pending, start] = useTransition();
-  const options = platform === 'tiktok' ? [['SELF_ONLY', 'Private (until app audit)'], ['PUBLIC_TO_EVERYONE', 'Public']]
+  const options = platform === 'tiktok' ? [['SELF_ONLY', 'Private'], ['PUBLIC_TO_EVERYONE', 'Public']]
     : platform === 'youtube' ? [['public', 'Public'], ['unlisted', 'Unlisted'], ['private', 'Private']] : null;
   return (
     <div className="row">
@@ -142,7 +141,7 @@ export function AccountControls({ accountId, enabled, platform, privacy }: { acc
           {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       )}
-      <button className="btn sm" disabled={pending} onClick={() => start(() => accountAction(accountId, enabled ? 'disable' : 'enable'))}>{enabled ? 'Stop posting here' : 'Resume posting'}</button>
+      <button className="btn sm" disabled={pending} onClick={() => start(() => accountAction(accountId, enabled ? 'disable' : 'enable'))}>{enabled ? 'Turn off' : 'Turn on'}</button>
       <button className="btn ghost sm danger" disabled={pending} onClick={() => start(() => accountAction(accountId, 'disconnect'))}>Disconnect</button>
     </div>
   );
@@ -181,7 +180,7 @@ export function FormatButtons({ channelId, formatId, status, locked }: { channel
     : <>
         <button className={`btn sm ${locked ? 'primary' : 'ghost'}`} disabled={pending} aria-pressed={locked} onClick={() => act(locked ? 'unlock' : 'lock')}
           title={locked ? 'Locked in: results can promote it but never fade or retire it. Click to let results decide again.' : 'Keep this format no matter how its first videos do. Results can still promote it.'}>
-          {locked ? 'Locked in' : 'Lock in'}
+          <Icon name="lock" size={15} />{locked ? 'Locked in' : 'Lock in'}
         </button>
         <button className="btn ghost sm" disabled={pending} onClick={() => act('retire')}>Retire</button>
       </>;
@@ -193,7 +192,7 @@ export function RunNowButton() {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <span className="row" style={{ gap: 8 }}>
-      <button className="btn sm primary" disabled={pending} onClick={() => start(async () => { const r = await runWorkerNow(); setMsg(r.started ? 'Started. Watch the log below.' : 'Needs GITHUB_TOKEN on the dashboard; otherwise it runs hourly.'); setTimeout(() => setMsg(null), 10000); })}>Run agents now</button>
+      <button className="btn sm primary" disabled={pending} onClick={() => start(async () => { const r = await runWorkerNow(); setMsg(r.started ? 'Started' : 'Needs GITHUB_TOKEN; runs hourly without it'); setTimeout(() => setMsg(null), 10000); })}><Icon name="bolt" size={16} fill />Run now</button>
       {msg && <span className="muted" style={{ fontSize: 12.5 }}>{msg}</span>}
     </span>
   );
@@ -201,12 +200,12 @@ export function RunNowButton() {
 
 export function LessonRemove({ channelId, lessonId }: { channelId: string; lessonId: string }) {
   const [pending, start] = useTransition();
-  return <button className="btn ghost sm" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'remove'))} aria-label="Remove this lesson">Remove</button>;
+  return <button className="iconbtn" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'remove'))} aria-label="Remove this rule" title="Remove"><Icon name="close" size={18} /></button>;
 }
 
 export function LessonAllow({ channelId, lessonId }: { channelId: string; lessonId: string }) {
   const [pending, start] = useTransition();
-  return <button className="btn ghost sm" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'allow'))} title="The reviewer stops flagging this">Not a problem</button>;
+  return <button className="iconbtn" disabled={pending} onClick={() => start(() => lessonAction(channelId, lessonId, 'allow'))} aria-label="Not a problem: the reviewer stops flagging this" title="Not a problem: the reviewer stops flagging this"><Icon name="check" size={18} /></button>;
 }
 
 export function UseIteration({ postId, iterationId }: { postId: string; iterationId: string }) {
@@ -245,7 +244,6 @@ export function FormatMode({ channelId, value, formats }: { channelId: string; v
           {formats.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
       )}
-      <span className="faint" style={{ fontSize: 12.5 }}>{pending ? 'Saving…' : solo ? 'Every video uses this format; idea themes are tested instead.' : 'Several formats; the Format Lab invents new ones.'}</span>
     </div>
   );
 }
@@ -255,8 +253,8 @@ export function LessonAdd({ channelId }: { channelId: string }) {
   const [v, setV] = useState('');
   return (
     <form className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); if (!v.trim()) return; start(async () => { await lessonAction(channelId, null, 'add', v); setV(''); }); }}>
-      <input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a channel rule (saved to Channel instructions)" aria-label="New rule" />
-      <button className="btn sm" disabled={pending || !v.trim()}>Add rule</button>
+      <input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a rule" aria-label="New rule" />
+      <button className="btn sm" disabled={pending || !v.trim()}>Add</button>
     </form>
   );
 }

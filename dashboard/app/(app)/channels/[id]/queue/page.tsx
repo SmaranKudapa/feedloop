@@ -1,60 +1,58 @@
-import { getChannel, getCosts, getPlanCalibration, getPosts } from '@/lib/data';
-import { capacityOf, pctOf, usageLabel, videoWeights } from '@/lib/plan';
+import { getChannel, getPosts } from '@/lib/data';
 import { compact, templateName, when } from '@/lib/format';
 import { PLATFORM_LABEL, type Post } from '@/lib/types';
 import { PLATFORM_COLOR, StatusTag } from '@/components/bits';
 import { PostButtons, UseIteration } from '@/components/client';
+import { Icon } from '@/components/icons';
+import { Empty, Fold } from '@/components/ui';
 
-function PostRow({ p, tz, plan, tokens }: { p: Post; tz: string; plan?: number | null; tokens?: number }) {
-  const views = (p.publications ?? []).reduce((s, x) => s + (x.views ?? 0), 0);
+function PostRow({ p, tz }: { p: Post; tz: string }) {
+  const tries = [...(p.iterations ?? [])].sort((a, b) => a.attempt - b.attempt);
+  const pubs = p.publications ?? [];
+  const more = p.idea?.why_viral || p.review || tries.length > 0 || (p.title && p.prompt);
   return (
-    <li id={p.id} className="post">
+    <li id={p.id} className={`qrow ${p.status}`}>
       {p.thumbnail_url
-        ? <a href={p.video_url ?? p.thumbnail_url} target="_blank" rel="noreferrer" aria-label={`Watch ${p.title ?? 'video'}`}><img className="thumb" src={p.thumbnail_url} alt="" /></a>
-        : <div className="thumb" aria-hidden="true">{p.status === 'rendering' ? 'Rendering' : 'No video yet'}</div>}
-      <div style={{ minWidth: 0 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <StatusTag status={p.status} />
-          {p.origin === 'user' && <span className="tag you">Your brief</span>}
-          {p.series && <span className="tag test" title="Part of a series: episodes post in order">{p.series.title} · part {p.episode ?? '?'}{p.series.total_episodes ? ` of ${p.series.total_episodes}` : ''}</span>}
-          {p.spec?.template && <span className="muted" style={{ fontSize: 13 }}>{templateName(p.spec.template)}</span>}
-          {p.predicted_score != null && <span className="muted num" style={{ fontSize: 13 }}>· predicted {Math.round(p.predicted_score)}/100</span>}
-          {tokens != null && <span className="muted num" style={{ fontSize: 13 }} title="Claude used to make this video, revisions included (plan % is an estimate)">· {usageLabel(plan ?? null, tokens)}</span>}
+        ? <a className="qpic" href={p.video_url ?? p.thumbnail_url} target="_blank" rel="noreferrer" aria-label={`Watch ${p.title ?? 'video'}`}><img src={p.thumbnail_url} alt="" loading="lazy" />{p.video_url && <Icon name="play" size={22} fill />}</a>
+        : <div className="qpic" aria-hidden="true"><Icon name={p.status === 'rendering' ? 'render' : 'idea'} size={24} /></div>}
+      <div className="qmain">
+        <div className="qtags">
+          {p.status === 'scheduled' ? <span className="tag live"><Icon name="clock" size={13} />{when(p.scheduled_for, tz)}</span> : <StatusTag status={p.status} />}
+          {p.origin === 'user' && <span className="tag you">Yours</span>}
+          {p.series && <span className="tag test">{p.series.title} {p.episode ?? '?'}{p.series.total_episodes ? `/${p.series.total_episodes}` : ''}</span>}
         </div>
-        <h3 style={{ marginTop: 6 }}>{p.title ?? (p.origin === 'user' ? 'Waiting for the ideator' : 'Agent pick, idea pending')}</h3>
-        {p.origin === 'user' && p.prompt && <p className="why">Brief: “{p.prompt}”</p>}
-        {p.idea?.why_viral && <p className="why">Why: {p.idea.why_viral}</p>}
-        {p.error && <p className="why" style={{ color: 'var(--spark)' }}>{p.error}</p>}
-        {p.review && <p className="why"><span className="tag live" style={{ marginRight: 6 }}>Reviewed {Math.round(p.review.score)}/10</span>{p.review.summary}</p>}
-        <div className="pubs">
-          {p.status === 'scheduled' && <span>Posts {when(p.scheduled_for, tz)}</span>}
-          {p.status === 'published' && <span className="num">{compact(views)} views total</span>}
-          {(p.publications ?? []).map((x) => (
-            <span key={x.id} className="row" style={{ gap: 6 }}>
-              <i className="pdot" style={{ background: PLATFORM_COLOR[x.platform] }} />
-              {x.url ? <a href={x.url} target="_blank" rel="noreferrer">{PLATFORM_LABEL[x.platform]}</a> : PLATFORM_LABEL[x.platform]}
-              {x.status === 'failed' ? <span style={{ color: 'var(--spark)' }}>failed</span> : <span className="muted num">{compact(x.views)}</span>}
+        <h3>{p.title ?? p.prompt ?? 'Idea pending'}</h3>
+        <p className="qsub">{p.spec?.template && <span>{templateName(p.spec.template)}</span>}
+          {pubs.map((x) => (
+            <span key={x.id}><i className="pdot" style={{ background: PLATFORM_COLOR[x.platform] }} />
+              {x.status === 'failed' ? <span className="down">{PLATFORM_LABEL[x.platform]} failed</span> : x.url ? <a href={x.url} target="_blank" rel="noreferrer" aria-label={`${compact(x.views)} views on ${PLATFORM_LABEL[x.platform]}`}>{compact(x.views)}</a> : compact(x.views)}
             </span>
           ))}
-        </div>
+        </p>
+        {p.error && <p className="qerr">{p.error}</p>}
       </div>
       <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} />
-      {(p.iterations?.length ?? 0) > 0 && (
+      {more && (
         <details className="iters">
-          <summary>{p.iterations!.length} rejected iteration{p.iterations!.length > 1 ? 's' : ''}{p.status === 'failed' ? '' : ' before this one'}</summary>
-          <ul>
-            {[...p.iterations!].sort((a, b) => a.attempt - b.attempt).map((it) => (
-              <li key={it.id}>
-                {it.thumbnail_url
-                  ? <a href={it.video_url ?? it.thumbnail_url} target="_blank" rel="noreferrer" aria-label={`Watch iteration ${it.attempt}`}><img src={it.thumbnail_url} alt="" /></a>
-                  : <div className="ithumb" />}
-                <div>
-                  <div className="row" style={{ gap: 8 }}><b>Iteration {it.attempt}</b>{it.score != null && <span className="tag bad">{Math.round(it.score)}/10</span>}{it.video_url && <a href={it.video_url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>Watch</a>}{it.video_url && p.status !== 'published' && p.status !== 'publishing' && <UseIteration postId={p.id} iterationId={it.id} />}</div>
-                  <ul className="iproblems">{it.issues.map((x, i) => <li key={i} className={x.severity}>{x.problem}</li>)}</ul>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} rejected version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
+          <div className="iters-body">
+            {p.title && p.prompt && <p><b>Brief</b> {p.prompt}</p>}
+            {p.idea?.why_viral && <p><b>Why</b> {p.idea.why_viral}</p>}
+            {p.review && <p><b>Review</b> {p.review.summary}</p>}
+            {tries.length > 0 && <ul>
+              {tries.map((it) => (
+                <li key={it.id}>
+                  {it.thumbnail_url
+                    ? <a href={it.video_url ?? it.thumbnail_url} target="_blank" rel="noreferrer" aria-label={`Watch version ${it.attempt}`}><img src={it.thumbnail_url} alt="" loading="lazy" /></a>
+                    : <div className="ithumb" />}
+                  <div>
+                    <div className="row"><b>Version {it.attempt}</b>{it.score != null && <span className="tag bad">{Math.round(it.score)}/10</span>}{it.video_url && p.status !== 'published' && p.status !== 'publishing' && <UseIteration postId={p.id} iterationId={it.id} />}</div>
+                    <ul className="iproblems">{it.issues.map((x, i) => <li key={i} className={x.severity}>{x.problem}</li>)}</ul>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+          </div>
         </details>
       )}
     </li>
@@ -63,29 +61,17 @@ function PostRow({ p, tz, plan, tokens }: { p: Post; tz: string; plan?: number |
 
 export default async function Queue({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, costs, cal] = await Promise.all([getChannel(id), getPosts(id, 100), getCosts(id, 60), getPlanCalibration()]);
+  const [channel, posts] = await Promise.all([getChannel(id), getPosts(id, 100)]);
   if (!channel) return null;
-  const cap = capacityOf(cal);
-  const { byVideo, tokens } = videoWeights(costs);
-  const planOf = (p: Post) => (byVideo.has(p.id) ? pctOf(byVideo.get(p.id)!, cap) : null);
-  const order = ['awaiting_approval', 'failed', 'rendering', 'ideating', 'queued', 'scheduled', 'publishing'];
-  const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  const order = ['awaiting_approval', 'failed', 'publishing', 'rendering', 'ideating', 'scheduled', 'queued'];
+  const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || +new Date(a.scheduled_for ?? 0) - +new Date(b.scheduled_for ?? 0));
   const done = posts.filter((p) => p.status === 'published' || p.status === 'rejected');
   return (
     <div className="stack">
-      <section className="panel" aria-labelledby="up-h">
-        <div className="panel-head">
-          <h2 id="up-h">Up next</h2>
-          <span className="muted" style={{ fontSize: 13 }}>Videos post automatically at their slot</span>
-        </div>
-        {upcoming.length ? <ul className="list">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} plan={planOf(p)} tokens={tokens.get(p.id)} />)}</ul>
-          : <p className="muted">Nothing in the pipeline. Turn on Autopilot or write a brief on the Live tab.</p>}
-      </section>
-      <section className="panel" aria-labelledby="done-h">
-        <div className="panel-head"><h2 id="done-h">Posted</h2></div>
-        {done.length ? <ul className="list">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} plan={planOf(p)} tokens={tokens.get(p.id)} />)}</ul>
-          : <p className="muted">Your published videos and their numbers will show here.</p>}
-      </section>
+      <h2 className="sr-only">Up next</h2>
+      {upcoming.length ? <ul className="qlist">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul>
+        : <Empty icon="queue">Nothing queued. Turn on Autopilot or make a video on HQ.</Empty>}
+      {done.length > 0 && <Fold title="Posted" icon="check" meta={done.length}><ul className="qlist">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul></Fold>}
     </div>
   );
 }

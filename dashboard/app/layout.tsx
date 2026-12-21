@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { StaleDeployGuard } from '@/components/stale-deploy';
 
@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   },
   manifest: '/manifest.webmanifest',
 };
+
+// lets the phone bar sit against the bottom edge when Feedloop is on the Home Screen
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#10120e' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -161,11 +161,8 @@ export function AnimationViewer({ characters, assets }: { characters: { key: str
     <section className="panel" aria-labelledby="anim-h">
       <div className="panel-head">
         <h2 id="anim-h">Animation viewer</h2>
-        {engine && <span className="muted" style={{ fontSize: 13 }}>{anims.length} poses and animations</span>}
+        {engine && <span className="muted" style={{ fontSize: 13 }}>{anims.length}</span>}
       </div>
-      <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>
-        Play any pose or animation on any character. It&apos;s drawn by the same code as the videos, and every frame goes through the same pose check, so anything physically impossible is flagged here. Only the body is shown: things a story moves (a thrown stone, an eaten berry) aren&apos;t.
-      </p>
       {failed ? <p className="form-error" role="alert">Couldn&apos;t load the animation engine. Reload the page to try again.</p>
         : !engine ? <p className="faint" style={{ fontSize: 13 }} role="status">Loading the animation engine…</p>
         : (
@@ -197,7 +194,7 @@ export function AnimationViewer({ characters, assets }: { characters: { key: str
               </div>
               <div className="anim-checks">
                 <label><input type="checkbox" checked={walk} onChange={(e) => setWalk(e.target.checked)} /> Walking</label>
-                <label><input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} /> Carrying something in both hands</label>
+                <label><input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} /> Carrying</label>
               </div>
             </div>
             {a?.about && <p className="faint" style={{ fontSize: 13, marginTop: 10 }}>{label(a.key)}: {a.about}</p>}

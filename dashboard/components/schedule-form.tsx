@@ -23,15 +23,15 @@ export function ScheduleForm({ channel }: { channel: Channel }) {
     <form action={action} className="sched">
       <div className="sched-row">
         <div>
-          <label htmlFor="ppd">Videos per day</label>
+          <label htmlFor="ppd">A day</label>
           <div className="stepper">
             <button type="button" className="btn sm" onClick={() => setCount(n - 1)} aria-label="One fewer per day">−</button>
             <input id="ppd" name="posts_per_day" type="number" min={0} max={24} value={n} onChange={(e) => setCount(Number(e.target.value))} />
             <button type="button" className="btn sm" onClick={() => setCount(n + 1)} aria-label="One more per day">+</button>
           </div>
         </div>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <label>Posting times</label>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <span className="lbl">Posting times</span>
           <div className="times">
             {times.map((t, i) => (
               <span key={i} className="time">
@@ -39,18 +39,16 @@ export function ScheduleForm({ channel }: { channel: Channel }) {
                 {times.length > 1 && <button type="button" className="x" aria-label={`Remove ${t}`} onClick={() => { setTimes(times.filter((_, j) => j !== i)); if (n > times.length - 1) setN(times.length - 1); }}>×</button>}
               </span>
             ))}
-            {times.length < 24 && <button type="button" className="btn ghost sm" onClick={() => { setTimes([...times, '12:00']); setN(Math.max(n, times.length + 1)); }}>+ time</button>}
+            {times.length < 24 && <button type="button" className="btn ghost sm" onClick={() => { setTimes([...times, '12:00']); setN(Math.max(n, times.length + 1)); }}>+ Time</button>}
           </div>
           <input type="hidden" name="post_times" value={times.join(',')} />
         </div>
-        <p className="hint" style={{ alignSelf: 'end', margin: 0 }}>Times are in {channel.timezone.replace(/_/g, ' ')}. <a href="/#timezone">Change</a></p>
       </div>
-      <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-        <p className="hint" style={{ margin: 0 }}>{n === 0 ? 'Paused: only videos you ask for get made.' : `${n} video${n > 1 ? 's' : ''} a day. On the free GitHub runner, posts go out within about an hour of each time.`}</p>
-        <button className="btn primary sm" disabled={pending}>{pending ? 'Saving…' : 'Save schedule'}</button>
+      <div className="row end">
+        <button className="btn primary" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>
       </div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      {state.ok && <p className="form-ok" role="status">{state.moved ? `Saved. Moved ${state.moved} waiting video${state.moved > 1 ? 's' : ''} onto the new times. ` : 'Saved. '}{state.started ? 'The worker just started and is making any new videos now (a few minutes each).' : 'The worker makes any new videos at its next hourly run.'}</p>}
+      {state.ok && <p className="form-ok" role="status">Saved{state.moved ? `, ${state.moved} waiting video${state.moved > 1 ? 's' : ''} moved` : ''}.</p>}
     </form>
   );
 }
