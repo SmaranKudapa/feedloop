@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getActivity, getChannel, getPosts, getRuns } from '@/lib/data';
+import { getChannel, getLastRuns, getPosts, getRuns } from '@/lib/data';
 import { getAgentSchedule } from '@/lib/agent-schedule';
 import { RunLog } from '@/components/run-log';
 import { Crew } from '@/components/game';
@@ -51,9 +51,8 @@ function Track({ posts, running, base }: { posts: Post[]; running: Set<AgentName
 
 export default async function Live({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, { runs }, detailed] = await Promise.all([getChannel(id), getPosts(id, 300), getActivity(id), getRuns(id, { limit: 8 })]);
+  const [channel, posts, runs, detailed, next] = await Promise.all([getChannel(id), getPosts(id), getLastRuns(id), getRuns(id, { limit: 8 }), getChannel(id).then((c) => c ? getAgentSchedule(c) : undefined)]);
   if (!channel) return null;
-  const next = await getAgentSchedule(channel);
   const base = `/channels/${id}`;
   const running = new Set(runs.filter((r) => r.status === 'running').map((r) => r.agent));
   const upNext = posts.filter((p) => p.status === 'scheduled').sort((a, b) => +new Date(a.scheduled_for ?? 8e15) - +new Date(b.scheduled_for ?? 8e15));

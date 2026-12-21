@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sfo1"],
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../worker/src/render/story ../worker/src/story || exit 1",
   "git": {
     "deploymentEnabled": { "voice-*": false, "voices-*-test": false, "revoice-*": false, "*probe*": false }

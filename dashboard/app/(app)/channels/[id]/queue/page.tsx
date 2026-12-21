@@ -61,8 +61,9 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
 
 export default async function Queue({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts] = await Promise.all([getChannel(id), getPosts(id, 100)]);
+  const [channel, all] = await Promise.all([getChannel(id), getPosts(id)]);
   if (!channel) return null;
+  const posts = all.slice(0, 100);
   const order = ['awaiting_approval', 'failed', 'publishing', 'rendering', 'ideating', 'scheduled', 'queued'];
   const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || +new Date(a.scheduled_for ?? 0) - +new Date(b.scheduled_for ?? 0));
   const done = posts.filter((p) => p.status === 'published' || p.status === 'rejected');

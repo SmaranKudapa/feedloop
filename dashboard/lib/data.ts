@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { connection } from 'next/server';
 import { db, isDemo, must } from './db';
 import { demo } from './demo';
@@ -9,6 +10,8 @@ import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
+/** What the pages show. A post's full spec and idea are most of its size and never shown, so only the bits used are fetched. */
+const POST_COLUMNS = 'id,channel_id,origin,prompt,post_now,priority,status,title,why:idea->>why_viral,template:spec->>template,video_url,thumbnail_url,scheduled_for,published_at,error,created_at,perf,reviewed_at,review,series_id,episode,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)';
 
 function latestFollowers(metrics: Metric[], before = Infinity) {
   const byPlat = new Map<string, Metric>();
@@ -41,7 +44,8 @@ function summarize(c: Channel, posts: Post[], pubs: Publication[], metrics: Metr
   };
 }
 
-export async function listChannels(): Promise<ChannelSummary[]> {
+// cache(): the top bar, the channel's block and the page often need the same rows; each is fetched once per request
+export const listChannels = cache(async (): Promise<ChannelSummary[]> => {
   await connection();
   if (isDemo) {
     const s = demo();
@@ -57,38 +61,30 @@ export async function listChannels(): Promise<ChannelSummary[]> {
   ]);
   const P = must(posts) as Post[], M = must(metrics) as Metric[], A = must(accounts) as PlatformAccount[], U = must(pubs) as unknown as Publication[];
   return (must(channels) as Channel[]).map((c) => summarize(c, P.filter((p) => p.channel_id === c.id), U, M.filter((m) => m.channel_id === c.id), A.filter((a) => a.channel_id === c.id)));
-}
+});
 
-export async function getChannel(id: string): Promise<Channel | null> {
+export const getChannel = cache(async (id: string): Promise<Channel | null> => {
   await connection();
   if (isDemo) return demo().channels.find((c) => c.id === id) ?? null;
   return (await db().from('channels').select('*').eq('id', id).maybeSingle()).data as Channel | null;
-}
+});
 
-export async function getPosts(channelId: string, limit = 60): Promise<Post[]> {
+export const getPosts = cache(async (channelId: string, limit = 300): Promise<Post[]> => {
   await connection();
   if (isDemo) {
     const s = demo();
     return s.posts.filter((p) => p.channel_id === channelId).map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id), iterations: s.iterations.filter((x) => x.post_id === p.id) }))
       .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, limit);
   }
-  return must(await db().from('posts').select('*,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit)) as Post[];
-}
+  const { data, error } = await db().from('posts').select(POST_COLUMNS).eq('channel_id', channelId).order('created_at', { ascending: false }).limit(limit);
+  return (must({ data, error }) as unknown as (Post & { why: string | null; template: string | null })[]).map(({ why, template, ...p }) => ({ ...p, idea: why ? { why_viral: why } : null, spec: template ? { template } : null }));
+});
 
-export async function getActivity(channelId: string): Promise<{ runs: AgentRun[]; events: AgentEvent[] }> {
+/** A channel's latest agent runs, newest first. */
+export async function getLastRuns(channelId: string): Promise<AgentRun[]> {
   await connection();
-  if (isDemo) {
-    const s = demo();
-    return {
-      runs: s.runs.filter((r) => r.channel_id === channelId).sort((a, b) => +new Date(b.started_at) - +new Date(a.started_at)).slice(0, 200),
-      events: s.events.filter((e) => e.channel_id === channelId).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 60),
-    };
-  }
-  const [runs, events] = await Promise.all([
-    db().from('agent_runs').select('*').eq('channel_id', channelId).order('started_at', { ascending: false }).limit(200),
-    db().from('agent_events').select('*').eq('channel_id', channelId).order('created_at', { ascending: false }).limit(60),
-  ]);
-  return { runs: must(runs) as AgentRun[], events: must(events) as AgentEvent[] };
+  if (isDemo) return demo().runs.filter((r) => r.channel_id === channelId).sort((a, b) => +new Date(b.started_at) - +new Date(a.started_at)).slice(0, 200);
+  return must(await db().from('agent_runs').select('id,channel_id,post_id,agent,status,summary,started_at,finished_at').eq('channel_id', channelId).order('started_at', { ascending: false }).limit(200)) as AgentRun[];
 }
 
 export async function getRefs(channelId: string): Promise<Ref[]> {
@@ -104,11 +100,11 @@ export async function getMetrics(channelId: string): Promise<Metric[]> {
   return must(await db().from('metrics').select('*').eq('channel_id', channelId).gte('captured_at', new Date(Date.now() - 90 * DAY).toISOString()).order('captured_at')) as Metric[];
 }
 
-export async function getAccounts(channelId: string): Promise<PlatformAccount[]> {
+export const getAccounts = cache(async (channelId: string): Promise<PlatformAccount[]> => {
   await connection();
   if (isDemo) return demo().accounts.filter((a) => a.channel_id === channelId);
   return must(await db().from('platform_accounts').select('id,channel_id,platform,handle,external_id,enabled,privacy,created_at').eq('channel_id', channelId)) as PlatformAccount[];
-}
+});
 
 /** Spend records for one channel, or every channel when channelId is null. */
 export async function getCosts(channelId: string | null, days = 30): Promise<Cost[]> {
@@ -221,9 +217,14 @@ export async function getRuns(channelId: string, opts: { limit?: number; agent?:
 }
 
 /** Everything that can break outside the code, worst first. Includes whether the worker is running at all. */
-export async function getHealth(): Promise<{ checks: SystemCheck[]; failed24h: { agent: string; summary: string | null; started_at: string; channel_id: string | null }[] }> {
+export const getHealth = cache(async (): Promise<{ checks: SystemCheck[]; failed24h: { agent: string; summary: string | null; started_at: string; channel_id: string | null }[] }> => {
   await connection();
-  const worker = await workerStatus();
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const [worker, checks, failed] = await Promise.all([
+    workerStatus(),
+    isDemo ? null : db().from('system_checks').select('*').order('updated_at', { ascending: false }),
+    isDemo ? null : db().from('agent_runs').select('agent,summary,started_at,channel_id').eq('status', 'failed').gte('started_at', since).order('started_at', { ascending: false }).limit(20),
+  ]);
   const rank = { error: 0, warn: 1, ok: 2 } as const;
   const workerCheck: SystemCheck = worker.demo ? { key: 'worker', area: 'Worker', status: 'ok', message: 'Sample data.', fix: null, channel_id: null, updated_at: new Date().toISOString() }
     : !worker.seenAt ? { key: 'worker', area: 'Worker', status: 'error', message: 'The worker has never run, so no videos are being made.', fix: 'In GitHub: repo Settings → Secrets and variables → Actions → Variables, set FEEDLOOP_ENABLED = true, then Actions → worker → Run workflow.', channel_id: null, updated_at: new Date().toISOString() }
@@ -233,13 +234,8 @@ export async function getHealth(): Promise<{ checks: SystemCheck[]; failed24h: {
     const s = demo();
     return { checks: [workerCheck, ...s.checks].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: s.runs.filter((r) => r.status === 'failed').map((r) => ({ agent: r.agent, summary: r.summary, started_at: r.started_at, channel_id: r.channel_id })) };
   }
-  const since = new Date(Date.now() - 86400_000).toISOString();
-  const [checks, failed] = await Promise.all([
-    db().from('system_checks').select('*').order('updated_at', { ascending: false }),
-    db().from('agent_runs').select('agent,summary,started_at,channel_id').eq('status', 'failed').gte('started_at', since).order('started_at', { ascending: false }).limit(20),
-  ]);
-  return { checks: [workerCheck, ...((checks.data ?? []) as SystemCheck[])].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: (failed.data ?? []) as any };
-}
+  return { checks: [workerCheck, ...((checks?.data ?? []) as SystemCheck[])].sort((a, b) => rank[a.status] - rank[b.status]), failed24h: (failed?.data ?? []) as any };
+});
 
 /** Rules learned from reviewing videos, plus the owner's own. */
 export async function getLessons(channelId: string): Promise<Lesson[]> {
@@ -250,7 +246,7 @@ export async function getLessons(channelId: string): Promise<Lesson[]> {
 }
 
 /** Online if any worker checked in within the last 2 minutes. */
-export async function workerStatus(): Promise<{ online: boolean; seenAt: string | null; demo: boolean; scheduled: boolean }> {
+export const workerStatus = cache(async (): Promise<{ online: boolean; seenAt: string | null; demo: boolean; scheduled: boolean }> => {
   await connection();
   if (isDemo) return { online: true, seenAt: new Date().toISOString(), demo: true, scheduled: false };
   const { data } = await db().from('worker_heartbeats').select('worker_id,seen_at').order('seen_at', { ascending: false }).limit(1).maybeSingle();
@@ -262,7 +258,7 @@ export async function workerStatus(): Promise<{ online: boolean; seenAt: string 
   const scheduled = !!row?.worker_id?.startsWith('github');
   const window = scheduled ? 150 * 60_000 : 120_000;
   return { online: !!seenAt && Date.now() - new Date(seenAt).getTime() < window, seenAt, demo: false, scheduled };
-}
+});
 
 export type { Platform };
 
@@ -271,7 +267,7 @@ export type { Platform };
  * starts it if the last run started 45+ min ago), right away by "Run agents now" / saving a schedule /
  * resuming, and AI work waits out a Claude plan limit.
  */
-export async function getRunPlan(): Promise<{ running: boolean; next: string | null; aiPausedUntil: string | null; lastSeen: string | null }> {
+export const getRunPlan = cache(async (): Promise<{ running: boolean; next: string | null; aiPausedUntil: string | null; lastSeen: string | null }> => {
   await connection();
   if (isDemo) return { running: false, next: new Date(Date.now() + 40 * 60_000).toISOString(), aiPausedUntil: null, lastSeen: new Date().toISOString() };
   const [hb, ev, st, rs] = await Promise.all([
@@ -294,7 +290,7 @@ export async function getRunPlan(): Promise<{ running: boolean; next: string | n
   const d = new Date(earliest); d.setUTCMinutes(0, 0, 0);
   if (d.getTime() < earliest) d.setUTCHours(d.getUTCHours() + 1);
   return { running, next: d.toISOString(), aiPausedUntil, lastSeen };
-}
+});
 
 /** Math War roster (table math_balls, worker/src/math/store.ts). */
 export interface MathBallRow { key: string; wins: number; losses: number; uses: number; created_by: string; created_at: string; ball: { symbol: string; name: string; field: string; color: string; concept: string; stats: { hp: number; speed: number; size: number }; abilities: { type: string; name: string; fn?: string; mode?: string; pattern?: string }[]; passive?: { name: string } | null } }

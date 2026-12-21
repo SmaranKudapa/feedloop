@@ -14,7 +14,7 @@ const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat
 
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [channel, posts, formats, cfs, lessons] = await Promise.all([getChannel(id), getPosts(id, 300), getFormats(), getChannelFormats(id), getLessons(id)]);
+  const [channel, posts, formats, cfs, lessons] = await Promise.all([getChannel(id), getPosts(id), getFormats(), getChannelFormats(id), getLessons(id)]);
   const rules = lessons.filter((l) => (l.kind ?? 'rule') === 'rule');
   const engine = lessons.filter((l) => l.kind === 'engine');
   const allows = lessons.filter((l) => l.kind === 'allow');
