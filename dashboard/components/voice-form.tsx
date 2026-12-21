@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useRef, useState } from 'react';
+import { Icon } from './icons';
 import { updateVoice } from '@/app/actions';
 import { FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, type StoryVoice } from '@/lib/types';
 
@@ -27,33 +28,32 @@ export function VoiceForm({ channelId, value }: { channelId: string; value: Stor
             <div key={o.id} className="row" style={{ gap: 10, alignItems: 'center' }}>
               <input type="radio" id={`voice-${o.id}`} name="voice" value={o.id} checked={v.voice === o.id} onChange={() => setV({ ...v, voice: o.id })} />
               <label htmlFor={`voice-${o.id}`} style={{ flex: 1, margin: 0, cursor: 'pointer' }}>{o.label}</label>
-              <button type="button" className="btn" onClick={() => play(o.id)} aria-label={`${playing === o.id ? 'Stop' : 'Play'} a sample of ${o.label}`} style={{ padding: '4px 10px', fontSize: 13 }}>{playing === o.id ? 'Stop' : 'Play'}</button>
+              <button type="button" className="iconbtn on" onClick={() => play(o.id)} aria-label={`${playing === o.id ? 'Stop' : 'Play'} a sample of ${o.label}`}><Icon name={playing === o.id ? 'pause' : 'play'} size={16} fill={playing !== o.id} /></button>
             </div>
           ))}
         </div>
       </fieldset>
       <div className="fields-2 field" style={{ marginTop: 16 }}>
         <div>
-          <label htmlFor="verse_voice">Voice for Sanskrit verses</label>
+          <label htmlFor="verse_voice">Sanskrit verses</label>
           <select id="verse_voice" name="verse_voice" value={v.verse_voice} onChange={(e) => setV({ ...v, verse_voice: e.target.value })}>
             {VERSE_VOICES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor="female_voice">Voice for female characters</label>
+          <label htmlFor="female_voice">Female characters</label>
           <div className="row" style={{ gap: 8 }}>
             <select id="female_voice" name="female_voice" value={v.female_voice} onChange={(e) => setV({ ...v, female_voice: e.target.value })} style={{ flex: 1 }}>
               {FEMALE_VOICES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
-            <button type="button" className="btn" onClick={() => play(v.female_voice)} aria-label={`${playing === v.female_voice ? 'Stop' : 'Play'} a sample of the female characters' voice`} style={{ padding: '4px 10px', fontSize: 13 }}>{playing === v.female_voice ? 'Stop' : 'Play'}</button>
+            <button type="button" className="iconbtn on" onClick={() => play(v.female_voice)} aria-label={`${playing === v.female_voice ? 'Stop' : 'Play'} a sample of the female characters' voice`}><Icon name={playing === v.female_voice ? 'pause' : 'play'} size={16} fill={playing !== v.female_voice} /></button>
           </div>
         </div>
         <div>
-          <label htmlFor="speed">Speed: {v.speed.toFixed(2)}×</label>
+          <label htmlFor="speed">Speed {v.speed.toFixed(2)}× (built-in voices)</label>
           <input id="speed" name="speed" type="range" min={0.6} max={1.2} step={0.05} value={v.speed} onChange={(e) => setV({ ...v, speed: Number(e.target.value) })} />
         </div>
       </div>
-      <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>When a female character speaks her own line, it's in the female characters' voice; everyone else is read by the narrator. Cloned voices take a few more minutes per video to make. The Indic-Mio narrator says names with their real Sanskrit sounds, reads a character's line in her own voice with the tone on her face, and reads verses too when it's also picked for verses. Speed only changes the built-in voices.</p>
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button></div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
       {state.ok && <p className="form-ok" role="status">Saved. New videos use this voice.</p>}

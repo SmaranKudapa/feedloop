@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { getChanges, type Change, type ChangeKind } from '@/lib/changelog';
-import { ago, clock } from '@/lib/format';
+import { Icon } from '@/components/icons';
+import { clock } from '@/lib/format';
 import { getTimezone } from '@/lib/settings';
 
 const KINDS: { key: ChangeKind; label: string; tag: string; color: string }[] = [
   { key: 'code', label: 'Code', tag: 'Code', color: '#5aa0e6' },
-  { key: 'agents', label: 'Made by the agents', tag: 'Agents', color: '#e86fb0' },
+  { key: 'agents', label: 'Agents', tag: 'Agents', color: '#e86fb0' },
   { key: 'rules', label: 'Instructions', tag: 'Instructions', color: '#e8b04b' },
 ];
 
@@ -24,19 +25,19 @@ function Row({ c, tz }: { c: Change; tz: string }) {
           <span className="rbody">
             <span className="rsum">{c.title}</span>
             <span className="rhead">
-              <span className="tag">{kind.tag}</span>
+              <span style={{ color: kind.color }}>{kind.tag}</span>
               {c.shared && <span className="tag you" title="A change to the code every channel runs on">All channels</span>}
-              <span className="faint mono">{clock(c.at, tz)}</span>
+              <span className="faint num">{clock(c.at, tz)}</span>
             </span>
           </span>
-          <span className="rmore">details</span>
+          <span className="chev"><Icon name="chevron" size={18} /></span>
         </summary>
         <div className="upd-more">
           {c.body && <p>{c.body}</p>}
           <Lines title={c.removed.length ? 'New' : 'Added'} items={c.added} />
           <Lines title={c.added.length ? 'Before' : 'Removed'} items={c.removed} />
           {c.kind === 'code' && <div><h4>Parts changed</h4>{c.parts.join(', ')}</div>}
-          {c.url && <a href={c.url} target="_blank" rel="noreferrer" className="dlink">See the code on GitHub ↗</a>}
+          {c.url && <a href={c.url} target="_blank" rel="noreferrer" className="dlink">See the code</a>}
         </div>
       </details>
     </li>
@@ -53,15 +54,11 @@ export default async function Updates({ params, searchParams }: { params: Promis
   const days = new Map<string, Change[]>();
   for (const c of shown) days.set(day(c.at), [...(days.get(day(c.at)) ?? []), c]);
   return (
-    <section className="panel" aria-labelledby="upd-h">
-      <div className="panel-head">
-        <h2 id="upd-h">{all.length ? `Engine updated ${ago(all[0].at)} ago` : 'Engine updates'}</h2>
-        <span className="muted" style={{ fontSize: 13 }}>{changes.syncedAt ? `Checked for new code ${ago(changes.syncedAt)} ago, at the last agent run` : 'Code changes show up after the next agent run'}</span>
-      </div>
+    <section aria-label="Engine updates">
       <nav className="filters" aria-label="Filter updates">
-        <Link href="?" className={!kind ? 'on' : ''}>All</Link>
-        <Link href="?kind=own" className={kind === 'own' ? 'on' : ''}>Only this channel</Link>
-        {KINDS.map((k) => <Link key={k.key} href={`?kind=${k.key}`} className={kind === k.key ? 'on' : ''}>{k.label}</Link>)}
+        <Link href="?" scroll={false} className={!kind ? 'on' : ''}>All</Link>
+        <Link href="?kind=own" scroll={false} className={kind === 'own' ? 'on' : ''}>This channel</Link>
+        {KINDS.map((k) => <Link key={k.key} href={`?kind=${k.key}`} scroll={false} className={kind === k.key ? 'on' : ''}>{k.label}</Link>)}
       </nav>
       {!shown.length && <p className="muted">{kind ? 'No updates of this kind yet.' : 'No updates yet.'}</p>}
       {[...days].map(([d, list]) => (

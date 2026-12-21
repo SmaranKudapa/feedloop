@@ -24,7 +24,7 @@ export function when(iso: string | null | undefined, tz: string): string {
 }
 
 export const compact = (n: number | null | undefined) =>
-  n == null ? '-' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n);
+  n == null ? '-' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: n < 10000 || n >= 1e6 ? 1 : 0 }).format(n);
 
 export const full = (n: number | null | undefined) => (n == null ? '-' : n.toLocaleString('en-US'));
 

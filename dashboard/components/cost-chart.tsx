@@ -43,7 +43,7 @@ export function CostChart({ days, kinds, unit = 'usd', labels, colors, secondary
           let acc = 0;
           const segs = kinds.filter((k) => d.byKind[k]).map((k) => { const y0 = y(acc), y1 = y(acc + d.byKind[k]); acc += d.byKind[k]; return { k, y: y1, h: Math.max(0, y0 - y1) }; });
           return (
-            <g key={d.day} opacity={hover == null || hover === i ? 1 : 0.45}>
+            <g key={d.day} className="barup" style={{ '--i': i } as React.CSSProperties} opacity={hover == null || hover === i ? 1 : 0.45}>
               {segs.map((s, j) => {
                 const top = j === segs.length - 1;
                 const gap = j > 0 ? 1 : 0;
@@ -51,7 +51,7 @@ export function CostChart({ days, kinds, unit = 'usd', labels, colors, secondary
                   ? <path key={s.k} d={`M${x},${s.y + s.h - gap} V${s.y + Math.min(3, s.h / 2)} Q${x},${s.y} ${x + 3},${s.y} H${x + barW - 3} Q${x + barW},${s.y} ${x + barW},${s.y + Math.min(3, s.h / 2)} V${s.y + s.h - gap} Z`} fill={color(s.k)} />
                   : <rect key={s.k} x={x} y={s.y} width={barW} height={Math.max(0, s.h - gap)} fill={color(s.k)} />;
               })}
-              <rect x={padL + i * bw} y={padT} width={bw} height={H - padT - padB} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={-1} />
+              <rect x={padL + i * bw} y={padT} width={bw} height={H - padT - padB} fill="transparent" onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={-1} />
               {i % every === 0 && <text x={padL + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--faint)">{d.label}</text>}
             </g>
           );

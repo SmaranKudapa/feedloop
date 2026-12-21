@@ -1,62 +1,71 @@
 import { ago, compact } from '@/lib/format';
-import type { ChannelFormat } from '@/lib/types';
+import type { ChannelFormat, IdeaDim, Theme } from '@/lib/types';
 import { AgentButton, FormatButtons } from '@/components/client';
+import { Icon } from '@/components/icons';
+import { Empty, Info } from '@/components/ui';
 
-const STATUS: Record<ChannelFormat['status'], { label: string; cls: string }> = {
-  active: { label: 'Active', cls: 'live' }, experimental: { label: 'Testing', cls: 'test' }, faded: { label: 'Fading out', cls: 'wait' }, retired: { label: 'Retired', cls: '' },
+const STATUS: Record<ChannelFormat['status'], { label: string; cls: string; bar: string }> = {
+  active: { label: 'Active', cls: 'live', bar: 'var(--ball)' }, experimental: { label: 'Testing', cls: 'test', bar: 'var(--test)' }, faded: { label: 'Fading out', cls: 'wait', bar: 'var(--hold)' }, retired: { label: 'Retired', cls: '', bar: 'var(--faint)' },
 };
 const ORIGIN = { builtin: 'Built in', variant: 'Remix', generated: 'AI-invented' } as const;
 
-/** Every format this channel has tried: what it is, how it's doing, and what the strategist decided. */
-export function FormatsPanel({ channelId, rows }: { channelId: string; rows: ChannelFormat[] }) {
-  const live = rows.filter((r) => r.status !== 'retired');
-  const retired = rows.filter((r) => r.status === 'retired' && (r.videos > 0 || r.format.origin !== 'builtin'));
-  const Row = ({ r }: { r: ChannelFormat }) => {
-    const s = STATUS[r.status];
-    return (
-      <li className={`fmt-row ${r.status}`}>
-        <div className="fmt-main">
-          <div className="row" style={{ gap: 8 }}>
-            <b>{r.format.label}</b>
-            <span className={`tag ${s.cls}`}>{s.label}</span>
-            <span className="faint" style={{ fontSize: 12 }}>{ORIGIN[r.format.origin]}{r.format.origin !== 'builtin' && r.format.created_at ? ` · ${ago(r.format.created_at)} ago` : ''}</span>
-            {r.locked && r.status !== 'retired' && <span className="tag" title="You locked this in: it can't be faded or retired on results">Locked in</span>}
-          </div>
-          <p className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>{r.format.pitch}</p>
-          {r.reason && <p className="fmt-why">{r.reason}</p>}
+interface Entry { id: string; label: string; pitch: string; reason: string | null; status: ChannelFormat['status']; weight: number; videos: number; avg: number | null; lift: number | null; locked?: boolean; note?: string; actions?: React.ReactNode }
+
+/** One format or theme: its share of upcoming videos and how it does against the channel. Opens for the why. */
+function Row({ e }: { e: Entry }) {
+  const s = STATUS[e.status];
+  return (
+    <li className={`fmt ${e.status}`}>
+      <details>
+        <summary>
+          <span className="fmt-share num" title="Share of upcoming videos">{Math.round(e.weight * 100)}%</span>
+          <span className="fmt-name"><b>{e.label}</b>{e.status !== 'active' && <span className={`tag ${s.cls}`}>{s.label}</span>}{e.locked && <Icon name="lock" size={15} />}</span>
+          <span className={`fmt-lift num ${e.lift == null ? 'faint' : e.lift >= 0 ? 'up' : 'down'}`} title="Views against this channel’s average">{e.lift == null ? 'New' : `${e.lift >= 0 ? '+' : ''}${Math.round(e.lift * 100)}%`}</span>
+          <span className="chev"><Icon name="chevron" size={18} /></span>
+          <span className="kb"><i style={{ width: `${e.weight * 100}%`, background: s.bar }} /></span>
+        </summary>
+        <div className="fmt-more">
+          <p className="num"><b>{e.videos}</b> video{e.videos === 1 ? '' : 's'}{e.avg != null && e.videos > 0 && <>, <b>{compact(e.avg)}</b> average views</>}{e.note && <span className="faint">, {e.note}</span>}</p>
+          <p>{e.pitch}</p>
+          {e.reason && <p className="muted">{e.reason}</p>}
+          {e.actions && <div className="row">{e.actions}</div>}
         </div>
-        <div className="fmt-share" title="Share of upcoming videos">
-          <span className="kb"><i style={{ width: `${r.weight * 100}%`, background: r.status === 'experimental' ? 'var(--test)' : r.status === 'faded' ? 'var(--hold)' : 'var(--ball)' }} /></span>
-          <span className="num">{Math.round(r.weight * 100)}%</span>
-        </div>
-        <div className="fmt-stats num">
-          <span><b>{r.videos}</b> videos</span>
-          <span>{r.avg_views != null ? <><b>{compact(r.avg_views)}</b> avg</> : '–'}</span>
-          <span className={r.lift == null ? 'faint' : r.lift >= 0 ? 'up' : 'down'}>{r.lift == null ? 'no verdict yet' : `${r.lift >= 0 ? '+' : ''}${Math.round(r.lift * 100)}% vs avg`}</span>
-        </div>
-        <div className="fmt-actions">
-          {r.format.sample_url && /\.mp4/.test(r.format.sample_url) && <a className="btn ghost sm" href={r.format.sample_url} target="_blank" rel="noreferrer">Test video</a>}
-          <FormatButtons channelId={channelId} formatId={r.format_id} status={r.status} locked={r.locked} />
-        </div>
-      </li>
-    );
-  };
+      </details>
+    </li>
+  );
+}
+
+function Panel({ channelId, title, button, about, live, retired }: { channelId: string; title: string; button: string; about: string; live: Entry[]; retired: Entry[] }) {
   return (
     <section className="panel" aria-labelledby="fmts-h">
       <div className="panel-head">
-        <h2 id="fmts-h">Formats</h2>
-        <AgentButton channelId={channelId} type="invent_format">Invent one now</AgentButton>
+        <h2 id="fmts-h">{title}</h2><Info id="i-fmts" title={title}>{about}</Info>
+        <AgentButton channelId={channelId} type="invent_format">{button}</AgentButton>
       </div>
-      <p className="muted" style={{ fontSize: 13.5, marginBottom: 14, maxWidth: '75ch' }}>
-        Fully automatic. The Format Lab invents a new format whenever fewer than 4 are in rotation, views slide, or a week passes without an experiment. Each new one is tested in a sandbox, then gets ~12% of videos for 4 videos. If it beats the channel average it becomes active; if not it’s retired. Active formats that fall clearly below average fade out and are retired after a week. Lock in a format to keep it no matter what (results can still promote it).
-      </p>
-      <ul className="fmt-list">{live.map((r) => <Row key={r.format_id} r={r} />)}</ul>
-      {retired.length > 0 && (
-        <details className="fmt-retired">
-          <summary>{retired.length} retired</summary>
-          <ul className="fmt-list">{retired.map((r) => <Row key={r.format_id} r={r} />)}</ul>
-        </details>
-      )}
+      {live.length ? <ul className="fmts">{live.map((e) => <Row key={e.id} e={e} />)}</ul> : <Empty icon="shuffle">None yet.</Empty>}
+      {retired.length > 0 && <details className="morerows"><summary>{retired.length} retired</summary><ul className="fmts">{retired.map((e) => <Row key={e.id} e={e} />)}</ul></details>}
     </section>
   );
+}
+
+/** Every format this channel has tried: what it is, how it's doing, and what the strategist decided. */
+export function FormatsPanel({ channelId, rows }: { channelId: string; rows: ChannelFormat[] }) {
+  const entry = (r: ChannelFormat): Entry => ({
+    id: r.format_id, label: r.format.label, pitch: r.format.pitch, reason: r.reason, status: r.status, weight: r.weight, videos: r.videos, avg: r.avg_views, lift: r.lift, locked: r.locked && r.status !== 'retired',
+    note: r.format.origin === 'builtin' ? undefined : `${ORIGIN[r.format.origin]}${r.format.created_at ? ` ${ago(r.format.created_at)} ago` : ''}`,
+    actions: <>
+      {r.format.sample_url && /\.mp4/.test(r.format.sample_url) && <a className="btn sm" href={r.format.sample_url} target="_blank" rel="noreferrer"><Icon name="play" size={15} fill />Test video</a>}
+      <FormatButtons channelId={channelId} formatId={r.format_id} status={r.status} locked={r.locked} />
+    </>,
+  });
+  return <Panel channelId={channelId} title="Formats" button="Invent one" about="The % is each format’s share of upcoming videos. New formats get a 4-video trial, winners stay, and weak ones fade out. Lock one in to keep it whatever its results."
+    live={rows.filter((r) => r.status !== 'retired').map(entry)} retired={rows.filter((r) => r.status === 'retired' && (r.videos > 0 || r.format.origin !== 'builtin')).map(entry)} />;
+}
+
+/** One-format channels: the idea themes being tested in place of formats (worker/src/agents/themes.ts). */
+export function ThemesPanel({ channelId, formatLabel, themes, dims }: { channelId: string; formatLabel: string; themes: Theme[]; dims: IdeaDim[] }) {
+  const entry = (t: Theme): Entry => ({ id: t.id, label: t.label, pitch: t.brief, reason: t.reason ?? null, status: t.status, weight: t.weight, videos: t.videos, avg: t.avg_views ?? null, lift: t.lift ?? null });
+  return <Panel channelId={channelId} title="Idea themes" button="Suggest one"
+    about={`Every video here is a ${formatLabel}, so kinds of ideas are tested instead of formats. New themes get a 4-video trial, winners stay, and weak ones fade out.${dims.length ? ` Ideas are also tagged by ${dims.map((d) => d.label.toLowerCase()).join(', ')}.` : ''}`}
+    live={themes.filter((t) => t.status !== 'retired').map(entry)} retired={themes.filter((t) => t.status === 'retired').map(entry)} />;
 }

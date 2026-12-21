@@ -37,7 +37,7 @@ export function GrowthChart({ metrics }: { metrics: Metric[] }) {
     return { series, days, max };
   }, [metrics]);
 
-  if (days.length < 2) return <p className="muted">The growth chart fills in after the analyst’s first few passes (every 3 hours once a platform is connected).</p>;
+  if (days.length < 2) return <p className="muted">Fills in after a day or two.</p>;
 
   const niceMax = (() => { const e = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / e) * e; })();
   const x = (i: number) => PAD.l + (i / (days.length - 1)) * (W - PAD.l - PAD.r);
@@ -76,7 +76,7 @@ export function GrowthChart({ metrics }: { metrics: Metric[] }) {
           ))}
           {series.map((s) => {
             const d = s.pts.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(' L');
-            return <path key={s.p} d={`M${d}`} fill="none" stroke={COLOR[s.p]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />;
+            return <path key={s.p} className="draw" pathLength={1} d={`M${d}`} fill="none" stroke={COLOR[s.p]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />;
           })}
           {ends.map((e) => (
             <text key={e.p} x={W - PAD.r + 10} y={e.y + 4} fontSize="12" fill="var(--chalk)" className="num">
@@ -102,7 +102,7 @@ export function GrowthChart({ metrics }: { metrics: Metric[] }) {
         )}
       </div>
       <details style={{ marginTop: 12 }}>
-        <summary className="muted" style={{ cursor: 'pointer', fontSize: 13 }}>Show as table</summary>
+        <summary className="muted" style={{ cursor: 'pointer', fontSize: 13 }}>Table</summary>
         <div className="table-scroll" style={{ maxHeight: 260, marginTop: 8 }}>
           <table>
             <thead><tr><th>Date</th>{series.map((s) => <th key={s.p} className="r">{PLATFORM_LABEL[s.p]}</th>)}</tr></thead>
