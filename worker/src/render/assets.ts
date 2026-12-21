@@ -47,6 +47,17 @@ export function countryOutline(code: string): Ring {
   return pts.map(([x, y]) => [(x - minX) / span, (y - minY) / span]);
 }
 
+/** Area of an outline (1 = the whole unit box). */
+export const outlineArea = (ring: Ring) => Math.abs(ring.reduce((a, [x, y], i) => { const [x2, y2] = ring[(i + 1) % ring.length]; return a + x * y2 - x2 * y; }, 0)) / 2;
+
+/** Will it fit?: false for a country so long and thin (Chile, Cuba, Norway, Vietnam) that it can't fill a phone screen. */
+export function readableShape(code: string): boolean {
+  try {
+    const ring = countryOutline(code), w = Math.max(...ring.map((p) => p[0])), h = Math.max(...ring.map((p) => p[1]));
+    return outlineArea(ring) * Math.min(960 / w, 880 / h) ** 2 > 120_000;
+  } catch { return false; } // no outline at all
+}
+
 export function pointInRing(x: number, y: number, ring: Ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

@@ -30,6 +30,14 @@ Agentic content engine: agents scout what's working in a niche, learn from which
 | **Strategist** (daily, or "Run strategist") | Scores every published video on reach (views adjusted for age) and viewer reaction (watch %, shares, subs gained, likes and comments per view vs the channel's typical video; see `worker/src/scoring.ts`), flags low-view videos people loved as *high potential*, promotes, fades or retires formats from their results, measures which features go with higher scores (hook style, stat, number of competitors, length, song, posting hour), then has the LLM explain *why* the winners won. The playbook (do / don't / next ideas) goes into every new idea; a dated report goes to `vault/Channels/<channel>/Strategy/`. |
 | **Format Lab** (when needed, or "Invent a format") | Invents new formats so the channel never gets stuck: either a remix of an existing engine or a brand-new renderer written as code. New code is tested in a sandbox (must finish in 15-45s, move, make sound, render fast, and pass a visual review of sample frames; up to 3 attempts with the errors fed back), then enters the rotation as an experiment. |
 
+### Overseers
+Three agents above all channels (`worker/src/overseers/`, dashboard page **Overseers**, migration `0013_overseers.sql`). Looking is free number checks every run; Claude is asked only when something is wrong.
+- **Channel overseer**: views far below the channel's usual, videos not shown at all, or views without subscribers. It messages you with what could be wrong, steps in after 3 more days (up to 3 small changes you can undo, from the fixed list in `actions.ts`), checks only the videos posted since, and hands over after 3 tries.
+- **Engine overseer**: a format self-repair gave up on or that keeps breaking, renders that keep crashing.
+- **Workflow overseer**: agents that keep failing or stopped, stuck videos, an empty queue, and once a week per channel whether the agents' instructions contradict each other.
+
+Code fixes are written by the `fix` job of `worker.yml`, tested on the videos that failed, and opened as a pull request; nothing changes until you merge it. For that, allow it once in the repo's Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (without it you get a link that opens the pull request in one tap).
+
 Videos keep text to the hook, a 1-2 word twist banner and the answer. The question and the data source go in the caption. The channel's signature is the host mascot (Pip) reacting in the corner plus a jingle; no logos or slogans on screen.
 
 ## Formats: created, tested, faded and retired automatically
@@ -39,7 +47,7 @@ Each channel has its own lifecycle per format (`channel_formats`), shown on the 
 - **Testing**: a new format gets ~12% of videos (max 2 experiments at once). After 4 videos it becomes **Active** if it's at or above the channel average, otherwise it's **Retired**.
 - **Active**: shares are split by performance. If one falls clearly below average (6+ videos, -20%) it starts **Fading out**: its share shrinks every day, and after 7 days still below average it's retired. If it recovers it goes back to active.
 - The **Format Lab** invents a new one whenever fewer than 4 formats are in rotation, views trend down, or a week passes without an experiment.
-- You can override any of it (Retire / Try again), but you don't have to.
+- You can override any of it (Retire / Try again), but you don't have to. **Retire for good** is final: the database refuses to bring that format back on that channel, whoever asks.
 
 Where formats come from: built-ins in `worker/src/formats/index.ts`, remixes and AI-written engines in the `formats` table. AI-written engines run in a child process with no secrets in its environment, Node's permission model (it can't read the worker's files, `.git` or anything outside its job folder, and can't start programs), and a time limit.
 

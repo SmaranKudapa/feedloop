@@ -51,6 +51,7 @@ export const AGENTS: { key: AgentRun['agent']; name: string; role: string; color
   { key: 'renderer', name: 'Renderer', role: 'Builds the video', color: '#e0603f' },
   { key: 'reviewer', name: 'Reviewer', role: 'Checks every video', color: '#f2c94c' },
   { key: 'publisher', name: 'Publisher', role: 'Posts everywhere', color: '#5aa0e6' },
+  { key: 'overseer', name: 'Overseer', role: 'Steps in on problems', color: '#f0f3e4' },
   { key: 'analyst', name: 'Analyst', role: 'Pulls the stats', color: '#7fd3a0' },
 ];
 export const agentColor = (k: string | null) => AGENTS.find((a) => a.key === k)?.color ?? 'var(--trace)';

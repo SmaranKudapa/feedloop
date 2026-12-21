@@ -27,6 +27,7 @@ import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { cleanupStorage } from './cleanup.js';
 import { syncChangelog } from './changelog.js';
+import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -67,7 +68,8 @@ async function handleCommands() {
       if (cmd.type === 'analyze_now' && ch) await analyze(ch as Channel);
       if (cmd.type === 'strategize_now' && ch) await strategize(ch as Channel);
       // one-format channels get a new idea theme instead of a new format
-      if (cmd.type === 'invent_format' && ch) await (singleFormatId(ch as Channel) ? ideaLab(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook) : inventFormat(ch as Channel, 'requested from the dashboard', (ch as any).style?.strategy?.playbook));
+      if (cmd.type === 'invent_format' && ch) await (singleFormatId(ch as Channel) ? ideaLab(ch as Channel, cmd.payload?.brief ?? 'requested from the dashboard', (ch as any).style?.strategy?.playbook) : inventFormat(ch as Channel, cmd.payload?.brief ?? 'requested from the dashboard', (ch as any).style?.strategy?.playbook));
+      if (cmd.type.startsWith('overseer_')) await overseerCommand(cmd.type, cmd.payload ?? {}, must(await db.from('channels').select('*')) as Channel[]);
       if (cmd.type === 'vault_sync' && ch) {
         const run = await Run.start('scout', (ch as Channel).id, null, 'Syncing references from the Obsidian vault');
         const n = await syncRefs(ch as Channel, await loadVault(ch as Channel));
@@ -209,6 +211,8 @@ async function tick(): Promise<boolean> {
   for (const ch of chans) {
     if (await aiOk() && Date.now() - (await lastRunAt('strategist', ch.id)) > config.strategizeEveryHours * 3600_000) { busy = true; await strategize(ch); }
   }
+  // the overseers look at everything once per run, after the channels' own agents
+  try { await oversee(chans, (runDeadline - Date.now()) / 60_000); } catch (e) { console.error('overseers failed', e); }
   return busy;
 }
 
@@ -326,6 +330,7 @@ async function main() {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
     }
     await recover();
+    await finishOverseers().catch((e) => console.error('overseer fix', e));
     await flushAlerts();
     await sendAlerts();
     await formatChanges();

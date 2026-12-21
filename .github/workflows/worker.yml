@@ -12,11 +12,15 @@ on:
   # started at the top of every hour by Supabase pg_cron -> dashboard /api/tick -> workflow_dispatch
   # (GitHub's own schedule never fired reliably, so it's not used)
   workflow_dispatch: {}
-concurrency: { group: feedloop-worker, cancel-in-progress: false }
-permissions:
-  contents: write          # lets the worker write strategy/trend notes into vault/
+permissions: { contents: read }
 jobs:
   run:
+    # only one worker at a time; the jobs below don't hold up the next hourly run
+    concurrency: { group: feedloop-worker, cancel-in-progress: false }
+    permissions:
+      contents: write        # lets the worker write strategy/trend notes into vault/
+      pull-requests: read    # lets the overseers see what became of the fixes they proposed
+    outputs: { fix: '${{ steps.work.outputs.fix }}' }
     if: vars.FEEDLOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 100   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the IndicF5 voice at speed 0.75 takes ~35-40 min)
@@ -40,8 +44,10 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.cache/huggingface, key: chatterbox-hf-v1 }
       - run: npm install -g @anthropic-ai/claude-code   # the agents think through Claude Code on your plan
-      - run: npx tsx src/index.ts --once
+      - id: work
+        run: npx tsx src/index.ts --once
         env:
+          OVERSEER_BRIEF: ${{ runner.temp }}/overseer/brief.json   # a code fix an overseer wants (see the fix job)
           WORKER_ID: github-actions
           ONCE_MAX_MINUTES: '45'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,3 +68,59 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           INSTAGRAM_APP_ID: ${{ secrets.INSTAGRAM_APP_ID }}
           INSTAGRAM_APP_SECRET: ${{ secrets.INSTAGRAM_APP_SECRET }}
+      - if: steps.work.outputs.fix == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: overseer-brief, path: '${{ runner.temp }}/overseer/brief.json' }
+
+  # An overseer found a problem only a code change can solve (worker/src/overseers/fixes.ts). Claude edits a copy of
+  # the repo and checks it here. No database or platform keys, no push rights: the result is a patch.
+  fix:
+    needs: run
+    if: needs.run.outputs.fix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji > /dev/null
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: overseer-brief, path: '${{ runner.temp }}/overseer' }
+      - run: npx tsx scripts/overseer-fix.ts "$RUNNER_TEMP/overseer/brief.json" "$RUNNER_TEMP/fix"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: overseer-fix, path: '${{ runner.temp }}/fix', if-no-files-found: ignore }
+
+  # Turns that patch into a pull request on a clean checkout. Runs none of the changed code. Only the owner merges.
+  propose:
+    needs: fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: overseer-brief, path: '${{ runner.temp }}/overseer' }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # no fix came out this time: nothing to propose
+        with: { name: overseer-fix, path: '${{ runner.temp }}/fix' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          fix="$RUNNER_TEMP/fix"
+          [ -s "$fix/fix.patch" ] || { echo "no fix this time"; exit 0; }
+          branch=$(jq -r .branch "$RUNNER_TEMP/overseer/brief.json")
+          [[ "$branch" =~ ^overseer/[0-9a-f]{8}-[0-9]+$ ]] || { echo "bad branch name"; exit 1; }
+          git apply --index "$fix/fix.patch"
+          if git diff --cached --name-only | grep -vE '^(worker/src|vault)/'; then echo "touches files it may not"; exit 1; fi
+          git config user.name "Feedloop overseer" && git config user.email "overseer@users.noreply.github.com"
+          git checkout -q -b "$branch"
+          { cat "$fix/title.txt"; echo; echo; cat "$fix/body.md"; } | git commit -q -F -
+          git push -q origin "$branch"
+          # needs repo Settings -> Actions -> General -> "Allow GitHub Actions to create pull requests"; without it the owner gets a one-tap link instead
+          gh pr create --base main --head "$branch" --title "$(cat "$fix/title.txt")" --body-file "$fix/body.md" || echo "pull request not opened by GitHub; the branch is ready"

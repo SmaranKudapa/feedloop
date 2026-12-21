@@ -21,6 +21,7 @@ import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { makeDistinct, recentVideos, titleClash, varietyNote, wantsVariety, type Recent } from './variety.js';
 import { cleanTags, ideaLab, ideasOf, liveThemes, pickTheme, singleFormatId, tagsSchema, type Dim, type Theme } from './themes.js';
+import { readableShape } from '../render/assets.js';
 
 
 const specSchema = (ids: string[]) => ({
@@ -191,7 +192,7 @@ export function sanitize(spec: any, seed: number, fallbackFormat?: string, defOv
 }
 
 /** Recognisable country shapes for Will it fit?, in the order a fallback tries them. */
-export const FIT_SHAPES = ['jp', 'us', 'br', 'in', 'au', 'gb', 'fr', 'es', 'mx', 'ca', 'cl', 'ar', 'gr', 'eg', 'za', 'kr', 'ph', 'nz', 'no', 'it', 'de', 'tr', 'ie', 'is', 'cu', 'pt', 'vn', 'th', 'se', 'fi', 'ua', 'pe', 'co', 'ma', 'ng', 'cn', 'id', 'sa', 'ir', 'pl'];
+export const FIT_SHAPES = ['jp', 'us', 'br', 'in', 'au', 'gb', 'fr', 'es', 'mx', 'ca', 'ar', 'gr', 'eg', 'za', 'kr', 'ph', 'nz', 'it', 'de', 'tr', 'ie', 'is', 'pt', 'th', 'se', 'fi', 'ua', 'pe', 'co', 'ma', 'ng', 'cn', 'id', 'sa', 'ir', 'pl'];
 
 /** Countries used by this channel's Will it fit? videos (anything not failed), newest first, distinct. */
 async function recentShapes(channel: Channel, postId: string): Promise<string[]> {
@@ -308,16 +309,16 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     const ranked = [...out.ideas].sort((a, b) => Number(!!clash(a)) - Number(!!clash(b)) || (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
     let idea = ranked[0];
     if (clash(idea)) await run.log(`"${idea.title}" is still ${clash(idea)}; using it anyway.`, 'warn');
-    if (usedShapes.length) {
+    if (fitTarget) {
       const shapeOf = (i: Idea) => String((i.spec as any)?.outline?.country ?? (i.spec as any)?.competitors?.[0]?.code ?? '').toLowerCase();
-      const fresh = ranked.find((i) => country(shapeOf(i)) && !usedShapes.includes(shapeOf(i)));
+      const fresh = ranked.find((i) => country(shapeOf(i)) && !usedShapes.includes(shapeOf(i)) && readableShape(shapeOf(i)));
       if (fresh) {
-        if (fresh !== idea) await run.log(`Skipped "${idea.title}": ${shortName(shapeOf(idea)) || 'that country'} was already used for a Will it fit? video.`);
+        if (fresh !== idea) await run.log(`Skipped "${idea.title}": ${shortName(shapeOf(idea)) || 'that country'} was already used for a Will it fit? video, or is too thin to read on a phone.`);
         idea = fresh;
       } else {
         const from = shapeOf(idea), to = FIT_SHAPES.find((c) => !usedShapes.includes(c)) ?? FIT_SHAPES[Math.floor(Math.random() * FIT_SHAPES.length)];
         idea = swapShape(idea, from, to);
-        await run.log(`Every idea reused a country shape (${shortName(from) || from}), so this one uses ${shortName(to)} instead.`);
+        await run.log(`Every idea had a used or too thin country shape (${shortName(from) || from}), so this one uses ${shortName(to)} instead.`);
       }
     }
     if (picTarget) {

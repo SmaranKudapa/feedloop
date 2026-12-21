@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setSingleFormat, setReviewer } from '@/app/actions';
+import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -172,11 +172,22 @@ export function DeleteChannel({ channelId, name }: { channelId: string; name: st
 }
 
 /** Owner override on a format; by default the strategist decides from results. */
-export function FormatButtons({ channelId, formatId, status, locked }: { channelId: string; formatId: string; status: string; locked: boolean }) {
+export function FormatButtons({ channelId, formatId, status, locked, label }: { channelId: string; formatId: string; status: string; locked: boolean; label: string }) {
   const [pending, start] = useTransition();
-  const act = (a: 'retire' | 'restore' | 'lock' | 'unlock') => start(() => formatAction(channelId, formatId, a));
+  const sure = useRef<HTMLDialogElement>(null);
+  const act = (a: 'retire' | 'restore' | 'lock' | 'unlock' | 'gone') => start(() => formatAction(channelId, formatId, a));
   return status === 'retired'
-    ? <button className="btn ghost sm" disabled={pending} onClick={() => act('restore')}>Try again</button>
+    ? <>
+        <button className="btn ghost sm" disabled={pending} onClick={() => act('restore')}>Try again</button>
+        <button className="btn ghost sm" disabled={pending} onClick={() => sure.current?.showModal()}>Retire for good</button>
+        <dialog ref={sure}>
+          <form method="dialog" className="stack" style={{ gap: 14 }}>
+            <h3>Retire {label} for good?</h3>
+            <p className="muted">It never makes another video here, and no agent can bring it back. This can’t be undone from the dashboard.</p>
+            <div className="row"><button className="btn danger" onClick={() => act('gone')}>Retire for good</button><button className="btn ghost">Cancel</button></div>
+          </form>
+        </dialog>
+      </>
     : <>
         <button className={`btn sm ${locked ? 'primary' : 'ghost'}`} disabled={pending} aria-pressed={locked} onClick={() => act(locked ? 'unlock' : 'lock')}
           title={locked ? 'Locked in: results can promote it but never fade or retire it. Click to let results decide again.' : 'Keep this format no matter how its first videos do. Results can still promote it.'}>
@@ -184,6 +195,25 @@ export function FormatButtons({ channelId, formatId, status, locked }: { channel
         </button>
         <button className="btn ghost sm" disabled={pending} onClick={() => act('retire')}>Retire</button>
       </>;
+}
+
+/** An overseer's two switches. */
+export function OverseerSwitch({ who, flag, value, label }: { who: 'channel' | 'engine' | 'workflow'; flag: 'on' | 'act'; value: boolean; label: React.ReactNode }) {
+  const [on, setOn] = useOptimistic(value);
+  const [pending, start] = useTransition();
+  return (
+    <button type="button" role="switch" aria-checked={on} className="switch" disabled={pending} onClick={() => start(async () => { setOn(!on); await setOverseer(who, { [flag]: !on }); })}>
+      <span className="track" aria-hidden="true" />{label}
+    </button>
+  );
+}
+
+/** A button on an overseer's case. Work the agents do says it started, because the change shows a few minutes later. */
+export function CaseButton({ caseId, action, index, primary, children }: { caseId: string; action: 'act' | 'undo' | 'mine' | 'theirs' | 'done'; index?: number; primary?: boolean; children: React.ReactNode }) {
+  const [pending, start] = useTransition();
+  const [sent, setSent] = useState(false);
+  const slow = action === 'act' || action === 'undo';
+  return <button className={`btn sm ${primary ? 'primary' : 'ghost'}`} disabled={pending || sent} onClick={() => start(async () => { await overseerAction(caseId, action, index); if (slow) setSent(true); })}>{sent ? 'Started' : children}</button>;
 }
 
 /** Starts the worker immediately instead of waiting for the hourly run. */
