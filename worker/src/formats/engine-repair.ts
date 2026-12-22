@@ -180,7 +180,7 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
       await db.from('channel_formats').update({ status: 'retired', weight: 0, reason: why.slice(0, 400), status_since: new Date().toISOString() }).in('channel_id', unlocked).eq('format_id', formatId).eq('status', 'faded');
       const run = await Run.start('inventor', unlocked[0], null, `Self-repair: retiring ${label}`);
       await run.ok(why);
-      await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are retired: self-repair couldn't fix how this format is drawn after ${failed.length} tries. Other formats keep posting.`, `Nothing to do: the Engine overseer works on a proper fix and sends you a link to merge. Don't want this format any more? Strategy tab → Retired → Retire for good.`);
+      await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are retired: self-repair couldn't fix how this format is drawn after ${failed.length} tries. Other formats keep posting.`, `Nothing to do: the Engine overseer works on a proper fix and puts it in once it passes its checks. Don't want this format any more? Strategy tab → Retired → Retire for good.`);
       return true;
     }
     if (log.filter((a) => new Date(a.at).getTime() > dayAgo).length >= PER_DAY) continue; // daily cap

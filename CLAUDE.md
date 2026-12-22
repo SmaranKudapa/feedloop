@@ -40,4 +40,6 @@ engine actually draws. A reviewer that calls an intended look a bug pauses the f
 
 After a PR is merged, fixes that only bring the reviewer, ideator rules, format texts and vault back in line
 with the formats may be committed straight to `main` (Smaran, Dec 8). Everything else goes through a PR that
-Smaran merges.
+Smaran merges, except the overseers' own fixes (`overseer/*` branches): they merge by themselves after the check in
+`worker/scripts/overseer-guard.ts` and are watched and undone by the Merge overseer (Smaran, Dec 21 2026). Never let
+such a fix change the overseers, the workflow, or what the check allows (`worker/src/overseers/paths.ts`).

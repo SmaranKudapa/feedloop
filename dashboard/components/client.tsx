@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
 import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
+import type { OverseerKey } from '@/lib/types';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
 export function LiveRefresh({ every = 5000 }: { every?: number }) {
@@ -198,7 +199,7 @@ export function FormatButtons({ channelId, formatId, status, locked, label }: { 
 }
 
 /** An overseer's two switches. */
-export function OverseerSwitch({ who, flag, value, label }: { who: 'channel' | 'engine' | 'workflow'; flag: 'on' | 'act'; value: boolean; label: React.ReactNode }) {
+export function OverseerSwitch({ who, flag, value, label }: { who: OverseerKey; flag: 'on' | 'act'; value: boolean; label: React.ReactNode }) {
   const [on, setOn] = useOptimistic(value);
   const [pending, start] = useTransition();
   return (
