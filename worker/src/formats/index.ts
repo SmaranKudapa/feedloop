@@ -171,6 +171,9 @@ const story = (d: Omit<FormatDef, 'family' | 'render' | 'kind' | 'minCompetitors
   render: (spec, dir, opts) => renderStory(spec, dir, opts),
 });
 const SAGA_DESIGN = 'A part of a series told strictly in order: it opens by saying "Day N of <series>" (e.g. "Day 3 of Explaining the story of the Ramayana") and the same words are the small label at the top and the title.';
+/** Said in both the guide and the design of formats whose beat 1 asks or states something, so the planner and the reviewer agree on
+ *  what comes first. Conditional: only a channel whose rules set opening words has them (style.story.opening; Guru Tales). */
+const OPENING_WORDS = 'When the channel rules set opening words for stand-alone videos (such as "This is the tale of ..."), those are the narration\'s very first words, and the question or puzzle follows right after them, in the same beat.';
 
 export const FORMATS: FormatDef[] = [
   sim({
@@ -342,21 +345,21 @@ export const FORMATS: FormatDef[] = [
   }),
   story({
     id: 'story_tale', label: 'Tale', series: true,
-    pitch: 'A complete story from the epics or the Puranas in about a minute (or a 2-8 part series).',
-    guide: 'One story, told so it lands in under 55 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 names what the story is about in one gripping idea (the limp Shani Dev has walked with ever since, the river that fell from heaven) and drops the viewer into the moment. Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
+    pitch: 'A complete story from the epics or the Puranas in under a minute (or a 2-8 part series).',
+    guide: 'One story, told tightly: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 names what the story is about in one gripping idea (the limp Shani Dev has walked with ever since, the river that fell from heaven) and drops the viewer into the moment. Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
     design: 'One story told in beats.',
   }),
   story({
     id: 'story_why', label: 'Why?',
     pitch: 'A famous "why" question from the epics, answered from the texts (the reference channel\'s best performer).',
-    guide: 'The title is a "why" question people actually argue about ("Why didn\'t Parshuram kill Ravan?", "Why did Krishna lift a weapon after promising not to?", "Why did Bhishma tell the Pandavas how to defeat him?"). Beat 1 states the puzzle sharply; then what the texts actually say (cite card), the common explanations, and a clear answer, or, if the texts don\'t settle it, the best-supported view honestly labelled as one view. Use mood "mystery" for the puzzle beats and a story mood for the answer. End on what the answer means (the channel rules decide how a story closes).',
-    design: 'A question explained: the puzzle beats are often grey-and-gold (mood "mystery"), the answer in story colours.',
+    guide: `The title is a "why" question people actually argue about ("Why didn't Parshuram kill Ravan?", "Why did Krishna lift a weapon after promising not to?", "Why did Bhishma tell the Pandavas how to defeat him?"). Beat 1 states the puzzle sharply. ${OPENING_WORDS} Then what the texts actually say (cite card), the common explanations, and a clear answer, or, if the texts don't settle it, the best-supported view honestly labelled as one view. Use mood "mystery" for the puzzle beats and a story mood for the answer. End on what the answer means (the channel rules decide how a story closes).`,
+    design: `A question explained: beat 1 states the puzzle; the puzzle beats are often grey-and-gold (mood "mystery"), the answer in story colours. ${OPENING_WORDS}`,
   }),
   story({
     id: 'story_ranking', label: 'Countdown',
     pitch: 'Rank 3-5 characters, weapons or feats from the epics, counting down to number one.',
-    guide: 'A ranking people will argue about: strongest warriors of the Ramayana, deadliest astras of the Mahabharata, Vishnu\'s avatars by..., the most loyal characters... Beat 1 shows everyone in a lineup (wide shot, 4-5 cast) with the title question. Then one entry per 1-2 beats, from the lowest rank to number 1: a rank card {kind:"rank", n, label} on the entry\'s first beat and ONE concrete feat from the texts as the reason (a cite card when it helps). The last beat shows the lineup again and says in one line why number one stands above the rest or what the list teaches (the channel rules decide how a story closes). Justify the order with the texts, not opinion.',
-    design: 'A countdown: an opening lineup, one rank medallion per entry counting down to 1, and a closing lineup.',
+    guide: `A ranking people will argue about: strongest warriors of the Ramayana, deadliest astras of the Mahabharata, Vishnu's avatars by..., the most loyal characters... Beat 1 opens on action already in motion: one or more of the contenders in the middle of a feat from the texts (an arrow already flying, a mace mid-swing, a mountain being lifted), never everyone standing in a lineup, and it asks the title question without hinting who is number one. ${OPENING_WORDS} Then one entry per 1-2 beats, from the lowest rank to number 1: a rank card {kind:"rank", n, label} on the entry's first beat and ONE concrete feat from the texts as the reason (a cite card when it helps). The last beat shows everyone in a lineup (wide shot, 3-5 cast) and says in one line why number one stands above the rest or what the list teaches (the channel rules decide how a story closes). Justify the order with the texts, not opinion.`,
+    design: `A countdown: it opens on one or more contenders in action, mid-feat, with the title question (a still lineup is not the intended opening), then one rank medallion per entry counting down to 1, and a closing lineup (the only lineup). ${OPENING_WORDS}`,
   }),
   story({
     id: 'story_myth', label: 'Myth vs scripture',
@@ -367,14 +370,14 @@ export const FORMATS: FormatDef[] = [
   story({
     id: 'story_origin', label: 'Origin',
     pitch: 'How a god or hero got their power, form, weapon or name, in under a minute.',
-    guide: 'The title is the "how did..." question people have seen but never had explained: "How did Ganesha get an elephant head?", "Why is Shiva\'s throat blue?", "How did Hanuman get his name?", "Where did Vishnu\'s Sudarshan Chakra come from?", "Why does Kartikeya have six faces?". Beat 1 shows the thing (the elephant head, the blue throat, the chakra) and asks the question; then the story that explains it, told from the texts (cite card), building to the moment the power, form or name appears, shown big (reveal, glow, light_column or burst). If tellings differ, use the best-known one and say so in a line. The last beat ties the origin to what the deity stands for.',
-    design: 'An origin: the opening shows the power, form or object in question, and the story builds to the moment it appears.',
+    guide: `The title is the "how did..." question people have seen but never had explained: "How did Ganesha get an elephant head?", "Why is Shiva's throat blue?", "How did Hanuman get his name?", "Where did Vishnu's Sudarshan Chakra come from?", "Why does Kartikeya have six faces?". Beat 1 shows the thing (the elephant head, the blue throat, the chakra) and asks the question. ${OPENING_WORDS} Then the story that explains it, told from the texts (cite card), building to the moment the power, form or name appears, shown big (reveal, glow, light_column or burst). If tellings differ, use the best-known one and say so in a line. The last beat ties the origin to what the deity stands for.`,
+    design: `An origin: the opening shows the power, form or object in question and asks how it came to be, and the story builds to the moment it appears. ${OPENING_WORDS}`,
   }),
   story({
     id: 'story_festival', label: 'Festival story',
     pitch: 'The story behind the next big Hindu festival, posted in the days before it.',
-    guide: 'Pick the next major Hindu festival that falls 3-21 days from today (Makar Sankranti, Maha Shivratri, Holi, Ram Navami, Hanuman Jayanti, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri, Dussehra, Diwali, Kartik Purnima...) and tell the story behind it: why Holi has a bonfire (Prahlad and Holika), why Diwali has lamps (Ram coming home to Ayodhya), why Dussehra burns Ravan, why Navratri has nine nights (Durga and Mahishasura). Only use a date you are sure of for this year (Hindu festivals move with the lunar calendar); if unsure, say "this week" or leave the date out. Beat 1 names the festival and the question ("Why do we light lamps on Diwali?"); then the story with its grand moment shown big; the last beat connects the story to what people do on the festival today. If no major festival is 3-21 days away, pick another format.',
-    design: 'The story behind a festival: it opens on the festival\'s question and ends on what people do to celebrate it today.',
+    guide: `Pick the next major Hindu festival that falls 3-21 days from today (Makar Sankranti, Maha Shivratri, Holi, Ram Navami, Hanuman Jayanti, Raksha Bandhan, Janmashtami, Ganesh Chaturthi, Navratri, Dussehra, Diwali, Kartik Purnima...) and tell the story behind it: why Holi has a bonfire (Prahlad and Holika), why Diwali has lamps (Ram coming home to Ayodhya), why Dussehra burns Ravan, why Navratri has nine nights (Durga and Mahishasura). Only use a date you are sure of for this year (Hindu festivals move with the lunar calendar); if unsure, say "this week" or leave the date out. Beat 1 names the festival and the question ("Why do we light lamps on Diwali?"). ${OPENING_WORDS} Then the story with its grand moment shown big; the last beat connects the story to what people do on the festival today. If no major festival is 3-21 days away, pick another format.`,
+    design: `The story behind a festival: beat 1 names the festival and asks its question, and the video ends on what people do to celebrate it today. ${OPENING_WORDS}`,
   }),
   story({
     id: 'chalisa_verse', label: 'Hanuman Chalisa', locked: true, tags: ['saga'],

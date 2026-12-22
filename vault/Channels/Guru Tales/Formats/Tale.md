@@ -8,7 +8,7 @@ tags: ["format", "active", "story"]
 ---
 # Tale
 
-**What it is:** one complete story from the epics or the Puranas in about a minute, or a 2-8 part series with cliffhangers.
+**What it is:** one complete story from the epics or the Puranas in under a minute, or a 2-8 part series with cliffhangers.
 
 **Engine:** `story_tale` (story engine, `worker/src/render/story/`). Open to the Format Lab.
 

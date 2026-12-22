@@ -210,7 +210,7 @@ export function storyKeys(s: Story) {
 /** The plan schema for a story (built on demand: the active story library adds its keys to the enums). */
 export const storySchema = () => ({
   type: 'object',
-  description: 'The narrated script. 7-12 beats, 35-50 seconds of narration in total (the finished video must stay under 60 s: longer Shorts are rarely shown in the feed, so tell one story tightly rather than everything about it).',
+  description: 'The narrated script. 7-12 beats, 35-50 seconds of narration in total, about 85-120 spoken words (the finished video must stay under 60 s: longer Shorts are rarely shown in the feed, so tell one story tightly rather than everything about it).',
   properties: {
     title: { type: 'string', description: 'Shown at the top during the first beat: the hook as a short question or title, max 7 words' },
     mood: { type: 'string', enum: Object.keys(MOODS) },
