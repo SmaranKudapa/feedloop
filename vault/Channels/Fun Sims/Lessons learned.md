@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 194×)_
+- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 195×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 74×)_
+- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 75×)_
   - e.g. merged from earlier reviews
 - The hook, title and caption must name the same stat the fighters are sized by (e.g. "Does the biggest country win?" for land area). Never write a hook about a different stat than the data. _(caught 2×)_
   - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
