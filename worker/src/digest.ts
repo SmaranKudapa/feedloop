@@ -3,6 +3,8 @@ import { notify, type Seen } from './alerts.js';
 import { CHANGELOG_KEY, type Changelog } from './changelog.js';
 import { getFormat } from './formats/index.js';
 import { displayTz, pausedUntil } from './limits.js';
+import { growth as growthPoints, videoStats } from './overseers/channel.js';
+import { MATURE, median, subsSignal, viewsSignal, type VideoStat } from './overseers/signals.js';
 
 /**
  * The morning summary on Telegram (owner, Dec 21 2026): once a day, on the first run from 8 AM in the dashboard's
@@ -21,7 +23,9 @@ export interface DigestData {
   scheduled: { channel_id: string; scheduled_for: string }[];
   checks: { key: string; area: string; status: string; message: string; fix: string | null }[]; // not ok now
   seen: Seen; // alerts.ts: the last problem of every check and when it was solved
-  cases: { key: string; title: string; status: string; act_at: string | null; resolved_at: string | null; fix: { state: string; url?: string } | null }[]; // open, or solved in the last day
+  trouble: Record<string, string[]>; // running channels going wrong, by the overseer's own measure (signals.ts)
+  wins: Record<string, string>; // running channels doing exceptionally well
+  cases: { key: string; overseer: string; channel_id: string | null; signal: { problem?: string; usual?: number | null } | null; title: string; status: string; act_at: string | null; resolved_at: string | null; fix: { state: string; url?: string } | null }[]; // open, or solved in the last day
   changes: string[]; // code, engines, formats and rules changed in the last day, in plain words
   aiPaused: Date | null;
 }
@@ -45,6 +49,19 @@ function growth(d: DigestData, id: string, key: 'followers' | 'total_views', now
     if (before && week) usual = (usual ?? 0) + (before[key]! - week[key]!) / ((Date.parse(before.captured_at) - Date.parse(week.captured_at)) / DAY);
   }
   return { total, plus, usual };
+}
+
+/** Far above what the channel usually gets, in plain words. Null: nothing out of the ordinary, or too few videos to say. */
+export function standsOut(all: VideoStat[], now: number): string | null {
+  const videos = [...all].sort((a, b) => a.at - b.at), mature = videos.filter((v) => now - v.at > MATURE);
+  const last = mature.slice(-6), before = mature.slice(0, -6);
+  if (before.length >= 6 && now - last[0].at < 10 * DAY) {
+    const m = median(last.map((v) => v.views)), usual = median(before.map((v) => v.views));
+    if (m >= 500 && m >= usual * 1.75) return `the last 6 videos got about ${num(m)} views each, up from about ${num(usual)}.`;
+  }
+  const fresh = videos.filter((v) => now - v.at < 2 * DAY), top = [...fresh].sort((a, b) => b.views - a.views)[0], usual = median(mature.filter((v) => now - v.at >= 2 * DAY).slice(-20).map((v) => v.views));
+  if (mature.length >= 10 && top && top.views >= 1000 && top.views >= usual * 2.5) return `a new video already has ${num(top.views)} views; its videos usually get about ${num(usual)}.`;
+  return null;
 }
 
 export function digestText(d: DigestData, now: number, tz: string): string {
@@ -86,7 +103,14 @@ export function digestText(d: DigestData, now: number, tz: string): string {
     drops.set(what, (drops.get(what) ?? 0) + 1);
   }
   const doing = (c: DigestData['cases'][number]) => (c.status === 'working' ? 'an overseer is on it' : c.status === 'yours' ? 'left to you, as you asked' : c.act_at && Date.parse(c.act_at) > now ? `an overseer steps in ${at(c.act_at, { weekday: 'long' })} if it lasts` : 'an overseer is watching it');
-  const others = open.filter((c) => c.status !== 'needs_you'), warns = checks.filter((c) => c.status !== 'error');
+  // a channel in trouble gets its own section; with an open case, also what the overseer does about it
+  const wrong = running.flatMap((ch) => {
+    const mine = open.filter((c) => c.overseer === 'channel' && c.channel_id === ch.id);
+    const what = d.trouble[ch.id] ?? [];
+    return what.length ? [`🔻 ${ch.name} is going wrong: ${what.join(' ')}${mine[0] ? ` (${mine[0].status === 'needs_you' ? 'needs you, see above' : doing(mine[0])})` : ''}`] : [];
+  });
+  const great = running.filter((ch) => d.wins[ch.id]).map((ch) => `🚀 ${ch.name} is doing exceptionally well: ${d.wins[ch.id]}`);
+  const others = open.filter((c) => c.status !== 'needs_you' && !(c.overseer === 'channel' && d.trouble[c.channel_id ?? '']?.length)), warns = checks.filter((c) => c.status !== 'error');
   const issues = [
     ...others.map((c) => `${c.title} (${doing(c)})`),
     ...warns.map((c) => `${c.area}: ${cut(c.message, 200)}`),
@@ -99,9 +123,9 @@ export function digestText(d: DigestData, now: number, tz: string): string {
   ];
 
   // a video the reviewer drops now and then is normal, and so is what the owner chose to leave: listed, but no reason for orange
-  const shaky = warns.length || d.aiPaused || others.some((c) => c.status !== 'yours');
+  const shaky = wrong.length || warns.length || d.aiPaused || others.some((c) => c.status !== 'yours');
   const [colour, state] = needs.length ? ['🔴', `${many(needs.length, 'thing needs', 'things need')} you.`] : shaky ? ['🟠', 'Running, but not everything is fine.'] : ['🟢', issues.length ? 'Running well.' : 'All good.'];
-  const emojis = [colour, trend, d.aiPaused ? '⏸️' : '', needs.length ? '👉' : '', issues.length ? '⚠️' : '', solved.length ? '✅' : '', d.changes.length ? '🛠️' : ''].filter(Boolean).join(' ');
+  const emojis = [colour, trend, great.length ? '🚀' : '', wrong.length ? '🔻' : '', d.aiPaused ? '⏸️' : '', needs.length ? '👉' : '', issues.length ? '⚠️' : '', solved.length ? '✅' : '', d.changes.length ? '🛠️' : ''].filter(Boolean).join(' ');
   return [
     `${emojis} FEEDLOOP, ${at(new Date(now), { weekday: 'long', month: 'short', day: 'numeric' })}\n${state}`,
     needs.length ? `👉 Needs you:\n${list(needs)}` : '',
@@ -111,6 +135,7 @@ export function digestText(d: DigestData, now: number, tz: string): string {
       trend ? `${trend} Views are ${pct}% ${trend === '📈' ? 'above' : 'below'} a usual day.` : '',
       ...lines, paused.length ? `Paused: ${paused.map((c) => c.name).join(', ')}` : '',
     ].filter(Boolean).join('\n'),
+    [...great, ...wrong].join('\n') || 'Channels: none going wrong, none standing out.',
     [
       best && best.views > 0 ? `Best new video: ${many(best.views, 'view')} (${d.channels.find((c) => c.id === best.channel_id)?.name}).` : '',
       `Today: ${today.length ? `${many(today.length, 'video')} ready so far, next at ${at(today[0].scheduled_for, time)}.` : 'no videos ready yet.'}`,
@@ -159,16 +184,25 @@ export async function loadDigest(now: number): Promise<DigestData> {
     db.from('posts').select('channel_id,scheduled_for').eq('status', 'scheduled').not('video_url', 'is', null).not('scheduled_for', 'is', null).lt('scheduled_for', ago(-DAY)),
     db.from('system_checks').select('key,area,status,message,fix').neq('status', 'ok'),
     db.from('worker_state').select('value').eq('key', 'alert_state').maybeSingle(),
-    db.from('overseer_cases').select('key,title,status,act_at,resolved_at,fix').or(`status.neq.resolved,resolved_at.gte.${ago(DAY)}`).order('opened_at'),
+    db.from('overseer_cases').select('key,overseer,channel_id,signal,title,status,act_at,resolved_at,fix').or(`status.neq.resolved,resolved_at.gte.${ago(DAY)}`).order('opened_at'),
     changesSince(ago(DAY), channels),
     pausedUntil(),
   ]);
+  const open = must(cases) as DigestData['cases'], trouble: DigestData['trouble'] = {}, wins: DigestData['wins'] = {};
+  for (const ch of channels.filter((c) => c.status === 'active')) {
+    const [videos, points] = await Promise.all([videoStats(ch.id), growthPoints(ch.id)]);
+    const known = open.find((c) => c.status !== 'resolved' && c.overseer === 'channel' && c.channel_id === ch.id && c.signal?.problem === 'views');
+    const found = [viewsSignal(videos, now, known ? { open: { usual: known.signal?.usual ?? null } } : {}), subsSignal(points, now)];
+    trouble[ch.id] = found.flatMap((x) => (x && x !== 'wait' && x.kind !== 'few_subs' ? [x.text] : [])); // slow subscriber growth alone isn't a channel going wrong; its case is listed under Issues
+    const win = standsOut(videos, now);
+    if (win) wins[ch.id] = win;
+  }
   return {
-    channels, aiPaused, changes,
+    channels, aiPaused, changes, trouble, wins,
     metrics: (must(metrics) as DigestData['metrics']).reverse(),
     posted: (must(posted) as any[]).map((p) => ({ channel_id: p.channel_id, published_at: p.published_at, views: (p.publications ?? []).filter((x: any) => x.status === 'published').reduce((s: number, x: any) => s + Number(x.views ?? 0), 0) })),
     dropped: must(dropped) as DigestData['dropped'], scheduled: must(scheduled) as DigestData['scheduled'], checks: must(checks) as DigestData['checks'],
-    seen: (must(seen) as { value?: Seen } | null)?.value ?? {}, cases: must(cases) as DigestData['cases'],
+    seen: (must(seen) as { value?: Seen } | null)?.value ?? {}, cases: open,
   };
 }
 
