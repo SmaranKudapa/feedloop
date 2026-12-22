@@ -14,6 +14,6 @@ tags: [decision, strategy]
 - Lesser-known Purana stories with a strong twist (Shani's limp, the skulls on Shiva's garland, why Tulsi isn't offered to Shiva).
 - Series with cliffhangers ("Part 2 coming") bring people back.
 
-**Every video:** 45-75 s of narration, the hook in the first sentence, a scene or shot change every 1-3 beats, one concrete feat or fact per claim, and a last line that reflects simply on what the story means (no question for viewers; see [[Channel instructions]]).
+**Every video:** 35-50 s of narration, the whole video under 60 s (Dec 22 2026: only the 60 s videos were ever shown in the Shorts feed), the hook in the first sentence, a scene or shot change every 1-3 beats, one concrete feat or fact per claim, and a last line that reflects simply on what the story means (no question for viewers; see [[Channel instructions]]).
 
 **Never:** invented verses or numbers, mocking any deity or tradition, gore, or claims about health and wealth presented as fact.
