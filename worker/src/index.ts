@@ -284,6 +284,16 @@ async function bootChecks() {
 /** Publish the format catalog so the dashboard can offer it per channel. */
 async function syncFormats() {
   await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, origin: 'builtin', guide: f.guide, min_competitors: f.minCompetitors, max_competitors: f.maxCompetitors, countries: !!f.countries, updated_at: new Date().toISOString() })));
+  await fixScaleExamples();
+}
+
+/** tilt_scale is an invented format, so its guide lives in its row. Its area examples used Brazil and Australia, only ~10% apart,
+ *  against its own "at least 15%" rule; Algeria (2.38M km²) and Mexico (1.96M km²) keep it. Does nothing once the row is fixed. */
+async function fixScaleExamples() {
+  const { data } = await db.from('formats').select('guide').eq('id', 'tilt_scale').maybeSingle();
+  const guide = (data as { guide: string | null } | null)?.guide;
+  const fixed = guide?.replace(/\bBrazil(\s+(?:vs\.?|or|and)\s+)Australia\b/g, 'Algeria$1Mexico');
+  if (fixed && fixed !== guide) must(await db.from('formats').update({ guide: fixed, updated_at: new Date().toISOString() }).eq('id', 'tilt_scale'));
 }
 
 async function recover() {

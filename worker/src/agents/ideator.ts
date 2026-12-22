@@ -16,7 +16,7 @@ import { country, shortName, STATS } from '../data/countries.js';
 import { MELODIES } from '../render/melodies.js';
 import { PICTURES } from '../render/creative.js';
 import type { SimSpec, Template, TwistKind } from '../render/types.js';
-import { catalog, FORMATS, getFormat, type FormatDef } from '../formats/index.js';
+import { catalog, FORMATS, getFormat, sidesProblem, type FormatDef } from '../formats/index.js';
 import { debutFormat, liveFormats } from '../formats/lifecycle.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { makeDistinct, recentVideos, titleClash, varietyNote, wantsVariety, type Recent } from './variety.js';
@@ -306,7 +306,18 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       const again = await plan(` These titles were rejected as repeats, so come up with different ones: ${why}.`);
       if (again.ideas?.length) out = again;
     }
-    const ranked = [...out.ideas].sort((a, b) => Number(!!clash(a)) - Number(!!clash(b)) || (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
+    // too many competitors on a side: never cut the list (the title, hook and totals would be wrong), plan again instead
+    const crowded = (i: Idea) => sidesProblem(i.spec, target?.id);
+    const crowdedList = () => out.ideas.filter(crowded).map((i) => `"${i.title}" (${crowded(i)})`).join('; ');
+    if (out.ideas.every(crowded)) {
+      const why = crowdedList();
+      await run.log(`Every plan had too many competitors on a side, so planning again: ${why}`);
+      const again = await plan(` These plans were rejected: ${why}. Stay within that limit even if the brief asks for more, and make the title, hook, caption and competitors all name the same sides.`);
+      if (again.ideas?.length) out = again;
+      if (out.ideas.every(crowded)) throw new Error(`Every plan still had too many competitors on a side: ${crowdedList()}`);
+    }
+    if (out.ideas.some(crowded)) await run.log(`Skipped, too many competitors on a side: ${crowdedList()}`);
+    const ranked = out.ideas.filter((i) => !crowded(i)).sort((a, b) => Number(!!clash(a)) - Number(!!clash(b)) || (b.predicted_score ?? 0) - (a.predicted_score ?? 0));
     let idea = ranked[0];
     if (clash(idea)) await run.log(`"${idea.title}" is still ${clash(idea)}; using it anyway.`, 'warn');
     if (fitTarget) {
@@ -370,7 +381,9 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, storyPlan ? 12000 : 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
       storyPlan ? { model: config.storyModel } : {},
     );
-    let fixed = sanitize({ ...out.spec, template: def.id }, Math.floor(Math.random() * 1e9), def.id);
+    const crowded = sidesProblem({ ...out.spec, template: def.id });
+    if (crowded) throw new Error(`The fixed plan has ${crowded}; keeping the earlier plan`);
+    let fixed = sanitize({ ...out.spec, template: def.id },Math.floor(Math.random() * 1e9), def.id);
     if (storyPlan) { fixed = await absorbNewAssets(channel, fixed, post.id, (m) => run.log(m)); fixed = await absorbNewCharacters(channel, fixed, (m) => run.log(m)); }
     // a fixed plan keeps the look it was given
     const look = (spec.custom as any)?.look;
