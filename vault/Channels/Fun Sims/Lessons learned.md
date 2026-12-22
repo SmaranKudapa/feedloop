@@ -20,11 +20,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Elimination race
 - Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 121×)_
   - e.g. merged from earlier reviews
-- Plan each elimination as a large, clear physical exit. Keep survivors from overlapping and the pace tight. _(caught 47×)_
-  - e.g. merged from earlier reviews
 
 ## Data showdown
-- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 101×)_
+- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 102×)_
   - e.g. merged from earlier reviews
 - Plan each elimination as a large, clear fall off the edge. Keep survivors from overlapping and the pace tight. _(caught 48×)_
   - e.g. merged from earlier reviews
