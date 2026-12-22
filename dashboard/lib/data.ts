@@ -115,18 +115,12 @@ export async function getMetrics(channelId: string): Promise<Metric[]> {
   return allRows<Metric>((a, b) => db().from('metrics').select('*').eq('channel_id', channelId).gte('captured_at', since).order('captured_at').order('id').range(a, b));
 }
 
-/** Every channel's readings for the last 90 days, oldest first. Read in pages: the database returns at most 1000 rows at a time. */
+/** Every channel's readings for the last 90 days, oldest first. */
 export async function getAllMetrics(): Promise<Metric[]> {
   await connection();
   if (isDemo) return demo().metrics;
   const since = new Date(Date.now() - 90 * DAY).toISOString();
-  const out: Metric[] = [];
-  for (;;) {
-    const page = must(await db().from('metrics').select('channel_id,platform,followers,total_views,captured_at').gte('captured_at', since)
-      .order('captured_at').order('id').range(out.length, out.length + 999)) as Metric[];
-    out.push(...page);
-    if (page.length < 1000) return out;
-  }
+  return allRows<Metric>((a, b) => db().from('metrics').select('channel_id,platform,followers,total_views,captured_at').gte('captured_at', since).order('captured_at').order('id').range(a, b));
 }
 
 export const getAccounts = cache(async (channelId: string): Promise<PlatformAccount[]> => {
