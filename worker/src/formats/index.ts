@@ -91,7 +91,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
  */
 /** Guru Tales engine version (all story formats, Format Lab variants included). story-13 (Dec 14 2026): one clean row
  *  of characters, clean shots only, warriors stand in their chariots, held things kept off faces, no filler acting. */
-export const STORY_VERSION = 'story-16';
+export const STORY_VERSION = 'story-17'; // story-17 (Dec 22 2026): videos kept under 60 s, title only for the first ~2.5 s, the opening shot moves at once, smaller files
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
 const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-4`, math_boss: `${ENDING_VERSION}+math-4`, math_ffa: `${ENDING_VERSION}+math-4`, math_tournament: `${ENDING_VERSION}+math-4`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
@@ -343,7 +343,7 @@ export const FORMATS: FormatDef[] = [
   story({
     id: 'story_tale', label: 'Tale', series: true,
     pitch: 'A complete story from the epics or the Puranas in about a minute (or a 2-8 part series).',
-    guide: 'One story, told so it lands in under 75 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 names what the story is about in one gripping idea (the limp Shani Dev has walked with ever since, the river that fell from heaven) and drops the viewer into the moment. Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
+    guide: 'One story, told so it lands in under 55 s: a famous episode or a lesser-known one (the Puranas are full of them: Markandeya, Prahlad, Dhruva, Nachiketa, Savitri, Ganga\'s descent, the churning of the ocean, Shiva\'s blue throat, Ganesh\'s head, Shani\'s limp...). Beat 1 names what the story is about in one gripping idea (the limp Shani Dev has walked with ever since, the river that fell from heaven) and drops the viewer into the moment. Use 2-5 characters and at least 3 scenes. If a story is too big for one video, make it a series (2-8 parts) and end each part on a cliffhanger line ("What Ravan did next was worse. Part 2 is coming.").',
     design: 'One story told in beats.',
   }),
   story({

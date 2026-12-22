@@ -59,6 +59,8 @@ const norm = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p
 const RAISED: Stance[] = ['raise', 'hold_up', 'carry', 'fly', 'fight'];
 const TIGHT = new Set(['medium', 'close', 'extreme', 'two', 'track']);
 const SOLO = new Set(['close', 'extreme', 'medium', 'low', 'reveal', 'track']);
+/** How long the title shows at the start, and how fast the opening shot pushes in (Dec 22 2026: no still title card). */
+const TITLE_SEC = 2.6, OPEN_PUSH = 0.035;
 const MOVING = new Set(['push_in', 'pull_out', 'reveal', 'track', 'flyover']);
 const DOF: Record<string, number> = { close: 7, extreme: 9, medium: 3.5, two: 2.5, track: 3, low: 1.5 };
 
@@ -663,7 +665,7 @@ export class StorySim {
   private camAt(i: number, t: number): Cam {
     const s = this.segs[i], u = t - s.a;
     let cam = this.shotCam(s, t);
-    if (!MOVING.has(s.beat.shot)) cam = pushed(cam, u, s.beat.shot === 'establish' ? 0.008 : 0.014);
+    if (!MOVING.has(s.beat.shot)) cam = pushed(cam, u, i === 0 ? OPEN_PUSH : s.beat.shot === 'establish' ? 0.008 : 0.014); // the opening shot moves from the first frame (a still opening gets swiped)
     if (i === 0 && u < 1.2) { const k = glide(u / 1.2); cam = mixCam({ ...cam, F: cam.F * 0.86, horizon: H * 0.45 + (cam.horizon - H * 0.45) * 0.86, x: cam.x * 0.9 }, cam, k); } // a soft settle-in, not a punch
     if (s.glideIn && u < GLIDE) { const p = this.segs[i - 1]; cam = mixCam(pushed(this.shotCam(p, s.a), s.a - p.a, 0.028), cam, glide(u / GLIDE)); }
     return cam;
@@ -703,7 +705,7 @@ export class StorySim {
     const s = this.segs[i], u = t - s.a;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const fadeIn = clamp((t - 0.1) / 0.5);
-    const titleA = i === 0 && this.story.title ? clamp(u / 0.5) * clamp((s.b - t) / 0.4) : 0;
+    const titleA = i === 0 && this.story.title ? clamp(u / 0.5) * clamp((Math.min(s.b, TITLE_SEC) - t) / 0.4) : 0; // title only for the first ~2.5 s, so the opening reads as action, not a title card
     const cardA = s.beat.text ? clamp((u - (s.beat.shot === 'reveal' ? (s.b - s.a) * 0.6 : 0.15)) / 0.35) * clamp((s.b - t) / 0.3) : 0;
     const scrim = Math.max(titleA, cardA, this.story.part ? 0.5 : 0);
     if (scrim > 0) { const g = ctx.createLinearGradient(0, 0, 0, 760); g.addColorStop(0, `rgba(8,5,3,${0.55 * scrim})`); g.addColorStop(1, 'rgba(8,5,3,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 760); }

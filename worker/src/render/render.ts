@@ -59,7 +59,7 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
     args.push('-i', opts.voicePath, '-filter_complex', `[2:a]adelay=${delay}|${delay},volume=${vol}[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v', '-map', '[a]');
   }
   // the animated stories ask for the best encode (slower preset, lower CRF, tuned for flat-colour animation)
-  args.push('-c:v', 'libx264', ...(opts.quality === 'high' ? ['-preset', 'slow', '-crf', '16', '-tune', 'animation'] : ['-preset', 'veryfast', '-crf', '20']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
+  args.push('-c:v', 'libx264', ...(opts.quality === 'high' ? ['-preset', 'slow', '-crf', '17', '-tune', 'animation', '-maxrate', '5M', '-bufsize', '10M'] : ['-preset', 'veryfast', '-crf', '20']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
   const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let ffErr = '';
   ff.stderr.on('data', (d) => { ffErr = (ffErr + d).slice(-4000); });

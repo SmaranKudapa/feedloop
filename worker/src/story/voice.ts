@@ -149,3 +149,25 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   const r = JSON.parse(line);
   return { wav: join(dir, 'narration.wav'), total: r.total, beats: r.beats };
 }
+
+/** Longest a Guru Tales video may run (owner, Dec 22 2026: under 60 s; the 60 s videos were the only ones YouTube showed in the feed). */
+export const MAX_STORY_SEC = 58;
+/** Most a too-long narration is sped up to fit MAX_STORY_SEC (beyond ~1.15x speech starts to sound rushed). */
+const MAX_FIT_SPEED = 1.15;
+
+/**
+ * Hard length guard: when the spoken track runs past MAX_STORY_SEC, speed it up (pitch kept, ffmpeg atempo) by
+ * up to MAX_FIT_SPEED and scale every beat and word time to match. The script prompt aims for 35-50 s, so this
+ * only trims the odd long script; past the cap the video stays a little long rather than sound rushed.
+ */
+export async function fitNarration(n: Narration, maxSec = MAX_STORY_SEC): Promise<Narration & { speedup: number }> {
+  if (!(n.total > maxSec)) return { ...n, speedup: 1 };
+  const k = Math.min(MAX_FIT_SPEED, n.total / maxSec);
+  const out = n.wav.replace(/\.wav$/, '') + '-fit.wav';
+  await run('ffmpeg', ['-y', '-v', 'error', '-i', n.wav, '-filter:a', `atempo=${k.toFixed(4)}`, out], 120_000);
+  const s = (x: number) => x / k;
+  return {
+    wav: out, total: s(n.total), speedup: k,
+    beats: n.beats.map((b) => ({ start: s(b.start), dur: s(b.dur), words: b.words.map(([w, a, z]) => [w, s(a), s(z)] as [string, number, number]) })),
+  };
+}
