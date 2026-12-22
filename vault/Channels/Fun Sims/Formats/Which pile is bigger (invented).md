@@ -27,6 +27,6 @@ LIVE COUNTER: one counter under each tube shows the running ball count. It is th
 
 ENDING: When the bigger tube finishes, hold on the two levels for 1 beat. The loser's tube dims. The hook fades out completely before the answer appears. The answer is one line, "[Winner side] has more people", then a short leaderboard of both sides with their real population totals, kept short. It does not overlap the tubes. Length is about 22-28s. The outcome comes from the data alone, with no random events.
 
-COMPETITOR RULES: 2 sides. Each side has 1-5 countries given as ISO codes with a bright colour. Pick sides where the answer is surprising, such as one big country vs several mid-sized ones, and avoid ties. Title and caption name only the competitors, with one call to action. They never hint at the winner.
+COMPETITOR RULES: 2 sides. Each side has 1-5 countries given as ISO codes with a bright colour. A plan with more than 5 on a side is sent back and planned again before rendering; countries are never dropped to make it fit. Pick sides where the answer is surprising, such as one big country vs several mid-sized ones, and avoid ties. Title and caption name only the competitors, with one call to action. They never hint at the winner.
 
 [Test render](https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/formats/pour_the_pile.mp4)

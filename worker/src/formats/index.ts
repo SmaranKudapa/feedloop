@@ -483,6 +483,21 @@ export async function loadRegistry(force = false) {
 
 export const allFormats = () => registry;
 export const getFormat = (id: string) => registry.find((f) => f.id === id);
+/** Invented two-sided formats whose engine only fits so many competitors per side (pour_the_pile: 5 flags above a tube).
+ *  The first custom.sideA competitors (default 1) are one side, the rest the other. */
+const SIDE_LIMITS: Record<string, number> = { pour_the_pile: 5 };
+/** Why a raw plan has too many competitors for its format, or null. Check it BEFORE sanitize(), which cuts the list to the
+ *  format's maximum: dropping a country would make the title, hook and totals wrong, so the plan has to be made again. */
+export function sidesProblem(spec: any, fallbackFormat?: string): string | null {
+  const def = getFormat(spec?.template) ?? getFormat(fallbackFormat ?? '');
+  const max = def && SIDE_LIMITS[def.id];
+  if (!def || !max) return null;
+  const n = Array.isArray(spec?.competitors) ? spec.competitors.length : 0;
+  const asked = Math.round(Number(spec?.custom?.sideA ?? 1));
+  const a = Math.min(n, asked >= 1 ? asked : 1), b = n - a;
+  if (a > max || b > max) return `${a} vs ${b} competitors, but ${def.label} fits at most ${max} per side`;
+  return n > def.maxCompetitors ? `${n} competitors, but ${def.label} fits at most ${def.maxCompetitors} in total` : null;
+}
 /** Myth vs scripture (or a Format Lab variant of it): the video opens on its question, "Did ... really ...?" (owner, Dec 14 2026). */
 export const isMythFormat = (id: string) => id === 'story_myth' || (getFormat(id) as { engine?: string } | undefined)?.engine === 'story_myth';
 export const recipeOf = (id: string) => recipes.get(id);
