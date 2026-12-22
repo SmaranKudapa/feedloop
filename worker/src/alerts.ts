@@ -9,7 +9,8 @@ import { db } from './db.js';
  * and also covers "the worker stopped running", which the worker can't report about itself).
  */
 export type Check = { key: string; area: string; status: 'ok' | 'warn' | 'error'; message: string; fix?: string | null };
-type Seen = Record<string, { status: Check['status']; at: string; quiet?: boolean }>;
+// area, what and solved_at: the last problem and when it went away, for the morning summary (worker/src/digest.ts)
+export type Seen = Record<string, { status: Check['status']; at: string; quiet?: boolean; area?: string; what?: string; solved_at?: string }>;
 export type AlertSettings = { telegram_token?: string | null; telegram_chat_id?: string | number | null };
 
 const QUIET_MS = 3 * 3600_000; // the same problem coming back within 3 hours doesn't ping again
@@ -35,11 +36,11 @@ export async function sendAlerts(extra: Check[] = []): Promise<{ sent: number }>
       const was = prev?.status ?? 'ok';
       if (c.status !== 'ok' && RANK[c.status] > RANK[was]) {
         if (transient(c)) continue;
-        if (was === 'ok' && prev && now - new Date(prev.at).getTime() < QUIET_MS) { seen[c.key] = { status: c.status, at: prev.at, quiet: true }; continue; }
-        bad.push(c); seen[c.key] = { status: c.status, at: new Date(now).toISOString() };
+        if (was === 'ok' && prev && now - new Date(prev.at).getTime() < QUIET_MS) { seen[c.key] = { ...prev, status: c.status, quiet: true }; continue; }
+        bad.push(c); seen[c.key] = { status: c.status, at: new Date(now).toISOString(), area: c.area, what: c.message };
       } else if (c.status === 'ok' && was !== 'ok') {
         if (!prev?.quiet) fixed.push(c);
-        seen[c.key] = { status: 'ok', at: prev!.at };
+        seen[c.key] = { status: 'ok', at: prev!.at, area: c.area, what: prev?.what, solved_at: prev?.quiet ? prev.solved_at : new Date(now).toISOString() };
       } else if (prev && c.status !== was) seen[c.key] = { ...prev, status: c.status }; // got milder: no ping
     }
     // one message per problem, severity first, so each one reads on its own

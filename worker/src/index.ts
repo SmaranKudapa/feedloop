@@ -317,10 +317,10 @@ async function main() {
   await recover();
   await syncFormats().catch((e) => console.error('format sync failed', e));
   await bootChecks();
-  // before any long work, so it arrives at 8 and not when the run ends
-  await morningDigest().catch((e) => console.error('morning summary failed', e));
   // what changed behind each channel, for the dashboard's Updates tab
   await syncChangelog().catch((e) => console.error('changelog sync failed', e));
+  // before any long work (but after the changelog, which it lists), so it arrives at 8 and not when the run ends
+  await morningDigest().catch((e) => console.error('morning summary failed', e));
   // merge the reviewer's rules if they've piled up (keeps the ideator's instructions short and sane)
   if (!(await pausedUntil())) for (const ch of await channels()) await consolidate(ch).catch((e) => console.error('lesson merge failed', e));
   // --once: for free schedulers (GitHub Actions). Work until nothing is left to do, then exit.
