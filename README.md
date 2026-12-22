@@ -2,6 +2,17 @@
 
 Agentic content engine: agents scout what's working in a niche, learn from which of your own videos did best, read your Obsidian reference vault, make short videos, post them to YouTube Shorts, TikTok and Instagram Reels, and learn from the results. A dashboard shows what every agent is doing and lets you step in. Supports any number of channels; each channel has a niche and its own folder in the vault (plus a Shared folder for all channels). The first niche is 2D simulations, but nothing is tied to it.
 
+![Feedloop home: every channel with its views, followers and streak](docs/screenshots/home.png)
+
+| | |
+|---|---|
+| ![A channel's HQ: controls and the production line](docs/screenshots/channel.png)<br>**HQ:** each channel's controls and the videos being made | ![Posted videos with views per platform](docs/screenshots/videos.png)<br>**Videos:** everything posted, with views per platform |
+| ![Formats with their share of videos and results](docs/screenshots/strategy.png)<br>**Strategy:** formats grow or fade based on results | ![Follower growth per platform](docs/screenshots/growth.png)<br>**Growth:** followers and views per platform |
+
+![Overseers: problems found and what is being done](docs/screenshots/overseers.png)<br>**Overseers:** agents that watch every channel, explain problems and fix them
+
+<sub>Screenshots of the real dashboard with sample channels and made-up numbers.</sub>
+
 ```
              ┌──────────────── Supabase (Postgres + Storage) ───────────────┐
              │ channels · platform_accounts · refs · posts · publications   │
