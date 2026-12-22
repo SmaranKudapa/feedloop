@@ -72,7 +72,7 @@ The engine behind Guru Tales (`worker/src/render/story/`, family `story` in `wor
 light_column (a god arrives in a column of light), cosmic (a galaxy swirls behind a cosmic form), god rays behind glowing characters, glowing arrows and discus, clashes, lightning, blessing light, fire; a mood colour grade and vignette on every frame.
 
 ## Text
-Title for the first ~2.5 s only (Dec 22 2026), every video under 60 s (a longer narration is sped up by up to 1.15x), a series label in series parts, at most one card per beat, karaoke subtitles of the narration (on unless the channel turns them off).
+Title for the first ~2.5 s only (Dec 22 2026), every video under 60 s (planned as 7-12 beats, 35-50 s of narration, about 85-120 spoken words; a longer narration is sped up by up to 1.15x), a series label in series parts, at most one card per beat, karaoke subtitles of the narration (on unless the channel turns them off).
 
 ## Narration
 One narrator reads every `say` (a female character's own line is in the channel's female voice). Voices are picked per channel (`style.story.voice`, `worker/src/story/voice.ts`): Kokoro built-ins, Chatterbox clones, Indic-Mio, or IndicF5 (`narrator_f5`, Dec 11 2026). IndicF5 reads only Indian scripts, so its lines are converted to Devanagari as an Indian narrator says them (`worker/scripts/indic_english.py`); captions and word times keep the English words. A name it says wrong: add it to `names.ts` NAMES.
