@@ -11,7 +11,7 @@ import { DAY, freshen, iso, type Done } from './store.js';
  * Everything an overseer may change by itself. A fixed list on purpose: Claude picks from it and fills in the values,
  * this file checks them and applies them. Each one is small, shows on the Overseers page and can be undone there.
  * Never on the list: the owner's channel instructions, posting MORE, pausing or deleting a channel, locked formats,
- * publishing or deleting anything on YouTube, accounts, keys. Code changes go out as a pull request he merges.
+ * publishing or deleting anything on YouTube, accounts, keys. Code changes go through fixes.ts, which has its own checks.
  */
 export interface Step {
   type: string; why: string;

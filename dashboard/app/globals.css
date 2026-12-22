@@ -752,6 +752,7 @@ input[type='range'] { width: 100%; accent-color: var(--ball); }
 .cases { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .case { border-radius: var(--r-card); background: var(--slab-2); }
 .case summary { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px; }
+.case-a { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px; color: inherit; text-decoration: none; }
 .case-t { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .case-t .faint { font-size: 13.5px; }
 .case summary .chev { margin-left: 0; }

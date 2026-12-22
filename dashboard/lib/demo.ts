@@ -190,7 +190,7 @@ function build(): DemoState {
   };
   const on = { channel_id: ch.id, check_at: null, act_at: null, resolved_at: null, outcome: null, fix: null, actions: [] };
   const overseerCases: OverseerCase[] = [
-    { ...on, id: id(), overseer: 'engine', key: 'engine:fit_outline', status: 'needs_you', title: 'Will it fit? can’t be drawn properly', opened_at: iso(9 * H), signal: { text: 'Will it fit? was dropped because of a drawing bug that self-repair couldn’t fix.' }, outcome: 'A fix is ready for you to merge.',
+    { ...on, id: id(), overseer: 'engine', key: 'engine:fit_outline', status: 'working', title: 'Will it fit? can’t be drawn properly', opened_at: iso(9 * H), signal: { text: 'Will it fit? was dropped because of a drawing bug that self-repair couldn’t fix.' }, outcome: 'A fix is written. It merges by itself once it passes the check.',
       analysis: { headline: 'Long, narrow countries shrink to a thin line', happening: 'The puzzle can’t be read when the country is long and narrow.', causes: [{ cause: 'The grid is sized by the longest side', evidence: 'Chile is only two squares wide', confidence: 'likely' }], plan: [], owner_todo: [] },
       fix: { state: 'proposed', title: 'Draw narrow countries with smaller squares', url: 'https://github.com' } },
     { ...on, id: id(), overseer: 'channel', key: `views:${ch.id}`, status: 'working', title: `${ch.name} is losing views`, opened_at: iso(5 * D), check_at: iso(-3 * D), signal: { text: 'The last 6 videos got about 480 views each, 58% below usual. It used to get about 1,140.' }, outcome: 'Fewer, more different videos, with a faster opening.',
@@ -198,9 +198,9 @@ function build(): DemoState {
       actions: [{ at: iso(2 * D), type: 'post_less', text: '6 videos a day → 3 (11:00, 15:00, 19:00)', why: 'Gives each video more room.', undo: {} }, { at: iso(2 * D), type: 'rest_format', text: 'Far fewer Marble race videos', why: 'It fills most of the queue.', undo: {}, undone: iso(1 * D) }] },
     { ...on, id: id(), overseer: 'channel', key: `subs:${ch.id}`, status: 'open', title: `${ch.name} gains few subscribers`, opened_at: iso(1 * D), act_at: iso(-2 * D), signal: { text: '49,000 views in the last 7 days brought only 14 subscribers (1 per 3,500 views).' },
       analysis: { headline: 'Nothing gives viewers a reason to come back', happening: 'People watch, but hardly anyone follows.', causes: [{ cause: 'Every video stands alone', evidence: 'No series or running score in the last 30 videos', confidence: 'likely' }], plan: ['Start a running tournament so there is a next episode.'], owner_todo: [] } },
-    { ...on, id: id(), overseer: 'workflow', key: 'error:scout', status: 'resolved', title: 'Scout keeps failing', opened_at: iso(8 * D), resolved_at: iso(6 * D), signal: { text: 'The Scout failed 3 times this week with the same error.' }, analysis: null, outcome: 'Fixed.' },
+    { ...on, id: id(), overseer: 'workflow', key: 'error:scout', status: 'resolved', title: 'Scout keeps failing', opened_at: iso(8 * D), resolved_at: iso(1 * D), signal: { text: 'The Scout failed 3 times this week with the same error.' }, analysis: null, outcome: 'Fixed.', fix: { state: 'merged', title: 'Clean broken characters before saving trends', url: 'https://github.com', merged_at: iso(1 * D), self: true } },
   ];
-  const overseerState: OverseerState = { checked: { channel: iso(0.4 * H), engine: iso(0.4 * H), workflow: iso(0.4 * H) } };
+  const overseerState: OverseerState = { checked: { channel: iso(0.4 * H), engine: iso(0.4 * H), workflow: iso(0.4 * H), merge: iso(0.4 * H) } };
   return { overseerCases, overseerState, changelog, channels: [ch], accounts, refs, posts, publications, runs, events, metrics, costs, channelFormats, checks, iterations, lessons, commands: [] };
 }
 

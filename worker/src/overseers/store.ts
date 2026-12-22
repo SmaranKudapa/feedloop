@@ -3,11 +3,21 @@ import { notify } from '../alerts.js';
 import { displayTz } from '../limits.js';
 
 export type Overseer = 'channel' | 'engine' | 'workflow';
+/** The Merge overseer has no cases of its own: its work is the `fix` of the others' cases. */
+export type OverseerKey = Overseer | 'merge';
 export type CaseStatus = 'open' | 'working' | 'needs_you' | 'yours' | 'resolved';
 export interface Analysis { headline: string; happening: string; causes: { cause: string; evidence: string; confidence: string }[]; plan: string[]; owner_todo: string[] }
 export interface Done { at: string; round: number; type: string; text: string; why: string; undo?: Record<string, unknown> | null; undone?: string }
-/** requested -> running (a job is writing it) -> proposed (pull request waiting for the owner) -> merged | closed; failed = no fix came out */
-export interface Fix { state: 'requested' | 'running' | 'proposed' | 'merged' | 'closed' | 'failed'; title: string; brief: string; format_id?: string | null; branch: string; tries: number; at: string; url?: string; number?: number }
+/**
+ * requested -> running (a job is writing it) -> proposed (pull request open, being checked) -> merged -> watched for two days.
+ * refused by the check, or undoing -> undone after the merge broke something: requested again, or failed when out of tries.
+ * closed = the owner closed it.
+ */
+export interface Fix { state: 'requested' | 'running' | 'proposed' | 'merged' | 'undoing' | 'closed' | 'failed'; title: string; brief: string; format_id?: string | null; branch: string; tries: number; at: string; url?: string; number?: number;
+  checks?: number; // times an open pull request was handed to the check
+  sha?: string; files?: string[]; merged_at?: string; self?: boolean; // self = merged by the Merge overseer, not the owner
+  watched?: boolean; cleared?: string[]; // done watching; signs it looked into that weren't this merge's fault
+  undo?: { why: string; at: string; asked: number } }
 export interface Case {
   id: string; overseer: Overseer; channel_id: string | null; key: string; status: CaseStatus; title: string;
   signal: Record<string, any>; analysis: Analysis | null; actions: Done[]; fix: Fix | null; rounds: number;
@@ -19,6 +29,7 @@ export const DAY = 86400_000;
 export const iso = (ms = Date.now()) => new Date(ms).toISOString();
 export const day = (at: string | number) => new Date(at).toLocaleDateString('en-US', { timeZone: displayTz, weekday: 'short', month: 'short', day: 'numeric' });
 
+export const caseText = (c: Case) => c.analysis?.happening ?? c.signal.text ?? c.title;
 export const openCases = async () => must(await db.from('overseer_cases').select('*').neq('status', 'resolved').order('opened_at')) as Case[];
 export async function pastCases(key: string) {
   return must(await db.from('overseer_cases').select('*').eq('key', key).eq('status', 'resolved').order('opened_at', { ascending: false }).limit(3)) as Case[];
@@ -34,7 +45,7 @@ export async function save(c: Case, patch: Partial<Case>) {
 /** The owner's switches (Overseers page). `act` off = it only tells him what it found. Both are on until he changes them. */
 export interface Switches { on: boolean; act: boolean }
 export const STATE_KEY = 'overseers';
-export interface State { switches?: Partial<Record<Overseer, Partial<Switches>>>; checked?: Partial<Record<Overseer, string>>; audits?: Record<string, string> }
+export interface State { switches?: Partial<Record<OverseerKey, Partial<Switches>>>; checked?: Partial<Record<OverseerKey, string>>; audits?: Record<string, string> }
 export async function loadState(): Promise<State> {
   const { data } = await db.from('worker_state').select('value').eq('key', STATE_KEY).maybeSingle();
   return ((data as any)?.value ?? {}) as State;
@@ -44,7 +55,7 @@ export async function patchState(p: Partial<State>) {
   const cur = await loadState();
   await db.from('worker_state').upsert({ key: STATE_KEY, value: { ...cur, ...p, checked: { ...cur.checked, ...p.checked }, audits: { ...cur.audits, ...p.audits }, switches: cur.switches }, updated_at: iso() });
 }
-export const switchesOf = (s: State, o: Overseer): Switches => ({ on: s.switches?.[o]?.on !== false, act: s.switches?.[o]?.act !== false });
+export const switchesOf = (s: State, o: OverseerKey): Switches => ({ on: s.switches?.[o]?.on !== false, act: s.switches?.[o]?.act !== false });
 
 const page = () => `${process.env.APP_URL || 'https://feedloop-lyart.vercel.app'}/overseers`;
 /** One Telegram message in the same layout as every other alert: what happened, why, what's next. */

@@ -42,13 +42,13 @@ export interface AgentRun {
 }
 export interface AgentEvent { id: number; run_id?: string | null; channel_id: string | null; agent: AgentName | null; level: 'info' | 'warn' | 'error'; message: string; detail?: unknown; created_at: string }
 export interface RunWithEvents extends AgentRun { events: AgentEvent[] }
-export type OverseerKey = 'channel' | 'engine' | 'workflow';
+export type OverseerKey = 'channel' | 'engine' | 'workflow' | 'merge'; // merge has no cases of its own: it handles the others' fixes
 /** One problem an overseer found and what it is doing about it (worker/src/overseers/store.ts). */
 export interface OverseerCase {
   id: string; overseer: OverseerKey; channel_id: string | null; key: string; status: 'open' | 'working' | 'needs_you' | 'yours' | 'resolved'; title: string;
   signal: { text?: string }; analysis: { headline: string; happening: string; causes: { cause: string; evidence: string; confidence: string }[]; plan: string[]; owner_todo: string[] } | null;
   actions: { at: string; type: string; text: string; why: string; undo?: unknown; undone?: string }[];
-  fix: { state: 'requested' | 'running' | 'proposed' | 'merged' | 'closed' | 'failed'; title: string; url?: string } | null;
+  fix: { state: 'requested' | 'running' | 'proposed' | 'merged' | 'undoing' | 'closed' | 'failed'; title: string; url?: string; merged_at?: string; self?: boolean; watched?: boolean } | null;
   act_at: string | null; check_at: string | null; outcome: string | null; opened_at: string; resolved_at: string | null;
 }
 export interface OverseerState { switches?: Partial<Record<OverseerKey, { on?: boolean; act?: boolean }>>; checked?: Partial<Record<OverseerKey, string>> }

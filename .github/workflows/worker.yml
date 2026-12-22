@@ -20,7 +20,11 @@ jobs:
     permissions:
       contents: write        # lets the worker write strategy/trend notes into vault/
       pull-requests: read    # lets the overseers see what became of the fixes they proposed
-    outputs: { fix: '${{ steps.work.outputs.fix }}' }
+    outputs:
+      fix: ${{ steps.work.outputs.fix }}       # write a code fix
+      check: ${{ steps.work.outputs.check }}   # check that fix (or one that is waiting) and merge it
+      undo: ${{ steps.work.outputs.undo }}     # take this merge back
+      crashed: ${{ steps.work.outcome == 'failure' }}
     if: vars.FEEDLOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 100   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the IndicF5 voice at speed 0.75 takes ~35-40 min)
@@ -68,7 +72,7 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           INSTAGRAM_APP_ID: ${{ secrets.INSTAGRAM_APP_ID }}
           INSTAGRAM_APP_SECRET: ${{ secrets.INSTAGRAM_APP_SECRET }}
-      - if: steps.work.outputs.fix == 'true'
+      - if: steps.work.outputs.fix == 'true' || steps.work.outputs.check == 'true'
         uses: actions/upload-artifact@v4
         with: { name: overseer-brief, path: '${{ runner.temp }}/overseer/brief.json' }
 
@@ -97,7 +101,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: overseer-fix, path: '${{ runner.temp }}/fix', if-no-files-found: ignore }
 
-  # Turns that patch into a pull request on a clean checkout. Runs none of the changed code. Only the owner merges.
+  # Turns that patch into a pull request on a clean checkout. Runs none of the changed code.
   propose:
     needs: fix
     runs-on: ubuntu-latest
@@ -124,3 +128,69 @@ jobs:
           git push -q origin "$branch"
           # needs repo Settings -> Actions -> General -> "Allow GitHub Actions to create pull requests"; without it the owner gets a one-tap link instead
           gh pr create --base main --head "$branch" --title "$(cat "$fix/title.txt")" --body-file "$fix/body.md" || echo "pull request not opened by GitHub; the branch is ready"
+
+  # May that fix (or one still waiting) go live without the owner looking? Tests it merged into the newest main and has
+  # a second Claude look for reasons to refuse (worker/scripts/overseer-guard.ts, always main's own copy).
+  # No keys but Claude's, no push rights.
+  check:
+    needs: [run, propose]
+    if: always() && needs.run.outputs.check == 'true' && (needs.run.outputs.fix != 'true' || needs.propose.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: overseer-brief, path: '${{ runner.temp }}/overseer' }
+      - id: branch
+        run: |
+          branch=$(jq -r .branch "$RUNNER_TEMP/overseer/brief.json")
+          [[ "$branch" =~ ^overseer/[0-9a-f]{8}-[0-9]+$ ]] || { echo "bad branch name"; exit 1; }
+          if git rev-parse -q --verify "origin/$branch" > /dev/null; then echo "there=true" >> "$GITHUB_OUTPUT"; else echo "no fix to check this time"; fi
+      - if: steps.branch.outputs.there == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji > /dev/null
+      - if: steps.branch.outputs.there == 'true'
+        run: npm ci && npm install -g @anthropic-ai/claude-code
+      - if: steps.branch.outputs.there == 'true'
+        run: npx tsx scripts/overseer-guard.ts "$RUNNER_TEMP/overseer/brief.json" "$RUNNER_TEMP/guard"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: overseer-verdict, path: '${{ runner.temp }}/guard/verdict.json', if-no-files-found: ignore }
+
+  # Merges what passed (exactly the commit that was checked) or closes it with the reason. Runs none of the changed code.
+  merge:
+    needs: check
+    if: always() && needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, pull-requests: write, issues: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # nothing was checked
+        with: { name: overseer-verdict, path: '${{ runner.temp }}/guard' }
+      - run: bash worker/scripts/overseer-merge.sh "$RUNNER_TEMP/guard/verdict.json"
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+
+  # Takes an overseer's merge back: when the worker says it broke something (worker/src/overseers/merges.ts), or when
+  # the first run after it crashed. Doesn't need the worker to work.
+  undo:
+    needs: run
+    if: always() && (needs.run.outputs.undo != '' || needs.run.outputs.crashed == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write, pull-requests: write, issues: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: bash worker/scripts/overseer-undo.sh "$ASKED"
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', ASKED: '${{ needs.run.outputs.undo }}' }

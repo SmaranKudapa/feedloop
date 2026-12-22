@@ -31,12 +31,19 @@ Agentic content engine: agents scout what's working in a niche, learn from which
 | **Format Lab** (when needed, or "Invent a format") | Invents new formats so the channel never gets stuck: either a remix of an existing engine or a brand-new renderer written as code. New code is tested in a sandbox (must finish in 15-45s, move, make sound, render fast, and pass a visual review of sample frames; up to 3 attempts with the errors fed back), then enters the rotation as an experiment. |
 
 ### Overseers
-Three agents above all channels (`worker/src/overseers/`, dashboard page **Overseers**, migration `0013_overseers.sql`). Looking is free number checks every run; Claude is asked only when something is wrong.
+Four agents above all channels (`worker/src/overseers/`, dashboard page **Overseers**, migration `0013_overseers.sql`). Looking is free number checks every run; Claude is asked only when something is wrong.
 - **Channel overseer**: views far below the channel's usual, videos not shown at all, or views without subscribers. It messages you with what could be wrong, steps in after 3 more days (up to 3 small changes you can undo, from the fixed list in `actions.ts`), checks only the videos posted since, and hands over after 3 tries.
 - **Engine overseer**: a format self-repair gave up on or that keeps breaking, renders that keep crashing.
 - **Workflow overseer**: agents that keep failing or stopped, stuck videos, an empty queue, and once a week per channel whether the agents' instructions contradict each other.
+- **Merge overseer**: puts the others' code fixes live without you, and takes them out again when they break something.
 
-Code fixes are written by the `fix` job of `worker.yml`, tested on the videos that failed, and opened as a pull request; nothing changes until you merge it. For that, allow it once in the repo's Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (without it you get a link that opens the pull request in one tap).
+How a code fix goes live (jobs of `worker.yml`, `worker/src/overseers/fixes.ts` and `merges.ts`), one at a time:
+1. **fix, propose**: Claude writes it, it is tested on the videos that failed, and opened as a pull request. Fixes can't touch the overseers, the workflow, keys, platforms or the database code.
+2. **check**: merged into the newest main in a sandbox: types, start-up, its tests, and when it can change drawings one real video of every built-in format before and after (stories can't be rendered there). Then a second Claude that didn't write it looks for harm. Refused: closed with the reason, and one better version is tried.
+3. **merge**: exactly the commit that was checked.
+4. **watch**: for two days new errors, paused formats, failing videos and new problems are compared with before. If the fix caused one, **undo** reverts it. If the very first run after a merge crashes, it is reverted at once, without needing the worker.
+
+Switch off "Merge by itself" on the Overseers page to approve fixes yourself. To let the jobs open pull requests, allow it once in the repo's Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (without it you get a link that opens the pull request in one tap).
 
 Every morning on the first run from 8 AM (dashboard time zone) a **summary** goes to Telegram (`worker/src/digest.ts`, no AI). Its first emoji is Feedloop's overall status: 🔴 broken or waiting for you, 🟠 running with an issue, 🟢 all good; the others appear only when they apply: 📈📉 views well above or below usual, 🚀 a channel doing exceptionally well, 🔻 a channel going wrong, ⏸️ Claude plan used up, 👉 needs you, ⚠️ issues, ✅ something solved, 🛠️ code, engine, format or rule changes. Below: views, followers and videos of the last 24 hours, issues, what got solved, and the changes.
 

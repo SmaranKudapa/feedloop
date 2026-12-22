@@ -356,4 +356,5 @@ async function main() {
   }
 }
 
-main();
+// START_CHECK: load everything and stop (the check before an overseer's fix is merged)
+if (process.env.START_CHECK) { console.log('starts'); process.exit(0); } else main();

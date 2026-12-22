@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { diagnose } from '../health.js';
 import { instructionsFor } from '../instructions.js';
 import { getFormat, REPAIR_KEY, type RepairState } from '../formats/index.js';
+import { CHANGELOG_KEY, type Changelog } from '../changelog.js';
 import { lessonsFor } from '../lessons.js';
 import { sameError } from './signals.js';
 import { apply, STEP_FIELDS, type Step } from './actions.js';
@@ -28,7 +29,12 @@ const errorsSince = async (days: number) => must(await db.from('agent_events').s
 /** The same unexpected error at least twice in a week, still happening after the last fix. */
 async function repeated(chans: Channel[], pick: (agent: string) => boolean): Promise<Found[]> {
   const ids = new Set(chans.map((c) => c.id)), groups = new Map<string, Awaited<ReturnType<typeof errorsSince>>>();
+  const { data: log } = await db.from('worker_state').select('value').eq('key', CHANGELOG_KEY).maybeSingle();
+  const code = ((log as { value?: Partial<Changelog> } | null)?.value?.code ?? []);
   for (const e of await errorsSince(7)) {
+    // the file it came from was changed since: judge the new code, not the old
+    const from = String(e.detail?.stack ?? '').match(/src\/(?!db\.ts|llm\.ts)[\w/-]+\.ts/)?.[0];
+    if (from && code.some((c) => Date.parse(c.at) > Date.parse(e.created_at) && c.files.includes(`worker/${from}`))) continue;
     if (!pick(e.agent) || (e.channel_id && !ids.has(e.channel_id))) continue;
     // verdicts on a video or an engine are handled where they happen; sign-ins, quotas and network trouble by System health
     if (/renderer (itself|failed its own checks)|^Self-repair|^Gave up on|^Worker restarted|^Paused:/i.test(e.message) || diagnose(e.message).why !== 'Unexpected error') continue;
@@ -106,8 +112,9 @@ const schema = (o: Overseer) => ({
     owner_todo: { type: 'array', maxItems: 3, items: { type: 'string' }, description: 'Only what the owner alone can do. Usually empty.' },
   },
 });
+const WHEN_READY = 'You hear from it once the fix is in.';
 type Out = Omit<Analysis, 'plan'> & { steps: Step[]; code_fix?: { title: string; brief: string } };
-const HOW = `Feedloop is a TypeScript worker (GitHub Actions, hourly) with agents Scout, Strategist, Planner, Ideator, Renderer, Reviewer, Publisher, Analyst and Format Lab; data in Supabase; video engines in worker/src/render; formats in worker/src/formats. A code fix goes to an engineer who has the repository; the owner merges it.`;
+const HOW = `Feedloop is a TypeScript worker (GitHub Actions, hourly) with agents Scout, Strategist, Planner, Ideator, Renderer, Reviewer, Publisher, Analyst and Format Lab; data in Supabase; video engines in worker/src/render; formats in worker/src/formats. A code fix goes to an engineer who has the repository; it is checked, merged and watched automatically.`;
 
 /** A new problem: understand it, fix what can be fixed now, ask for a code fix, tell the owner once. */
 async function takeOn(o: 'engine' | 'workflow', f: Found, chans: Channel[], sw: Switches) {
@@ -122,7 +129,7 @@ async function takeOn(o: 'engine' | 'workflow', f: Found, chans: Channel[], sw: 
     const fix = out.code_fix ? requestFix(c.id, { ...out.code_fix, format_id: f.format_id }) : null;
     await save(c, { actions: done, rounds: sw.act ? 1 : 0, fix: sw.act ? fix : null, acted_at: done.length ? iso() : null, check_at: iso(Date.now() + 2 * DAY), status: sw.act && (fix || done.length) ? 'working' : 'needs_you' });
     await tell(`${o === 'engine' ? '⚙️ ENGINE' : '🔁 WORKFLOW'} PROBLEM: ${f.title}`, [['What happened', f.text], ['Why', out.causes.map((x) => `${x.cause} (${x.confidence})`)], ['Done', done.map((d) => d.text)], ['What you can do', out.owner_todo],
-      ['Next', sw.act && fix ? `it is writing a fix (${fix.title}). You get a link to merge.` : sw.act ? null : 'nothing changes by itself, because you turned that off for this overseer.']]);
+      ['Next', sw.act && fix ? `it is writing a fix (${fix.title}). ${WHEN_READY}` : sw.act ? null : 'nothing changes by itself, because you turned that off for this overseer.']]);
     await run.ok(`${name}: ${out.headline}`, out);
   } catch (e) { await run.fail(e); throw e; }
 }
@@ -136,7 +143,7 @@ export async function watchSystem(o: 'engine' | 'workflow', chans: Channel[], ca
       continue;
     }
     const f = found.find((x) => x.key === c.key);
-    const waitingForFix = c.fix && ['requested', 'running', 'proposed'].includes(c.fix.state);
+    const waitingForFix = c.fix && ['requested', 'running', 'proposed', 'undoing'].includes(c.fix.state);
     // an error counts as gone once nothing new came since the fix, or for three quiet days
     const gone = !f || (f.last != null && (c.fix?.state === 'merged' ? f.last < Date.parse(c.acted_at!) && Date.now() > Date.parse(c.check_at ?? iso()) : Date.now() - f.last > 3 * DAY));
     if (gone && !(waitingForFix && c.fix?.state !== 'requested')) {
@@ -185,7 +192,7 @@ The owner's rules and the formats' texts are not yours to change: a contradictio
       if (sw.act) for (const s of wants) { const r = await apply(ch, s, 1, c.id); if (typeof r === 'string') await run.log(`Not possible: ${r}`, 'warn'); else done.push(r); }
       const fix = sw.act && out.code_fix ? requestFix(c.id, out.code_fix) : null, left = out.owner_todo.length > 0 || !sw.act;
       await save(c, { actions: done, rounds: 1, fix, acted_at: iso(), ...(fix ? { status: 'working' as const } : left ? { status: 'needs_you' as const } : { status: 'resolved' as const, resolved_at: iso(), outcome: 'Fixed on the spot.' }) });
-      await tell(`🔁 PLANS CHECKED: ${ch.name}`, [['What it found', out.happening], ['Changed', done.map((d) => d.text)], ['What you can do', out.owner_todo], ['Next', fix ? `it is writing a fix (${fix.title}). You get a link to merge.` : null]]);
+      await tell(`🔁 PLANS CHECKED: ${ch.name}`, [['What it found', out.happening], ['Changed', done.map((d) => d.text)], ['What you can do', out.owner_todo], ['Next', fix ? `it is writing a fix (${fix.title}). ${WHEN_READY}` : null]]);
     }
     await patchState({ audits: { [ch.id]: iso() } });
     await run.ok(`Workflow overseer: ${out.headline}`, out);
