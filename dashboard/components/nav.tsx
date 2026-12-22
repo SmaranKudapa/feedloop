@@ -27,7 +27,7 @@ function useArrival(path: string) {
   }, [path]);
 }
 
-/** Every channel is one tap away: home, each channel's face, usage. */
+/** Every channel is one tap away: home, each channel's face, growth, overseers, usage. */
 export function ChannelSwitcher({ channels, waiting = 0 }: { waiting?: number; channels: { id: string; name: string; theme: React.CSSProperties; face: React.ReactNode }[] }) {
   const path = usePathname();
   const strip = useRef<HTMLElement>(null);
@@ -44,6 +44,7 @@ export function ChannelSwitcher({ channels, waiting = 0 }: { waiting?: number; c
           </Link>
         );
       })}
+      <Link href="/growth" className="iconbtn" aria-label="Growth, all channels" title="Growth" aria-current={path === '/growth' ? 'page' : undefined}><Icon name="growth" /></Link>
       <Link href="/overseers" className="iconbtn seer" aria-label={waiting ? `Overseers, ${waiting} waiting for you` : 'Overseers'} title="Overseers" aria-current={path === '/overseers' ? 'page' : undefined}><Icon name="eye" />{waiting > 0 && <i className="seer-dot" aria-hidden="true" />}</Link>
       <Link href="/costs" className="iconbtn" aria-label="Usage" title="Usage" aria-current={path === '/costs' ? 'page' : undefined}><Icon name="usage" /></Link>
     </nav>

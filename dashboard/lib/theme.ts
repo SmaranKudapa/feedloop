@@ -14,3 +14,12 @@ export function themeOf(brand: Pick<Brand, 'primary' | 'secondary'>): React.CSSP
     '--field-ink': light ? '#17160f' : '#ffffff',
   } as React.CSSProperties;
 }
+
+/** The channel's own colour for lines and bars on a panel (--slab), lightened only as far as it needs to be seen there (3:1). */
+export function lineColor(primary: string): string {
+  const panel = luminance('#1a1d17') + 0.05;
+  let c = hex(primary);
+  const css = () => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  while ((luminance(css()) + 0.05) / panel < 3) c = c.map((v) => v + (255 - v) * 0.1);
+  return css();
+}
