@@ -9,6 +9,7 @@ import { lessonsFor } from '../lessons.js';
 import { sameError } from './signals.js';
 import { apply, STEP_FIELDS, type Step } from './actions.js';
 import { requestFix } from './fixes.js';
+import { LIMITS } from './paths.js';
 import { DAY, iso, openCase, patchState, save, tell, type Analysis, type Case, type Done, type Overseer, type State, type Switches } from './store.js';
 
 /**
@@ -114,7 +115,7 @@ const schema = (o: Overseer) => ({
 });
 const WHEN_READY = 'You hear from it once the fix is in.';
 type Out = Omit<Analysis, 'plan'> & { steps: Step[]; code_fix?: { title: string; brief: string } };
-const HOW = `Feedloop is a TypeScript worker (GitHub Actions, hourly) with agents Scout, Strategist, Planner, Ideator, Renderer, Reviewer, Publisher, Analyst and Format Lab; data in Supabase; video engines in worker/src/render; formats in worker/src/formats. A code fix goes to an engineer who has the repository; it is checked, merged and watched automatically.`;
+const HOW = `Feedloop is a TypeScript worker (GitHub Actions, hourly) with agents Scout, Strategist, Planner, Ideator, Renderer, Reviewer, Publisher, Analyst and Format Lab; data in Supabase; video engines in worker/src/render; formats in worker/src/formats. A code fix goes to an engineer who has the repository; it is checked, merged and watched automatically. ${LIMITS}`;
 
 /** A new problem: understand it, fix what can be fixed now, ask for a code fix, tell the owner once. */
 async function takeOn(o: 'engine' | 'workflow', f: Found, chans: Channel[], sw: Switches) {

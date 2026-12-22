@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DRAWS, MAX_FILES, MAX_LINES, offLimits } from '../src/overseers/paths.js';
+import { DRAWS, LIMITS, MAX_FILES, MAX_LINES, offLimits } from '../src/overseers/paths.js';
 import { askClaude, gitIn, sandboxed, sandboxedAsync } from './overseer-lib.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
@@ -104,6 +104,6 @@ Look for harm, on every channel and every path that uses this code:
 - videos: a format that changed although the problem isn't about it, or that looks worse
 - anything that posts more, spends more, deletes data, sends data somewhere new, touches keys, or changes an owner's rule or a channel's taste
 - CLAUDE.md rules it breaks (guide, design and reviewer text that no longer match the drawing, taste in shared code)
-Refuse for any real harm, and when you can't tell whether it is safe. Style, naming or a missing test are no reason to refuse.`);
+Refuse for any real harm, and when you can't tell whether it is safe. Style, naming or a missing test are no reason to refuse. ${LIMITS} So when the request asks for something in those files, leaving it out is right: never refuse for that or ask for it.`);
 passed.push('review by a second Claude');
 finish(review.verdict, review.reason);

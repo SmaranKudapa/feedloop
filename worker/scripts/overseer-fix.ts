@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { offLimits } from '../src/overseers/paths.js';
+import { LIMITS, offLimits } from '../src/overseers/paths.js';
 import { askClaude, gitIn, sandboxed } from './overseer-lib.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
@@ -50,7 +50,7 @@ function check(round: number): { problems: string[]; frames: string[] } {
   return { problems, frames };
 }
 
-const RULES = `Work in this repository (worker/ is the system, vault/ the notes). Read CLAUDE.md first and follow it. Make the smallest correct change for the problem below: find the root cause, fix it for every video or run it can affect, not only the example. Change only files under worker/src (and vault/ notes that must match); not the overseers, platforms, database or sandbox code. No new dependencies. When a drawing changes, bump that format's RENDER_VERSIONS entry and keep its guide, design and reviewer text true. You have no shell: types are checked and test videos are rendered for you after you answer.`;
+const RULES = `Work in this repository (worker/ is the system, vault/ the notes). Read CLAUDE.md first and follow it. Make the smallest correct change for the problem below: find the root cause, fix it for every video or run it can affect, not only the example. ${LIMITS} If the problem below asks for something there, leave that part out. No new dependencies. When a drawing changes, bump that format's RENDER_VERSIONS entry and keep its guide, design and reviewer text true. You have no shell: types are checked and test videos are rendered for you after you answer.`;
 let out = claude(`${RULES}\n\nPROBLEM: ${brief.title}\n\n${brief.brief}\n\n${brief.specs.length ? 'The videos that failed are rendered again with your change and you will see their frames.' : ''}`);
 let passed = false;
 for (let round = 1; round <= ROUNDS; round++) {
