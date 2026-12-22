@@ -13,6 +13,20 @@ const DAY = 86400_000;
 /** What the pages show. A post's full spec and idea are most of its size and never shown, so only the bits used are fetched. */
 const POST_COLUMNS = 'id,channel_id,origin,prompt,post_now,priority,status,title,why:idea->>why_viral,template:spec->>template,video_url,thumbnail_url,scheduled_for,published_at,error,created_at,perf,reviewed_at,review,series_id,episode,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)';
 
+/**
+ * All rows of a query, page by page: the database returns at most 1000 at a time and says nothing about the rest,
+ * whatever .limit() asks for. The query needs a fixed order that ends in a unique column, or pages can overlap.
+ */
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, max = 20000): Promise<T[]> {
+  const out: T[] = [];
+  while (out.length < max) {
+    const rows = must(await page(out.length, Math.min(max, out.length + 1000) - 1)) as T[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
 function latestFollowers(metrics: Metric[], before = Infinity) {
   const byPlat = new Map<string, Metric>();
   for (const m of metrics) {
@@ -52,14 +66,14 @@ export const listChannels = cache(async (): Promise<ChannelSummary[]> => {
     return s.channels.map((c) => summarize(c, s.posts.filter((p) => p.channel_id === c.id), s.publications, s.metrics.filter((m) => m.channel_id === c.id), s.accounts.filter((a) => a.channel_id === c.id)));
   }
   const since = new Date(Date.now() - 40 * DAY).toISOString();
-  const [channels, posts, pubs, metrics, accounts] = await Promise.all([
+  const [channels, P, U, M, accounts] = await Promise.all([
     db().from('channels').select('*').order('created_at'),
-    db().from('posts').select('id,channel_id,status,published_at'),
-    db().from('publications').select('post_id,views,stats_at').gte('published_at', since),
-    db().from('metrics').select('channel_id,platform,followers,captured_at').gte('captured_at', since),
+    allRows<Post>((a, b) => db().from('posts').select('id,channel_id,status,published_at').order('created_at').order('id').range(a, b)),
+    allRows<Publication>((a, b) => db().from('publications').select('post_id,views,stats_at').gte('published_at', since).order('published_at').order('id').range(a, b)),
+    allRows<Metric>((a, b) => db().from('metrics').select('channel_id,platform,followers,captured_at').gte('captured_at', since).order('captured_at').order('id').range(a, b)),
     db().from('platform_accounts').select('id,channel_id,platform,enabled'),
   ]);
-  const P = must(posts) as Post[], M = must(metrics) as Metric[], A = must(accounts) as PlatformAccount[], U = must(pubs) as unknown as Publication[];
+  const A = must(accounts) as PlatformAccount[];
   return (must(channels) as Channel[]).map((c) => summarize(c, P.filter((p) => p.channel_id === c.id), U, M.filter((m) => m.channel_id === c.id), A.filter((a) => a.channel_id === c.id)));
 });
 
@@ -97,21 +111,16 @@ export async function getRefs(channelId: string): Promise<Ref[]> {
 export async function getMetrics(channelId: string): Promise<Metric[]> {
   await connection();
   if (isDemo) return demo().metrics.filter((m) => m.channel_id === channelId);
-  return must(await db().from('metrics').select('*').eq('channel_id', channelId).gte('captured_at', new Date(Date.now() - 90 * DAY).toISOString()).order('captured_at')) as Metric[];
+  const since = new Date(Date.now() - 90 * DAY).toISOString();
+  return allRows<Metric>((a, b) => db().from('metrics').select('*').eq('channel_id', channelId).gte('captured_at', since).order('captured_at').order('id').range(a, b));
 }
 
-/** Every channel's readings for the last 90 days, oldest first. Read in pages: the database returns at most 1000 rows at a time. */
+/** Every channel's readings for the last 90 days, oldest first. */
 export async function getAllMetrics(): Promise<Metric[]> {
   await connection();
   if (isDemo) return demo().metrics;
   const since = new Date(Date.now() - 90 * DAY).toISOString();
-  const out: Metric[] = [];
-  for (;;) {
-    const page = must(await db().from('metrics').select('channel_id,platform,followers,total_views,captured_at').gte('captured_at', since)
-      .order('captured_at').order('id').range(out.length, out.length + 999)) as Metric[];
-    out.push(...page);
-    if (page.length < 1000) return out;
-  }
+  return allRows<Metric>((a, b) => db().from('metrics').select('channel_id,platform,followers,total_views,captured_at').gte('captured_at', since).order('captured_at').order('id').range(a, b));
 }
 
 export const getAccounts = cache(async (channelId: string): Promise<PlatformAccount[]> => {
@@ -125,10 +134,11 @@ export async function getCosts(channelId: string | null, days = 30): Promise<Cos
   await connection();
   const since = Date.now() - days * DAY;
   if (isDemo) return demo().costs.filter((c) => (!channelId || c.channel_id === channelId) && new Date(c.created_at).getTime() >= since);
-  let q = db().from('costs').select('channel_id,post_id,kind,provider,units,unit_label,usd,created_at,meta').gte('created_at', new Date(since).toISOString()).order('created_at').limit(20000);
-  if (channelId) q = q.eq('channel_id', channelId);
-  const { data, error } = await q;
-  return error ? [] : (data as Cost[]);
+  const query = () => {
+    const q = db().from('costs').select('channel_id,post_id,kind,provider,units,unit_label,usd,created_at,meta').gte('created_at', new Date(since).toISOString());
+    return channelId ? q.eq('channel_id', channelId) : q;
+  };
+  try { return await allRows<Cost>((a, b) => query().order('created_at').order('id').range(a, b)); } catch { return []; }
 }
 
 /** How much of each free/included plan Feedloop is using: Claude plan status, GitHub Actions minutes, Supabase storage. */
@@ -136,23 +146,23 @@ export async function getPlanUsage(): Promise<PlanUsage> {
   await connection();
   if (isDemo) return { plan: { key: 'claude_plan', area: 'Claude plan', status: 'ok', message: 'Your Claude plan has room: Feedloop’s last request went through.', fix: null, channel_id: null, updated_at: new Date().toISOString() }, planInfo: { status: 'allowed', kind: '5-hour', resets_at: new Date(Date.now() + 3 * 3600_000).toISOString(), pct: null }, minutesMonth: 412, storageBytes: 142 * 1024 * 1024 };
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const units = (page: Parameters<typeof allRows>[0]) => allRows<{ units: number }>(page).then((rows) => rows.reduce((s, x) => s + Number(x.units || 0), 0), () => 0);
   const [plan, beat, mins, storage, uploaded] = await Promise.all([
     db().from('system_checks').select('*').eq('key', 'claude_plan').maybeSingle(),
     db().from('worker_heartbeats').select('info').order('seen_at', { ascending: false }).limit(1).maybeSingle(),
-    db().from('costs').select('units').eq('kind', 'hosting').eq('provider', 'github-actions').gte('created_at', monthStart.toISOString()),
+    units((a, b) => db().from('costs').select('units').eq('kind', 'hosting').eq('provider', 'github-actions').gte('created_at', monthStart.toISOString()).order('created_at').order('id').range(a, b)),
     db().rpc('video_storage_bytes'),
-    db().from('costs').select('units').eq('kind', 'storage'),
+    units((a, b) => db().from('costs').select('units').eq('kind', 'storage').order('created_at').order('id').range(a, b)),
   ]);
-  const sum = (r: { data: { units: number }[] | null }) => (r.data ?? []).reduce((s, x) => s + Number(x.units || 0), 0);
-  return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: sum(mins as any), storageBytes: storage.error ? sum(uploaded as any) : Number(storage.data ?? 0) }; // fallback: bytes ever uploaded, until migration 0005 is applied
+  return { plan: (plan.data as SystemCheck | null) ?? null, planInfo: ((beat.data as { info?: { plan?: PlanUsage['planInfo'] } } | null)?.info?.plan) ?? null, minutesMonth: mins, storageBytes: storage.error ? uploaded : Number(storage.data ?? 0) }; // fallback: bytes ever uploaded, until migration 0005 is applied
 }
 
 /** Feedloop's total plan weight (all channels) between two times. */
 export async function planWeightBetween(since: Date, until: Date): Promise<number> {
   if (isDemo) return demo().costs.filter((c) => c.kind === 'llm' && +new Date(c.created_at) >= +since && +new Date(c.created_at) <= +until).reduce((s, c) => s + weightOf(c), 0);
-  const { data } = await db().from('costs').select('kind,units,meta,created_at,post_id,channel_id,provider,unit_label,usd').eq('kind', 'llm')
-    .gte('created_at', since.toISOString()).lte('created_at', until.toISOString()).limit(20000);
-  return ((data ?? []) as Cost[]).reduce((s, c) => s + weightOf(c), 0);
+  const rows = await allRows<Cost>((a, b) => db().from('costs').select('kind,units,meta,created_at,post_id,channel_id,provider,unit_label,usd').eq('kind', 'llm')
+    .gte('created_at', since.toISOString()).lte('created_at', until.toISOString()).order('created_at').order('id').range(a, b)).catch(() => []);
+  return rows.reduce((s, c) => s + weightOf(c), 0);
 }
 
 /**
@@ -194,7 +204,7 @@ export async function getFormats(): Promise<FormatInfo[]> {
 export async function allPosts(): Promise<Post[]> {
   await connection();
   if (isDemo) { const s = demo(); return s.posts.map((p) => ({ ...p, publications: s.publications.filter((x) => x.post_id === p.id) })); }
-  return must(await db().from('posts').select('id,channel_id,origin,status,published_at,created_at,publications(views)').order('published_at', { ascending: false, nullsFirst: false }).limit(2000)) as Post[];
+  return allRows<Post>((a, b) => db().from('posts').select('id,channel_id,origin,status,published_at,created_at,publications(views)').order('published_at', { ascending: false, nullsFirst: false }).order('id').range(a, b), 2000);
 }
 
 /** This channel's formats with their lifecycle status, share of videos and results. */
