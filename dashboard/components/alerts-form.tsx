@@ -5,14 +5,14 @@ import { connectTelegram } from '@/app/actions';
 
 type State = { error: string | null; ok: boolean };
 
-/** Telegram alerts when System health breaks and when it's fixed. */
+/** Telegram: alerts as things happen, and the morning summary (worker/src/digest.ts). */
 export function AlertsForm({ telegram }: { telegram: { bot: string | null; connected: boolean } }) {
   const [tg, tgAction, tgPending] = useActionState(connectTelegram, { error: null, ok: false } as State);
   return (
     <details className="alerts">
       <summary><Icon name="bell" size={18} />Telegram alerts <span className={`tag ${telegram.connected ? 'live' : ''}`}>{telegram.connected ? 'On' : 'Off'}</span></summary>
       <form action={tgAction} className="alertsform">
-        {telegram.connected && telegram.bot && <p className="muted">Sent by @{telegram.bot}</p>}
+        {telegram.connected && telegram.bot && <p className="muted">Sent by @{telegram.bot}. Alerts as they happen, and a summary at 8 AM.</p>}
         {!telegram.connected && (
           <ol className="hint" style={{ paddingLeft: 18, margin: '4px 0' }}>
             <li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>, send <code>/newbot</code>, and pick a name.</li>

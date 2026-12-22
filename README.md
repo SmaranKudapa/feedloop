@@ -38,6 +38,8 @@ Three agents above all channels (`worker/src/overseers/`, dashboard page **Overs
 
 Code fixes are written by the `fix` job of `worker.yml`, tested on the videos that failed, and opened as a pull request; nothing changes until you merge it. For that, allow it once in the repo's Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (without it you get a link that opens the pull request in one tap).
 
+Every morning on the first run from 8 AM (dashboard time zone) a **summary** goes to Telegram (`worker/src/digest.ts`, no AI). Its first emoji is Feedloop's overall status: 🔴 broken or waiting for you, 🟠 running with an issue, 🟢 all good; the others appear only when they apply: 📈📉 views well above or below usual, 🚀 a channel doing exceptionally well, 🔻 a channel going wrong, ⏸️ Claude plan used up, 👉 needs you, ⚠️ issues, ✅ something solved, 🛠️ code, engine, format or rule changes. Below: views, followers and videos of the last 24 hours, issues, what got solved, and the changes.
+
 Videos keep text to the hook, a 1-2 word twist banner and the answer. The question and the data source go in the caption. The channel's signature is the host mascot (Pip) reacting in the corner plus a jingle; no logos or slogans on screen.
 
 ## Formats: created, tested, faded and retired automatically
