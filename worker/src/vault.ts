@@ -2,6 +2,7 @@ import { familyOf } from './families.js';
 import { config } from './config.js';
 import { report } from './health.js';
 import { db, type Channel } from './db.js';
+import { cut } from './text.js';
 
 /**
  * The Obsidian vault lives in the repo under vault/. The worker reads it through the
@@ -15,7 +16,7 @@ export const api = (path: string, init?: RequestInit) =>
     headers: { Authorization: `Bearer ${config.github.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(init?.headers ?? {}) },
   });
 
-const safe = (s: string) => s.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+const safe = (s: string) => cut(s.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim(), 80);
 
 const blobCache = new Map<string, string>();
 

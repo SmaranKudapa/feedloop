@@ -1,5 +1,6 @@
 import { config } from '../config.js';
-import { db, must, Run, type Channel } from '../db.js';
+import { cleanJson, cut, dbErrorText } from '../text.js';
+import { db, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { diagnose, report } from '../health.js';
@@ -25,7 +26,7 @@ async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
     { type: 'object', properties: { queries: { type: 'array', items: { type: 'string' } } }, required: ['queries'] },
     undefined, 1000, { channelId: channel.id, agent: 'scout' },
   );
-  const queries = out.queries.slice(0, 6);
+  const queries = cleanJson(out.queries.slice(0, 6));
   await db.from('channels').update({ style: { ...channel.style, search_queries: queries } }).eq('id', channel.id);
   await run.log(`Picked search queries: ${queries.join(', ')}`);
   return queries;
@@ -46,9 +47,6 @@ async function youtubeStats(ids: string[]) {
   }
   return out;
 }
-
-/** A title cut in the middle of an emoji (or with a stray null) is refused by the database, and the whole scan with it. */
-const whole = (t: string) => String(t ?? '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g, '');
 
 export async function scout(channel: Channel) {
   const run = await Run.start('scout', channel.id, null, 'Scanning platforms for trending references');
@@ -81,8 +79,9 @@ export async function scout(channel: Channel) {
     // TikTok / Reddit / Instagram via the Monid wallet: bonus sources that never break the YouTube scan
     if (config.monidApiKey) found.push(...await monidTrends(channel, queries, run));
 
+    // one broken character in scraped text would make the database refuse every row, so clean it all first.
     // the same video often shows up under several searches/hashtags; one row per URL (upsert needs it)
-    const unique = [...new Map(found.map((f) => [f.url, f])).values()];
+    const unique = [...new Map(cleanJson(found).map((f) => [f.url, f])).values()];
     found.length = 0;
     found.push(...unique);
 
@@ -100,14 +99,17 @@ export async function scout(channel: Channel) {
       maxE[x.platform] = Math.max(maxE[x.platform] ?? 0.0001, x.engagement);
     }
     const rows = scored.map((s) => ({
-      channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: whole(s.title),
+      channel_id: channel.id, source: 'agent', platform: s.platform, url: s.url, title: s.title ?? '',
       views: s.views, likes: s.likes, comments: s.comments, published_at: s.published_at,
       velocity: Math.round(s.velocity),
       score: Math.round(100 * (0.6 * Math.log10(1 + s.velocity) / maxV[s.platform] + 0.25 * Math.min(1, s.engagement / maxE[s.platform]) + 0.15 * s.fresh)),
       active: true,
     })).sort((a, b) => b.score - a.score).slice(0, 40);
 
-    if (rows.length) must(await db.from('refs').upsert(rows, { onConflict: 'channel_id,url' }));
+    if (rows.length) {
+      const { error } = await db.from('refs').upsert(rows, { onConflict: 'channel_id,url' });
+      if (error) throw new Error(dbErrorText(error)); // says why the database refused it, not only that it did
+    }
     // retire stale agent refs so the ideator always sees what's hot now
     await db.from('refs').update({ active: false }).eq('channel_id', channel.id).eq('source', 'agent').eq('pinned', false)
       .lt('created_at', new Date(Date.now() - 14 * 86400_000).toISOString());
@@ -119,14 +121,14 @@ export async function scout(channel: Channel) {
       const st = await youtubeStats(userYt.map((r) => r.vid!));
       for (const r of userYt) {
         const v = st[r.vid!];
-        if (v) await db.from('refs').update({ title: v.snippet.title, views: +v.statistics.viewCount, likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0), published_at: v.snippet.publishedAt }).eq('id', r.id);
+        if (v) await db.from('refs').update(cleanJson({ title: v.snippet.title, views: +v.statistics.viewCount, likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0), published_at: v.snippet.publishedAt })).eq('id', r.id);
       }
     }
     // the best new finds also become notes in the Obsidian vault
     let saved = 0;
     for (const r of rows.slice(0, 6)) {
       const note = referenceNote({ title: r.title, url: r.url, dir: channelDir(channel), niche: channel.niche, views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
-      if (await writeNote(note.path, note.content, `scout: ${r.title}`.slice(0, 72)).catch(() => false)) saved++;
+      if (await writeNote(note.path, note.content, cut(`scout: ${r.title}`, 72)).catch(() => false)) saved++;
     }
     if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });
     const top = rows[0];
@@ -136,7 +138,7 @@ export async function scout(channel: Channel) {
     const msg = e instanceof Error ? e.message : String(e);
     if (msg.startsWith('YouTube API')) {
       const d = /quota/i.test(msg) ? { status: 'warn' as const, why: 'Daily YouTube quota used up; resets at midnight Pacific' } : diagnose(msg);
-      void report('youtube_api', 'Trend scouting', d.status, `${d.why}. ${msg.slice(0, 200)}`, d.status === 'error' ? 'Check the YOUTUBE_API_KEY secret: the key may be deleted, restricted to the wrong API, or the YouTube Data API v3 may be disabled in your Google Cloud project.' : undefined);
+      void report('youtube_api', 'Trend scouting', d.status, `${d.why}. ${cut(msg, 200)}`, d.status === 'error' ? 'Check the YOUTUBE_API_KEY secret: the key may be deleted, restricted to the wrong API, or the YouTube Data API v3 may be disabled in your Google Cloud project.' : undefined);
     }
     await run.fail(e);
   }

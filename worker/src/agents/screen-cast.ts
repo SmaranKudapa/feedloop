@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { db, type Channel, type Run } from '../db.js';
 import { askJSON } from '../llm.js';
+import { cleanJson, cut } from '../text.js';
 import type { Recent } from './variety.js';
 
 /**
@@ -35,9 +36,9 @@ export function cleanTitles(raw: any[], now = Date.now()): ScreenTitle[] {
     const characters = (Array.isArray(t?.characters) ? t.characters : []).map((c: any): ScreenCharacter => {
       const said: Fate = FATES.includes(c?.fate) ? c.fate : 'unclear';
       const fate: Fate = stage === 'trailer' ? 'trailer' : said === 'trailer' || sources.length < 2 ? 'unclear' : said;
-      return { name: String(c?.name ?? '').trim(), fate, note: String(c?.note ?? '').trim().slice(0, 140) };
+      return { name: String(c?.name ?? '').trim(), fate, note: cut(String(c?.note ?? '').trim(), 140) };
     }).filter((c: ScreenCharacter) => c.name && c.name.length <= 20 && !seen.has(norm(c.name)) && seen.add(norm(c.name))).slice(0, 14);
-    return { title: String(t?.title ?? '').trim().slice(0, 80), stage, date: String(t?.date ?? '').slice(0, 10), characters, sources };
+    return { title: cut(String(t?.title ?? '').trim(), 80), stage, date: String(t?.date ?? '').slice(0, 10), characters, sources };
   }).filter((t) => {
     const at = Date.parse(t.date);
     return t.title && t.characters.length && Number.isFinite(at) && at <= now + DAY && now - at < KEEP_DAYS * DAY;
@@ -97,7 +98,7 @@ export async function refreshScreenCast(channel: Channel, run: Run, force = fals
     }, required: ['title', 'stage', 'date', 'characters', 'sources'] } } }, required: ['titles'] },
     undefined, 6000, { channelId: channel.id, agent: 'scout' }, { web: true },
   );
-  const found = cleanTitles(out.titles as any[]);
+  const found = cleanTitles(cleanJson(out.titles) as any[]);
   // nothing usable: keep what we had (minus what got old) and look again tomorrow
   const titles = found.length ? found : cleanTitles(cur?.titles ?? []);
   const saved: ScreenCast = { at: Date.now(), titles };

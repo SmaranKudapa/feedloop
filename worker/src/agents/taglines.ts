@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { db, type Channel, type Run } from '../db.js';
 import { askJSON } from '../llm.js';
+import { cleanJson, cut } from '../text.js';
 
 /**
  * Trending names for Crush Labs taglines ("This green ball is Jensen Huang") and team names (Goku vs Vegeta).
@@ -60,7 +61,7 @@ export async function refreshHeroIdeas(channel: Channel, run: Run, force = false
     { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, kind: { type: 'string' }, why: { type: 'string' } }, required: ['name', 'kind', 'why'] } } }, required: ['items'] },
     undefined, 2000, { channelId: channel.id, agent: 'scout' },
   );
-  const items = (out.items ?? []).map((i) => ({ name: String(i.name).trim().slice(0, 20), kind: String(i.kind).slice(0, 12), why: String(i.why).slice(0, 120) })).filter((i) => i.name).slice(0, 16);
+  const items = cleanJson(out.items ?? []).map((i) => ({ name: cut(String(i.name).trim(), 20), kind: cut(String(i.kind), 12), why: cut(String(i.why), 120) })).filter((i) => i.name).slice(0, 16);
   if (!items.length) return;
   const { data } = await db.from('channels').select('style').eq('id', channel.id).single();
   await db.from('channels').update({ style: { ...((data as any)?.style ?? {}), hero_ideas: { at: Date.now(), items } } }).eq('id', channel.id);

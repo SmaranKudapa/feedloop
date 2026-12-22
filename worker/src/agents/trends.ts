@@ -3,6 +3,7 @@ import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { report } from '../health.js';
 import { MonidError, monidDiscover, monidRun } from '../monid.js';
+import { cut } from '../text.js';
 
 /**
  * Social trend sources paid from the Monid wallet (monid.ai). Data comes from Monid's
@@ -42,7 +43,7 @@ async function tiktok(queries: string[]): Promise<Result> {
       const st = a.statistics ?? {};
       found.push({
         platform: 'tiktok', url: `https://www.tiktok.com/@${a.author?.unique_id ?? '_'}/video/${a.aweme_id}`,
-        title: String(a.desc || q).slice(0, 200),
+        title: cut(String(a.desc || q), 200),
         views: +(st.play_count ?? 0), likes: +(st.digg_count ?? 0), comments: +(st.comment_count ?? 0),
         published_at: ts(a.create_time, 3.5),
       });
@@ -65,7 +66,7 @@ async function reddit(queries: string[]): Promise<Result> {
       // Reddit has no public view counts; upvotes stand in (scores are ranked within each platform)
       const up = num(p.upVotes, p.upvotes, p.ups, p.score);
       return {
-        platform: 'reddit', url: link, title: String(p.title).slice(0, 200),
+        platform: 'reddit', url: link, title: cut(String(p.title), 200),
         views: up, likes: up, comments: num(p.numberOfComments, p.numComments, p.num_comments, p.commentCount, p.commentsCount, p.comments),
         published_at: ts(p.createdAt ?? p.created_utc ?? p.created, 3.5),
       };
@@ -93,7 +94,7 @@ async function instagram(channel: Channel): Promise<Result> {
     { body: { hashtags: tags, resultsType: 'reels', resultsLimit: 8 } },
     { maxCost: 0.15, tag: 'feedloop-scout-instagram' });
   const found = list(r.output).filter((p) => p?.url).map((p) => ({
-    platform: 'instagram', url: String(p.url), title: (String(p.caption ?? '').split('\n')[0].trim() || `Instagram Reel by @${p.ownerUsername ?? 'unknown'}`).slice(0, 200),
+    platform: 'instagram', url: String(p.url), title: cut(String(p.caption ?? '').split('\n')[0].trim() || `Instagram Reel by @${p.ownerUsername ?? 'unknown'}`, 200),
     views: +(p.videoPlayCount ?? p.videoViewCount ?? p.likesCount ?? 0), likes: +(p.likesCount ?? 0), comments: +(p.commentsCount ?? 0),
     published_at: ts(p.timestamp, 3.5),
   }));
@@ -122,7 +123,7 @@ export async function monidTrends(channel: Channel, queries: string[], run: Run)
       spent += cost;
       if (!found.length) {
         // nothing readable came back: keep a sample of the raw output so the parser can be fixed
-        await run.log(`${meta.label}: 0 posts ($${cost.toFixed(4)}). Raw output sample in details.`, 'warn', { sample: JSON.stringify(raw ?? null).slice(0, 2000) });
+        await run.log(`${meta.label}: 0 posts ($${cost.toFixed(4)}). Raw output sample in details.`, 'warn', { sample: cut(JSON.stringify(raw ?? null), 2000) });
         void report(`monid_${src}`, meta.label, 'warn', `The call worked but returned no posts we could read ($${cost.toFixed(4)}).`, 'Claude can fix the parser from the raw sample in Activity.');
         continue;
       }
@@ -134,8 +135,8 @@ export async function monidTrends(channel: Channel, queries: string[], run: Run)
       const status = st === 401 || st === 403 ? 'error' : 'warn';
       const fix = st === 402 ? 'Top up your Monid wallet at app.monid.ai.'
         : status === 'error' ? 'Check the MONID_API_KEY GitHub secret (app.monid.ai → Access → API keys).' : undefined;
-      void report(`monid_${src}`, meta.label, status, msg.slice(0, 300), fix);
-      await run.log(`${meta.label} failed: ${msg.slice(0, 200)}`, 'warn');
+      void report(`monid_${src}`, meta.label, status, cut(msg, 300), fix);
+      await run.log(`${meta.label} failed: ${cut(msg, 200)}`, 'warn');
       // endpoint gone or inputs changed: log what the catalog offers instead (discovery is free)
       if (st === 400 || st === 404 || st === 422) {
         const alts = await monidDiscover(meta.discover).catch(() => []);
