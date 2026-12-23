@@ -5,6 +5,7 @@ import { db, isDemo, must } from './db';
 import { demo } from './demo';
 import { FORMATS } from './formats';
 import { ago } from './format';
+import { restartOf, type Restart, type RestartTrack } from './restart';
 import { weightOf, type PlanCalibration } from './plan';
 import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Ref } from './types';
 
@@ -336,12 +337,19 @@ export const getRunPlan = cache(async (): Promise<{ running: boolean; next: stri
 });
 
 /** Math War roster (table math_balls, worker/src/math/store.ts). */
-export interface MathBallRow { key: string; wins: number; losses: number; uses: number; created_by: string; created_at: string; ball: { symbol: string; name: string; field: string; color: string; concept: string; stats: { hp: number; speed: number; size: number }; abilities: { type: string; name: string; fn?: string; mode?: string; pattern?: string }[]; passive?: { name: string } | null } }
+export interface MathBallRow { key: string; wins: number; losses: number; uses: number; created_by: string; created_at: string; ball: { symbol: string; name: string; field: string; color: string; concept: string; stats: { hp: number; speed: number; size: number }; abilities: { type: string; name: string; what?: string; fn?: string; mode?: string; pattern?: string }[]; passive?: { name: string } | null } }
 export async function getRoster(channelId: string): Promise<MathBallRow[]> {
   await connection();
   if (isDemo) return [];
   const { data } = await db().from('math_balls').select('key,wins,losses,uses,created_by,created_at,ball').eq('channel_id', channelId).eq('active', true).order('uses', { ascending: false });
   return (data ?? []) as MathBallRow[];
+}
+
+/** Math War's numbers before and after its restart (worker_state season_track, worker/src/math/season.ts). */
+export async function getRestart(channel: Channel): Promise<Restart | null> {
+  if (isDemo || (channel.style as { format_family?: string })?.format_family !== 'math-duel') return null;
+  const { data } = await db().from('worker_state').select('value').eq('key', `season_track:${channel.id}`).maybeSingle();
+  return restartOf(channel, ((data as { value?: RestartTrack } | null)?.value ?? null));
 }
 
 /** Series (a run of videos that post in order, e.g. a Math War tournament): worker/src/series.ts. */

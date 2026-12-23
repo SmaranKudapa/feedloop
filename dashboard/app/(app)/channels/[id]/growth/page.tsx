@@ -1,10 +1,11 @@
-import { getMetrics, getPosts } from '@/lib/data';
+import { getChannel, getMetrics, getPosts, getRestart } from '@/lib/data';
 import { compact, full } from '@/lib/format';
 import { views } from '@/lib/game';
 import { PLATFORM_LABEL, PLATFORMS, type Metric, type Platform, type Post } from '@/lib/types';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { Delta } from '@/components/game';
 import { GrowthChart } from '@/components/growth-chart';
+import { RestartPanel } from '@/components/restart-panel';
 import { Empty, Roll } from '@/components/ui';
 
 function latest(ms: Metric[], p: Platform, before = Infinity) {
@@ -30,7 +31,7 @@ function Bars({ rows, max }: { rows: { p: Post; v: number }[]; max: number }) {
 
 export default async function Growth({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [metrics, all] = await Promise.all([getMetrics(id), getPosts(id)]);
+  const [metrics, all, restart] = await Promise.all([getMetrics(id), getPosts(id), getChannel(id).then((c) => c && getRestart(c))]);
   const posts = all.slice(0, 100);
   const sorted = [...metrics].sort((a, b) => +new Date(a.captured_at) - +new Date(b.captured_at));
   const weekAgo = Date.now() - 7 * 86400_000;
@@ -55,6 +56,7 @@ export default async function Growth({ params }: { params: Promise<{ id: string 
         <div className="panel-head"><h2 id="g-h">Followers</h2></div>
         <GrowthChart metrics={sorted} />
       </section>
+      {restart && <RestartPanel r={restart} />}
       <section className="panel" aria-labelledby="top-h">
         <div className="panel-head"><h2 id="top-h">Top videos</h2></div>
         {ranked.length ? <Bars rows={ranked.slice(0, 8)} max={max} /> : <Empty icon="videos">No videos posted yet.</Empty>}

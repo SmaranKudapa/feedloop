@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { db, type Channel } from './db.js';
 import { familyFor } from './families.js';
 import type { FormatDef } from './formats/index.js';
+import { seasonFormat } from './math/season.js';
 import { channelDir, putNote } from './vault.js';
 
 /**
@@ -86,7 +87,7 @@ export function recoveryNote(channel: Pick<Channel, 'style'>, agent: AgentKey): 
 /** The layered instructions for one agent (format = the format this run is about, if any). */
 export function instructionsFor(agent: AgentKey, channel: Pick<Channel, 'name' | 'style'>, o: { format?: FormatDef | null; family?: string | null } = {}): string {
   const fam = familyFor(o.family ?? o.format?.family, channel);
-  const fmt = o.format;
+  const fmt = seasonFormat(o.format, channel); // Math War: the guide and design of its current season
   const formatText = !fmt ? '' : agent === 'reviewer'
     ? `FORMAT "${fmt.label}" (by design, never flag): ${fmt.design ?? fmt.pitch}`
     : `FORMAT "${fmt.label}" (${fmt.id}): ${fmt.guide}`;
@@ -120,6 +121,6 @@ export async function syncInstructionsNote(channel: Channel) {
 export async function savePromptPreview(channel: Channel, formats: FormatDef[]) {
   const value: Record<string, string> = { at: new Date().toISOString() };
   for (const k of Object.keys(AGENT_LABEL) as AgentKey[]) value[k] = instructionsFor(k, channel);
-  value.formats = formats.map((f) => `- ${f.label} (${f.id})\n  Plan: ${f.guide}\n  By design: ${f.design ?? '-'}`).join('\n');
+  value.formats = formats.map((f) => seasonFormat(f, channel)).map((f) => `- ${f.label} (${f.id})\n  Plan: ${f.guide}\n  By design: ${f.design ?? '-'}`).join('\n');
   await db.from('worker_state').upsert({ key: `prompts:${channel.id}`, value, updated_at: new Date().toISOString() });
 }

@@ -31,7 +31,7 @@ export function RosterPanel({ rows }: { rows: MathBallRow[] }) {
                   <b style={{ fontSize: 14 }}>{r.ball.name}</b>
                   {r.created_by !== 'seed' && <span className="tag test">New</span>}
                 </div>
-                <p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>{r.ball.abilities.map((a) => a.name).join(' · ')}{r.ball.passive ? ` · ${r.ball.passive.name}` : ''}</p>
+                <p className="faint" style={{ fontSize: 12.5, marginTop: 2 }}>{r.ball.abilities.map((a) => (a.what ? `${a.name}: ${a.what}` : a.name)).join(' · ')}{r.ball.passive ? ` · ${r.ball.passive.name}` : ''}</p>
               </div>
               <span className="num faint" style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>{r.uses ? `${r.wins}W ${r.losses}L` : 'unused'}</span>
             </li>
