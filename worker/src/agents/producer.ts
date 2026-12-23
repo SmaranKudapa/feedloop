@@ -204,7 +204,9 @@ function captionFor(caption: string, spec: SimSpec) {
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
   if (![STORY_FAMILY, CLIP_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
-  lines.push(...(clipOf(spec)?.caption ?? []));
+  const extra = clipOf(spec)?.caption ?? [];
+  if (extra.includes('#ad')) lines[0] = `#ad ${lines[0]}`; // campaigns want the paid label first, where nobody can miss it
+  lines.push(...extra.filter((l) => l !== '#ad'));
   if (spec.stat?.source) lines.push(`Data: ${spec.stat.label} (${spec.stat.source})`);
   return lines.filter(Boolean).join('\n');
 }

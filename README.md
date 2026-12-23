@@ -78,7 +78,7 @@ A `clips` channel cuts its videos from recordings instead of drawing them (`work
 1. **Add footage** on the channel's References tab: a link to the video file (Google Drive, Dropbox, direct link) and why you may use it: a clipping campaign, the creator's written yes, a CC BY license, or your own recording. Anything without a permission and a credit is refused, by the dashboard, the worker and the database. Links to video pages (YouTube, Twitch...) are refused too: those sites don't allow downloading.
 2. The worker finds **moments** where the sound jumps above what is usual for that part of the recording, and drops black or frozen ones (no AI).
 3. The ideator looks at frames of the best unused moments, picks one, and plans the cut, the vertical layout and the title. The renderer makes it 1080x1920 with the creator's credit on screen. A moment is never used twice.
-4. The caption always gets the credit, your own caption line, and #ad when you're paid for the clips.
+4. The caption always gets the credit, your own caption line, and starts with #ad when you're paid for the clips.
 
 Try it on a file: `cd worker && npm run clips:sample recording.mp4`. The idea of cutting on sound comes from [Clipify](https://github.com/louisedesadeleer/clipify) (MIT); no code is copied from it.
 
