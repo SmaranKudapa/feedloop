@@ -5,7 +5,8 @@ import { channelFamily } from '../formats/lifecycle.js';
 import { CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
-import { absorbNewBalls, mathAvailable, rosterPrompt } from '../math/store.js';
+import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math/store.js';
+import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -230,13 +231,25 @@ function pickFormat(live: { def: FormatDef; weight: number }[]) {
   return live[0].def;
 }
 
+/** Math War after its restart: whatever the planner wrote, titles, captions and hooks go out in words, not symbols. */
+async function inWords(channel: Channel, idea: Idea, log: (m: string) => Promise<unknown>): Promise<Idea> {
+  if (channelFamily(channel) !== MATH_FAMILY || seasonOf(channel) < 2) return idea;
+  const balls = (await loadRoster(channel)).map((r) => r.ball), say = (t: unknown) => plainEnglish(String(t ?? ''), balls);
+  const sp: any = idea.spec ?? {};
+  const out = { ...idea, title: say(idea.title), caption: say(idea.caption), spec: { ...sp, hook: say(sp.hook), ...(sp.endCard ? { endCard: say(sp.endCard) } : {}) } } as Idea;
+  if (out.title !== idea.title) await log(`Title in plain English: "${idea.title}" -> "${out.title}"`);
+  const left = symbolsIn(`${out.title} ${out.caption}`);
+  if (left.length) await log(`Math symbols still in the title or caption: ${left.join(' ')}`);
+  return out;
+}
+
 /** Comes up with the next video. If the post has your own prompt, that prompt is the brief. */
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
   try {
     let live = await liveFormats(channel);
     // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
-    if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)); }
+    if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)).map((x) => ({ ...x, def: seasonFormat(x.def, channel) })); }
     // Guru Tales: a saga is only offered when its next part can be made (in order, never back to back)
     const storyCh = channelFamily(channel) === STORY_FAMILY;
     if (storyCh) { const ok = await storyAvailable(channel); live = live.filter((x) => ok.has(x.def.id) || x.def.family !== STORY_FAMILY || x.def.kind === 'variant'); }
@@ -349,6 +362,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (theme) idea.theme = theme.id;
     if (dims.length) idea.tags = cleanTags(idea.tags, dims); else delete idea.tags;
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
+    idea = await inWords(channel, idea, (m) => run.log(m));
     if (storyCh) { idea.spec = await absorbNewAssets(channel, idea.spec, post.id, (m) => run.log(m)); idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m)); }
     let spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (wantsVariety(channel)) {
@@ -381,6 +395,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       `You are the creative director of "${channel.name}" fixing a video after QA. The channel rules come first. Be precise.`, storyPlan ? 12000 : 6000, { channelId: channel.id, postId: post.id, agent: 'ideator' },
       storyPlan ? { model: config.storyModel } : {},
     );
+    Object.assign(out, (({ title, caption, spec }) => ({ title, caption, spec }))(await inWords(channel, { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: out.spec as any }, (m) => run.log(m))));
     const crowded = sidesProblem({ ...out.spec, template: def.id });
     if (crowded) throw new Error(`The fixed plan has ${crowded}; keeping the earlier plan`);
     let fixed = sanitize({ ...out.spec, template: def.id },Math.floor(Math.random() * 1e9), def.id);

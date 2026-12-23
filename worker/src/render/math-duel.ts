@@ -10,7 +10,8 @@ import type { Ability, CurveFn, MathBall } from '../math/roster.js';
  *
  * The arena IS a coordinate plane: dark graph paper with x/y axes (1 unit = 96 px). Graph attacks are
  * real graphs drawn on those axes (y = eˣ, y = 1/x with its asymptotes...), shifted to pass through the
- * enemy when cast. Balls glide like billiard balls and bounce; each casts its 1-2 abilities on cooldown.
+ * enemy when cast. Balls glide like billiard balls and bounce; each casts its abilities on
+ * cooldown (1-2 before the restart, exactly one after it: custom.season 2, math/moves2.ts).
  *
  * Every ability comes from a fixed set of pieces (math/roster.ts ABILITY_TYPES), so a ball invented by the
  * ideator plays without new code. Fights are tuned per video (seed + damage scale) so they end close, at
@@ -31,6 +32,13 @@ const BG = '#090c13';
 const INK = '#eef2ff';
 const DIM = 'rgba(238,242,255,0.55)';
 
+/** After the restart (season 2) the graph paper is a dark green chalkboard with chalk-white lines, and balls get a thin
+ *  inner ring: a quiet sign of the new start, with no text about it (owner, Dec 23 2026). */
+const LOOKS = {
+  1: { bg: BG, mid: '#111827', paper: '#0c111c', grid: '120,150,210', ink: '238,242,255', ring: false },
+  2: { bg: '#07100d', mid: '#12241d', paper: '#0c1a15', grid: '140,205,170', ink: '244,240,226', ring: true },
+};
+
 export type MathMode = 'duel' | 'boss' | 'ffa';
 export interface Bracket {
   slots: { s: string; c: string }[]; // 8 symbols in seeding order (match i = slots 2i vs 2i+1)
@@ -48,16 +56,19 @@ interface Ent {
   owner: Ent | null; life: number; contact: number; // minions
   comp: Competitor | null;
 }
-interface Proj { x: number; y: number; vx: number; vy: number; r: number; owner: Ent; dmg: number; glyph: string; homing: number; bounces: number; life: number; wave: number; t0: number; px: number; py: number; target: Ent | null; alive: boolean }
+interface Proj { x: number; y: number; vx: number; vy: number; r: number; owner: Ent; dmg: number; glyph: string; homing: number; bounces: number; life: number; wave: number; t0: number; px: number; py: number; target: Ent | null; alive: boolean; cut?: number; swell?: number; r0?: number; d0?: number; wraps?: number; split?: number }
 type Seg = { ax: number; ay: number; bx: number; by: number };
 interface Fx {
-  uid: number; kind: 'curve' | 'zone' | 'orbit' | 'beam' | 'gravity' | 'drain' | 'wall' | 'tp' | 'mult';
+  uid: number; kind: 'curve' | 'spin' | 'line' | 'zone' | 'orbit' | 'beam' | 'gravity' | 'drain' | 'wall' | 'tp' | 'mult';
   owner: Ent; t0: number; dur: number; dmg: number; target: Ent | null; a: Ability;
   pts?: Float32Array[]; asym?: Seg[]; fromLeft?: boolean; // curve
   x?: number; y?: number; r?: number; follow?: Ent | null; // zone / gravity anchor
   ang?: number; // beam start angle / orbit phase
   segs?: Seg[]; // walls
   fx?: number; fy?: number; // teleport from
+  tx?: number; ty?: number; // jump: where it lands
+  line?: Seg; axis?: number; done?: boolean; // aimed lines, one-time hits
+  area?: { u0: number; u1: number; f: (u: number) => number }; // integral
 }
 interface Pop { x: number; y: number; t0: number; text: string; color: string; size: number }
 
@@ -76,9 +87,34 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 
+/** The gamma function (Lanczos), x > 0. */
+function gammaFn(x: number): number {
+  if (x <= 0.02) return NaN;
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gammaFn(1 - x));
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  const z = x - 1, t = z + 7.5;
+  let s = c[0];
+  for (let i = 1; i < 9; i++) s += c[i] / (z + i);
+  return Math.sqrt(TAU) * Math.pow(t, z + 0.5) * Math.exp(-t) * s;
+}
+/** Inside a regular polygon with one corner up (r = distance to a corner), grown by pad. */
+function inPoly(dx: number, dy: number, r: number, n: number, pad: number) {
+  const ap = r * Math.cos(Math.PI / n) + pad;
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + ((i + 0.5) / n) * TAU; if (dx * Math.cos(a) + dy * Math.sin(a) > ap) return false; }
+  return true;
+}
+const polyPath = (ctx: SKRSContext2D, x: number, y: number, r: number, n: number) => {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / n) * TAU; if (i) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  ctx.closePath();
+};
+/** A zone's size right now: closing in, growing, or steady. */
+const zoneR = (f: Fx, k: number) => (f.a.shrink ? f.r! * (1 - (f.a.sides ? 0.55 : 0.72) * k) : f.a.expand ? f.r! * (0.4 + 0.6 * k) : f.r!);
+
 /** Tuned (seed, damage scale) per spec, so simulate() and frameStream() build the same fight. */
 /** A few words on what a move does, shown above the HP bar (owner, Dec 8). */
 export function explain(a: Ability): string {
+  if (a.what) return a.what;
   const n = a.count ?? 1;
   switch (a.type) {
     case 'shot': return a.seq?.length ? `shots worth ${a.seq.slice(0, 5).join(', ')}${a.seq.length > 5 ? '…' : ''}` : n === 1 ? 'fires a shot' : a.pattern === 'ring' ? `${n} shots all around` : a.pattern === 'spread' ? `${n} shots in a fan` : a.pattern === 'spiral' ? `${n}-shot spiral` : a.pattern === 'wave' ? `${n} wavy shots` : `${n} shots`;
@@ -98,6 +134,7 @@ export function explain(a: Ability): string {
     case 'invert': return 'reverses the enemy';
     case 'drain': return 'steals HP';
     case 'wall': return `builds ${n > 1 ? `${n} walls` : 'a wall'}`;
+    case 'rotate': return `spins the enemy ${a.deg ?? 90}°`;
   }
 }
 const PASSIVE_WHAT: Record<string, string> = { regen: 'slowly heals', armor: 'takes less damage', thorns: 'hurts attackers', haste: 'extra fast', growth: 'slowly grows' };
@@ -125,6 +162,7 @@ export class MathDuel extends Sim {
   bracket: Bracket | null;
   stage: string;
   headless = false;
+  look: (typeof LOOKS)[1];
 
   bal: number[];
   records: Record<string, { w: number; l: number }> = {};
@@ -134,6 +172,7 @@ export class MathDuel extends Sim {
     this.bal = opts.bal ?? [];
     this.dmgScale = opts.scale ?? 1;
     const c = spec.custom ?? {};
+    this.look = LOOKS[Number(c.season) >= 2 ? 2 : 1];
     const balls = (Array.isArray(c.balls) ? c.balls : []) as MathBall[];
     if (balls.length < 2) throw new Error('Math duel needs at least 2 balls in custom.balls');
     this.mode = (MODE_OF_TEMPLATE[spec.template] ?? (['duel', 'boss', 'ffa'].includes(String(c.mode)) ? c.mode : balls.length === 2 ? 'duel' : 'ffa')) as MathMode;
@@ -262,10 +301,17 @@ export class MathDuel extends Sim {
       });
     }
     // ---- projectiles
+    const born: Proj[] = [];
     for (const p of this.proj) {
       if (!p.alive) continue;
       p.life -= dt;
       if (p.life <= 0) { p.alive = false; continue; }
+      if (p.swell) { const g = Math.min(3, 1 + (this.t - p.t0) * p.swell); p.r = p.r0! * g; p.dmg = p.d0! * g; }
+      if (p.split && this.t - p.t0 > 0.42) { // breaks into three smaller copies of itself
+        const a0 = Math.atan2(p.vy, p.vx), sp = Math.hypot(p.vx, p.vy) * 1.05;
+        for (const d of [-0.42, 0, 0.42]) born.push({ ...p, px: p.x, py: p.y, vx: Math.cos(a0 + d) * sp, vy: Math.sin(a0 + d) * sp, r: p.r * 0.68, dmg: p.dmg * 0.6, t0: this.t, split: p.split - 1 });
+        p.alive = false; continue;
+      }
       if (p.homing > 0 && p.target?.alive) {
         const a = Math.atan2(p.vy, p.vx), want = Math.atan2(p.target.y - p.y, p.target.x - p.x);
         let da = want - a; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -277,7 +323,12 @@ export class MathDuel extends Sim {
       if (p.wave) { const s = Math.hypot(p.vx, p.vy) || 1, off = Math.sin((this.t - p.t0) * 12 + p.wave) * 34; p.x = p.px + (-p.vy / s) * off; p.y = p.py + (p.vx / s) * off; }
       else { p.x = p.px; p.y = p.py; }
       if (p.x < ARX || p.x > ARX + ARS || p.y < ARY || p.y > ARY + ARS) {
-        if (p.bounces > 0) {
+        if (p.wraps) { // modulo: out on one side, in on the other
+          p.wraps--;
+          if (p.x < ARX) p.px += ARS; else if (p.x > ARX + ARS) p.px -= ARS;
+          if (p.y < ARY) p.py += ARS; else if (p.y > ARY + ARS) p.py -= ARS;
+          p.x = p.px; p.y = p.py;
+        } else if (p.bounces > 0) {
           p.bounces--;
           if (p.x < ARX || p.x > ARX + ARS) p.vx = -p.vx; else p.vy = -p.vy;
           p.px = clamp(p.px, ARX + 1, ARX + ARS - 1); p.py = clamp(p.py, ARY + 1, ARY + ARS - 1);
@@ -291,11 +342,12 @@ export class MathDuel extends Sim {
         if (e.shieldT > 0 && e.reflect) { // sent back
           p.owner = e; p.vx = -p.vx; p.vy = -p.vy; p.target = this.target(e); this.emit('flip', 0.5); break;
         }
-        this.hurt(e, p.dmg, p.owner, p.x, p.y);
+        this.hurt(e, p.dmg, p.owner, p.x, p.y, p.cut);
         p.alive = false; break;
       }
     }
     this.proj = this.proj.filter((p) => p.alive);
+    if (born.length) this.proj.push(...born);
     // ---- lasting effects
     for (const f of this.fx) this.runFx(f, dt);
     this.fx = this.fx.filter((f) => this.t - f.t0 < f.dur && f.owner.alive);
@@ -344,7 +396,7 @@ export class MathDuel extends Sim {
     return true;
   }
 
-  private hurt(e: Ent, raw: number, src: Ent | null, x: number, y: number) {
+  private hurt(e: Ent, raw: number, src: Ent | null, x: number, y: number, cut = 0) {
     if (!e.alive || this.finished) return;
     if (e.shieldT > 0) { this.pop(x, y, '0', src?.color ?? INK, 30); this.emit('flip', 0.3); return; }
     const att = src?.owner ?? src;
@@ -353,6 +405,7 @@ export class MathDuel extends Sim {
       amt *= att.scale * att.shrinkF * (att.invertT > 0 ? 0.5 : 1) * (this.bal[att.team] ?? 1);
       if (att.multHits > 0 && src === att) { amt *= att.multF; att.multHits--; }
     }
+    if (cut) amt = Math.max(e.hp * cut, 2.5 * this.dmgScale); // a real share of what is left (half is half), never tuned
     if (e.ball?.passive?.type === 'armor') amt *= 1 - e.ball.passive.value * 0.5;
     if (e.boss) amt *= 1;
     if (amt <= 0) return;
@@ -418,20 +471,26 @@ export class MathDuel extends Sim {
     const ang = Math.atan2(tg.y - e.y, tg.x - e.x);
     switch (a.type) {
       case 'shot': {
-        const count = a.count ?? 1, speed = a.speed ?? 650, pat = a.pattern ?? 'aimed';
+        const count = a.doubling ? Math.min(8, 2 ** n) : a.count ?? 1, speed = a.speed ?? 650, pat = a.pattern ?? 'aimed';
         for (let i = 0; i < count; i++) {
-          const seqV = a.seq?.length ? a.seq[(count === 1 ? n : i) % a.seq.length] : 1;
-          const glyph = a.glyph || (a.seq?.length ? String(seqV) : '');
+          const seqV = a.seq?.length ? a.seq[a.hold ? Math.min(n, a.seq.length - 1) : (count === 1 ? n : i) % a.seq.length] : a.dice ? 1 + Math.floor(this.rng.next() * 6) : 1;
+          const glyph = a.glyph || (a.seq?.length || a.dice ? String(seqV) : '');
           let dir = ang, delay = 0;
           if (pat === 'spread') dir = ang + (count > 1 ? (i / (count - 1) - 0.5) * 0.75 : 0);
           else if (pat === 'ring') dir = ang + (i / count) * TAU;
           else if (pat === 'spiral') { dir = ang + i * 0.55; delay = i * 0.07; }
+          else if (pat === 'both') dir = i % 2 ? Math.PI : 0;
+          else if (pat === 'grid') dir = ang;
           else { dir = ang + this.rng.range(-0.05, 0.05); delay = i * 0.13; }
           this.later(delay, () => {
             if (!e.alive || this.finished) return;
             const d = pat === 'aimed' || pat === 'wave' ? Math.atan2(tg.y - e.y, tg.x - e.x) + this.rng.range(-0.06, 0.06) : dir;
-            const r = (a.size ?? 10) * (glyph ? 1.5 : 1);
-            this.proj.push({ x: e.x, y: e.y, px: e.x, py: e.y, vx: Math.cos(d) * speed, vy: Math.sin(d) * speed, r, owner: e, dmg: dmg * seqV, glyph, homing: a.homing ?? 0, bounces: a.bounce ? 2 : 0, life: 3, wave: pat === 'wave' ? i * 1.3 + 0.01 : 0, t0: this.t, target: tg, alive: true });
+            const r = (a.size ?? 10) * (glyph ? (this.look.ring && !a.size ? 2 : this.look.ring ? Math.max(1.5, 20 / (a.size ?? 10)) : 1.5) : 1); // bigger numbers after the restart: they are read on a phone
+            let sx = e.x, sy = e.y;
+            if (pat === 'both') { sx = clamp(tg.x + (i % 2 ? 1 : -1) * (tg.r + 230), ARX + 4, ARX + ARS - 4); sy = tg.y; }
+            if (pat === 'grid') { const u = (Math.floor(i / 3) - 1) * 46, v = ((i % 3) - 1) * 46; sx += Math.cos(ang) * u - Math.sin(ang) * v; sy += Math.sin(ang) * u + Math.cos(ang) * v; }
+            this.proj.push({ x: sx, y: sy, px: sx, py: sy, vx: Math.cos(d) * speed, vy: Math.sin(d) * speed, r, owner: e, dmg: dmg * seqV, glyph, homing: a.homing ?? 0, bounces: a.bounce ? 2 : 0, life: 3, wave: pat === 'wave' ? i * 1.3 + 0.01 : 0, t0: this.t, target: tg, alive: true,
+              ...(a.cut ? { cut: a.cut } : {}), ...(a.swell ? { swell: 1.5, r0: r, d0: dmg * seqV } : {}), ...(a.wrap ? { wraps: 2 } : {}), ...(a.split ? { split: a.split } : {}) });
             this.emit('cast', 0.25);
           });
         }
@@ -465,15 +524,21 @@ export class MathDuel extends Sim {
         if (a.mode === 'rotate90') { const u = toU(e.x), v = toV(e.y); nx = fromU(-v); ny = fromV(u); }
         else if (a.mode === 'mirror') nx = ACX - (e.x - ACX);
         else if (a.mode === 'center') { nx = ACX; ny = ACY; }
+        else if (a.mode === 'through') { nx = tg.x + Math.cos(ang) * (tg.r + e.r + 90); ny = tg.y + Math.sin(ang) * (tg.r + e.r + 90); }
         else { const d = Math.atan2(tg.vy, tg.vx) + Math.PI; nx = tg.x + Math.cos(d) * (tg.r + e.r + 40); ny = tg.y + Math.sin(d) * (tg.r + e.r + 40); }
         e.x = clamp(nx, ARX + e.r, ARX + ARS - e.r); e.y = clamp(ny, ARY + e.r, ARY + ARS - e.r);
         if (a.mode === 'rotate90') { const vx = e.vx; e.vx = e.vy; e.vy = -vx; }
-        this.fx.push({ ...base, kind: 'tp', dur: 0.6, fx: fx0, fy: fy0 });
+        this.fx.push({ ...base, kind: 'tp', dur: 0.6, fx: fx0, fy: fy0, ...(a.mode === 'through' ? { tx: e.x, ty: e.y } : {}) });
         this.burst(fx0, fy0, e.color, 12, 260); this.emit('flip', 0.7);
+        if (a.mode === 'through') for (const o of this.ents) if (o.alive && o.team !== e.team && (o === tg || segDist(o.x, o.y, fx0, fy0, e.x, e.y).d < o.r + e.r * 0.6)) this.hurt(o, dmg, e, o.x, o.y);
         break;
       }
       case 'orbit': this.fx.push({ ...base, kind: 'orbit', dur: a.dur ?? 3, r: a.r ?? 90, ang: this.rng.range(0, TAU) }); this.emit('cast', 0.5); break;
-      case 'beam': this.fx.push({ ...base, kind: 'beam', dur: a.dur ?? 1.2, ang: ang - ((a.sweep ?? 0) * Math.PI / 180) / 2 * (this.rng.next() < 0.5 ? 1 : -1) }); this.emit('twist', 0.6); break;
+      case 'rotate': // like multiplying by i: the enemy's point turns around the origin
+        this.fx.push({ ...base, kind: 'spin', dur: 0.75, fx: tg.x, fy: tg.y }); this.emit('flip', 0.7); break;
+      case 'beam':
+        if (a.aim) { this.fx.push({ ...base, kind: 'line', dur: a.dur ?? 1.2, ang, axis: n % 2, x: tg.x, y: tg.y }); this.emit('twist', 0.6); break; }
+        this.fx.push({ ...base, kind: 'beam', dur: a.dur ?? 1.2, ang: ang - ((a.sweep ?? 0) * Math.PI / 180) / 2 * (this.rng.next() < 0.5 ? 1 : -1) }); this.emit('twist', 0.6); break;
       case 'gravity': {
         const at = a.on === 'center' ? null : a.on === 'enemy' ? tg : e;
         this.fx.push({ ...base, kind: 'gravity', dur: a.dur ?? 1.5, x: at ? at.x : ACX, y: at ? at.y : ACY, follow: a.on === 'self' ? e : null });
@@ -507,8 +572,15 @@ export class MathDuel extends Sim {
   }
 
   /** A real graph on the arena's axes, shifted so it passes through the target where it stands now. */
-  private makeCurve(fn: CurveFn, e: Ent, tg: Ent): Partial<Fx> {
+  private makeCurve(fn: CurveFn, e: Ent, tg: Ent, freq = 1): Partial<Fx> {
     const r = this.rng;
+    if (fn === 'waves') return { pts: [1, 2, 3].flatMap((k) => this.makeCurve('sin', e, tg, k).pts!), asym: [], fromLeft: e.x < tg.x };
+    if (fn === 'area') { // the enemy stands between the curve and the x axis
+      const u = toU(tg.x), v = toV(tg.y), s = v < 0 ? -1 : 1, A = clamp(Math.abs(v) + 1.1, 1.7, 4.7), ph = r.range(0, 6);
+      const g = (x: number) => s * A * (0.86 + 0.14 * Math.sin((x - u) * 1.7 + ph)), u0 = Math.max(-4.95, u - 2), u1 = Math.min(4.95, u + 2), p: number[] = [];
+      for (let x = u0; x <= u1 + 1e-6; x += 0.04) p.push(fromU(x), fromV(g(x)));
+      return { pts: [Float32Array.from(p)], asym: [], fromLeft: e.x < tg.x, area: { u0, u1, f: g } };
+    }
     const eu = toU(tg.x), ev = toV(tg.y);
     const pick = (lo: number, hi: number) => r.range(lo, hi);
     const sgn = () => (r.next() < 0.5 ? -1 : 1);
@@ -520,7 +592,7 @@ export class MathDuel extends Sim {
       case 'cubic': f = (x) => x * x * x; a = 0.2 * sgn(); x0 = pick(-1.4, 1.4); break;
       case 'exp': f = Math.exp; a = 0.5 * sgn(); sx = sgn(); x0 = pick(-0.5, 1.3); asym.push({ kind: 'h', at: 0 }); break;
       case 'log': f = Math.log; a = 1.2 * sgn(); sx = sgn(); x0 = pick(0.4, 2.2); asym.push({ kind: 'v', at: 0 }); break;
-      case 'sin': f = Math.sin; a = 1.5; x0 = pick(-3, 3); break;
+      case 'sin': f = freq === 1 ? Math.sin : (x) => Math.sin(freq * x); a = 1.5 / Math.sqrt(freq); x0 = pick(-3, 3); break;
       case 'cos': f = Math.cos; a = 1.5; x0 = pick(-3, 3); break;
       case 'tan': f = Math.tan; a = 1; x0 = pick(-1, 1); break;
       case 'abs': f = Math.abs; a = sgn(); x0 = pick(-1.2, 1.2); break;
@@ -528,7 +600,10 @@ export class MathDuel extends Sim {
       case 'sqrt': f = Math.sqrt; a = 1.5 * sgn(); sx = sgn(); x0 = pick(0.3, 2.2); break;
       case 'step': f = Math.floor; a = 1; x0 = pick(-2, 2) + 0.5; break;
       case 'gauss': f = (x) => 3 * Math.exp(-x * x); a = sgn(); x0 = pick(-1.1, 1.1); break;
-      case 'spiral': {
+      case 'cosh': f = Math.cosh; a = 0.6 * sgn(); x0 = pick(-1.4, 1.4); break;
+      case 'gamma': f = gammaFn; a = 0.6 * sgn(); sx = sgn(); x0 = pick(0.5, 3.4); asym.push({ kind: 'v', at: 0 }); break;
+      case 'decay': f = (x) => (x < 0 ? NaN : Math.exp(-0.32 * x) * Math.cos(2.4 * x)); a = 2.4; sx = e.x < tg.x ? 1 : -1; x0 = pick(0.3, 3.2); break;
+      case 'spiral': default: {
         // golden spiral around the caster through the target: r = r0 · φ^(θ / (π/2))
         const phi = 1.618034, d = Math.hypot(tg.x - e.x, tg.y - e.y), r0 = 14;
         const te = Math.log(Math.max(d, r0 * 1.2) / r0) / Math.log(phi) * (Math.PI / 2);
@@ -576,7 +651,11 @@ export class MathDuel extends Sim {
         for (const o of enemies) {
           if (!this.canPeek(`f${f.uid}`, o, 0.5)) continue;
           let hit = false, hx = 0, hy = 0;
-          for (const s of f.pts!) {
+          if (f.area) {
+            const u = toU(o.x), v = toV(o.y), y = f.area.f(u);
+            if (rev > 0.6 && u > f.area.u0 - 0.2 && u < f.area.u1 + 0.2 && v * Math.sign(y) > -0.3 && Math.abs(v) < Math.abs(y) + 0.3) { hit = true; hx = o.x; hy = o.y - o.r; }
+          }
+          if (!hit) for (const s of f.pts!) {
             const n = s.length / 2;
             const [i0, i1] = f.fromLeft ? [0, Math.floor(n * rev)] : [Math.floor(n * (1 - rev)), n];
             for (let i = Math.max(1, i0 + 1); i < i1; i++) {
@@ -591,8 +670,21 @@ export class MathDuel extends Sim {
       }
       case 'zone': {
         if (f.follow) { f.x = f.follow.x; f.y = f.follow.y; }
-        const k = clamp(age / f.dur, 0, 1), r = a.shrink ? f.r! * (1 - 0.72 * k) : f.r!;
-        for (const o of enemies) if (Math.hypot(o.x - f.x!, o.y - f.y!) < r + o.r * 0.5 && this.canHit(`f${f.uid}`, o, 0.5)) this.hurt(o, f.dmg * (a.shrink ? 0.6 + k : 1), e, o.x, o.y - o.r);
+        const k = clamp(age / f.dur, 0, 1), r = zoneR(f, k);
+        if (a.erase) for (const p of this.proj) if (p.alive && p.owner.team !== e.team && Math.hypot(p.x - f.x!, p.y - f.y!) < r) { p.alive = false; this.burst(p.x, p.y, e.color, 4, 160); }
+        if (a.pull) for (const o of enemies) { const dx = f.x! - o.x, dy = f.y! - o.y, d = Math.hypot(dx, dy) || 1; o.vx += (dx / d) * a.pull * dt; o.vy += (dy / d) * a.pull * dt; }
+        if (a.ring) { // a loop the enemy can't leave: it bounces off the inside and gets hurt
+          const o = f.target;
+          if (!o?.alive) { f.dur = 0; break; }
+          const dx = o.x - f.x!, dy = o.y - f.y!, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, lim = r - o.r * 0.6;
+          if (d > lim) {
+            o.x = f.x! + nx * lim; o.y = f.y! + ny * lim;
+            const vn = o.vx * nx + o.vy * ny; if (vn > 0) { o.vx -= 2 * vn * nx; o.vy -= 2 * vn * ny; }
+            if (this.canHit(`f${f.uid}`, o, 0.4)) this.hurt(o, f.dmg, e, o.x + nx * o.r, o.y + ny * o.r);
+          }
+          break;
+        }
+        for (const o of enemies) if ((a.sides ? inPoly(o.x - f.x!, o.y - f.y!, r, a.sides, o.r * 0.5) : Math.hypot(o.x - f.x!, o.y - f.y!) < r + o.r * 0.5) && this.canHit(`f${f.uid}`, o, 0.5)) this.hurt(o, f.dmg * (a.shrink ? 0.6 + k : 1), e, o.x, o.y - o.r);
         // a closing ε-ball also pulls its target in so it is hard to slip out of
         if (a.shrink && f.target?.alive) { const o = f.target, dx = f.x! - o.x, dy = f.y! - o.y, d = Math.hypot(dx, dy); if (d > r * 0.6) { o.vx += (dx / d) * 900 * dt; o.vy += (dy / d) * 900 * dt; } }
         break;
@@ -601,7 +693,7 @@ export class MathDuel extends Sim {
         f.ang! += dt * 3.2;
         const cnt = a.count ?? 3;
         for (let i = 0; i < cnt; i++) {
-          const an = f.ang! + (i / cnt) * TAU, sx = e.x + Math.cos(an) * (f.r! + e.r * 0.5), sy = e.y + Math.sin(an) * (f.r! + e.r * 0.5);
+          const [sx, sy] = this.sat(f, i, cnt);
           for (const o of enemies) if (Math.hypot(o.x - sx, o.y - sy) < o.r + 13 && this.canHit(`f${f.uid}`, o, 0.45)) this.hurt(o, f.dmg, e, sx, sy);
           for (const p of this.proj) if (p.owner.team !== e.team && Math.hypot(p.x - sx, p.y - sy) < p.r + 13) p.alive = false;
         }
@@ -614,7 +706,36 @@ export class MathDuel extends Sim {
         const bx = e.x + Math.cos(an) * 1500, by = e.y + Math.sin(an) * 1500;
         (f as any).cur = an;
         if (age < 0.15) break; // charge-up
-        for (const o of enemies) { const q = segDist(o.x, o.y, e.x, e.y, bx, by); if (q.d < o.r + (a.width ?? 16) / 2 && this.canHit(`f${f.uid}`, o, 0.35)) this.hurt(o, f.dmg, e, q.qx, q.qy); }
+        for (const o of enemies) { const q = segDist(o.x, o.y, e.x, e.y, bx, by); if (q.d < o.r + (a.width ?? 16) / 2 && this.canHit(`f${f.uid}`, o, 0.35)) {
+          // dot product: how much both move the same way
+          const al = a.align ? 0.5 + 1.5 * Math.max(0, (e.vx * o.vx + e.vy * o.vy) / ((Math.hypot(e.vx, e.vy) * Math.hypot(o.vx, o.vy)) || 1)) : 1;
+          this.hurt(o, f.dmg * al, e, q.qx, q.qy);
+        } }
+        break;
+      }
+      case 'line': {
+        const o0 = f.target?.alive ? f.target : null;
+        if (!o0 && (a.aim === 'tangent' || a.aim === 'legs')) { f.dur = 0; break; }
+        if (a.aim === 'legs') f.line = { ax: e.x, ay: e.y, bx: o0!.x, by: o0!.y };
+        else {
+          const an = a.aim === 'tangent' ? Math.atan2(o0!.vy, o0!.vx) : a.aim === 'perp' ? f.ang! + Math.PI / 2 : a.aim === 'vertical' || f.axis ? Math.PI / 2 : 0;
+          const x = a.aim === 'tangent' ? o0!.x : f.x!, y = a.aim === 'tangent' ? o0!.y : f.y!;
+          f.line = { ax: x - Math.cos(an) * 1500, ay: y - Math.sin(an) * 1500, bx: x + Math.cos(an) * 1500, by: y + Math.sin(an) * 1500 };
+        }
+        if (age < 0.18) break; // charge-up
+        for (const o of enemies) { const q = segDist(o.x, o.y, f.line.ax, f.line.ay, f.line.bx, f.line.by); if (q.d < o.r + (a.width ?? 14) / 2 && this.canHit(`f${f.uid}`, o, 0.35)) this.hurt(o, f.dmg, e, q.qx, q.qy); }
+        break;
+      }
+      case 'spin': {
+        const o = f.target;
+        if (!o?.alive || f.done) break;
+        const th = ((a.deg ?? 90) * Math.PI) / 180, k = clamp(age / 0.4, 0, 1), r0 = Math.hypot(f.fx! - ACX, f.fy! - ACY), an = Math.atan2(f.fy! - ACY, f.fx! - ACX) - th * k;
+        o.x = clamp(ACX + Math.cos(an) * r0, ARX + o.r, ARX + ARS - o.r); o.y = clamp(ACY + Math.sin(an) * r0, ARY + o.r, ARY + ARS - o.r);
+        if (k >= 1) {
+          f.done = true;
+          const vx = o.vx, vy = o.vy; o.vx = vx * Math.cos(th) + vy * Math.sin(th); o.vy = -vx * Math.sin(th) + vy * Math.cos(th);
+          this.burst(o.x, o.y, e.color, 14, 320); this.hurt(o, f.dmg, e, o.x, o.y - o.r);
+        }
         break;
       }
       case 'gravity': {
@@ -637,6 +758,14 @@ export class MathDuel extends Sim {
     }
   }
 
+  /** Where satellite i of an orbit is: on a circle, or on a figure eight (∞). */
+  private sat(f: Fx, i: number, cnt: number, at = f.ang!): [number, number] {
+    const e = f.owner, an = at + (i / cnt) * TAU, R = f.r! + e.r * 0.5;
+    if (f.a.path !== 'eight') return [e.x + Math.cos(an) * R, e.y + Math.sin(an) * R];
+    const d = 1 + Math.sin(an) ** 2;
+    return [e.x + (R * 1.25 * Math.cos(an)) / d, e.y + (R * 1.6 * Math.sin(an) * Math.cos(an)) / d];
+  }
+
   /** canHit without recording (cheap pre-check before the polyline scan). */
   private canPeek(key: string, e: Ent, every: number) { return this.t - (this.hitAt.get(`${key}:${e.id}`) ?? -9) >= every; }
 
@@ -644,20 +773,20 @@ export class MathDuel extends Sim {
   private background() {
     if (this.bg) return this.bg;
     const c = createCanvas(W, H), g = c.getContext('2d');
-    g.fillStyle = BG; g.fillRect(0, 0, W, H);
+    const L = this.look; g.fillStyle = L.bg; g.fillRect(0, 0, W, H);
     const rg = g.createRadialGradient(ACX, ACY, 100, ACX, ACY, 1100);
-    rg.addColorStop(0, '#111827'); rg.addColorStop(1, BG);
+    rg.addColorStop(0, L.mid); rg.addColorStop(1, L.bg);
     g.fillStyle = rg; g.fillRect(0, 0, W, H);
     // graph paper: minor every 24 px, major every unit
-    g.fillStyle = '#0c111c'; g.fillRect(ARX, ARY, ARS, ARS);
+    g.fillStyle = L.paper; g.fillRect(ARX, ARY, ARS, ARS);
     for (let i = 0; i <= ARS; i += 24) {
       const major = i % U === 0 || Math.abs(i - ARS / 2) % U === 0;
-      g.strokeStyle = major ? 'rgba(120,150,210,0.20)' : 'rgba(120,150,210,0.08)'; g.lineWidth = major ? 2 : 1;
+      g.strokeStyle = major ? `rgba(${L.grid},0.20)` : `rgba(${L.grid},0.08)`; g.lineWidth = major ? 2 : 1;
       g.beginPath(); g.moveTo(ARX + i, ARY); g.lineTo(ARX + i, ARY + ARS); g.stroke();
       g.beginPath(); g.moveTo(ARX, ARY + i); g.lineTo(ARX + ARS, ARY + i); g.stroke();
     }
     // axes with arrowheads, ticks and numbers
-    g.strokeStyle = 'rgba(238,242,255,0.55)'; g.fillStyle = 'rgba(238,242,255,0.55)'; g.lineWidth = 3;
+    g.strokeStyle = `rgba(${L.ink},0.55)`; g.fillStyle = `rgba(${L.ink},0.55)`; g.lineWidth = 3;
     g.beginPath(); g.moveTo(ARX + 8, ACY); g.lineTo(ARX + ARS - 8, ACY); g.moveTo(ACX, ARY + ARS - 8); g.lineTo(ACX, ARY + 8); g.stroke();
     const arrow = (x: number, y: number, a: number) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(a - 0.4) * 18, y - Math.sin(a - 0.4) * 18); g.lineTo(x - Math.cos(a + 0.4) * 18, y - Math.sin(a + 0.4) * 18); g.closePath(); g.fill(); };
     arrow(ARX + ARS - 6, ACY, 0); arrow(ACX, ARY + 6, -Math.PI / 2);
@@ -665,16 +794,16 @@ export class MathDuel extends Sim {
     for (let m = -4; m <= 4; m++) {
       if (!m) continue;
       g.fillRect(ACX + m * U - 1.5, ACY - 8, 3, 16); g.fillRect(ACX - 8, ACY - m * U - 1.5, 16, 3);
-      g.fillStyle = 'rgba(238,242,255,0.35)';
+      g.fillStyle = `rgba(${L.ink},0.35)`;
       g.fillText(String(m), ACX + m * U, ACY + 12);
       g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(String(m), ACX - 14, ACY - m * U); g.textAlign = 'center'; g.textBaseline = 'top';
-      g.fillStyle = 'rgba(238,242,255,0.55)';
+      g.fillStyle = `rgba(${L.ink},0.55)`;
     }
-    g.font = 'italic bold 30px "DejaVu Serif"'; g.fillStyle = 'rgba(238,242,255,0.7)';
+    g.font = 'italic bold 30px "DejaVu Serif"'; g.fillStyle = `rgba(${L.ink},0.7)`;
     g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('x', ARX + ARS - 14, ACY - 14);
     g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('y', ACX + 16, ARY + 12);
     // frame
-    g.strokeStyle = 'rgba(238,242,255,0.85)'; g.lineWidth = 4; g.strokeRect(ARX, ARY, ARS, ARS);
+    g.strokeStyle = `rgba(${L.ink},0.85)`; g.lineWidth = 4; g.strokeRect(ARX, ARY, ARS, ARS);
     this.bg = c;
     return c;
   }
@@ -716,6 +845,14 @@ export class MathDuel extends Sim {
         ctx.setLineDash([14, 12]); ctx.lineWidth = 3; ctx.strokeStyle = hexA(e.color, 0.6);
         for (const s of f.asym!) { ctx.beginPath(); ctx.moveTo(s.ax, s.ay); ctx.lineTo(s.bx, s.by); ctx.stroke(); }
         ctx.setLineDash([]);
+        if (f.area) { // Riemann bars fill the area between the curve and the x axis
+          const { u0, u1, f: g } = f.area, n = 16, du = (u1 - u0) / n;
+          for (let i = 0; i < n; i++) {
+            if ((f.fromLeft ? i : n - 1 - i) / n > rev) continue;
+            const u = u0 + i * du, y = g(u + du / 2);
+            ctx.fillStyle = hexA(e.color, i % 2 ? 0.34 : 0.24); ctx.fillRect(fromU(u), Math.min(fromV(0), fromV(y)), du * U + 0.5, Math.abs(y) * U);
+          }
+        }
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         const w = a.width ?? 14;
         for (const pass of [0, 1]) {
@@ -734,12 +871,15 @@ export class MathDuel extends Sim {
         break;
       }
       case 'zone': {
-        const k = clamp(age / f.dur, 0, 1), r = a.shrink ? f.r! * (1 - 0.72 * k) : f.r!;
+        const k = clamp(age / f.dur, 0, 1), r = zoneR(f, k);
+        const shape = () => { if (a.sides) polyPath(ctx, f.x!, f.y!, r, a.sides); else { ctx.beginPath(); ctx.arc(f.x!, f.y!, r, 0, TAU); } };
         ctx.globalAlpha = fade;
-        ctx.fillStyle = hexA(e.color, 0.10 + 0.12 * k); ctx.beginPath(); ctx.arc(f.x!, f.y!, r, 0, TAU); ctx.fill();
-        ctx.setLineDash([16, 10]); ctx.lineDashOffset = -this.t * 60; ctx.lineWidth = 5; ctx.strokeStyle = e.color; this.glow(ctx, e.color, 18);
-        ctx.beginPath(); ctx.arc(f.x!, f.y!, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur = 0;
-        if (a.shrink) { // radius label: ε = 1 → ε = 1/4
+        ctx.fillStyle = hexA(e.color, 0.10 + 0.12 * k); shape(); ctx.fill();
+        ctx.setLineDash(a.ring || a.sides ? [] : [16, 10]); ctx.lineDashOffset = -this.t * 60; ctx.lineWidth = 5; ctx.strokeStyle = e.color; this.glow(ctx, e.color, 18);
+        shape(); ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur = 0;
+        if (a.pull) { ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { const ph = (this.t * 1.5 + i / 3) % 1; ctx.globalAlpha = ph * 0.7 * fade; ctx.beginPath(); ctx.arc(f.x!, f.y!, r * (1 - ph * 0.85), 0, TAU); ctx.stroke(); } ctx.globalAlpha = fade; }
+        if (a.ring) { const q = this.t * 5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(f.x! + Math.cos(q) * r, f.y! + Math.sin(q) * r, 10, 0, TAU); ctx.fill(); }
+        if (a.shrink && !a.what) { // radius label: ε = 1 → ε = 1/4
           const eps = (1 - 0.72 * k).toFixed(2).replace(/^0/, '');
           ctx.font = 'italic bold 30px "DejaVu Serif"'; ctx.fillStyle = e.color; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.fillText(`ε = ${eps}`, f.x!, f.y! - r - 8);
@@ -757,8 +897,40 @@ export class MathDuel extends Sim {
         }
         break;
       }
+      case 'spin': {
+        const r0 = Math.hypot(f.fx! - ACX, f.fy! - ACY), a0 = Math.atan2(f.fy! - ACY, f.fx! - ACX), a1 = a0 - (((a.deg ?? 90) * Math.PI) / 180) * clamp(age / 0.4, 0, 1);
+        ctx.globalAlpha = fade * 0.25; ctx.fillStyle = e.color; ctx.beginPath(); ctx.moveTo(ACX, ACY); ctx.arc(ACX, ACY, r0, a0, a1, true); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = fade; this.glow(ctx, e.color, 18); ctx.strokeStyle = e.color; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(ACX, ACY, r0, a0, a1, true); ctx.stroke();
+        ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(f.fx!, f.fy!); ctx.lineTo(ACX, ACY); ctx.lineTo(ACX + Math.cos(a1) * r0, ACY + Math.sin(a1) * r0); ctx.stroke(); ctx.setLineDash([]);
+        break;
+      }
+      case 'line': {
+        const L = f.line;
+        if (!L) break;
+        const w = (a.width ?? 14) * (age < 0.18 ? 0.25 : 1);
+        ctx.globalAlpha = fade;
+        if (a.aim === 'legs') { // the two short sides and the square corner of the right triangle
+          const qx = Math.sign(L.ax - L.bx) * 24, qy = Math.sign(L.by - L.ay) * 24;
+          ctx.strokeStyle = hexA(e.color, 0.8); ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(L.ax, L.ay); ctx.lineTo(L.bx, L.ay); ctx.lineTo(L.bx, L.by); ctx.stroke(); ctx.setLineDash([]);
+          ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(L.bx + qx, L.ay); ctx.lineTo(L.bx + qx, L.ay + qy); ctx.lineTo(L.bx, L.ay + qy); ctx.stroke();
+        }
+        if (a.aim === 'perp') { // from the caster to the enemy, then the strike at a right angle to that
+          const c = Math.cos(f.ang!) * 26, q = Math.sin(f.ang!) * 26;
+          ctx.strokeStyle = hexA(e.color, 0.8); ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(f.x!, f.y!); ctx.stroke(); ctx.setLineDash([]);
+          ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x! - c, f.y! - q); ctx.lineTo(f.x! - c - q, f.y! - q + c); ctx.lineTo(f.x! - q, f.y! + c); ctx.stroke();
+        }
+        this.glow(ctx, e.color, 28); ctx.strokeStyle = e.color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(L.ax, L.ay); ctx.lineTo(L.bx, L.by); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.35; ctx.stroke();
+        if (a.glyph) for (let y = ARY + 60; y < ARY + ARS; y += 120) { ctx.fillStyle = this.look.bg; ctx.strokeStyle = e.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x!, y, 24, 0, TAU); ctx.fill(); ctx.stroke(); drawMath(ctx, a.glyph, f.x!, y, 28, e.color, 34); }
+        break;
+      }
       case 'beam': {
         const an = (f as any).cur ?? f.ang!;
+        if (a.wedge) { // the angle opens up
+          const lo = Math.min(an, f.ang!), hi = Math.max(an, f.ang!);
+          ctx.globalAlpha = 0.28 * fade; ctx.fillStyle = e.color; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, 1500, lo, hi); ctx.closePath(); ctx.fill();
+          ctx.globalAlpha = fade; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 50, lo, hi); ctx.stroke();
+        }
         const charge = age < 0.15;
         const w = (a.width ?? 16) * (charge ? 0.25 : 1);
         ctx.globalAlpha = fade;
@@ -804,7 +976,7 @@ export class MathDuel extends Sim {
           ctx.beginPath(); ctx.arc(ACX, ACY, r0, a0, a0 - Math.PI / 2, true); ctx.stroke();
           ctx.setLineDash([]); ctx.font = 'italic bold 40px "DejaVu Serif"'; ctx.fillStyle = e.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText('× i', ACX + Math.cos(a0 - Math.PI / 4) * (r0 + 40), ACY + Math.sin(a0 - Math.PI / 4) * (r0 + 40));
-        } else { ctx.beginPath(); ctx.moveTo(f.fx!, f.fy!); ctx.lineTo(e.x, e.y); ctx.stroke(); }
+        } else { if (a.mode === 'through') { ctx.setLineDash([]); ctx.lineWidth = 14; } ctx.beginPath(); ctx.moveTo(f.fx!, f.fy!); ctx.lineTo(f.tx ?? e.x, f.ty ?? e.y); ctx.stroke(); }
         ctx.setLineDash([]);
         ctx.beginPath(); ctx.arc(f.fx!, f.fy!, e.r * (1 + k), 0, TAU); ctx.stroke();
         break;
@@ -814,12 +986,16 @@ export class MathDuel extends Sim {
       case 'orbit': {
         const cnt = a.count ?? 3;
         for (let i = 0; i < cnt; i++) {
-          const an = f.ang! + (i / cnt) * TAU, x = e.x + Math.cos(an) * (f.r! + e.r * 0.5), y = e.y + Math.sin(an) * (f.r! + e.r * 0.5);
+          const [x, y] = this.sat(f, i, cnt);
           ctx.globalAlpha = fade; this.glow(ctx, e.color, 16); ctx.fillStyle = e.color;
           ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
-          if (a.glyph && a.glyph !== '•') drawMath(ctx, a.glyph, x, y, 18, BG, 22);
+          if (a.chars) { ctx.beginPath(); ctx.arc(x, y, 21, 0, TAU); ctx.fill(); drawMath(ctx, a.chars[i % a.chars.length], x, y, 28, BG, 34); }
+          else if (a.glyph && a.glyph !== '•') drawMath(ctx, a.glyph, x, y, 18, BG, 22);
         }
-        ctx.globalAlpha = 0.25 * fade; ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, f.r! + e.r * 0.5, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.25 * fade; ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.beginPath();
+        if (a.path === 'eight') { ctx.globalAlpha = 0.5 * fade; ctx.lineWidth = 4; for (let i = 0; i <= 60; i++) { const [x, y] = this.sat(f, 0, 1, (i / 60) * TAU); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } }
+        else ctx.arc(e.x, e.y, f.r! + e.r * 0.5, 0, TAU);
+        ctx.stroke();
         break;
       }
       case 'mult': {
@@ -857,6 +1033,7 @@ export class MathDuel extends Sim {
     g.addColorStop(0, hexA(inv ? '#ffffff' : color, 0.28)); g.addColorStop(1, hexA(inv ? '#ffffff' : color, 0.04));
     ctx.fillStyle = g; ctx.fill();
     ctx.lineWidth = Math.max(3, r * 0.12); ctx.strokeStyle = color; ctx.stroke();
+    if (this.look.ring) { ctx.lineWidth = Math.max(1.5, r * 0.035); ctx.strokeStyle = hexA(color, 0.6); ctx.beginPath(); ctx.arc(x, y, r * 0.84, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
     if (opts.flash) { ctx.fillStyle = `rgba(255,255,255,${0.55 * opts.flash})`; ctx.fill(); }
     if (sym) drawMath(ctx, sym, x, y + r * 0.02, r * 0.95, inv ? '#0d1220' : color === '#e9eefc' || color === '#c9cfdc' ? '#ffffff' : color, r * 1.5);
     if (opts.dim) { ctx.fillStyle = 'rgba(9,12,19,0.6)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
@@ -934,7 +1111,7 @@ export class MathDuel extends Sim {
       const bx = 160, bw = 720, bh = big ? 34 : 26, by = y + (big ? 40 : 34), iconR = big ? 34 : 27;
       // what each move does, in a few words, above the bar (owner, Dec 8); the move that is firing lights up
       ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-      const fs = big ? 22 : 18;
+      const fs = (big ? 22 : 18) + (this.look.ring ? (big ? 6 : 4) : 0); // one move per ball leaves room for bigger words
       const parts = (e.ball?.abilities ?? []).map((a) => ({ name: a.name, what: explain(a), lit: this.t - e.labelT < 1.1 && e.label === a.name && e.alive }));
       if (e.ball?.passive) parts.push({ name: e.ball.passive.name, what: PASSIVE_WHAT[e.ball.passive.type], lit: false });
       let size = fs, total = 0;
@@ -988,7 +1165,7 @@ export class MathDuel extends Sim {
       ctx.font = '900 92px Inter'; ctx.fillStyle = INK; ctx.lineWidth = 10; ctx.strokeStyle = BG;
       ctx.strokeText(wl, ACX, ACY + 262); ctx.fillText(wl, ACX, ACY + 262);
     }
-    if (this.bracket && bracketK > 0) { ctx.globalAlpha = bracketK; ctx.fillStyle = '#0c111c'; ctx.fillRect(ARX + 2, ARY + 2, ARS - 4, ARS - 4); this.drawBracket(ctx, clamp((this.t - this.finishT - 2.1) / 0.8, 0, 1)); }
+    if (this.bracket && bracketK > 0) { ctx.globalAlpha = bracketK; ctx.fillStyle = this.look.paper; ctx.fillRect(ARX + 2, ARY + 2, ARS - 4, ARS - 4); this.drawBracket(ctx, clamp((this.t - this.finishT - 2.1) / 0.8, 0, 1)); }
     ctx.restore();
   }
 

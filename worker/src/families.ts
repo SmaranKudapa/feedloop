@@ -102,9 +102,9 @@ No competitors; optional hero ball + tagline.`,
       const tourney = spec.template === 'math_tournament';
       return {
         lastFrame: tourney ? 'the tournament bracket with this match\'s winner moving on' : 'the winner screen: the winning ball, "WINS" and its win-loss RECORD',
-        sense: 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing',
+        sense: (Number((spec.custom as any)?.season) >= 2 ? 'each ball has exactly ONE attack, which it repeats (by design), and ' : '') + 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing',
         notRandom: 'The balls\' own moves are NOT random events: teleports, shrinking ε-zones, pulls and pushes, growing or shrinking balls, walls, minions, orbiting satellites, shields, beams and graph attacks are all abilities of the ball that casts them, and its move name shows when it fires.',
-        text: `the fighter header${tourney ? ' with the stage chip' : ''} (icons, names, VS), HP bars with "hp/max" and short move explanations above them, attack-name chips above a ball while it casts, damage numbers, "FIGHT!" at the start and the winner screen with the record. There is no hook text on screen`,
+        text: `the fighter header${tourney ? ' with the stage chip' : ''} (icons, names, VS), HP bars with "hp/max" and short move explanations above them, attack-name chips above a ball while it casts, damage numbers, "FIGHT!" at the start and the winner screen with the record. There is no hook text on screen${Number((spec.custom as any)?.season) >= 2 ? '. Symbols are right on the balls, but a TITLE or CAPTION with a math symbol instead of words is a blocker (fix_in: plan)' : ''}`,
       };
     },
   },

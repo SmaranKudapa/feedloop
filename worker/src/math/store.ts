@@ -2,7 +2,8 @@ import { db, type Channel } from '../db.js';
 import type { SimSpec } from '../render/types.js';
 import { plainMath } from '../render/math-glyph.js';
 import type { Bracket } from '../render/math-duel.js';
-import { ABILITY_TYPES, abilityLine, cleanBall, SEED_BALLS, slugKey, type MathBall } from './roster.js';
+import { ABILITY_TYPES, abilityLine, cleanBall, SEED_BALLS, seasonBall, slugKey, type MathBall } from './roster.js';
+import { NEW_BALL_RULE, seasonOf, seasonOfSpec, syncSeason } from './season.js';
 import { activeSeries, attachEpisode, canContinue, finishSeries, startSeries, type Series } from '../series.js';
 
 /**
@@ -23,6 +24,8 @@ import { activeSeries, attachEpisode, canContinue, finishSeries, startSeries, ty
  * - tournaments: a series (worker/src/series.ts, kind 'tournament'): 8 balls, QF -> SF -> Final, one match
  *   per video, posted in order and mixed with other videos; the series stores the seeding, results come
  *   from the posts. A match only moves the bracket on (next round, champion) once its video is published.
+ * - all of it counts one SEASON only (math/season.ts): when the channel restarts, records, debuts, matchups and
+ *   tournament numbers start over, and the old season's posts stay untouched.
  */
 export interface RosterRow { key: string; ball: MathBall; wins: number; losses: number; uses: number; created_by: string }
 type Round = 'qf' | 'sf' | 'f';
@@ -30,17 +33,20 @@ interface Past { id: string; status: string; template: string; keys: string[]; l
 /** A Math War tournament is a series (worker/src/series.ts, kind 'tournament'); data.slots = the 8 seeds. */
 type Tour = { id: string; title: string; slots: string[] };
 async function runningTournament(channel: Channel): Promise<(Tour & { s: Series }) | null> {
-  const s = (await activeSeries(channel, 'tournament'))[0];
+  const s = (await activeSeries(channel, 'tournament')).find((x) => (x.data?.season ?? 1) === seasonOf(channel));
   return s && Array.isArray(s.data?.slots) ? { id: s.id, title: s.title, slots: s.data.slots, s } : null;
 }
 
 export async function loadRoster(channel: Channel): Promise<RosterRow[]> {
   const { data, error } = await db.from('math_balls').select('key,ball,wins,losses,uses,created_by').eq('channel_id', channel.id).eq('active', true);
   if (error) throw new Error(`Roster unavailable: ${error.message}`);
-  if (data?.length) return data.map((r: any) => ({ ...r, ball: cleanBall(r.ball) })).filter((r: any) => r.ball) as RosterRow[];
-  const rows = SEED_BALLS.map((b) => ({ channel_id: channel.id, key: b.key, ball: b, created_by: 'seed' }));
+  // after the restart seed balls take their one move from the code, invented ones from the table
+  const season = seasonOf(channel), seeds = new Map(SEED_BALLS.map((b) => [b.key, b]));
+  const ballOf = (r: any) => { const b = (season > 1 && r.created_by === 'seed' && seeds.get(r.key)) || cleanBall(r.ball); return b && seasonBall(b, season); };
+  if (data?.length) return data.map((r: any) => ({ ...r, ball: ballOf(r) })).filter((r: any) => r.ball) as RosterRow[];
+  const rows = SEED_BALLS.map((b) => ({ channel_id: channel.id, key: b.key, ball: seasonBall(b, season), created_by: 'seed' }));
   await db.from('math_balls').upsert(rows, { onConflict: 'channel_id,key', ignoreDuplicates: true });
-  return SEED_BALLS.map((b) => ({ key: b.key, ball: b, wins: 0, losses: 0, uses: 0, created_by: 'seed' }));
+  return SEED_BALLS.map((b) => ({ key: b.key, ball: seasonBall(b, season), wins: 0, losses: 0, uses: 0, created_by: 'seed' }));
 }
 
 export const MODE_BY_FORMAT: Record<string, string> = { math_duel: 'duel', math_boss: 'boss', math_ffa: 'ffa', math_tournament: 'tournament' };
@@ -51,11 +57,11 @@ const PASSED = new Set(['scheduled', 'publishing', 'published']);
 /** Videos that count: records, debuts, tournament progress. */
 const PUBLISHED = new Set(['published']);
 
-/** Every Math War video of the channel that wasn't failed or removed (optionally leaving one post out). */
-async function pastFights(channel: Channel, except?: string): Promise<Past[]> {
+/** Every Math War video of this season that wasn't failed or removed (optionally leaving one post out). */
+async function pastFights(channel: Channel, except?: string, season = seasonOf(channel)): Promise<Past[]> {
   const { data, error } = await db.from('posts').select('id,status,spec').eq('channel_id', channel.id).not('status', 'in', '(failed,rejected)').limit(3000);
   if (error) throw new Error(`Couldn't read Math War history: ${error.message}`);
-  return ((data ?? []) as any[]).filter((p) => p.id !== except && MODE_BY_FORMAT[p.spec?.template] && Array.isArray(p.spec?.custom?.fighters)).map((p) => ({
+  return ((data ?? []) as any[]).filter((p) => p.id !== except && seasonOfSpec(p.spec) === season && MODE_BY_FORMAT[p.spec?.template] && Array.isArray(p.spec?.custom?.fighters)).map((p) => ({
     id: p.id, status: p.status, template: p.spec.template, keys: p.spec.custom.fighters.map(String),
     labels: (p.spec.competitors ?? []).map((c: any) => c.label), result: p.spec.custom.result ?? null, tour: p.spec.custom.tour,
   }));
@@ -162,7 +168,7 @@ export async function rosterPrompt(channel: Channel): Promise<string> {
     ? `TOURNAMENT: none running. To START one (Tournament format), set custom.fighters to 8 roster keys of balls that already debuted, in seeding order (1v8 style: strong vs weak, rivals in different halves); this video plays quarterfinal 1 (fighters[0] vs fighters[1]). A tournament is a series: its matches post in order, one at a time, mixed with other videos.`
     : nm && can.ok ? `${t.title.toUpperCase()} IN PROGRESS (a series: matches post in order, one at a time): next match is ${ROUND_LABEL[nm.round]}${nm.round === 'f' ? '' : ` ${nm.index + 1}`} - ${nameOf(nm.sides[0])} vs ${nameOf(nm.sides[1])}. A Tournament video plays this match (fighters are filled in automatically): write its title about this exact match.`
       : `${t.title.toUpperCase()} IN PROGRESS, but its next match can't be made yet (${nm ? can.why : 'waiting on an earlier match'}): don't pick the Tournament format now.`;
-  const lines = roster.sort((a, b) => b.uses - a.uses || a.key.localeCompare(b.key)).map((r) => `- ${r.key}: ${plainMath(r.ball.symbol)} = ${r.ball.name} [${r.ball.field}] ${debuted.has(r.key) ? `${r.wins}W-${r.losses}L, ${r.uses} videos` : 'NEW (no published Math duel yet: it may ONLY appear in a Math duel)'}. ${abilityLine(r.ball)}`);
+  const lines = roster.sort((a, b) => b.uses - a.uses || a.key.localeCompare(b.key)).map((r) => `- ${r.key}: ${plainMath(r.ball.symbol)} = ${r.ball.name}${r.ball.say ? ` (say: "${r.ball.say}")` : ''} [${r.ball.field}] ${debuted.has(r.key) ? `${r.wins}W-${r.losses}L, ${r.uses} videos` : 'NEW (no published Math duel yet: it may ONLY appear in a Math duel)'}. ${abilityLine(r.ball)}`);
   return `MATH BALL ROSTER (saved; reuse these by key in custom.fighters):
 ${lines.join('\n')}
 
@@ -172,7 +178,7 @@ ${tour}
 
 INVENTING NEW BALLS: anything in math is fair game if people recognise it as a thing in math (+, π, sin, ∫, a matrix, the Pythagorean theorem, a prime, a set...), not a bare symbol like ~. When the idea needs a ball that isn't in the roster, add it to custom.newBalls (max 2 per video) and use its key in custom.fighters; it is saved to the roster for future videos. A new ball: { key (snake_case), symbol (markup: x^{2}, F_{n}, sqrt{2}, frac{d}{dx}, Unicode Greek/math characters; max ~8 visible characters), name, field, color (#hex, bright, readable on near-black), concept (what it is and how that shows in its moves), stats { speed 180-420, size 34-60 } (every ball starts at 100 HP), abilities: 1-2 of the pieces below (at least one must deal damage: shot, curve, zone, dash, summon, orbit, beam or drain) with a short name (max 16 chars, a math phrase: "ε closes in", "Tangent line"), passive (optional: regen|armor|thorns|haste|growth, value 0-1, name) }. Abilities must follow from what the thing DOES in math, and be different from how other channels show it. Keep a new ball balanced with the roster (similar damage). A ball DEBUTS only when a Math duel (a plain 1v1, not a tournament match) with it is published; until then it may only appear in Math duel videos, so only invent balls in Math duel videos.
 ABILITY PIECES (type: knobs):
-${Object.entries(ABILITY_TYPES).map(([k, v]) => `- ${k}: ${v}; plus name, cd (seconds 1-8), dmg`).join('\n')}`;
+${Object.entries(ABILITY_TYPES).filter(([k]) => k !== 'rotate' || seasonOf(channel) > 1).map(([k, v]) => `- ${k}: ${v}; plus name, cd (seconds 1-8), dmg`).join('\n')}${seasonOf(channel) > 1 ? `\n${NEW_BALL_RULE}` : ''}`;
 }
 
 /** Saves balls the ideator invented (spec.custom.newBalls) and swaps them for their keys. */
@@ -184,8 +190,9 @@ export async function absorbNewBalls(channel: Channel, spec: any, log?: (m: stri
   const rename = new Map<string, string>();
   const added: MathBall[] = [];
   for (const raw of c.newBalls.slice(0, 2)) {
-    const b = cleanBall(raw);
-    if (!b) continue;
+    const clean = cleanBall(raw);
+    if (!clean) continue;
+    const b = seasonBall(clean, seasonOf(channel));
     // the same thing already in the roster under another key? reuse it
     const same = roster.find((r) => r.ball.name.toLowerCase() === b.name.toLowerCase() || r.ball.symbol === b.symbol);
     if (same) { rename.set(String(raw.key ?? b.key), same.key); continue; }
@@ -216,7 +223,7 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   const { debuted, matchups, rec, expected } = summarize(past);
   await syncCounters(channel, roster, rec);
   const c: any = { ...(prev?.custom ?? {}), ...(spec.custom ?? {}) };
-  delete c.balls; delete c.bracket; delete c.stage; delete c.records; delete c.result; delete c.tour; delete c.mode; delete c.tournament;
+  delete c.balls; delete c.bracket; delete c.stage; delete c.records; delete c.result; delete c.tour; delete c.mode; delete c.tournament; delete c.season;
   const mode: string = MODE_BY_FORMAT[spec.template] ?? 'duel';
   let keys: string[] = [...new Set<string>((Array.isArray(c.fighters) ? c.fighters : []).map(String).filter((k: string) => byKey.has(k)))];
   const uses = (k: string) => expected.get(k)?.uses ?? 0;
@@ -230,8 +237,9 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
       if (veterans.length < 8) throw new Error('A tournament needs 8 balls that already had their published 1v1 debut.');
       const pick = keys.filter((k) => debuted.has(k)).slice(0, 8);
       while (pick.length < 8) pick.push(pickFrom(veterans, pick)!);
-      const { count } = await db.from('series').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).eq('kind', 'tournament');
-      const s = await startSeries(channel, { kind: 'tournament', title: `Tournament #${(count ?? 0) + 1}`, format_id: 'math_tournament', total_episodes: 7, data: { slots: pick } });
+      const { data: old } = await db.from('series').select('data').eq('channel_id', channel.id).eq('kind', 'tournament');
+      const season = seasonOf(channel), count = ((old ?? []) as any[]).filter((x) => (x.data?.season ?? 1) === season).length;
+      const s = await startSeries(channel, { kind: 'tournament', title: `Tournament #${count + 1}`, format_id: 'math_tournament', total_episodes: 7, data: { slots: pick, ...(season > 1 ? { season } : {}) } });
       t = { id: s.id, title: s.title, slots: pick, s };
       await log?.(`New ${s.title}: ${pick.map((k) => plainMath(byKey.get(k)!.ball.symbol)).join(', ')}`);
     }
@@ -271,7 +279,7 @@ export async function prepareMath(channel: Channel, spec: SimSpec, postId: strin
   return {
     ...spec,
     competitors: balls.map((b) => ({ label: plainMath(b.symbol).slice(0, 14), color: b.color })),
-    custom: { ...c, fighters: keys, balls, records, ...(bracket ? { bracket, stage, tour } : {}) },
+    custom: { ...c, ...(seasonOf(channel) > 1 ? { season: seasonOf(channel) } : {}), fighters: keys, balls, records, ...(bracket ? { bracket, stage, tour } : {}) },
   };
 }
 
@@ -294,7 +302,7 @@ const sameRec = (a: { w?: number; l?: number } | undefined, b: { w: number; l: n
 export async function mathBeforePublish(channel: Channel, spec: SimSpec, postId: string): Promise<SimSpec | null> {
   const c: any = spec.custom ?? {};
   if (!MODE_BY_FORMAT[spec.template] || !Array.isArray(c.fighters)) return null;
-  const past = await pastFights(channel, postId);
+  const past = await pastFights(channel, postId, seasonOfSpec(spec));
   const rec = tally(past, PUBLISHED);
   const keys: string[] = c.fighters.map(String);
   const truth = Object.fromEntries(keys.map((k) => [k, { w: rec.get(k)?.w ?? 0, l: rec.get(k)?.l ?? 0 }]));
@@ -322,4 +330,5 @@ export async function mathPublished(channel: Channel) {
     const { champion } = tournamentNow(t, past);
     if (champion) await finishSeries(t.id, { ...t.s.data, champion });
   }
+  await syncSeason(channel); // the final just posted? the channel restarts now, before the next video is due
 }

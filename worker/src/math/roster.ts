@@ -1,3 +1,5 @@
+import { oneMove } from './moves2.js';
+
 /**
  * Math War roster (owner, Dec 7 2026): every math ball is saved and reused. Balls can be invented while
  * planning a video; once invented they are saved here (table math_balls) for later videos. Anything in math
@@ -10,8 +12,8 @@
  * Symbol markup (drawn in a math font): plain text, x^{2}, F_{n}, sqrt{2}, frac{d}{dx}. Greek and math
  * characters as Unicode (π, φ, ∞, ∫, Σ, ∇, ∂, ≤, ∈, …).
  */
-export type AbilityType = 'shot' | 'curve' | 'zone' | 'dash' | 'summon' | 'grow' | 'shrink' | 'heal' | 'shield' | 'teleport' | 'orbit' | 'beam' | 'gravity' | 'multiply' | 'invert' | 'drain' | 'wall';
-export type CurveFn = 'line' | 'parabola' | 'cubic' | 'exp' | 'log' | 'sin' | 'cos' | 'tan' | 'abs' | 'recip' | 'sqrt' | 'step' | 'gauss' | 'spiral';
+export type AbilityType = 'shot' | 'curve' | 'zone' | 'dash' | 'summon' | 'grow' | 'shrink' | 'heal' | 'shield' | 'teleport' | 'orbit' | 'beam' | 'gravity' | 'multiply' | 'invert' | 'drain' | 'wall' | 'rotate';
+export type CurveFn = 'line' | 'parabola' | 'cubic' | 'exp' | 'log' | 'sin' | 'cos' | 'tan' | 'abs' | 'recip' | 'sqrt' | 'step' | 'gauss' | 'spiral' | 'cosh' | 'gamma' | 'decay' | 'waves' | 'area';
 
 export interface Ability {
   type: AbilityType;
@@ -19,19 +21,27 @@ export interface Ability {
   cd: number; // cooldown seconds (1-8)
   dmg?: number; // base damage (per hit, or per second for lasting effects)
   // shot
-  count?: number; pattern?: 'aimed' | 'spread' | 'ring' | 'spiral' | 'wave'; speed?: number; size?: number; glyph?: string; seq?: number[]; homing?: number; bounce?: boolean;
+  count?: number; pattern?: 'aimed' | 'spread' | 'ring' | 'spiral' | 'wave' | 'both' | 'grid'; speed?: number; size?: number; glyph?: string; seq?: number[]; homing?: number; bounce?: boolean;
   // curve
   fn?: CurveFn;
   // zone / orbit / gravity / beam / summon / wall / shield / shrink / invert / drain
   on?: 'self' | 'enemy' | 'center'; r?: number; shrink?: boolean; dur?: number; width?: number; sweep?: number; strength?: number;
-  hp?: number; mode?: 'chase' | 'orbit' | 'rotate90' | 'mirror' | 'behind' | 'center'; growth?: number; reflect?: boolean;
+  hp?: number; mode?: 'chase' | 'orbit' | 'rotate90' | 'mirror' | 'behind' | 'center' | 'through'; growth?: number; reflect?: boolean;
   factor?: number; max?: number; hits?: number; len?: number; amount?: number; mult?: number;
+  // ---- after the restart (one move per ball, math/moves2.ts)
+  what?: string; // plain-English explanation above the HP bar (max 42 chars)
+  hold?: boolean; doubling?: boolean; cut?: number; swell?: boolean; wrap?: boolean; split?: number; dice?: boolean; // shot
+  pull?: number; erase?: boolean; sides?: number; expand?: boolean; ring?: boolean; // zone
+  aim?: 'tangent' | 'perp' | 'vertical' | 'axis' | 'legs'; wedge?: boolean; align?: boolean; // beam
+  path?: 'eight'; chars?: string; // orbit
+  deg?: number; // rotate
 }
 export interface Passive { type: 'regen' | 'armor' | 'thorns' | 'haste' | 'growth'; value: number; name: string }
 export interface MathBall {
   key: string; // slug, unique per channel: 'e_x', 'pi', 'derivative'
   symbol: string; // markup, e.g. 'e^{x}'
   name: string; // what it is, e.g. 'Exponential function'
+  say?: string; // how titles and captions name it, in plain English: 'the derivative'
   field: string; // algebra, calculus, geometry, numbers, constants, trigonometry, statistics, logic, sets, linear algebra, sequences, operators
   color: string; // hex
   concept: string; // one line: what it is in math and how that shows in its abilities
@@ -58,20 +68,27 @@ export const ABILITY_TYPES: Record<AbilityType, string> = {
   invert: 'reverses the enemy (velocity flipped, its damage negated to half) for dur 1-4',
   drain: 'a tether that steals life: dmg per second taken from the enemy and healed to the caster, dur 1-4',
   wall: 'places count 1-4 barriers len 80-300 for dur 2-6 that block balls and projectiles (axes, matrix lines)',
+  rotate: 'spins the enemy around the origin of the graph and hurts it where it lands: deg 90|180, dmg',
 };
+/** The extra knobs single-move balls may use (the planner is told about them after the restart). */
+export const EXTRA_KNOBS = `- shot also: hold (one shot per cast, each worth the next number of seq, staying on the last), doubling (1, 2, 4, 8 shots), cut 0.05-0.5 (takes that share of the enemy's remaining HP), swell (grows as it flies), wrap (leaves one side, enters the other), split 1-2 (breaks into smaller copies), dice (random 1-6), pattern both (from both sides at once) | grid (3 by 3 block)
+- curve also: fn cosh|gamma|decay (a wave that dies out)|waves (3 sine waves)|area (fills the area under a curve)
+- zone also: pull 300-1500 (drags the enemy in), erase (wipes out enemy shots inside), sides 3-6 (a polygon instead of a circle), expand (grows), ring (a loop the enemy can't leave)
+- beam also: aim tangent (along the enemy's path)|perp (right angle)|vertical|axis (one axis at a time)|legs (a right triangle's long side), wedge (sweeps open an angle), align (hurts more when both move the same way)
+- orbit also: path eight (a figure eight), chars (one character per satellite)`;
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
 const str = (v: unknown, n: number, d = '') => (typeof v === 'string' ? v.trim().slice(0, n) : d);
 const hex = (c: unknown, d: string) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
 export const slugKey = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'ball';
 
-const FNS: CurveFn[] = ['line', 'parabola', 'cubic', 'exp', 'log', 'sin', 'cos', 'tan', 'abs', 'recip', 'sqrt', 'step', 'gauss', 'spiral'];
+const FNS: CurveFn[] = ['line', 'parabola', 'cubic', 'exp', 'log', 'sin', 'cos', 'tan', 'abs', 'recip', 'sqrt', 'step', 'gauss', 'spiral', 'cosh', 'gamma', 'decay', 'waves', 'area'];
 export function cleanAbility(a: any): Ability | null {
   if (!a || !(a.type in ABILITY_TYPES)) return null;
   const out: Ability = { type: a.type, name: str(a.name, 16, a.type), cd: clamp(a.cd, 1, 8, 3), dmg: clamp(a.dmg, 0, 40, 6) };
   const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T) => (allowed.includes(v as T) ? (v as T) : d);
   switch (a.type as AbilityType) {
-    case 'shot': Object.assign(out, { count: Math.round(clamp(a.count, 1, 12, 1)), pattern: pick(a.pattern, ['aimed', 'spread', 'ring', 'spiral', 'wave'] as const, 'aimed'), speed: clamp(a.speed, 300, 1100, 650), size: clamp(a.size, 6, 20, 10), glyph: str(a.glyph, 3), homing: clamp(a.homing, 0, 1, 0), bounce: !!a.bounce, seq: Array.isArray(a.seq) ? a.seq.slice(0, 12).map((x: unknown) => clamp(x, 0, 40, 1)) : undefined }); break;
+    case 'shot': Object.assign(out, { count: Math.round(clamp(a.count, 1, 12, 1)), pattern: pick(a.pattern, ['aimed', 'spread', 'ring', 'spiral', 'wave', 'both', 'grid'] as const, 'aimed'), speed: clamp(a.speed, 300, 1100, 650), size: clamp(a.size, 6, 20, 10), glyph: str(a.glyph, 3), homing: clamp(a.homing, 0, 1, 0), bounce: !!a.bounce, seq: Array.isArray(a.seq) ? a.seq.slice(0, 12).map((x: unknown) => clamp(x, 0, 40, 1)) : undefined }); break;
     case 'curve': Object.assign(out, { fn: pick(a.fn, FNS, 'parabola'), dur: clamp(a.dur, 1, 4, 2), width: clamp(a.width, 8, 30, 14) }); break;
     case 'zone': Object.assign(out, { on: pick(a.on, ['self', 'enemy', 'center'] as const, 'enemy'), r: clamp(a.r, 60, 260, 130), shrink: !!a.shrink, dur: clamp(a.dur, 1, 4, 2) }); break;
     case 'dash': Object.assign(out, { mult: clamp(a.mult, 2, 4, 3), dur: clamp(a.dur, 0.3, 1.2, 0.6) }); break;
@@ -80,7 +97,7 @@ export function cleanAbility(a: any): Ability | null {
     case 'shrink': Object.assign(out, { factor: clamp(a.factor, 0.4, 0.9, 0.6), dur: clamp(a.dur, 2, 5, 3) }); break;
     case 'heal': Object.assign(out, { amount: clamp(a.amount, 5, 40, 12) }); break;
     case 'shield': Object.assign(out, { dur: clamp(a.dur, 0.5, 2.5, 1.2), reflect: !!a.reflect }); break;
-    case 'teleport': Object.assign(out, { mode: pick(a.mode, ['rotate90', 'mirror', 'behind', 'center'] as const, 'behind') }); break;
+    case 'teleport': Object.assign(out, { mode: pick(a.mode, ['rotate90', 'mirror', 'behind', 'center', 'through'] as const, 'behind') }); break;
     case 'orbit': Object.assign(out, { count: Math.round(clamp(a.count, 1, 8, 3)), r: clamp(a.r, 50, 160, 90), dur: clamp(a.dur, 2, 6, 3), glyph: str(a.glyph, 3) }); break;
     case 'beam': Object.assign(out, { dur: clamp(a.dur, 0.5, 2.5, 1.2), width: clamp(a.width, 8, 40, 16), sweep: clamp(a.sweep, 0, 120, 30) }); break;
     case 'gravity': Object.assign(out, { strength: clamp(a.strength, -1500, 1500, 700), dur: clamp(a.dur, 1, 3, 1.5), on: pick(a.on, ['self', 'enemy', 'center'] as const, 'self') }); break;
@@ -88,12 +105,22 @@ export function cleanAbility(a: any): Ability | null {
     case 'invert': Object.assign(out, { dur: clamp(a.dur, 1, 4, 2) }); break;
     case 'drain': Object.assign(out, { dur: clamp(a.dur, 1, 4, 2) }); break;
     case 'wall': Object.assign(out, { count: Math.round(clamp(a.count, 1, 4, 2)), len: clamp(a.len, 80, 300, 180), dur: clamp(a.dur, 2, 6, 3) }); break;
+    case 'rotate': out.deg = Number(a.deg) === 180 ? 180 : 90; break;
   }
+  const what = str(a.what, 42); if (what) out.what = what;
+  for (const k of ['hold', 'doubling', 'swell', 'wrap', 'dice', 'erase', 'expand', 'ring', 'wedge', 'align'] as const) if (a[k] === true) out[k] = true;
+  if (a.cut != null) out.cut = clamp(a.cut, 0.05, 0.5, 0.1);
+  if (a.split != null) out.split = Math.round(clamp(a.split, 1, 2, 1));
+  if (a.pull != null) out.pull = clamp(a.pull, 300, 1500, 900);
+  if (a.sides != null) out.sides = Math.round(clamp(a.sides, 3, 6, 4));
+  if (['tangent', 'perp', 'vertical', 'axis', 'legs'].includes(a.aim)) { out.aim = a.aim; const g = str(a.glyph, 2); if (g) out.glyph = g; }
+  if (a.path === 'eight') out.path = 'eight';
+  const chars = str(a.chars, 8); if (chars) out.chars = chars;
   return out;
 }
 
-const DAMAGING: AbilityType[] = ['shot', 'curve', 'zone', 'dash', 'summon', 'orbit', 'beam', 'drain'];
-const deals = (a: Ability) => DAMAGING.includes(a.type) && (a.dmg ?? 0) > 0;
+const DAMAGING: AbilityType[] = ['shot', 'curve', 'zone', 'dash', 'summon', 'orbit', 'beam', 'drain', 'rotate'];
+export const deals = (a: Ability) => (DAMAGING.includes(a.type) || (a.type === 'teleport' && a.mode === 'through')) && (a.dmg ?? 0) > 0;
 
 export function cleanBall(b: any): MathBall | null {
   if (!b || typeof b !== 'object') return null;
@@ -110,16 +137,19 @@ export function cleanBall(b: any): MathBall | null {
   const pt = ['regen', 'armor', 'thorns', 'haste', 'growth'];
   const passive = b.passive && pt.includes(b.passive.type) ? { type: b.passive.type, value: clamp(b.passive.value, 0, 1, 0.2), name: str(b.passive.name, 16, b.passive.type) } as Passive : null;
   return {
-    key: slugKey(str(b.key, 32) || name), symbol, name, field: str(b.field, 24, 'numbers').toLowerCase(), color: hex(b.color, '#7aa2ff'),
+    key: slugKey(str(b.key, 32) || name), symbol, name, ...(str(b.say, 40) ? { say: str(b.say, 40) } : {}), field: str(b.field, 24, 'numbers').toLowerCase(), color: hex(b.color, '#7aa2ff'),
     concept: str(b.concept, 240), stats: { hp: 100, // every ball starts at 100 HP (owner, Dec 7)
        speed: clamp(b.stats?.speed, 180, 420, 280), size: clamp(b.stats?.size, 34, 60, 44) },
     abilities, passive,
   };
 }
 
+/** The same ball with its one move of the restart (season 2). */
+export const seasonBall = (b: MathBall, season: number): MathBall => (season >= 2 ? oneMove(b, deals, cleanAbility) : b);
+
 /** A one-line summary for prompts and the dashboard. */
 export function abilityLine(b: MathBall) {
-  return [...b.abilities.map((a) => `${a.name} (${a.type}${a.fn ? ` ${a.fn}` : ''}${a.pattern ? ` ${a.pattern}` : ''}${a.mode ? ` ${a.mode}` : ''})`), b.passive ? `passive ${b.passive.name}` : ''].filter(Boolean).join(', ');
+  return [...b.abilities.map((a) => `${a.name} (${a.what ? `${a.what}; ` : ''}${a.type}${a.fn ? ` ${a.fn}` : ''}${a.pattern ? ` ${a.pattern}` : ''}${a.mode ? ` ${a.mode}` : ''})`), b.passive ? `passive ${b.passive.name}` : ''].filter(Boolean).join(', ');
 }
 
 /** The starting roster (Dec 7 2026). Abilities are our own; each one follows from what the thing does in math. */

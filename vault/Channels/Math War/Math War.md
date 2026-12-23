@@ -21,6 +21,10 @@ Math balls fight on a coordinate plane. Each ball is a thing from math (a functi
 - Look (our own, not the reference's white paper): near-black screen, the arena is dark graph paper with x/y axes and tick numbers, balls are dark discs with a neon rim and the symbol in a math font (DejaVu Serif), header with the fighters and VS, HP bars under the arena with short move explanations above each bar.
 - Fights are tuned per video (seed, damage scale, and a quiet handicap of up to +60% damage for the weaker side) so they end by knockout at ~80% of the video, close.
 
+- **The restart (Smaran, Dec 23 2026):** when Tournament #2 is over the channel starts again by itself ("season 2" in the code, `worker/src/math/season.ts`; never mentioned to viewers): every ball has exactly ONE attack that is what it does in math (`worker/src/math/moves2.ts`), records go back to 0-0, every ball debuts again, matchups and tournament numbers start over, titles and captions use words instead of math symbols, and the look changes quietly (dark green chalkboard, a second thin ring in each ball). Queued old-style videos are remade.
+  - Did it help? The channel's Growth tab compares videos at 7 days old, before and after. Smaran decides after at least 4 weeks and 40 videos.
+  - Going back: set `channels.style.math.season.n` to 1. Old moves, look, titles and records return; nothing old is deleted.
+
 **Current decision:** [[Math War Strategy v1]]
 **Research:** [[Math War niche research]]
 **Lessons from reviews:** [[Lessons learned]] (the worker writes it)

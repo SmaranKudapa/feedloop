@@ -17,4 +17,6 @@ tags: ["format", "active", "math"]
 - Everyone starts at 100 HP; the fight is tuned to end by knockout at ~80% of the video, close.
 - End screen: winner + WINS + its win-loss record.
 
+- After the restart (see [[Math War]]): one attack per ball, records from 0-0, titles in plain English, dark green chalkboard look.
+
 **Ideas that fit:** A family (trig functions, constants, operators) or "which is the strongest?".

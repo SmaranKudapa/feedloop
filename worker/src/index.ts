@@ -30,6 +30,8 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
+import { MATH_FAMILY } from './formats/index.js';
+import { syncSeason, trackSeason } from './math/season.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
 
@@ -107,6 +109,10 @@ async function tick(): Promise<boolean> {
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     await closeFinishedSeries(ch).catch(() => {});
+    if (channelFamily(ch) === MATH_FAMILY) {
+      await syncSeason(ch).catch((e) => console.error('Math War season', e));
+      await trackSeason(ch).catch((e) => console.error('Math War before/after', e));
+    }
     // channel instructions: mirror to the vault when changed, and save what each agent is told for the dashboard
     await syncInstructionsNote(ch).catch((e) => console.error('instructions note', e));
     await savePromptPreview(ch, (await liveFormats(ch).catch(() => [])).map((x) => x.def)).catch((e) => console.error('prompt preview', e));
