@@ -12,7 +12,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 196×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 77×)_
+- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 78×)_
   - e.g. merged from earlier reviews
 - The hook, title and caption must name the same stat the fighters are sized by (e.g. "Does the biggest country win?" for land area). Never write a hook about a different stat than the data. _(caught 2×)_
   - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
@@ -32,6 +32,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 43×)_
   - e.g. merged from earlier reviews
+
+## Escape & multiply
+- In Escape & multiply, never claim every ring adds balls alongside the ring total, because the final ring adds none and the implied sum comes out wrong. _(caught 1×)_
+  - e.g. The title says "30 Rings, 3 New Balls Each" and the caption says "3 new balls for every ring broken", starting from one ball. That works out to 91, but the counter and end card show 88 (1 + 29×3), because the last ring adds no balls. A viewer who does the sum will think the count is wrong and feel c
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
