@@ -1,12 +1,12 @@
 /**
  * Cuts one moment out of a recording and makes it vertical (family 'clips'). ffmpeg does the video work; the only
- * drawing is the creator's credit and, when the plan has one, a hook line over the first seconds.
+ * drawing is the creator's credit, the label of a paid clip and, when the plan has one, a hook line over the first seconds.
  */
 import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchFootage, probe } from '../clips/footage.js';
+import { fetchFootage, probe, type Pay } from '../clips/footage.js';
 import type { RenderResult } from './render.js';
 import type { SimSpec } from './types.js';
 
@@ -19,6 +19,7 @@ export interface ClipPlan {
   hook?: string; // drawn for the first 3 s; empty = no text
   credit?: string; // drawn the whole time
   caption: string[]; // lines the caption must carry (clips/footage.ts)
+  pay?: Pay; // the campaign that pays for this clip: draws the ad label, and clips/payouts.ts keeps track of it
 }
 export const clipOf = (spec: Pick<SimSpec, 'custom'>) => (spec.custom as { clip?: ClipPlan } | undefined)?.clip;
 
@@ -70,6 +71,13 @@ function drawCredit(ctx: SKRSContext2D, credit: string) {
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 20, y + (size + 26) / 2 + 1);
 }
+/** Paid clips say so from the first frame: high on the left, above where a hook starts. */
+function drawAd(ctx: SKRSContext2D) {
+  ctx.font = `700 34px ${FONT}`;
+  const w = ctx.measureText('Paid ad').width;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(44, 150, w + 40, 60, 14); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 181);
+}
 function drawHook(ctx: SKRSContext2D, hook: string) {
   let size = 84, lines: string[] = [];
   do { ctx.font = `800 ${size}px ${FONT}`; lines = wrap(ctx, hook, 900); } while ((lines.length > 3 || lines.some((l) => ctx.measureText(l).width > 940)) && (size -= 4) > 40);
@@ -92,6 +100,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
     chain += `;[${last}][${n}:v]overlay=0:0${when}[${name}]`; last = name; n++;
   };
   if (c.credit) layer('credit', (ctx) => drawCredit(ctx, c.credit!));
+  if (c.pay) layer('ad', drawAd);
   if (c.hook) layer('hook', (ctx) => drawHook(ctx, c.hook!), `:enable='lt(t,${HOOK_SEC})'`);
   const sound = `[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,afade=t=in:d=0.04,afade=t=out:st=${Math.max(0, len - 0.15).toFixed(2)}:d=0.15[snd]`;
   args.push('-filter_complex', `${chain};${sound}`, '-map', `[${last}]`, '-map', '[snd]', '-t', len.toFixed(2),

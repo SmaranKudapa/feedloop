@@ -16,9 +16,14 @@ export type Permission = 'campaign' | 'written' | 'cc-by' | 'own';
 export interface Footage {
   id: string; channel_id: string; url: string; title: string; creator: string | null; game: string | null;
   permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; paid: boolean;
+  pay_site?: PaySite | null; pay_campaign?: string | null; pay_rates?: Record<string, number> | null; pay_cap?: number | null;
   status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null;
   duration: number | null; moments: Moment[] | null; created_at: string;
 }
+export type PaySite = 'content-rewards' | 'metaclip' | 'other';
+/** The campaign a clip earns from, saved inside the clip's plan so each video always knows whose money it is. */
+export interface Pay { site: PaySite; campaign: string; url: string; rates: Record<string, number>; cap: number | null }
+export const payOf = (f: Footage): Pay | undefined => f.paid ? { site: f.pay_site ?? 'other', campaign: f.pay_campaign ?? f.creator ?? f.title, url: f.proof_url!, rates: f.pay_rates ?? {}, cap: f.pay_cap == null ? null : Number(f.pay_cap) } : undefined;
 export interface Moment { start: number; end: number; peak: number; score: number; why: string; skip?: boolean }
 
 const MAX_BYTES = 6 * 1024 ** 3;

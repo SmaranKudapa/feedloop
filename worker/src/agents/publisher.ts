@@ -10,6 +10,7 @@ import { mathBeforePublish, mathPublished } from '../math/store.js';
 import type { SimSpec } from '../render/types.js';
 import { upload } from './producer.js';
 import { strictSeries } from '../series.js';
+import { trackPayouts } from '../clips/payouts.js';
 
 const warned = new Map<string, number>();
 
@@ -68,6 +69,7 @@ export async function publish(channel: Channel, post: Post, retry = false) {
         void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', d.status, `${channel.name} · ${acct.platform}: posting failed. ${d.why}. ${msg.slice(0, 250)}`, d.status === 'error' ? d.fix ?? `Reconnect ${acct.platform} on ${channel.name}'s Accounts tab (tokens expire or get revoked). If it keeps failing, check the app's status in the ${acct.platform} developer portal.` : undefined, channel.id);
       }
     }
+    if (links.length) await trackPayouts(channel, post.id); // paid clips: on the list and on the owner's phone right away
     const status = ok > 0 ? 'published' : 'failed';
     if (retry) {
       await db.from('posts').update({ status: 'published', locked_by: null }).eq('id', post.id);

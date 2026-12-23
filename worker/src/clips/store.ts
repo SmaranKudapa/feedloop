@@ -16,7 +16,7 @@ import { askJSON } from '../llm.js';
 import { clipOf, LAYOUTS, type Box, type ClipPlan, type Layout } from '../render/clip.js';
 import type { SimSpec } from '../render/types.js';
 import { briefing, loadVault } from '../vault.js';
-import { captionLines, fetchFootage, permissionProblem, type Footage, type Moment } from './footage.js';
+import { captionLines, fetchFootage, payOf, permissionProblem, type Footage, type Moment } from './footage.js';
 import { findMoments } from './moments.js';
 
 const PER_LOOK = 6, LOOKS = 3; // moments Claude sees at once, and how many times it may ask for others
@@ -98,7 +98,7 @@ export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
   return {
     footage: f.id, url: f.url, start: r(start), end: r(end), peak: m.peak, layout, focusX: num(c.focusX, 0, 1, 0.5), face,
     hook: String(c.hook ?? '').trim().split(/\s+/).slice(0, 8).join(' ').slice(0, 60) || undefined,
-    credit: f.permission === 'own' ? undefined : f.creator!.trim().slice(0, 40), caption: captionLines(f),
+    credit: f.permission === 'own' ? undefined : f.creator!.trim().slice(0, 40), caption: captionLines(f), pay: payOf(f),
   };
 }
 

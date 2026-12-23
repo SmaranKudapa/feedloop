@@ -7,7 +7,7 @@ import { FORMATS } from './formats';
 import { ago } from './format';
 import { restartOf, type Restart, type RestartTrack } from './restart';
 import { weightOf, type PlanCalibration } from './plan';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Footage, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Footage, Payout, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -113,7 +113,27 @@ export async function getRefs(channelId: string): Promise<Ref[]> {
 export async function getFootage(channelId: string): Promise<Footage[]> {
   await connection();
   if (isDemo) return [];
-  return must(await db().from('footage').select('id,channel_id,url,title,creator,permission,status,error,moments,created_at').eq('channel_id', channelId).neq('status', 'removed').order('created_at', { ascending: false }).limit(100)) as Footage[];
+  return must(await db().from('footage').select('id,channel_id,url,title,creator,permission,status,error,moments,created_at,paid,pay_site,pay_campaign').eq('channel_id', channelId).neq('status', 'removed').order('created_at', { ascending: false }).limit(100)) as Footage[];
+}
+
+/** Paid clips: what is posted for which campaign, plus the ones still waiting to post. */
+export async function getPayouts(channelId: string): Promise<{ rows: Payout[]; waiting: { id: string; title: string | null; campaign: string }[] }> {
+  await connection();
+  if (isDemo) return { rows: [], waiting: [] };
+  const [rows, posts] = await Promise.all([
+    allRows<Payout>((a, b) => db().from('payouts').select('*').eq('channel_id', channelId).order('posted_at', { ascending: false }).order('id').range(a, b)),
+    db().from('posts').select('id,title,spec').eq('channel_id', channelId).in('status', ['scheduled', 'awaiting_approval', 'publishing']).order('scheduled_for').then(must) as Promise<{ id: string; title: string | null; spec: unknown }[]>,
+  ]);
+  const views = new Map<string, number>(), ids = [...new Set(rows.map((r) => r.post_id).filter(Boolean))] as string[];
+  for (let i = 0; i < ids.length; i += 100) {
+    const pubs = must(await db().from('publications').select('post_id,platform,views').in('post_id', ids.slice(i, i + 100))) as { post_id: string; platform: string; views: number }[];
+    for (const p of pubs) views.set(`${p.post_id}:${p.platform}`, Number(p.views ?? 0));
+  }
+  const campaignOf = (spec: unknown) => (spec as { custom?: { clip?: { pay?: { campaign: string } } } } | null)?.custom?.clip?.pay?.campaign;
+  return {
+    rows: rows.map((r) => ({ ...r, received: Number(r.received), views: views.get(`${r.post_id}:${r.platform}`) ?? null })),
+    waiting: posts.flatMap((p) => { const campaign = campaignOf(p.spec); return campaign ? [{ id: p.id, title: p.title, campaign }] : []; }),
+  };
 }
 
 export async function getMetrics(channelId: string): Promise<Metric[]> {

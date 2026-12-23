@@ -37,7 +37,13 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
   const id = res.data.id!;
   // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
   if (post.spec?.custom?.series && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
-  return { externalId: id, url: `https://youtube.com/shorts/${id}` };
+  // paid clips: YouTube's own "includes paid promotion" label. The video is up already, so a refusal is only reported.
+  let note: string | undefined;
+  if ((post.spec?.custom as any)?.clip?.pay) {
+    await yt.videos.update({ part: ['paidProductPlacementDetails'], requestBody: { id, paidProductPlacementDetails: { hasPaidProductPlacement: true } } as any })
+      .catch((e) => { console.error('paid label not set', id, e instanceof Error ? e.message : e); note = 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio'; });
+  }
+  return { externalId: id, url: `https://youtube.com/shorts/${id}`, note };
 }
 
 /** Custom thumbnail for a Short: YouTube applies it only after processing has finished, so wait for that first

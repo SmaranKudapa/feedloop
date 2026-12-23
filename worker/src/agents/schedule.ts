@@ -50,6 +50,19 @@ export async function seriesDays(channel: Channel, seriesId: string, except?: st
   return days;
 }
 
+/** Paid clips have to be handed in soon after they post, so they only post while the owner is up: between these local
+ *  hours (`style.paid_hours`, default 9:00-21:00). */
+export function awake(channel: Channel, at: Date | number): boolean {
+  const [from, to] = ((channel.style as any)?.paid_hours ?? [9, 21]) as [number, number];
+  const h = +new Intl.DateTimeFormat('en-US', { timeZone: channel.timezone, hourCycle: 'h23', hour: '2-digit' }).format(new Date(at));
+  return h >= from && h < to;
+}
+async function isPaid(channel: Channel, postId?: string): Promise<boolean> {
+  if ((channel.style as any)?.format_family !== 'clips' || !postId) return false;
+  const { data } = await db.from('posts').select('spec').eq('id', postId).maybeSingle();
+  return !!(data as any)?.spec?.custom?.clip?.pay;
+}
+
 /** Next free posting slot from the channel's post_times (in its own time zone). For a series episode
  *  (`post.series_id`), days that already have an episode of that series are skipped. */
 export async function nextSlot(channel: Channel, post?: { id?: string; series_id?: string | null }): Promise<Date> {
@@ -57,7 +70,13 @@ export async function nextSlot(channel: Channel, post?: { id?: string; series_id
     .in('status', ['scheduled', 'publishing', 'published']).gte('scheduled_for', new Date(Date.now() - 86400_000).toISOString());
   const taken = (data ?? []).map((r: any) => new Date(r.scheduled_for).getTime());
   const busyDays = post?.series_id ? await seriesDays(channel, post.series_id, post.id) : new Set<string>();
-  const times = slotTimes(channel);
+  const paid = await isPaid(channel, post?.id);
+  let times = slotTimes(channel);
+  if (paid) {
+    const [from, to] = ((channel.style as any)?.paid_hours ?? [9, 21]) as [number, number];
+    times = times.filter((t) => +t.slice(0, 2) >= from && +t.slice(0, 2) < to);
+    if (!times.length) times = [`${String(Math.floor((from + to) / 2)).padStart(2, '0')}:00`]; // no posting time in those hours
+  }
   const now = Date.now();
   const today = localDay(now, channel.timezone).split('-').map(Number);
   for (let day = 0; day < 60; day++) {

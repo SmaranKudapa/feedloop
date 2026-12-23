@@ -4,15 +4,16 @@ import { useActionState, useEffect, useRef, useState, useTransition } from 'reac
 import { addFootage, footageAction } from '@/app/actions';
 import { Icon } from '@/components/icons';
 import { Empty, Fold } from '@/components/ui';
-import { PERMISSIONS, type Footage, type Permission } from '@/lib/types';
+import { PAY_SITES, PERMISSIONS, PLATFORM_LABEL, PLATFORMS, type Footage, type Permission } from '@/lib/types';
 
 const STATUS: Record<Footage['status'], string> = { new: 'Waiting to be searched', ready: 'Has moments left', used_up: 'Every good moment is used', error: 'Can’t be used', removed: '' };
 
 function AddFootage({ channelId }: { channelId: string }) {
   const [state, action, pending] = useActionState(addFootage.bind(null, channelId), { error: null as string | null, ok: false });
   const [permission, setPermission] = useState<Permission>('campaign');
+  const [paid, setPaid] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state.ok) { form.current?.reset(); setPermission('campaign'); } }, [state]);
+  useEffect(() => { if (state.ok) { form.current?.reset(); setPermission('campaign'); setPaid(false); } }, [state]);
   const kind = PERMISSIONS.find((p) => p.id === permission)!;
   return (
     <form action={action} ref={form}>
@@ -52,7 +53,27 @@ function AddFootage({ channelId }: { channelId: string }) {
         <label htmlFor="f-line">Add to every caption (optional)</label>
         <input id="f-line" name="caption_line" maxLength={200} placeholder="A tag the campaign wants, or a link to your game" />
       </div>
-      {permission !== 'own' && <label className="row" style={{ marginTop: 12 }}><input type="checkbox" name="paid" style={{ width: 'auto' }} /> I get paid for these clips (adds #ad)</label>}
+      {permission === 'campaign' && <label className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }}><input type="checkbox" name="paid" checked={paid} onChange={(e) => setPaid(e.target.checked)} style={{ width: 'auto', flex: 'none' }} /> <span>I get paid for these clips (labels them as an ad)</span></label>}
+      {permission === 'campaign' && paid && <>
+        <div className="field" style={{ marginTop: 16 }}>
+          <label htmlFor="f-site">Where you submit clips</label>
+          <select id="f-site" name="pay_site" defaultValue="content-rewards">{PAY_SITES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
+        </div>
+        <div className="field">
+          <label htmlFor="f-camp">Campaign name</label>
+          <input id="f-camp" name="pay_campaign" required maxLength={80} placeholder="The same name for all of its recordings" />
+        </div>
+        {PLATFORMS.map((p) => (
+          <div className="field" key={p}>
+            <label htmlFor={`f-rate-${p}`}>{PLATFORM_LABEL[p]}: $ per 1,000 views</label>
+            <input id={`f-rate-${p}`} name={`rate_${p}`} inputMode="decimal" placeholder="Empty if it doesn’t pay there" />
+          </div>
+        ))}
+        <div className="field">
+          <label htmlFor="f-cap">Most one clip can earn, in $ (optional)</label>
+          <input id="f-cap" name="pay_cap" inputMode="decimal" />
+        </div>
+      </>}
       <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={pending}>{pending ? 'Adding…' : 'Add footage'}</button></div>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
     </form>
@@ -66,7 +87,7 @@ function Row({ f }: { f: Footage }) {
       <span className="refic"><Icon name="videos" size={18} /></span>
       <div>
         <h3>{f.title}</h3>
-        <p className="muted">{[f.creator, PERMISSIONS.find((p) => p.id === f.permission)?.label].filter(Boolean).join(', ')}</p>
+        <p className="muted">{[f.creator, PERMISSIONS.find((p) => p.id === f.permission)?.label, f.paid && `pays through ${f.pay_campaign}`].filter(Boolean).join(', ')}</p>
         <p className="faint">{STATUS[f.status]}{f.moments?.length ? `, ${f.moments.length} moments found` : ''}{f.error ? `: ${f.error}` : ''}</p>
       </div>
       <div className="row tight">

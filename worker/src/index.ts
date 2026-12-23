@@ -5,7 +5,7 @@ import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
 import { refreshEndings } from './agents/refresh.js';
 import { publish } from './agents/publisher.js';
-import { nextSlot } from './agents/schedule.js';
+import { awake, nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { allFormats, FORMATS, loadRegistry } from './formats/index.js';
@@ -32,6 +32,7 @@ import { finishOverseers, oversee, overseerCommand } from './overseers/index.js'
 import { syncPortraits } from './story/portraits.js';
 import { CLIP_FAMILY, MATH_FAMILY } from './formats/index.js';
 import { hasFootage } from './clips/store.js';
+import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -115,6 +116,7 @@ async function tick(): Promise<boolean> {
     if (await aiOk() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
+    if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
     await closeFinishedSeries(ch).catch(() => {});
     if (channelFamily(ch) === MATH_FAMILY) {
       await syncSeason(ch).catch((e) => console.error('Math War season', e));
@@ -154,7 +156,7 @@ async function tick(): Promise<boolean> {
     const ch = r && byId.get(r.channel_id);
     if (ch && ch.status !== 'paused') {
       const { data: p } = await db.from('posts').select('*').eq('id', r.post_id).single();
-      if (p) { busy = true; await publish(ch, p as Post, true); }
+      if (p && !((p as any).spec?.custom?.clip?.pay && !awake(ch, Date.now()))) { busy = true; await publish(ch, p as Post, true); }
     }
   } catch (e) { console.error('platform retry failed', e); }
 

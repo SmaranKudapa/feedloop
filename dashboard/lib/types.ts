@@ -130,6 +130,28 @@ export type Permission = (typeof PERMISSIONS)[number]['id'];
 export interface Footage {
   id: string; channel_id: string; url: string; title: string; creator: string | null; permission: Permission;
   status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null; moments: unknown[] | null; created_at: string;
+  pay_site: PaySite | null; pay_campaign: string | null; paid: boolean;
+}
+
+/** Where paid clips are handed in. Keep in step with worker/src/clips/payouts.ts and migration 0014. */
+export const PAY_SITES = [
+  { id: 'content-rewards', label: 'Content Rewards' },
+  { id: 'metaclip', label: 'MetaClip' },
+  { id: 'other', label: 'Another site' },
+] as const;
+export type PaySite = (typeof PAY_SITES)[number]['id'];
+export type PayoutStatus = 'to_submit' | 'submitted' | 'approved' | 'rejected' | 'paid' | 'skipped';
+/** One paid clip on one platform: which campaign it belongs to and how far its money is. */
+export interface Payout {
+  id: string; post_id: string | null; platform: Platform; title: string | null; clip_url: string | null; site: PaySite; campaign: string; campaign_url: string;
+  rate: number | null; cap: number | null; posted_at: string; submit_by: string | null; status: PayoutStatus; received: number; views: number | null;
+}
+/** What a clip should bring in before fees, from its views. null = the rate isn't known. */
+export function payoutEstimate(p: Pick<Payout, 'rate' | 'cap' | 'views' | 'site'>): number | null {
+  if (p.rate == null || p.views == null) return null;
+  if (p.site === 'metaclip' && p.views < 1000) return 0; // earns nothing before 1,000 views
+  const x = (p.views / 1000) * Number(p.rate);
+  return p.cap == null ? x : Math.min(x, Number(p.cap));
 }
 
 export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
