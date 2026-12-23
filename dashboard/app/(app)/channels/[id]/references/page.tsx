@@ -1,6 +1,7 @@
-import { getRefs } from '@/lib/data';
+import { getChannel, getFootage, getRefs } from '@/lib/data';
 import { compact } from '@/lib/format';
-import type { Ref } from '@/lib/types';
+import { formatFamilyOf, type Ref } from '@/lib/types';
+import { FootagePanel } from '@/components/footage-panel';
 import { AddRef, AgentButton, RefButtons } from '@/components/client';
 import { PLATFORM_COLOR } from '@/components/bits';
 import { Icon } from '@/components/icons';
@@ -27,13 +28,15 @@ function Row({ r, actions }: { r: Ref; actions?: boolean }) {
 
 export default async function References({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const refs = await getRefs(id);
+  const [refs, channel] = await Promise.all([getRefs(id), getChannel(id)]);
+  const footage = channel && formatFamilyOf(channel) === 'clips' ? await getFootage(id) : null;
   const pinned = refs.filter((r) => r.source === 'user' || (r.pinned && r.source !== 'vault'));
   const vault = refs.filter((r) => r.source === 'vault').sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
   const trending = refs.filter((r) => r.source === 'agent' && !r.pinned);
   return (
     <div className="stack">
-      <Fold title="Add a reference" icon="plus" open={!pinned.length}><AddRef channelId={id} /></Fold>
+      {footage && <FootagePanel channelId={id} rows={footage} />}
+      <Fold title="Add a reference" icon="plus" open={!pinned.length && !footage}><AddRef channelId={id} /></Fold>
       {pinned.length > 0 && <section className="panel" aria-labelledby="pin-h">
         <div className="panel-head"><h2 id="pin-h">Pinned</h2></div>
         <ul className="refs">{pinned.map((r) => <Row key={r.id} r={r} actions />)}</ul>

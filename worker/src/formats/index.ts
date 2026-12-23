@@ -12,6 +12,7 @@ import { renderSim, type RenderResult } from '../render/render.js';
 import type { SimSpec } from '../render/types.js';
 import { STATS } from '../data/countries.js';
 import { renderStory } from '../render/story/render.js';
+import { renderClip } from '../render/clip.js';
 import { PICTURES } from '../render/creative.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
@@ -175,7 +176,31 @@ const SAGA_DESIGN = 'A part of a series told strictly in order: it opens by sayi
  *  what comes first. Conditional: only a channel whose rules set opening words has them (style.story.opening; Guru Tales). */
 const OPENING_WORDS = 'When the channel rules set opening words for stand-alone videos (such as "This is the tale of ..."), those are the narration\'s very first words, and the question or puzzle follows right after them, in the same beat.';
 
+/**
+ * Gameplay clips (family 'clips', engine render/clip.ts, planning clips/store.ts): moments cut from recordings we may use.
+ * A format is a KIND of moment, so results show which kinds this channel's viewers want.
+ */
+export const CLIP_FAMILY = 'clips';
+const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>): FormatDef => ({
+  minCompetitors: 0, maxCompetitors: 0, ...d, tags: ['v1', 'clips'], kind: 'builtin', family: CLIP_FAMILY, render: (spec, dir, opts) => renderClip(spec, dir, opts),
+});
+
 export const FORMATS: FormatDef[] = [
+  clip({
+    id: 'clip_clutch', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.',
+    guide: 'Someone nearly loses and makes it. Start where the trouble is clear and end just after the win. The title says what is at stake, not that it works out.',
+    design: 'Real gameplay of a close call, ending right after it is won.',
+  }),
+  clip({
+    id: 'clip_fail', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.',
+    guide: 'A fall, a loss or a plan that goes wrong. Start while it still goes well and end on the fail or the first reaction to it. The title never says that it fails.',
+    design: 'Real gameplay that ends on the fail or the reaction to it; an abrupt end there is intended.',
+  }),
+  clip({
+    id: 'clip_wild', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.',
+    guide: 'A surprise, chaos, a glitch or a strong reaction. Start just early enough to understand it. The title makes people curious about what happens without saying it.',
+    design: 'Real gameplay of something unexpected, ending just after it.',
+  }),
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',

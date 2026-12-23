@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, CONCEPT_TAG, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { allFormats, CONCEPT_TAG, CLIP_FAMILY, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
 import { channelFamily, channelFormats, needsConcept } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
@@ -206,6 +206,7 @@ async function uploadSample(path: string, id: string) {
 export async function inventFormat(channel: Channel, reason: string, playbook?: any, _n?: number): Promise<boolean> {
   // Math War (owner, Dec 7): its 4 formats are fixed and locked in; the Format Lab doesn't invent for it
   if (channelFamily(channel) === MATH_FAMILY) return false;
+  if (channelFamily(channel) === CLIP_FAMILY) return false; // clips are cut from footage: there is no engine to invent
   const run = await Run.start('inventor', channel.id, null, `Inventing a new format (${reason})`);
   const dir = join(config.workDir, `lab-${Date.now()}`);
   try {

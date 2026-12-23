@@ -30,7 +30,8 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { MATH_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, MATH_FAMILY } from './formats/index.js';
+import { hasFootage } from './clips/store.js';
 import { syncSeason, trackSeason } from './math/season.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -52,6 +53,12 @@ async function plan(channel: Channel) {
   if (!single && channelFamily(channel) === 'none') {
     void report(`engine-missing:${channel.id}`, 'Video engines', 'warn', `${channel.name} needs its own video engine: none of the existing ones makes this kind of video, so it isn't making videos yet.`, 'Ask Claude to build an engine (a format family) for this channel.', channel.id);
     return;
+  }
+  // clips need footage: with none left the channel waits for more instead of failing every video
+  if (channelFamily(channel) === CLIP_FAMILY) {
+    const some = await hasFootage(channel);
+    void report(`footage:${channel.id}`, 'Footage', some ? 'ok' : 'warn', some ? `${channel.name} has footage to clip.` : `${channel.name} has no footage left to clip, so it isn't making videos.`, some ? undefined : 'Open the channel → References and add a recording you may use.', channel.id);
+    if (!some) return;
   }
   const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   const missing = channel.posts_per_day - (count ?? 0);

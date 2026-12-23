@@ -7,7 +7,7 @@ import { FORMATS } from './formats';
 import { ago } from './format';
 import { restartOf, type Restart, type RestartTrack } from './restart';
 import { weightOf, type PlanCalibration } from './plan';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Footage, Ref } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -107,6 +107,13 @@ export async function getRefs(channelId: string): Promise<Ref[]> {
   if (isDemo) return demo().refs.filter((r) => r.channel_id === channelId && r.active);
   return must(await db().from('refs').select('*').eq('channel_id', channelId).eq('active', true)
     .order('pinned', { ascending: false }).order('score', { ascending: false, nullsFirst: false }).limit(80)) as Ref[];
+}
+
+/** Clip channels: the recordings videos are cut from, newest first. */
+export async function getFootage(channelId: string): Promise<Footage[]> {
+  await connection();
+  if (isDemo) return [];
+  return must(await db().from('footage').select('id,channel_id,url,title,creator,permission,status,error,moments,created_at').eq('channel_id', channelId).neq('status', 'removed').order('created_at', { ascending: false }).limit(100)) as Footage[];
 }
 
 export async function getMetrics(channelId: string): Promise<Metric[]> {

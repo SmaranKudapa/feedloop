@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import { AGENT_KEYS, GONE, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type Post, type Ref } from '@/lib/types';
+import { AGENT_KEYS, GONE, PERMISSIONS, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type Permission, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -191,6 +191,35 @@ export async function refAction(refId: string, action: 'pin' | 'unpin' | 'remove
   const patch = action === 'remove' ? { active: false } : { pinned: action === 'pin' };
   if (isDemo) Object.assign(demo().refs.find((r) => r.id === refId)!, patch);
   else must(await db().from('refs').update(patch).eq('id', refId));
+  refresh();
+}
+
+/** A recording a clip channel may cut from. The database refuses one without a permission (migration 0014). */
+export async function addFootage(channelId: string, _: unknown, f: FormData) {
+  await guard();
+  const no = (error: string) => ({ error, ok: false });
+  const url = str(f, 'url'), title = str(f, 'title').slice(0, 120), permission = str(f, 'permission') as Permission;
+  if (!/^https:\/\/\S+$/.test(url)) return no('The file link needs to start with https://');
+  if (/^https:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|twitch\.tv|kick\.com|tiktok\.com|instagram\.com)\//i.test(url)) return no('That is a video page, not a file. Use the file the creator or campaign shares.');
+  if (/drive\.google\.com\/.*folders\//i.test(url)) return no('That is a Drive folder. Add each video file’s own link.');
+  if (!title) return no('Say what the recording is.');
+  if (!PERMISSIONS.some((p) => p.id === permission)) return no('Choose why you may use it.');
+  const own = permission === 'own';
+  const creator = own ? null : str(f, 'creator').slice(0, 40) || null, proof_url = own ? null : str(f, 'proof_url') || null;
+  if (!own && !creator) return no('Add the creator to credit.');
+  if (!own && !/^https?:\/\/\S+$/.test(proof_url ?? '')) return no('Add the link that shows you may use it.');
+  if (isDemo) return no('Footage can’t be added in demo mode.');
+  const row = { channel_id: channelId, url, title, permission, creator, proof_url, rules: own ? null : str(f, 'rules').slice(0, 2000) || null, game: str(f, 'game').slice(0, 60) || null, caption_line: str(f, 'caption_line').slice(0, 200) || null, paid: !own && f.get('paid') === 'on', status: 'new', error: null };
+  const { error } = await db().from('footage').upsert(row, { onConflict: 'channel_id,url' });
+  if (error) return no(error.message);
+  refresh();
+  return { error: null, ok: true };
+}
+
+export async function footageAction(footageId: string, action: 'retry' | 'remove') {
+  await guard();
+  if (isDemo) return;
+  must(await db().from('footage').update(action === 'remove' ? { status: 'removed' } : { status: 'new', error: null }).eq('id', footageId));
   refresh();
 }
 

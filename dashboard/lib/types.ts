@@ -116,7 +116,22 @@ export const FORMAT_FAMILIES = [
   { id: 'physics-sim', label: 'Physics sims', hint: 'Races, stat fights, songs, puzzles (Fun Sims)' },
   { id: 'crush-sim', label: 'Crushers', hint: 'Crushing machines, gauntlets and smash-through sims (Crush Labs)' },
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
+  { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
 ] as const;
+
+/** Why a recording may be used. Keep in step with worker/src/clips/footage.ts and migration 0014. */
+export const PERMISSIONS = [
+  { id: 'campaign', label: 'Clipping campaign', proof: 'Link to the campaign' },
+  { id: 'written', label: 'The creator said yes', proof: 'Link to where they said yes' },
+  { id: 'cc-by', label: 'Creative Commons (CC BY)', proof: 'Link to the original video' },
+  { id: 'own', label: 'It’s mine', proof: '' },
+] as const;
+export type Permission = (typeof PERMISSIONS)[number]['id'];
+export interface Footage {
+  id: string; channel_id: string; url: string; title: string; creator: string | null; permission: Permission;
+  status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null; moments: unknown[] | null; created_at: string;
+}
+
 export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
 /** A format belongs to a channel if it is a built-in of the channel's family, or invented (own family names). */
 export const inFamily = (f: { family: string }, family: string) => f.family === family || !FORMAT_FAMILIES.some((x) => x.id === f.family);

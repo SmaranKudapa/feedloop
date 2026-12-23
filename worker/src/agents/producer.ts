@@ -6,7 +6,8 @@ import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { FORMATS, getFormat, MATH_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, FORMATS, getFormat, MATH_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
@@ -154,8 +155,8 @@ export async function produce(channel: Channel, post: Post) {
       const blockers = verdict.issues.filter((i) => i.severity === 'blocker');
       problems.push(...blockers.map((i) => i.problem));
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
-      // and push this format out of rotation until its renderer is fixed.
-      const engineOnly = blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
+      // and push this format out of rotation until its renderer is fixed. (Clips are never drawn, so a new cut is always the fix.)
+      const engineOnly = !clipOf(spec) && blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
       if (engineOnly && tries >= 1) {
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
         await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
@@ -201,7 +202,9 @@ async function storyReady(channel: Channel, spec: SimSpec, postId: string) {
 function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
-  if (getFormat(spec.template)?.family !== STORY_FAMILY && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (![STORY_FAMILY, CLIP_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
+  lines.push(...(clipOf(spec)?.caption ?? []));
   if (spec.stat?.source) lines.push(`Data: ${spec.stat.label} (${spec.stat.source})`);
   return lines.filter(Boolean).join('\n');
 }

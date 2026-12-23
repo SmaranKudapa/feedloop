@@ -1,0 +1,113 @@
+/**
+ * Footage for the clips family: whose it is, why we may use it, and getting the file.
+ * A recording without a permission on record is never opened. Reads no config or database, so a render works anywhere.
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { isIP } from 'node:net';
+import { join } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
+export type Permission = 'campaign' | 'written' | 'cc-by' | 'own';
+/** One recording (table `footage`, migration 0014). */
+export interface Footage {
+  id: string; channel_id: string; url: string; title: string; creator: string | null; game: string | null;
+  permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; paid: boolean;
+  status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null;
+  duration: number | null; moments: Moment[] | null; created_at: string;
+}
+export interface Moment { start: number; end: number; peak: number; score: number; why: string; skip?: boolean }
+
+const MAX_BYTES = 6 * 1024 ** 3;
+const DIR = () => join(process.env.WORK_DIR || '/tmp/feedloop', 'footage');
+
+/** Why this recording may not be used, or null. */
+export function permissionProblem(f: Pick<Footage, 'permission' | 'proof_url' | 'creator'>): string | null {
+  if (!['campaign', 'written', 'cc-by', 'own'].includes(f.permission)) return 'no permission is recorded for it';
+  if (f.permission === 'own') return null;
+  if (!f.creator?.trim()) return 'the creator to credit is missing';
+  if (!/^https?:\/\/\S+$/.test(f.proof_url ?? '')) return 'the link that shows the permission is missing';
+  return null;
+}
+
+/** Lines every caption of this recording's clips must carry: credit, the owner's own line, and a paid label. */
+export function captionLines(f: Pick<Footage, 'permission' | 'proof_url' | 'creator' | 'title' | 'caption_line' | 'paid'>): string[] {
+  const out: string[] = [];
+  if (f.permission === 'cc-by') out.push(`Footage: "${f.title}" by ${f.creator} (${f.proof_url}), CC BY, edited`);
+  else if (f.permission !== 'own') out.push(`Clip from ${f.creator}`);
+  if (f.caption_line?.trim()) out.push(f.caption_line.trim());
+  if (f.paid) out.push('#ad');
+  return out;
+}
+
+/** The address the file itself downloads from. Video pages are refused: their sites don't allow downloading from them. */
+export function fileUrl(link: string): string {
+  let u: URL;
+  try { u = new URL(link); } catch { throw new Error('That is not a link'); }
+  if (u.protocol !== 'https:') throw new Error('Footage links must start with https://');
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  if (/(^|\.)(youtube\.com|youtu\.be|twitch\.tv|kick\.com|tiktok\.com|instagram\.com)$/.test(host)) throw new Error('That is a video page, not a file. Use the file the creator or campaign shares (Google Drive, Dropbox or a direct .mp4 link)');
+  if (host === 'drive.google.com' || host === 'docs.google.com') {
+    if (/\/folders\//.test(u.pathname)) throw new Error('That is a Google Drive folder. Add each video file\'s own link');
+    const id = u.pathname.match(/\/d\/([\w-]{10,})/)?.[1] ?? u.searchParams.get('id');
+    if (!id) throw new Error('No file found in that Google Drive link');
+    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+  }
+  if (host === 'dropbox.com') { u.searchParams.set('dl', '1'); return u.toString(); }
+  return u.toString();
+}
+
+const isPrivate = (ip: string) => /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip.replace(/^::ffff:/i, '')) || /^(::1?$|f[cd]|fe[89ab])/i.test(ip);
+/** Redirects are followed by hand so a link can never lead into the worker's own network. */
+async function open(link: string): Promise<Response> {
+  let url = new URL(link);
+  for (let hop = 0; hop < 8; hop++) {
+    if (url.protocol !== 'https:') throw new Error('The link leads to an address that is not https');
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
+    if (ips.some(isPrivate)) throw new Error('The link leads to a private address');
+    const r = await fetch(url, { redirect: 'manual' });
+    const to = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    if (!to) return r;
+    await r.body?.cancel();
+    url = new URL(to, url);
+  }
+  throw new Error('The link redirects too many times');
+}
+
+export interface Probe { duration: number; width: number; height: number; audio: boolean }
+export function probe(file: string): Probe {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', file], { encoding: 'utf8' });
+  const j = r.status === 0 ? JSON.parse(r.stdout) : {};
+  const v = (j.streams ?? []).find((s: any) => s.codec_type === 'video');
+  const duration = Number(j.format?.duration);
+  if (!v || !(duration > 0)) throw new Error('The file is not a video that can be read');
+  return { duration, width: v.width, height: v.height, audio: (j.streams ?? []).some((s: any) => s.codec_type === 'audio') };
+}
+
+/** The recording on disk: downloaded once per run, the two latest kept. */
+export async function fetchFootage(link: string): Promise<string> {
+  if (process.env.CLIP_LOCAL_FILE) return process.env.CLIP_LOCAL_FILE; // trying the engine on a file (clips/sample.ts)
+  const url = fileUrl(link), dir = DIR();
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${createHash('sha1').update(url).digest('hex')}.video`);
+  if (existsSync(file)) { utimesSync(file, new Date(), new Date()); return file; }
+  const old = readdirSync(dir).map((n) => join(dir, n)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  for (const f of old.slice(1)) rmSync(f, { force: true });
+  const r = await open(url);
+  if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status}). Is it shared with "anyone with the link"?`);
+  if (/text\/html/.test(r.headers.get('content-type') ?? '')) { await r.body.cancel(); throw new Error('The link opens a web page, not a video. Share the file with "anyone with the link"'); }
+  if (Number(r.headers.get('content-length')) > MAX_BYTES) { await r.body.cancel(); throw new Error('The footage is over 6 GB. Split it into shorter files'); }
+  let n = 0;
+  const limit = new Transform({ transform(c, _e, cb) { n += c.length; cb(n > MAX_BYTES ? new Error('The footage is over 6 GB. Split it into shorter files') : null, c); } });
+  const part = `${file}.part`;
+  try {
+    await pipeline(Readable.fromWeb(r.body as any), limit, createWriteStream(part));
+    probe(part);
+    renameSync(part, file);
+  } finally { rmSync(part, { force: true }); }
+  return file;
+}
