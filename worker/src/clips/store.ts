@@ -27,12 +27,6 @@ export const MIN_SEC = 8, MAX_SEC = 45;
 const length = (sec: number) => (sec < 90 ? `${Math.round(sec)} seconds` : `${Math.round(sec / 60)} minutes`);
 const save = async (id: string, patch: Partial<Footage>) => must(await db.from('footage').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).select('id'));
 
-/** Is there anything left to clip? Without it the planner queues nothing (index.ts). */
-export async function hasFootage(channel: Channel): Promise<boolean> {
-  const { count } = await db.from('footage').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', ['new', 'ready']);
-  return (count ?? 0) > 0;
-}
-
 export type Window = { footage: string; start: number; end: number };
 /** Moments not used by a video yet: a moment is used when a third of it is already in one. */
 export function unused(moments: Moment[], used: { start: number; end: number }[]): Moment[] {
@@ -44,6 +38,25 @@ async function usedWindows(channel: Channel, postId: string): Promise<{ windows:
   const { data: tries } = await db.from('post_iterations').select('spec,posts!inner(channel_id)').eq('posts.channel_id', channel.id).order('created_at', { ascending: false }).limit(300);
   const windows = [...posts, ...((tries ?? []) as unknown as { spec: SimSpec }[])].map((r) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c).map(({ footage, start, end }) => ({ footage, start, end }));
   return { windows, last: posts.length ? clipOf(posts[0].spec)?.footage ?? null : null, titles: posts.slice(0, 20).map((p) => p.title ?? '').filter(Boolean) };
+}
+
+/** How many clips can still be made: unused moments, plus one for every recording that wasn't searched yet (it may hold more). */
+export async function footageLeft(channel: Channel): Promise<{ left: number; unsearched: number }> {
+  const [{ windows }, rows] = await Promise.all([
+    usedWindows(channel, '00000000-0000-0000-0000-000000000000'),
+    db.from('footage').select('id,status,moments').eq('channel_id', channel.id).in('status', ['new', 'ready']).then((r) => must(r) as Pick<Footage, 'id' | 'status' | 'moments'>[]),
+  ]);
+  const unsearched = rows.filter((f) => !f.moments).length;
+  return { unsearched, left: unsearched + rows.reduce((n, f) => n + unused(f.moments ?? [], windows.filter((w) => w.footage === f.id)).length, 0) };
+}
+const LOW_DAYS = 3; // warn while there is still time to add more
+/** What System health (and so Telegram) says about a clip channel's footage: fine, running low, or out. */
+export function footageHealth(name: string, f: { left: number; unsearched: number }, perDay: number): { status: 'ok' | 'warn' | 'error'; message: string; fix?: string } {
+  const fix = 'Open the channel → References and add recordings you may use, or ask Claude to pull more from the campaign.';
+  if (!f.left) return { status: 'error', message: `${name} is out of clips, so it has stopped making videos.`, fix };
+  const days = f.left / Math.max(1, perDay);
+  if (days > LOW_DAYS) return { status: 'ok', message: `${name} has enough footage.` };
+  return { status: 'warn', message: `${name} is running out of clips: ${f.left} left${f.unsearched ? ' (maybe more in recordings not searched yet)' : ''}, about ${days < 1 ? 'less than a day' : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'}`} at ${perDay} a day.`, fix };
 }
 
 /** A moment together with the recording it is in: moments of several short files can be compared side by side. */
