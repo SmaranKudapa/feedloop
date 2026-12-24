@@ -215,7 +215,7 @@ export async function addFootage(channelId: string, _: unknown, f: FormData) {
   if (paid && !pay_campaign) return no('Add the campaign’s name, so its clips can be told apart.');
   const pay_rates = paid ? Object.fromEntries(PLATFORMS.flatMap((p) => { const r = money(`rate_${p}`); return r ? [[p, r]] : []; })) : {};
   if (isDemo) return no('Footage can’t be added in demo mode.');
-  const row = { channel_id: channelId, url, title, permission, creator, proof_url, rules: own ? null : str(f, 'rules').slice(0, 2000) || null, game: str(f, 'game').slice(0, 60) || null, caption_line: str(f, 'caption_line').slice(0, 200) || null, paid, pay_site, pay_campaign, pay_rates, pay_cap: paid ? money('pay_cap') : null, status: 'new', error: null };
+  const row = { channel_id: channelId, url, title, permission, creator, proof_url, rules: own ? null : str(f, 'rules').slice(0, 2000) || null, game: str(f, 'game').slice(0, 60) || null, caption_line: str(f, 'caption_line').slice(0, 200) || null, end_line: str(f, 'end_line').slice(0, 60) || null, paid, pay_site, pay_campaign, pay_rates, pay_cap: paid ? money('pay_cap') : null, status: 'new', error: null };
   const { error } = await db().from('footage').upsert(row, { onConflict: 'channel_id,url' });
   if (error) return no(error.message);
   refresh();

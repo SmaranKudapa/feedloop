@@ -22,6 +22,7 @@ import { findMoments } from './moments.js';
 const PER_LOOK = 6, LOOKS = 3; // moments Claude sees at once, and how many times it may ask for others
 export const MIN_SEC = 8, MAX_SEC = 45;
 
+const length = (sec: number) => (sec < 90 ? `${Math.round(sec)} seconds` : `${Math.round(sec / 60)} minutes`);
 const save = async (id: string, patch: Partial<Footage>) => must(await db.from('footage').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).select('id'));
 
 /** Is there anything left to clip? Without it the planner queues nothing (index.ts). */
@@ -98,6 +99,7 @@ export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
   return {
     footage: f.id, url: f.url, start: r(start), end: r(end), peak: m.peak, layout, focusX: num(c.focusX, 0, 1, 0.5), face,
     hook: String(c.hook ?? '').trim().split(/\s+/).slice(0, 8).join(' ').slice(0, 60) || undefined,
+    endLine: f.end_line?.trim().slice(0, 60) || undefined,
     credit: f.permission === 'own' ? undefined : f.creator!.trim().slice(0, 40), caption: captionLines(f), pay: payOf(f),
   };
 }
@@ -135,7 +137,7 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
         const r = await findMoments(file);
         Object.assign(f, { ...r, status: r.moments.length ? 'ready' : 'used_up' });
         await save(f.id, { duration: r.duration, moments: r.moments, status: f.status, error: null });
-        await run.log(`Found ${r.moments.length} moments in ${Math.round(r.duration / 60)} minutes of "${f.title}"`, 'info', { moments: r.moments });
+        await run.log(`Found ${r.moments.length} moments in ${length(r.duration)} of "${f.title}"`, 'info', { moments: r.moments });
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -150,7 +152,7 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
       let c: Choice;
       try {
         c = await askJSON<Choice>(
-          `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${live.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\nTHE RECORDING: "${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${Math.round(Number(f.duration) / 60)} minutes.${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${captionLines(f).join(' | ') || 'nothing'}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${batch.map((m, i) => `${i + 1}. ${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut. Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
+          `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${live.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\nTHE RECORDING: "${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${length(Number(f.duration))}.${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${captionLines(f).join(' | ') || 'nothing'}${f.end_line?.trim() ? `\nDrawn over the last 3 seconds for you: "${f.end_line.trim()}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${batch.map((m, i) => `${i + 1}. ${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut. Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
           choiceSchema(live.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
           { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images: [sheet(file, batch, dir)] });
       } finally { rmSync(dir, { recursive: true, force: true }); }

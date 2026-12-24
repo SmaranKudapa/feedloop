@@ -1,6 +1,6 @@
 /**
  * Cuts one moment out of a recording and makes it vertical (family 'clips'). ffmpeg does the video work; the only
- * drawing is the creator's credit, the label of a paid clip and, when the plan has one, a hook line over the first seconds.
+ * drawing is the creator's credit, the label of a paid clip and, when the plan has them, a hook line over the first seconds and an end line over the last.
  */
 import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { execFileSync, spawn } from 'node:child_process';
@@ -17,13 +17,14 @@ export interface ClipPlan {
   footage: string; url: string; start: number; end: number; peak: number;
   layout: Layout; focusX: number; face?: Box;
   hook?: string; // drawn for the first 3 s; empty = no text
+  endLine?: string; // drawn for the last 3 s: what the campaign wants viewers told
   credit?: string; // drawn the whole time
   caption: string[]; // lines the caption must carry (clips/footage.ts)
   pay?: Pay; // the campaign that pays for this clip: draws the ad label, and clips/payouts.ts keeps track of it
 }
 export const clipOf = (spec: Pick<SimSpec, 'custom'>) => (spec.custom as { clip?: ClipPlan } | undefined)?.clip;
 
-const W = 1080, H = 1920, HOOK_SEC = 3;
+const W = 1080, H = 1920, HOOK_SEC = 3, END_SEC = 3;
 const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
 const lim = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
@@ -102,6 +103,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   if (c.credit) layer('credit', (ctx) => drawCredit(ctx, c.credit!));
   if (c.pay) layer('ad', drawAd);
   if (c.hook) layer('hook', (ctx) => drawHook(ctx, c.hook!), `:enable='lt(t,${HOOK_SEC})'`);
+  if (c.endLine) layer('end', (ctx) => drawHook(ctx, c.endLine!), `:enable='gte(t,${(len - END_SEC).toFixed(2)})'`);
   const sound = `[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,afade=t=in:d=0.04,afade=t=out:st=${Math.max(0, len - 0.15).toFixed(2)}:d=0.15[snd]`;
   args.push('-filter_complex', `${chain};${sound}`, '-map', `[${last}]`, '-map', '[snd]', '-t', len.toFixed(2),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-progress', 'pipe:1', videoPath);

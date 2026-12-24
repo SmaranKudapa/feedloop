@@ -53,6 +53,10 @@ function AddFootage({ channelId }: { channelId: string }) {
         <label htmlFor="f-line">Add to every caption (optional)</label>
         <input id="f-line" name="caption_line" maxLength={200} placeholder="A tag the campaign wants, or a link to your game" />
       </div>
+      <div className="field">
+        <label htmlFor="f-end">Show at the end of every clip (optional)</label>
+        <input id="f-end" name="end_line" maxLength={60} placeholder="Play Knife Rivals on Roblox" />
+      </div>
       {permission === 'campaign' && <label className="row" style={{ marginTop: 12, flexWrap: 'nowrap' }}><input type="checkbox" name="paid" checked={paid} onChange={(e) => setPaid(e.target.checked)} style={{ width: 'auto', flex: 'none' }} /> <span>I get paid for these clips (labels them as an ad)</span></label>}
       {permission === 'campaign' && paid && <>
         <div className="field" style={{ marginTop: 16 }}>
