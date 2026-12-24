@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import { AGENT_KEYS, GONE, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type Post, type Ref } from '@/lib/types';
+import { AGENT_KEYS, GONE, PAY_SITES, PERMISSIONS, PLATFORMS, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type PayoutStatus, type Permission, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -191,6 +191,51 @@ export async function refAction(refId: string, action: 'pin' | 'unpin' | 'remove
   const patch = action === 'remove' ? { active: false } : { pinned: action === 'pin' };
   if (isDemo) Object.assign(demo().refs.find((r) => r.id === refId)!, patch);
   else must(await db().from('refs').update(patch).eq('id', refId));
+  refresh();
+}
+
+/** A recording a clip channel may cut from. The database refuses one without a permission (migration 0014). */
+export async function addFootage(channelId: string, _: unknown, f: FormData) {
+  await guard();
+  const no = (error: string) => ({ error, ok: false });
+  const url = str(f, 'url'), title = str(f, 'title').slice(0, 120), permission = str(f, 'permission') as Permission;
+  if (!/^https:\/\/\S+$/.test(url)) return no('The file link needs to start with https://');
+  if (/^https:\/\/([\w-]+\.)*(youtube\.com|youtu\.be|twitch\.tv|kick\.com|tiktok\.com|instagram\.com)\//i.test(url)) return no('That is a video page, not a file. Use the file the creator or campaign shares.');
+  if (/drive\.google\.com\/.*folders\//i.test(url)) return no('That is a Drive folder. Add each video file’s own link.');
+  if (!title) return no('Say what the recording is.');
+  if (!PERMISSIONS.some((p) => p.id === permission)) return no('Choose why you may use it.');
+  const own = permission === 'own';
+  const creator = own ? null : str(f, 'creator').slice(0, 40) || null, proof_url = own ? null : str(f, 'proof_url') || null;
+  if (!own && !creator) return no('Add the creator to credit.');
+  if (!own && !/^https?:\/\/\S+$/.test(proof_url ?? '')) return no('Add the link that shows you may use it.');
+  const paid = permission === 'campaign' && f.get('paid') === 'on';
+  const money = (k: string) => { const n = Number(str(f, k).replace(/[$,]/g, '')); return Number.isFinite(n) && n > 0 ? n : null; };
+  const pay_site = paid ? str(f, 'pay_site') : null, pay_campaign = paid ? str(f, 'pay_campaign').slice(0, 80) || null : null;
+  if (paid && !PAY_SITES.some((s) => s.id === pay_site)) return no('Choose the site you submit clips on.');
+  if (paid && !pay_campaign) return no('Add the campaign’s name, so its clips can be told apart.');
+  const pay_rates = paid ? Object.fromEntries(PLATFORMS.flatMap((p) => { const r = money(`rate_${p}`); return r ? [[p, r]] : []; })) : {};
+  if (isDemo) return no('Footage can’t be added in demo mode.');
+  const row = { channel_id: channelId, url, title, permission, creator, proof_url, rules: own ? null : str(f, 'rules').slice(0, 2000) || null, game: str(f, 'game').slice(0, 60) || null, caption_line: str(f, 'caption_line').slice(0, 200) || null, paid, pay_site, pay_campaign, pay_rates, pay_cap: paid ? money('pay_cap') : null, status: 'new', error: null };
+  const { error } = await db().from('footage').upsert(row, { onConflict: 'channel_id,url' });
+  if (error) return no(error.message);
+  refresh();
+  return { error: null, ok: true };
+}
+
+export async function footageAction(footageId: string, action: 'retry' | 'remove') {
+  await guard();
+  if (isDemo) return;
+  must(await db().from('footage').update(action === 'remove' ? { status: 'removed' } : { status: 'new', error: null }).eq('id', footageId));
+  refresh();
+}
+
+/** Moves a paid clip along: handed in, approved, turned down, or paid (with the dollars received so far). */
+export async function payoutAction(payoutId: string, status: PayoutStatus, received?: number) {
+  await guard();
+  if (isDemo) return;
+  if (!['to_submit', 'submitted', 'approved', 'rejected', 'paid', 'skipped'].includes(status)) throw new Error('Unknown status');
+  if (received != null && !(received >= 0 && received < 1e6)) throw new Error('That is not an amount');
+  must(await db().from('payouts').update({ status, ...(status === 'submitted' ? { submitted_at: new Date().toISOString() } : {}), ...(received != null ? { received } : {}), updated_at: new Date().toISOString() }).eq('id', payoutId));
   refresh();
 }
 
@@ -492,6 +537,16 @@ export async function setPlanCalibration(_: unknown, f: FormData): Promise<{ err
  * Connect the owner's own Telegram bot: check the token, find the chat where they pressed Start,
  * save both, and send a test. The token is never sent back to the browser.
  */
+/** Which Telegram messages go out (worker/src/alerts.ts notify). Problems and the morning summary always do. */
+export async function setTelegramMessages(kind: 'posts' | 'paid', on: boolean) {
+  await guard();
+  if (isDemo) return;
+  if (kind !== 'posts' && kind !== 'paid') throw new Error('Unknown message');
+  const prev = (must(await db().from('worker_state').select('value').eq('key', 'alerts').limit(1)) as { value?: Record<string, unknown> }[])[0]?.value ?? {};
+  must(await db().from('worker_state').upsert({ key: 'alerts', value: { ...prev, [`mute_${kind}`]: !on }, updated_at: now() }));
+  refresh();
+}
+
 export async function connectTelegram(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
   await guard();
   if (isDemo) return { error: null, ok: true };

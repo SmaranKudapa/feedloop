@@ -145,6 +145,31 @@ No competitors; optional hero ball + tagline.`,
   },
 };
 
+/** Gameplay clips (render/clip.ts, clips/). */
+FAMILIES.clips = {
+  id: 'clips', label: 'Gameplay clips', vaultGroup: 'Clips',
+  about: 'short vertical clips cut from real gameplay recordings and streams (for example Roblox)',
+  ideator: `- The plan is a CUT of a real recording: which moment, where it starts and ends, and how the wide picture becomes vertical. Nothing is drawn or simulated.
+- Length: 8-45 seconds. Start late: no more build-up than a new viewer needs. End within about a second of the payoff.
+- layout "crop": the picture fills the screen, only about a third of its width shows, centred on focusX. For action that stays in one place.
+- layout "square": the middle ${Math.round((9 / 16) * 100)}% of the width, centred on focusX, over a blurred copy. For action that moves around.
+- layout "wide": the whole picture, small, over a blurred copy. Only when both edges matter.
+- layout "stack": the player's face camera on top, the game (centred on focusX) under it. Only when the frames show a face camera; give its box in "face".
+- The crop does not move during the clip, so check that the action stays inside it in all six frames.
+- hook: an optional line drawn over the first 3 seconds; the channel's rules decide whether it is wanted. "" = no text. The credit and, on paid clips, a "Paid ad" label are drawn by the engine.
+- Never name or describe a real person beyond the credited creator, and never put words in anyone's mouth.`,
+  review: (spec) => {
+    const c = (spec.custom as { clip?: { layout?: string; credit?: string; hook?: string; pay?: unknown } } | undefined)?.clip;
+    return {
+      lastFrame: 'the last frame of the moment, about a second after its payoff (no end card)',
+      sense: 'someone who never saw the recording understands what is happening, the payoff the title promises is in the clip, and the action stays inside the crop',
+      notRandom: 'This is real footage: other players, menus and game effects are part of it.',
+      text: `${c?.credit ? `a small "Clip: ${c.credit}" label low on the left the whole time (the credit the creator is owed: never ask to remove it)` : 'nothing of its own'}${c?.pay ? ', a "Paid ad" label high on the left the whole time (required: never ask to remove it)' : ''}${c?.hook ? `, and the hook "${c.hook}" for the first 3 seconds` : ''}. Text inside the game or the stream itself is part of the footage`,
+      extra: `The layout is "${c?.layout ?? 'crop'}": ${({ square: 'the game in a square over a blurred copy of itself', wide: 'the whole game picture, small, over a blurred copy of itself', stack: 'the player\'s face camera above the game' } as Record<string, string>)[c?.layout ?? ''] ?? 'the game fills the screen, its left and right sides cut away'}. The cut, the crop, the layout, the hook and the title all come from the plan, so mark their problems fix_in "plan".`,
+    };
+  },
+};
+
 /** Channels whose kind of video has no engine yet. */
 export const NO_FAMILY: Family = {
   id: 'none', label: 'No engine yet',

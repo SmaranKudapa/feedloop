@@ -1,12 +1,25 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { Icon } from './icons';
-import { connectTelegram } from '@/app/actions';
+import { connectTelegram, setTelegramMessages } from '@/app/actions';
 
 type State = { error: string | null; ok: boolean };
 
+function MessageSwitch({ kind, value, label }: { kind: 'posts' | 'paid'; value: boolean; label: string }) {
+  const [on, setOn] = useState(value);
+  const [pending, start] = useTransition();
+  useEffect(() => setOn(value), [value]);
+  return (
+    <button type="button" role="switch" aria-checked={on} className="switch" disabled={pending}
+      onClick={() => { const next = !on; setOn(next); start(async () => { try { await setTelegramMessages(kind, next); } catch { setOn(!next); } }); }}>
+      <span className="track" aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
+
 /** Telegram: alerts as things happen, and the morning summary (worker/src/digest.ts). */
-export function AlertsForm({ telegram }: { telegram: { bot: string | null; connected: boolean } }) {
+export function AlertsForm({ telegram }: { telegram: { bot: string | null; connected: boolean; posts: boolean; paid: boolean } }) {
   const [tg, tgAction, tgPending] = useActionState(connectTelegram, { error: null, ok: false } as State);
   return (
     <details className="alerts">
@@ -20,6 +33,10 @@ export function AlertsForm({ telegram }: { telegram: { bot: string | null; conne
             <li>Paste its token below.</li>
           </ol>
         )}
+        {telegram.connected && <div className="stack" style={{ gap: 4, margin: '8px 0 14px' }}>
+          <MessageSwitch kind="posts" value={telegram.posts} label="When a video posts" />
+          <MessageSwitch kind="paid" value={telegram.paid} label="When a paid clip needs submitting" />
+        </div>}
         <label htmlFor="telegram_token">{telegram.connected ? 'Replace bot token' : 'Bot token'}</label>
         <input id="telegram_token" name="telegram_token" type="password" placeholder={telegram.connected ? 'Saved' : '123456789:AAH…'} autoComplete="off" spellCheck={false} />
         <div className="row" style={{ gap: 8, marginTop: 10 }}>

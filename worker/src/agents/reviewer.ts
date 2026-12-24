@@ -15,6 +15,7 @@ import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
+import { clipOf } from '../render/clip.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string }> = {
@@ -120,7 +121,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const r = reviewFor(fam, fmt?.tags, { ...spec, template: engine as SimSpec['template'] }, { leaderboard });
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
-  const hookOnScreen = fam.id === 'physics-sim';
+  const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
 Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 

@@ -116,7 +116,44 @@ export const FORMAT_FAMILIES = [
   { id: 'physics-sim', label: 'Physics sims', hint: 'Races, stat fights, songs, puzzles (Fun Sims)' },
   { id: 'crush-sim', label: 'Crushers', hint: 'Crushing machines, gauntlets and smash-through sims (Crush Labs)' },
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
+  { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
 ] as const;
+
+/** Why a recording may be used. Keep in step with worker/src/clips/footage.ts and migration 0014. */
+export const PERMISSIONS = [
+  { id: 'campaign', label: 'Clipping campaign', proof: 'Link to the campaign' },
+  { id: 'written', label: 'The creator said yes', proof: 'Link to where they said yes' },
+  { id: 'cc-by', label: 'Creative Commons (CC BY)', proof: 'Link to the original video' },
+  { id: 'own', label: 'It’s mine', proof: '' },
+] as const;
+export type Permission = (typeof PERMISSIONS)[number]['id'];
+export interface Footage {
+  id: string; channel_id: string; url: string; title: string; creator: string | null; permission: Permission;
+  status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null; moments: unknown[] | null; created_at: string;
+  pay_site: PaySite | null; pay_campaign: string | null; paid: boolean;
+}
+
+/** Where paid clips are handed in. Keep in step with worker/src/clips/payouts.ts and migration 0014. */
+export const PAY_SITES = [
+  { id: 'content-rewards', label: 'Content Rewards' },
+  { id: 'metaclip', label: 'MetaClip' },
+  { id: 'other', label: 'Another site' },
+] as const;
+export type PaySite = (typeof PAY_SITES)[number]['id'];
+export type PayoutStatus = 'to_submit' | 'submitted' | 'approved' | 'rejected' | 'paid' | 'skipped';
+/** One paid clip on one platform: which campaign it belongs to and how far its money is. */
+export interface Payout {
+  id: string; post_id: string | null; platform: Platform; title: string | null; clip_url: string | null; site: PaySite; campaign: string; campaign_url: string;
+  rate: number | null; cap: number | null; posted_at: string; submit_by: string | null; status: PayoutStatus; received: number; views: number | null;
+}
+/** What a clip should bring in before fees, from its views. null = the rate isn't known. */
+export function payoutEstimate(p: Pick<Payout, 'rate' | 'cap' | 'views' | 'site'>): number | null {
+  if (p.rate == null || p.views == null) return null;
+  if (p.site === 'metaclip' && p.views < 1000) return 0; // earns nothing before 1,000 views
+  const x = (p.views / 1000) * Number(p.rate);
+  return p.cap == null ? x : Math.min(x, Number(p.cap));
+}
+
 export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
 /** A format belongs to a channel if it is a built-in of the channel's family, or invented (own family names). */
 export const inFamily = (f: { family: string }, family: string) => f.family === family || !FORMAT_FAMILIES.some((x) => x.id === f.family);

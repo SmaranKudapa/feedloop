@@ -2,11 +2,12 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math/store.js';
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
+import { planClip } from '../clips/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -247,6 +248,12 @@ async function inWords(channel: Channel, idea: Idea, log: (m: string) => Promise
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
   try {
+    // clips are planned from footage, not from an idea (clips/store.ts)
+    if (channelFamily(channel) === CLIP_FAMILY) {
+      const r = await planClip(channel, post, run);
+      await run.ok(`Picked "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
     let live = await liveFormats(channel);
     // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
     if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)).map((x) => ({ ...x, def: seasonFormat(x.def, channel) })); }
@@ -383,6 +390,11 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
   const run = await Run.start('ideator', channel.id, post.id, 'Fixing the plan using the reviewer\'s notes');
   try {
     const def = getFormat(spec.template) ?? FORMATS[0];
+    if (def.family === CLIP_FAMILY) {
+      const r = await planClip(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
+      await run.ok(`New cut: "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
     const storyPlan = def.family === STORY_FAMILY;
     const lessons = await lessonsFor(channel, def.id);
     const { brand, ...plain } = spec as any;

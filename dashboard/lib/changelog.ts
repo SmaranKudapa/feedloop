@@ -24,6 +24,7 @@ export interface Change {
 /** Files that belong to one family of videos only. A new family's files count as shared until they're listed here. */
 const FAMILY_FILES: [string, RegExp][] = [
   ['story', /^worker\/(src\/(render\/story|story)\/|scripts\/|assets\/(voices|fonts)\/)/],
+  ['clips', /^worker\/src\/(clips\/|render\/clip\.)/],
   ['crush-sim', /^worker\/src\/(render\/crush-|formats\/examples\/(crusher|scene)\.)/],
   ['math-duel', /^worker\/src\/(render\/math-|math\/)/],
   ['physics-sim', /^worker\/src\/(render\/(string-battle|creative|melodies|sims|formats)\.|data\/countries\.)/],

@@ -5,7 +5,7 @@ import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
 import { refreshEndings } from './agents/refresh.js';
 import { publish } from './agents/publisher.js';
-import { nextSlot } from './agents/schedule.js';
+import { awake, nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
 import { allFormats, FORMATS, loadRegistry } from './formats/index.js';
@@ -30,7 +30,9 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { MATH_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, MATH_FAMILY } from './formats/index.js';
+import { hasFootage } from './clips/store.js';
+import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled'];
@@ -52,6 +54,12 @@ async function plan(channel: Channel) {
   if (!single && channelFamily(channel) === 'none') {
     void report(`engine-missing:${channel.id}`, 'Video engines', 'warn', `${channel.name} needs its own video engine: none of the existing ones makes this kind of video, so it isn't making videos yet.`, 'Ask Claude to build an engine (a format family) for this channel.', channel.id);
     return;
+  }
+  // clips need footage: with none left the channel waits for more instead of failing every video
+  if (channelFamily(channel) === CLIP_FAMILY) {
+    const some = await hasFootage(channel);
+    void report(`footage:${channel.id}`, 'Footage', some ? 'ok' : 'warn', some ? `${channel.name} has footage to clip.` : `${channel.name} has no footage left to clip, so it isn't making videos.`, some ? undefined : 'Open the channel → References and add a recording you may use.', channel.id);
+    if (!some) return;
   }
   const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   const missing = channel.posts_per_day - (count ?? 0);
@@ -108,6 +116,7 @@ async function tick(): Promise<boolean> {
     if (await aiOk() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
+    if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
     await closeFinishedSeries(ch).catch(() => {});
     if (channelFamily(ch) === MATH_FAMILY) {
       await syncSeason(ch).catch((e) => console.error('Math War season', e));
@@ -147,7 +156,7 @@ async function tick(): Promise<boolean> {
     const ch = r && byId.get(r.channel_id);
     if (ch && ch.status !== 'paused') {
       const { data: p } = await db.from('posts').select('*').eq('id', r.post_id).single();
-      if (p) { busy = true; await publish(ch, p as Post, true); }
+      if (p && !((p as any).spec?.custom?.clip?.pay && !awake(ch, Date.now()))) { busy = true; await publish(ch, p as Post, true); }
     }
   } catch (e) { console.error('platform retry failed', e); }
 
