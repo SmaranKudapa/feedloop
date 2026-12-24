@@ -8,6 +8,7 @@ import { probe, type Moment } from './footage.js';
 
 const HOP = 0.1; // seconds per loudness reading
 const RATE = 8000;
+const SHORT = 30; // a file this short was already cut by its owner: it is one moment, used as it is
 const LOOK = 30; // how many sound peaks get their picture checked
 export const MAX_MOMENTS = 24;
 
@@ -88,8 +89,17 @@ async function picture(file: string, start: number, len: number) {
 export async function findMoments(file: string): Promise<{ duration: number; moments: Moment[] }> {
   const p = probe(file);
   if (!p.audio) throw new Error('The footage has no sound, and moments are found by their sound');
-  if (p.duration < 12) throw new Error('The footage is shorter than 12 seconds');
+  if (p.duration < 8) throw new Error('The footage is shorter than 8 seconds');
   const db = await loudness(file), e = excitement(db);
+  if (p.duration <= SHORT) {
+    const v = await picture(file, 0, p.duration);
+    if (v.frames < 8 || v.light < 14 || v.move < 0.35) return { duration: p.duration, moments: [] };
+    let at = 0; // its loudest instant, away from the very start and end
+    const a = Math.ceil(2 / HOP), b = Math.min(e.length, Math.floor((p.duration - 1.5) / HOP));
+    for (let i = a; i < b; i++) if (!at || e[i] > e[at]) at = i;
+    const end = Math.floor(p.duration * 100) / 100;
+    return { duration: p.duration, moments: [{ start: 0, end, peak: Math.round((at ? at * HOP : p.duration / 2) * 100) / 100, score: 100, why: 'a clip its owner already cut' }] };
+  }
   const order = [...e.keys()].filter((i) => e[i] > 0.35 && e[i] >= (e[i - 1] ?? 0) && e[i] >= (e[i + 1] ?? 0)).sort((a, b) => e[b] - e[a]);
   const peaks: number[] = [];
   for (const i of order) {

@@ -15,7 +15,7 @@ export type Permission = 'campaign' | 'written' | 'cc-by' | 'own';
 /** One recording (table `footage`, migration 0014). */
 export interface Footage {
   id: string; channel_id: string; url: string; title: string; creator: string | null; game: string | null;
-  permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; paid: boolean;
+  permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; end_line?: string | null; paid: boolean;
   pay_site?: PaySite | null; pay_campaign?: string | null; pay_rates?: Record<string, number> | null; pay_cap?: number | null;
   status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null;
   duration: number | null; moments: Moment[] | null; created_at: string;
