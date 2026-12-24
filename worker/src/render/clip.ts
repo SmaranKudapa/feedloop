@@ -1,51 +1,64 @@
 /**
- * Cuts one moment out of a recording and makes it vertical (family 'clips'). ffmpeg does the video work; the only
- * drawing is the creator's credit, the label of a paid clip and, when the plan has them, a hook line over the first seconds and an end line over the last.
+ * Cuts one moment out of a recording, makes it vertical and edits it (family 'clips'). ffmpeg reads, crops and encodes;
+ * every frame then gets the edit on top: zoom, flash and freeze on the hits, timed captions, the hit counter, the
+ * creator's credit, the label of a paid clip and the closing line a campaign asks for (clips/edit.ts has the timing).
  */
-import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { cleanEdit, FPS, timeline, type Edit, type Timeline } from '../clips/edit.js';
 import { fetchFootage, probe, type Pay } from '../clips/footage.js';
+import { mix, RATE } from '../clips/sound.js';
 import type { RenderResult } from './render.js';
 import type { SimSpec } from './types.js';
 
-export type Layout = 'crop' | 'square' | 'wide' | 'stack';
-export const LAYOUTS: Layout[] = ['crop', 'square', 'wide', 'stack'];
+export type Layout = 'crop' | 'tall' | 'square' | 'wide' | 'stack';
+export const LAYOUTS: Layout[] = ['crop', 'tall', 'square', 'wide', 'stack'];
 export interface Box { x: number; y: number; w: number; h: number } // fractions of the source frame
 export interface ClipPlan {
   footage: string; url: string; start: number; end: number; peak: number;
   layout: Layout; focusX: number; face?: Box;
-  hook?: string; // drawn for the first 3 s; empty = no text
-  endLine?: string; // drawn for the last 3 s: what the campaign wants viewers told
+  edit?: Edit; // captions, hits, sounds and dead time (clips/edit.ts); without it the cut plays plain
+  hook?: string; // the first caption; drawn on its own for 3 s when there is no edit
+  endLine?: string; // drawn over the last seconds: what the campaign wants viewers told
   credit?: string; // drawn the whole time
   caption: string[]; // lines the caption must carry (clips/footage.ts)
   pay?: Pay; // the campaign that pays for this clip: draws the ad label, and clips/payouts.ts keeps track of it
 }
 export const clipOf = (spec: Pick<SimSpec, 'custom'>) => (spec.custom as { clip?: ClipPlan } | undefined)?.clip;
 
-const W = 1080, H = 1920, HOOK_SEC = 3, END_SEC = 3;
+const W = 1080, H = 1920, HOOK_SEC = 3, TALL_Y = 250;
 const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
 const lim = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
-/** Largest crop of the given shape, its middle at focusX (0 left, 1 right). */
-function cropTo(sw: number, sh: number, aspect: number, focusX: number) {
+/** Where the crop looks at time t of the cut: one place, or gliding between the edit's focus points. */
+function focusExpr(focusX: number, focus: { t: number; x: number }[]): string {
+  if (!focus.length) return String(focusX);
+  let e = String(focus[focus.length - 1].x);
+  for (let i = focus.length - 2; i >= 0; i--) { const p = focus[i], q = focus[i + 1]; e = `if(lt(t,${q.t.toFixed(2)}),${p.x}+(${(q.x - p.x).toFixed(4)})*max(0,(t-${p.t.toFixed(2)})/${Math.max(0.05, q.t - p.t).toFixed(2)}),${e})`; }
+  return e;
+}
+/** Largest crop of the given shape, its middle at the focus (0 left, 1 right). */
+function cropTo(sw: number, sh: number, aspect: number, look: string) {
   const w = even(Math.min(sw, sh * aspect)), h = even(Math.min(sh, w / aspect));
-  return `crop=${w}:${h}:${Math.floor(lim(focusX * sw - w / 2, 0, sw - w))}:${Math.floor((sh - h) / 2)}`;
+  return `crop=${w}:${h}:'max(0,min(${sw - w},(${look})*${sw}-${w / 2}))':${Math.floor((sh - h) / 2)}`;
 }
 
-/** The ffmpeg picture chain from [0:v] to [pic], 1080x1920. */
-export function pictureChain(c: Pick<ClipPlan, 'layout' | 'focusX' | 'face'>, sw: number, sh: number): string {
+/** The ffmpeg picture chain from [0:v] to [pic], 1080x1920. Focus times are seconds from the start of the cut. */
+export function pictureChain(c: Pick<ClipPlan, 'layout' | 'focusX' | 'face'>, sw: number, sh: number, focus: { t: number; x: number }[] = []): string {
+  const look = focusExpr(c.focusX, focus);
   const fill = (w: number, h: number) => `scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},setsar=1`;
   if (c.layout === 'stack' && c.face) {
     const f = c.face, w = even(f.w * sw), h = even(f.h * sh);
-    return `[0:v]fps=30,split=2[a][b];[a]crop=${w}:${h}:${Math.floor(f.x * sw)}:${Math.floor(f.y * sh)},${fill(W, 720)}[top];[b]${cropTo(sw, sh, W / 1200, c.focusX)},${fill(W, 1200)}[low];[top][low]vstack=inputs=2[pic]`;
+    return `[0:v]fps=${FPS},split=2[a][b];[a]crop=${w}:${h}:${Math.floor(f.x * sw)}:${Math.floor(f.y * sh)},${fill(W, 720)}[top];[b]${cropTo(sw, sh, W / 1200, look)},${fill(W, 1200)}[low];[top][low]vstack=inputs=2[pic]`;
   }
-  if (c.layout === 'square' || c.layout === 'wide') {
-    const front = c.layout === 'square' ? `${cropTo(sw, sh, 1, c.focusX)},scale=${W}:-2:flags=lanczos` : `scale=${W}:-2:flags=lanczos`;
-    return `[0:v]fps=30,split=2[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,eq=brightness=-0.18,scale=${W}:${H},setsar=1[back];[b]${front},setsar=1[front];[back][front]overlay=0:(H-h)/2[pic]`;
+  if (c.layout === 'tall' || c.layout === 'square' || c.layout === 'wide') {
+    const front = c.layout === 'wide' ? `scale=${W}:-2:flags=lanczos` : `${cropTo(sw, sh, c.layout === 'tall' ? 3 / 4 : 1, look)},scale=${W}:-2:flags=lanczos`;
+    return `[0:v]fps=${FPS},split=2[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,eq=brightness=-0.18,scale=${W}:${H},setsar=1[back];[b]${front},setsar=1[front];[back][front]overlay=0:${c.layout === 'tall' ? TALL_Y : '(H-h)/2'}[pic]`;
   }
-  return `[0:v]fps=30,${cropTo(sw, sh, 9 / 16, c.focusX)},${fill(W, H)}[pic]`;
+  return `[0:v]fps=${FPS},${cropTo(sw, sh, 9 / 16, look)},${fill(W, H)}[pic]`;
 }
 
 function wrap(ctx: SKRSContext2D, text: string, max: number) {
@@ -55,11 +68,6 @@ function wrap(ctx: SKRSContext2D, text: string, max: number) {
     if (last && ctx.measureText(`${last} ${word}`).width <= max) lines[lines.length - 1] = `${last} ${word}`; else lines.push(word);
   }
   return lines;
-}
-function textLayer(file: string, draw: (ctx: SKRSContext2D) => void) {
-  const c = createCanvas(W, H);
-  draw(c.getContext('2d'));
-  writeFileSync(file, c.toBuffer('image/png'));
 }
 const FONT = 'Inter, "DejaVu Sans", sans-serif';
 function drawCredit(ctx: SKRSContext2D, credit: string) {
@@ -79,11 +87,60 @@ function drawAd(ctx: SKRSContext2D) {
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(44, 1458, w + 40, 60, 14); ctx.fill();
   ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 1489);
 }
-function drawHook(ctx: SKRSContext2D, hook: string) {
-  let size = 84, lines: string[] = [];
-  do { ctx.font = `800 ${size}px ${FONT}`; lines = wrap(ctx, hook, 900); } while ((lines.length > 3 || lines.some((l) => ctx.measureText(l).width > 940)) && (size -= 4) > 40);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.2; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
-  lines.forEach((l, i) => { const y = 230 + i * size * 1.16; ctx.strokeText(l, W / 2, y); ctx.fillText(l, W / 2, y); });
+const YELLOW = '#ffe14d', RED = '#ff3b4e';
+/** Big outlined words that pop in. *stars* mark the words in colour. */
+function drawCaption(ctx: SKRSContext2D, text: string, age: number, y: number, max = 96) {
+  const words = text.split(/\s+/).filter(Boolean);
+  let on = false;
+  const parts = words.map((w) => { if (w.startsWith('*')) on = true; const r = { w: w.replace(/\*/g, ''), hot: on }; if (/\*\W*$/.test(w)) on = false; return r; }).filter((p) => p.w);
+  const plain = parts.map((p) => p.w).join(' ');
+  let size = max + 6, lines: string[] = [];
+  do { size -= 6; ctx.font = `900 ${size}px ${FONT}`; lines = wrap(ctx, plain, 900); } while (size > 48 && (lines.length > 2 || lines.some((l) => ctx.measureText(l).width > 930)));
+  const pop = age < 0.1 ? 0.55 + 6 * age : 1.15 - 0.15 * Math.min(1, (age - 0.1) / 0.1);
+  ctx.save();
+  ctx.translate(W / 2, y); ctx.scale(pop, pop);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.24; ctx.strokeStyle = '#000';
+  const space = ctx.measureText(' ').width;
+  for (const pass of ['stroke', 'fill']) {
+    let i = 0;
+    lines.forEach((l, k) => {
+      let x = -ctx.measureText(l).width / 2;
+      const ly = (k - (lines.length - 1) / 2) * size * 1.14;
+      for (const w of l.split(' ')) { const p = parts[i++]; if (pass === 'stroke') ctx.strokeText(w, x, ly); else { ctx.fillStyle = p?.hot ? YELLOW : '#fff'; ctx.fillText(w, x, ly); } x += ctx.measureText(w).width + space; }
+    });
+  }
+  ctx.restore();
+}
+/** One slot per hit; they fill as the hits land, so viewers see that more is coming. */
+function drawCounter(ctx: SKRSContext2D, hits: number[], t: number) {
+  const gap = 92, x0 = W / 2 - ((hits.length - 1) * gap) / 2, y = 170;
+  hits.forEach((h, i) => {
+    const age = t - h, done = age >= 0, k = done ? 1 + 0.7 * Math.exp(-age * 9) : 1;
+    ctx.save(); ctx.translate(x0 + i * gap, y); ctx.scale(k, k);
+    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fillStyle = done ? RED : 'rgba(0,0,0,0.55)'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke();
+    if (done) { ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-13, -13); ctx.lineTo(13, 13); ctx.moveTo(13, -13); ctx.lineTo(-13, 13); ctx.stroke(); }
+    ctx.restore();
+  });
+}
+
+/** Everything the edit puts over the picture at time t. */
+function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t: number) {
+  const last = [...tl.hits].reverse().find((h) => t >= h - 1e-6), age = last == null ? 9 : t - last, final = last != null && last === tl.hits.at(-1);
+  const zoom = 1 + (final ? 0.24 : 0.13) * Math.exp(-age * (final ? 2.6 : 5)), shake = 16 * Math.exp(-age * 9);
+  ctx.save();
+  ctx.translate(W / 2 + Math.sin(t * 91) * shake, H * 0.46 + Math.cos(t * 77) * shake); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H * 0.46);
+  ctx.drawImage(pic, 0, 0); ctx.restore();
+  if (age < 0.14) { ctx.fillStyle = `rgba(255,255,255,${(0.5 * (1 - age / 0.14)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  const closing = tl.end && t >= tl.end.from - 1e-6;
+  if (closing) { ctx.fillStyle = `rgba(0,0,0,${(0.45 * Math.min(1, (t - tl.end!.from) / 0.2)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  if (c.edit?.counter) drawCounter(ctx, tl.hits, t);
+  const cap = tl.captions.find((x) => t >= x.from - 1e-6 && t < x.to - 1e-6);
+  if (closing) drawCaption(ctx, tl.end!.text, t - tl.end!.from, 820, 112);
+  else if (cap) drawCaption(ctx, cap.text, t - cap.from, 580);
+  ctx.textAlign = 'left';
+  if (c.credit) drawCredit(ctx, c.credit);
+  if (c.pay) drawAd(ctx);
 }
 
 export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
@@ -92,31 +149,56 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   mkdirSync(outDir, { recursive: true });
   const src = await fetchFootage(c.url), p = probe(src), len = c.end - c.start;
   if (c.end > p.duration + 0.2 || len < 3) throw new Error('The planned moment is outside the footage');
-  const videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png');
-  const args = ['-y', '-nostdin', '-ss', c.start.toFixed(2), '-t', len.toFixed(2), '-i', src];
-  let chain = pictureChain(c, p.width, p.height), last = 'pic', n = 1;
-  const layer = (name: string, draw: (ctx: SKRSContext2D) => void, when = '') => {
-    const f = join(outDir, `${name}.png`);
-    textLayer(f, draw); args.push('-i', f);
-    chain += `;[${last}][${n}:v]overlay=0:0${when}[${name}]`; last = name; n++;
+  const edit = cleanEdit(c.edit, c.start, c.end);
+  const tl = timeline(c.start, c.end, edit, c.endLine);
+  if (!edit.captions.length && c.hook) tl.captions = [{ from: 0, to: Math.min(HOOK_SEC, tl.end?.from ?? tl.duration), text: c.hook }];
+  const videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'), wav = join(outDir, 'mix.f32');
+
+  const cut = ['-ss', c.start.toFixed(2), '-t', len.toFixed(2), '-i', src];
+  const a = spawnSync('ffmpeg', ['-loglevel', 'error', '-nostdin', ...cut, '-vn', '-af', `loudnorm=I=-18:TP=-2:LRA=11,aresample=${RATE}`, '-ac', '2', '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+  if (a.status !== 0) throw new Error(`ffmpeg could not read the clip's sound: ${String(a.stderr).slice(-800)}`);
+  const game = new Float32Array(a.stdout.buffer.slice(a.stdout.byteOffset, a.stdout.byteOffset + (a.stdout.length & ~3)));
+  const sound = mix(game, c.start, tl);
+  writeFileSync(wav, Buffer.from(sound.buffer));
+
+  const dec = spawn('ffmpeg', ['-loglevel', 'error', '-nostdin', ...cut, '-an', '-filter_complex', pictureChain(c, p.width, p.height, edit.focus.map((f) => ({ t: f.t - c.start, x: f.x }))), '-map', '[pic]', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', wav,
+    '-af', `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=${RATE},alimiter=limit=0.8:level=false,afade=t=out:st=${Math.max(0, tl.duration - 0.15).toFixed(2)}:d=0.15`, '-t', tl.duration.toFixed(3),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '10M', '-bufsize', '20M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', videoPath], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let err = '';
+  for (const s of [dec, enc]) s.stderr!.on('data', (d) => { err = (err + d).slice(-3000); });
+  const done = new Promise<number | null>((res, rej) => { enc.on('close', res); enc.on('error', rej); dec.on('error', rej); });
+  let broken = false;
+  enc.stdin.on('error', () => { broken = true; });
+
+  // the decoder hands out one picture per 1/30 s of the recording; skipped ones are dropped, frozen ones shown again
+  const size = W * H * 4, pic = createCanvas(W, H), pctx = pic.getContext('2d'), canvas = createCanvas(W, H), ctx = canvas.getContext('2d');
+  let held: Buffer[] = [], have = 0, index = -1, i = 0;
+  const step = async () => { // draws every output frame that shows the picture just read
+    while (i < tl.frames.length && Math.round((tl.frames[i] - c.start) * FPS) <= index && !broken) {
+      drawFrame(ctx, pic, tl, c, i / FPS);
+      if (!enc.stdin.write(canvas.data())) await Promise.race([once(enc.stdin, 'drain'), done]);
+      if (++i % 30 === 0) opts.onProgress?.(Math.min(99, Math.round((i / tl.frames.length) * 100)));
+    }
   };
-  if (c.credit) layer('credit', (ctx) => drawCredit(ctx, c.credit!));
-  if (c.pay) layer('ad', drawAd);
-  if (c.hook) layer('hook', (ctx) => drawHook(ctx, c.hook!), `:enable='lt(t,${HOOK_SEC})'`);
-  if (c.endLine) layer('end', (ctx) => drawHook(ctx, c.endLine!), `:enable='gte(t,${(len - END_SEC).toFixed(2)})'`);
-  const sound = `[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,afade=t=in:d=0.04,afade=t=out:st=${Math.max(0, len - 0.15).toFixed(2)}:d=0.15[snd]`;
-  args.push('-filter_complex', `${chain};${sound}`, '-map', `[${last}]`, '-map', '[snd]', '-t', len.toFixed(2),
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-progress', 'pipe:1', videoPath);
-  await new Promise<void>((res, rej) => {
-    const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let err = '';
-    ff.stdout.on('data', (d) => { const m = String(d).match(/out_time_us=(\d+)/); if (m) opts.onProgress?.(Math.min(99, Math.round(+m[1] / 1e4 / len))); });
-    ff.stderr.on('data', (d) => { err = (err + d).slice(-3000); });
-    ff.on('error', rej);
-    ff.on('close', (code) => (code === 0 ? res() : rej(new Error(`ffmpeg exited ${code}: ${err}`))));
-  });
+  for await (const chunk of dec.stdout) {
+    held.push(chunk as Buffer); have += (chunk as Buffer).length;
+    while (have >= size) {
+      const all = held.length === 1 ? held[0] : Buffer.concat(held);
+      const f = new Uint8ClampedArray(all.buffer.slice(all.byteOffset, all.byteOffset + size));
+      held = [all.subarray(size)]; have -= size; index++;
+      if (tl.frames.slice(i, i + 1).some((t) => Math.round((t - c.start) * FPS) <= index)) { pctx.putImageData(new ImageData(f, W, H), 0, 0); await step(); }
+    }
+    if (broken) break;
+  }
+  if (index < 0) throw new Error(`ffmpeg could not read the clip: ${err}`);
+  index = Infinity; await step(); // a recording a frame shorter than it says: the last picture stays
+  enc.stdin.end();
+  const code = await done;
+  if (code !== 0) throw new Error(`ffmpeg exited ${code}: ${err}`);
+  rmSync(wav, { force: true });
   const made = probe(videoPath);
-  if (Math.abs(made.duration - len) > 1) throw new Error(`The clip came out ${made.duration.toFixed(1)}s long instead of ${len.toFixed(1)}s`);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', lim(c.peak - c.start, 0, len - 0.5).toFixed(2), '-i', videoPath, '-frames:v', '1', thumbPath]);
+  if (Math.abs(made.duration - tl.duration) > 1) throw new Error(`The clip came out ${made.duration.toFixed(1)}s long instead of ${tl.duration.toFixed(1)}s`);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', lim((tl.captions[0]?.from ?? 0) + 0.5, 0, tl.duration - 0.5).toFixed(2), '-i', videoPath, '-frames:v', '1', thumbPath]);
   return { videoPath, thumbPath, durationSec: made.duration, winner: null, qa: [] };
 }

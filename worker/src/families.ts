@@ -1,3 +1,4 @@
+import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
 
 /**
@@ -149,23 +150,27 @@ No competitors; optional hero ball + tagline.`,
 FAMILIES.clips = {
   id: 'clips', label: 'Gameplay clips', vaultGroup: 'Clips',
   about: 'short vertical clips cut from real gameplay recordings and streams (for example Roblox)',
-  ideator: `- The plan is a CUT of a real recording: which moment, where it starts and ends, and how the wide picture becomes vertical. Nothing is drawn or simulated.
+  ideator: `- The plan is a CUT of a real recording: which moment, where it starts and ends, and how the wide picture becomes vertical. You choose the moment first; then you see it frame by frame and plan the edit.
 - Length: 8-45 seconds. Start late: no more build-up than a new viewer needs. End within about a second of the payoff.
 - layout "crop": the picture fills the screen, only about a third of its width shows, centred on focusX. For action that stays in one place.
+- layout "tall": nearly half the width over most of the screen, with a blurred strip above (for the hit counter) and below. The best default for fast first-person fights.
 - layout "square": the middle ${Math.round((9 / 16) * 100)}% of the width, centred on focusX, over a blurred copy. For action that moves around.
 - layout "wide": the whole picture, small, over a blurred copy. Only when both edges matter.
 - layout "stack": the player's face camera on top, the game (centred on focusX) under it. Only when the frames show a face camera; give its box in "face".
-- The crop does not move during the clip, so check that the action stays inside it in all six frames.
-- hook: an optional line drawn over the first 3 seconds; the channel's rules decide whether it is wanted. "" = no text. The credit, a "Paid ad" label on paid clips, and the end line a campaign asks for (last 3 seconds) are drawn by the engine.
+- The crop stays at focusX unless the edit gives focus points; then it glides between them, so it can follow someone. Don't swing it back and forth.
+- What the edit can do (the channel's rules decide how much of it): hits (on each one the picture freezes for an instant, zooms in and flashes, with hitSound; the last hit is the biggest and also booms), counter (one slot per hit at the top, filled as they land, so viewers see how many are still to come), captions (big words that pop in and stay until the next one, at most 2.8 seconds), skips (dead time cut out).
+- Sounds: bell (a bright counter bell, a tone higher on every hit), boom (a deep thud), whoosh, pop, riser (builds up for a second: start it a second before a hit), none. A caption that starts on a hit gets the hit's sound.
+- Keep captions short enough to read before the next one starts. "hook" is only the first caption's idea; the edit writes the final words.
+- The credit, a "Paid ad" label on paid clips, and the end line a campaign asks for (last 2.4 seconds, over a darkened picture) are drawn by the engine.
 - Never name or describe a real person beyond the credited creator, and never put words in anyone's mouth.`,
   review: (spec) => {
-    const c = (spec.custom as { clip?: { layout?: string; credit?: string; hook?: string; endLine?: string; pay?: unknown } } | undefined)?.clip;
+    const c = (spec.custom as { clip?: { layout?: string; credit?: string; hook?: string; endLine?: string; pay?: unknown; edit?: Edit } } | undefined)?.clip;
     return {
-      lastFrame: 'the last frame of the moment, about a second after its payoff (no end card)' + (c?.endLine ? `, with the line "${c.endLine}" over it` : ''),
-      sense: 'someone who never saw the recording understands what is happening, the payoff the title promises is in the clip, and the action stays inside the crop',
-      notRandom: 'This is real footage: other players, menus and game effects are part of it.',
-      text: `${c?.credit ? `a small "Clip: ${c.credit}" label low on the left the whole time (the credit the creator is owed: never ask to remove it)` : 'nothing of its own'}${c?.pay ? ', a "Paid ad" label low on the left, above the credit, the whole time (required: never ask to remove it)' : ''}${c?.hook ? `, and the hook "${c.hook}" for the first 3 seconds` : ''}${c?.endLine ? `, and the line "${c.endLine}" for the last 3 seconds (required by the campaign: never ask to remove it)` : ''}. Text inside the game or the stream itself is part of the footage`,
-      extra: `The layout is "${c?.layout ?? 'crop'}": ${({ square: 'the game in a square over a blurred copy of itself', wide: 'the whole game picture, small, over a blurred copy of itself', stack: 'the player\'s face camera above the game' } as Record<string, string>)[c?.layout ?? ''] ?? 'the game fills the screen, its left and right sides cut away'}. The cut, the crop, the layout, the hook and the title all come from the plan, so mark their problems fix_in "plan".`,
+      lastFrame: 'the last frame of the moment, about a second after its payoff (no end card)' + (c?.endLine ? `, darkened, with the line "${c.endLine}" over it` : ''),
+      sense: 'someone who never saw the recording understands what is happening, the payoff the title promises is in the clip, and the action stays inside the crop. Check every caption against the frames around it: it must be true and appear when it happens. The captions and hits must give a reason to keep watching until the last one',
+      notRandom: 'This is real footage: other players, menus and game effects are part of it. A zoom, a white flash or a freeze on a hit, and a jump where dead time was cut out, are the edit.',
+      text: `${c?.credit ? `a small "Clip: ${c.credit}" label low on the left the whole time (the credit the creator is owed: never ask to remove it)` : 'nothing of its own'}${c?.pay ? ', a "Paid ad" label low on the left, above the credit, the whole time (required: never ask to remove it)' : ''}${c?.edit?.captions.length ? `, these timed captions one after another: ${c.edit.captions.map((x) => `"${x.text.replace(/\*/g, '')}"`).join(', ')}` : c?.hook ? `, and the hook "${c.hook}" for the first 3 seconds` : ''}${c?.edit?.counter ? `, a row of ${c.edit.hits.length} round slots at the top that fill with a red cross as each hit lands` : ''}${c?.endLine ? `, and the line "${c.endLine}" over a darkened picture for the last 2.4 seconds (required by the campaign: never ask to remove it)` : ''}. Text inside the game or the stream itself is part of the footage`,
+      extra: `The layout is "${c?.layout ?? 'crop'}": ${({ tall: 'the game over most of the screen, its sides cut away, with a blurred strip above and below', square: 'the game in a square over a blurred copy of itself', wide: 'the whole game picture, small, over a blurred copy of itself', stack: 'the player\'s face camera above the game' } as Record<string, string>)[c?.layout ?? ''] ?? 'the game fills the screen, its left and right sides cut away'}. The cut, the crop, the layout, the captions, the hits and the title all come from the plan, so mark their problems fix_in "plan".`,
     };
   },
 };
