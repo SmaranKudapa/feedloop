@@ -19,10 +19,12 @@ import type { SimSpec } from '../render/types.js';
 import { briefing, loadVault } from '../vault.js';
 import { cleanEdit, SFX, timeline, type Edit } from './edit.js';
 import { captionLines, fetchFootage, payOf, permissionProblem, type Footage, type Moment } from './footage.js';
-import { findMoments, SHORT } from './moments.js';
+import { findMoments, HOP, loudness, SHORT } from './moments.js';
 
 const PER_LOOK = 6, LOOKS = 3; // moments Claude sees at once, and how many times it may ask for others
 export const MIN_SEC = 8, MAX_SEC = 45;
+const CUT = 'clip_cut', CUT_MIN = 4; // "perfectly cut" clips may be much shorter and stop at their peak
+const minSec = (template: string, f?: Pick<Footage, 'end_line'>) => (template === CUT && !f?.end_line?.trim() ? CUT_MIN : MIN_SEC);
 
 const length = (sec: number) => (sec < 90 ? `${Math.round(sec)} seconds` : `${Math.round(sec / 60)} minutes`);
 const save = async (id: string, patch: Partial<Footage>) => must(await db.from('footage').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).select('id'));
@@ -115,13 +117,18 @@ const editSchema = {
 async function planEdit(channel: Channel, post: Post, c: Choice, clip: ClipPlan, f: Footage, file: string, before?: { edit?: Edit; problems: string }): Promise<{ clip: ClipPlan; title: string }> {
   const dir = join(config.workDir, `edit-${post.id}`);
   try {
-    const { images, every } = await filmstrip(file, clip.start, clip.end, dir);
+    const hard = minSec(c.template, f) === CUT_MIN, min = hard ? CUT_MIN : MIN_SEC;
+    // a cut on a scream needs room after the planned end, to choose where exactly it stops
+    const last = hard ? Math.min(Number(f.duration) || clip.end, clip.end + 2) : clip.end;
+    const { images, every } = await filmstrip(file, clip.start, last, dir);
+    const db = await loudness(file), sound: string[] = [];
+    for (let t = clip.start; t < last - 0.05; t += every) { const part = [...db.slice(Math.floor(t / HOP), Math.max(Math.floor(t / HOP) + 1, Math.floor((t + every) / HOP)))]; sound.push(`${t.toFixed(2)}:${Math.round(Math.max(...part, -90))}`); }
     const e = await askJSON<Partial<Edit> & { start: number; end: number; title: string }>(
-      `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nTHE CLIP TO EDIT: "${c.title}": ${c.concept}\nRecording: "${f.title}"${f.game ? `, game: ${f.game}` : ''}. The cut runs from ${clip.start}s to ${clip.end}s, layout "${clip.layout}".${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}${clip.endLine ? `\nAdded after your edit: "${clip.endLine}" over the last 2.4 seconds. Don't write it yourself.` : ''}\n\nFRAMES (images, left to right, top to bottom): the whole cut, one every ${every.toFixed(2)}s, its time in the recording in yellow at the bottom left. Use these times.${before ? `\n\nTHE LAST EDIT WAS TURNED DOWN: ${JSON.stringify(before.edit)}\nProblems: ${before.problems}` : ''}\n\nTASK: edit this clip so that someone scrolling stops at the first second and stays to the end.\n1. Go through the frames one by one and write down what really happens.\n2. hits: the exact payoffs. Take the first frame that shows each one. Count them carefully: a hit that is not in the frames is a lie.\n3. captions: they tell the story of the clip as it happens. The first one starts at the start of the cut and makes people need to know how it ends. Each later one adds something new right when it happens (a threat, a turn, a reaction). Nothing you can't see in the frames: no made-up numbers, distances or misses.\n4. skips: stretches where nothing happens. focus: only when the action leaves the middle.\n5. Tighten start and end if that helps; keep at least ${MIN_SEC} seconds.`,
+      `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nTHE CLIP TO EDIT: "${c.title}": ${c.concept}\nRecording: "${f.title}"${f.game ? `, game: ${f.game}` : ''}. The cut runs from ${clip.start}s to ${clip.end}s, layout "${clip.layout}".${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}${clip.endLine ? `\nAdded after your edit: "${clip.endLine}" over the last 2.4 seconds. Don't write it yourself.` : ''}\n\nFRAMES (images, left to right, top to bottom): the whole cut, one every ${every.toFixed(2)}s, its time in the recording in yellow at the bottom left. Use these times.\nSOUND LEVEL at the same times (dB, higher = louder; a sudden jump is a scream, a bang or a hit): ${sound.join(' ')}${before ? `\n\nTHE LAST EDIT WAS TURNED DOWN: ${JSON.stringify(before.edit)}\nProblems: ${before.problems}` : ''}\n\nTASK: edit this clip so that someone scrolling stops at the first second and stays to the end.\n1. Go through the frames one by one and write down what really happens.\n2. hits: the exact payoffs. Take the first frame that shows each one. Count them carefully: a hit that is not in the frames is a lie.\n3. captions: they tell the story of the clip as it happens. The first one starts at the start of the cut and makes people need to know how it ends. Each later one adds something new right when it happens (a threat, a turn, a reaction). Nothing you can't see in the frames: no made-up numbers, distances or misses.\n4. skips: stretches where nothing happens. focus: only when the action leaves the middle.\n5. ${hard ? `This is a PERFECTLY CUT clip: it stops dead on the scare, scream or surprise. Set end 0.2 to 0.5 seconds after the sound jumps or the thing appears, never later, so it cuts off in the middle of it. Build-up first: calm, quiet, few captions (one that sets it up, at most one more), no caption on or after the scare, no counter, and hits only if something before the end deserves one. Keep it between ${CUT_MIN} and 15 seconds.` : `Tighten start and end if that helps; keep at least ${MIN_SEC} seconds.`}`,
       editSchema, `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 4000, { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images });
-    let start = num(e.start, clip.start, clip.end, clip.start), end = num(e.end, clip.start, clip.end, clip.end);
-    if (end - start < MIN_SEC) { start = clip.start; end = clip.end; }
-    const edit = cleanEdit(e, start, end);
+    let start = num(e.start, clip.start, clip.end, clip.start), end = num(e.end, clip.start, last, clip.end);
+    if (end - start < min) { start = clip.start; end = clip.end; }
+    const edit = cleanEdit({ ...e, hardEnd: hard, ...(hard ? { counter: false } : {}) }, start, end, min);
     const hook = edit.captions[0] && edit.captions[0].t < start + 1.5 ? edit.captions[0].text.replace(/\*/g, '') : clip.hook;
     return { clip: { ...clip, start, end, peak: num(edit.hits.at(-1), start, end, num(clip.peak, start, end, end)), edit, hook }, title: String(e.title || c.title) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -153,10 +160,11 @@ const num = (v: unknown, lo: number, hi: number, d: number) => { const x = Numbe
 export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
   const total = Number(f.duration ?? m.end);
   let start = num(c.start, Math.max(0, m.start - 8), Math.max(0, m.peak - 2), m.start);
-  let end = num(c.end, Math.min(total, m.peak + 1.5), Math.min(total, m.end + 10), m.end);
+  const min = minSec(c.template, f), after = min === CUT_MIN ? 0.1 : 1.5;
+  let end = num(c.end, Math.min(total, m.peak + after), Math.min(total, m.end + 10), m.end);
   if (end - start > MAX_SEC) start = end - MAX_SEC;
-  if (end - start < MIN_SEC) start = Math.max(0, end - MIN_SEC);
-  if (end - start < MIN_SEC) end = Math.min(total, start + MIN_SEC);
+  if (end - start < min) start = Math.max(0, end - min);
+  if (end - start < min) end = Math.min(total, start + min);
   let layout: Layout = LAYOUTS.includes(c.layout as Layout) ? (c.layout as Layout) : 'square';
   let face: Box | undefined;
   if (layout === 'stack') {
@@ -176,7 +184,7 @@ export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
 export function toIdea(c: Choice, clip: ClipPlan): { idea: Idea; spec: SimSpec } {
   const title = String(c.title || c.concept).slice(0, 90);
   const spec: SimSpec = {
-    template: c.template, seed: 1, durationSec: timeline(clip.start, clip.end, cleanEdit(clip.edit, clip.start, clip.end), clip.endLine).duration, hook: clip.hook ?? title, competitors: [], custom: { clip },
+    template: c.template, seed: 1, durationSec: timeline(clip.start, clip.end, cleanEdit(clip.edit, clip.start, clip.end, clip.edit?.hardEnd ? CUT_MIN : undefined), clip.endLine).duration, hook: clip.hook ?? title, competitors: [], custom: { clip },
     palette: { bg: '#000000', fg: '#ffffff', accent: '#ffffff' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 },
   };
   return { idea: { title, concept: c.concept, why_viral: c.why_viral, predicted_score: num(c.predicted_score, 0, 100, 50), caption: String(c.caption ?? ''), hashtags: Array.isArray(c.hashtags) ? c.hashtags.slice(0, 6).map(String) : [], spec }, spec };
@@ -202,11 +210,13 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     const dir = join(config.workDir, `look-${post.id}`), files = [...new Set(looks.map((l) => l.f))], many = files.length > 1;
     const about = (f: Footage) => `"${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${length(Number(f.duration))}`;
     const rules = [...new Set(files.map((f) => f.rules).filter(Boolean))], own = [...new Set(files.flatMap(captionLines))].join(' | '), ends = [...new Set(files.map((f) => f.end_line?.trim()).filter(Boolean))];
+    // a clip that must close with a line can't stop dead, so that kind isn't offered for it
+    const fits = ends.length ? live.filter((x) => x.def.id !== CUT) : live, kinds = fits.length ? fits : live;
     let c: Choice;
     try {
       c = await askJSON<Choice>(
-        `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${live.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\n${many ? 'THE RECORDINGS: several short ones, one moment each (named below)' : `THE RECORDING: ${about(files[0])}`}.${rules.length ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${rules.join('\n---\n')}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${own || 'nothing'}${ends.length ? `\nDrawn over the last seconds for you: "${ends.join('" or "')}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${looks.map(({ m, f }, i) => `${i + 1}. ${many ? `${about(f)}: ` : ''}${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut (you edit it in the next step). Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
-        choiceSchema(live.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
+        `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${kinds.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\n${many ? 'THE RECORDINGS: several short ones, one moment each (named below)' : `THE RECORDING: ${about(files[0])}`}.${rules.length ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${rules.join('\n---\n')}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${own || 'nothing'}${ends.length ? `\nDrawn over the last seconds for you: "${ends.join('" or "')}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${looks.map(({ m, f }, i) => `${i + 1}. ${many ? `${about(f)}: ` : ''}${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut (you edit it in the next step). Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
+        choiceSchema(kinds.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
         { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images: [sheet(looks, dir)] });
     } finally { rmSync(dir, { recursive: true, force: true }); }
     const l = looks[Math.round(Number(c.pick)) - 1];

@@ -151,7 +151,7 @@ FAMILIES.clips = {
   id: 'clips', label: 'Gameplay clips', vaultGroup: 'Clips',
   about: 'short vertical clips cut from real gameplay recordings and streams (for example Roblox)',
   ideator: `- The plan is a CUT of a real recording: which moment, where it starts and ends, and how the wide picture becomes vertical. You choose the moment first; then you see it frame by frame and plan the edit.
-- Length: 8-45 seconds. Start late: no more build-up than a new viewer needs. End within about a second of the payoff.
+- Length: 8-45 seconds. Start late: no more build-up than a new viewer needs. End within about a second of the payoff. Only a "Perfectly cut" clip (clip_cut) differs: 4-15 seconds, and it stops dead on the scare or scream, with no counter and nothing after it.
 - layout "crop": the picture fills the screen, only about a third of its width shows, centred on focusX. For action that stays in one place.
 - layout "tall": nearly half the width over most of the screen, with a blurred strip above (for the hit counter) and below. The best default for fast first-person fights.
 - layout "square": the middle ${Math.round((9 / 16) * 100)}% of the width, centred on focusX, over a blurred copy. For action that moves around.
@@ -166,7 +166,7 @@ FAMILIES.clips = {
   review: (spec) => {
     const c = (spec.custom as { clip?: { layout?: string; credit?: string; hook?: string; endLine?: string; pay?: unknown; edit?: Edit } } | undefined)?.clip;
     return {
-      lastFrame: 'the last frame of the moment, about a second after its payoff (no end card)' + (c?.endLine ? `, darkened, with the line "${c.endLine}" over it` : ''),
+      lastFrame: (c?.edit?.hardEnd ? 'the scare, scream or surprise itself, cut off in the middle of it: this sudden stop is the point of the format, never ask for more time or an ending after it' : 'the last frame of the moment, about a second after its payoff (no end card)') + (c?.endLine ? `, darkened, with the line "${c.endLine}" over it` : ''),
       sense: 'someone who never saw the recording understands what is happening, the payoff the title promises is in the clip, and the action stays inside the crop. Check every caption against the frames around it: it must be true and appear when it happens. The captions and hits must give a reason to keep watching until the last one',
       notRandom: 'This is real footage: other players, menus and game effects are part of it. A zoom, a white flash or a freeze on a hit, and a jump where dead time was cut out, are the edit.',
       text: `${c?.credit ? `a small "Clip: ${c.credit}" label low on the left the whole time (the credit the creator is owed: never ask to remove it)` : 'nothing of its own'}${c?.pay ? ', a "Paid ad" label low on the left, above the credit, the whole time (required: never ask to remove it)' : ''}${c?.edit?.captions.length ? `, these timed captions one after another: ${c.edit.captions.map((x) => `"${x.text.replace(/\*/g, '')}"`).join(', ')}` : c?.hook ? `, and the hook "${c.hook}" for the first 3 seconds` : ''}${c?.edit?.counter ? `, a row of ${c.edit.hits.length} round slots at the top that fill with a red cross as each hit lands` : ''}${c?.endLine ? `, and the line "${c.endLine}" over a darkened picture for the last 2.4 seconds (required by the campaign: never ask to remove it)` : ''}. Text inside the game or the stream itself is part of the footage`,

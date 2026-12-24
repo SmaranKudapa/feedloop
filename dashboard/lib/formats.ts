@@ -31,6 +31,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_clutch', family: 'clips', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.', tags: ['v1', 'clips'] },
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
+  { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },
   { id: 'ring_escape', family: 'physics-sim', label: 'Ring escape', pitch: 'Balls break out of spinning rings.', tags: ['legacy'] },
   { id: 'growth_bounce', family: 'physics-sim', label: 'Growth bounce', pitch: 'A ball grows every bounce until it fills the arena.', tags: ['legacy'] },

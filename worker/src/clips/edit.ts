@@ -13,6 +13,7 @@ export interface Edit {
   captions: Caption[];
   skips: { from: number; to: number }[];
   focus: { t: number; x: number }[]; // where the crop looks, moving smoothly between these
+  hardEnd?: boolean;    // "perfectly cut": the video stops dead at its end, mid-scream, with nothing after it
 }
 export interface Cue { t: number; kind: Sfx; level: number; step: number }
 export interface Timeline {
@@ -28,7 +29,7 @@ const num = (v: unknown, lo: number, hi: number, d: number) => { const x = Numbe
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Claude's edit made safe: inside the cut, in order, never on top of each other, and no hit cut out. */
-export function cleanEdit(e: Partial<Edit> | undefined, start: number, end: number): Edit {
+export function cleanEdit(e: Partial<Edit> | undefined, start: number, end: number, minOut = MIN_OUT): Edit {
   const inside = (t: unknown) => Number.isFinite(Number(t)) && Number(t) >= start - 0.05 && Number(t) <= end - 0.1;
   const hits: number[] = [];
   for (const t of (Array.isArray(e?.hits) ? e.hits : []).filter(inside).map(Number).sort((a, b) => a - b)) if (!hits.length || t - hits[hits.length - 1] > 0.5) hits.push(r2(Math.max(start, t)));
@@ -42,16 +43,16 @@ export function cleanEdit(e: Partial<Edit> | undefined, start: number, end: numb
   let out = end - start;
   for (const s of (Array.isArray(e?.skips) ? e.skips : []).map((s) => ({ from: num(s?.from, start, end, start), to: num(s?.to, start, end, start) })).sort((a, b) => a.from - b.from)) {
     const from = Math.max(s.from, skips.at(-1)?.to ?? start), len = s.to - from;
-    if (len < 0.4 || hits.some((h) => h > from - 0.35 && h < s.to + 0.5) || out - len < MIN_OUT) continue;
+    if (len < 0.4 || hits.some((h) => h > from - 0.35 && h < s.to + 0.5) || out - len < minOut) continue;
     skips.push({ from: r2(from), to: r2(s.to) }); out -= len;
   }
   const focus = (Array.isArray(e?.focus) ? e.focus : []).filter((f) => f && inside(f.t)).map((f) => ({ t: r2(Number(f.t)), x: num(f.x, 0, 1, 0.5) })).sort((a, b) => a.t - b.t).slice(0, 12);
-  return { hits, counter: !!e?.counter && hits.length > 1, hitSound: SFX.includes(e?.hitSound as Sfx) ? e!.hitSound as Sfx : 'none', captions, skips, focus };
+  return { hits, counter: !!e?.counter && hits.length > 1, hitSound: SFX.includes(e?.hitSound as Sfx) ? e!.hitSound as Sfx : 'none', captions, skips, focus, ...(e?.hardEnd ? { hardEnd: true } : {}) };
 }
 
 export function timeline(start: number, end: number, edit: Edit, endLine?: string): Timeline {
   const frames: number[] = [], map: { src: number; out: number }[] = [], hits: number[] = [];
-  const holds = edit.hits.map((t, i) => ({ t, n: Math.round((i === edit.hits.length - 1 ? LAST_HOLD : HOLD) * FPS) }));
+  const holds = edit.hits.map((t, i) => ({ t, n: Math.round((i === edit.hits.length - 1 && !edit.hardEnd ? LAST_HOLD : HOLD) * FPS) }));
   for (let i = 0; start + i / FPS < end - 1e-6; i++) {
     const t = start + i / FPS;
     if (edit.skips.some((s) => t >= s.from && t < s.to)) continue;

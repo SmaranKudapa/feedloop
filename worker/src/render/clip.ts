@@ -149,7 +149,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   mkdirSync(outDir, { recursive: true });
   const src = await fetchFootage(c.url), p = probe(src), len = c.end - c.start;
   if (c.end > p.duration + 0.2 || len < 3) throw new Error('The planned moment is outside the footage');
-  const edit = cleanEdit(c.edit, c.start, c.end);
+  const edit = cleanEdit(c.edit, c.start, c.end, c.edit?.hardEnd ? 4 : undefined);
   const tl = timeline(c.start, c.end, edit, c.endLine);
   if (!edit.captions.length && c.hook) tl.captions = [{ from: 0, to: Math.min(HOOK_SEC, tl.end?.from ?? tl.duration), text: c.hook }];
   const videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'), wav = join(outDir, 'mix.f32');
@@ -163,7 +163,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
 
   const dec = spawn('ffmpeg', ['-loglevel', 'error', '-nostdin', ...cut, '-an', '-filter_complex', pictureChain(c, p.width, p.height, edit.focus.map((f) => ({ t: f.t - c.start, x: f.x }))), '-map', '[pic]', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'pipe'] });
   const enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', wav,
-    '-af', `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=${RATE},alimiter=limit=0.8:level=false,afade=t=out:st=${Math.max(0, tl.duration - 0.15).toFixed(2)}:d=0.15`, '-t', tl.duration.toFixed(3),
+    '-af', `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=${RATE},alimiter=limit=0.8:level=false,${edit.hardEnd ? 'anull' : `afade=t=out:st=${Math.max(0, tl.duration - 0.15).toFixed(2)}:d=0.15`}`, '-t', tl.duration.toFixed(3),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '10M', '-bufsize', '20M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', videoPath], { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
   for (const s of [dec, enc]) s.stderr!.on('data', (d) => { err = (err + d).slice(-3000); });
