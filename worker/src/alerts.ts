@@ -11,7 +11,7 @@ import { db } from './db.js';
 export type Check = { key: string; area: string; status: 'ok' | 'warn' | 'error'; message: string; fix?: string | null };
 // area, what and solved_at: the last problem and when it went away, for the morning summary (worker/src/digest.ts)
 export type Seen = Record<string, { status: Check['status']; at: string; quiet?: boolean; area?: string; what?: string; solved_at?: string }>;
-export type AlertSettings = { telegram_token?: string | null; telegram_chat_id?: string | number | null };
+export type AlertSettings = { telegram_token?: string | null; telegram_chat_id?: string | number | null; mute_posts?: boolean; mute_paid?: boolean };
 
 const QUIET_MS = 3 * 3600_000; // the same problem coming back within 3 hours doesn't ping again
 const RANK = { ok: 0, warn: 1, error: 2 } as const;
@@ -82,11 +82,13 @@ export async function telegram(token: string, chatId: string | number, text: str
   } catch { return false; }
 }
 
-/** A plain Telegram message (e.g. "video published"), if Telegram is connected. Never throws. */
-export async function notify(text: string): Promise<boolean> {
+/** A plain Telegram message (e.g. "video published"), if Telegram is connected. Never throws. `kind`: one the owner can
+ *  switch off on Home → Telegram alerts: 'posts' = a video went out, 'paid' = a paid clip has to be handed in. */
+export async function notify(text: string, kind?: 'posts' | 'paid'): Promise<boolean> {
   try {
     const { data } = await db.from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
     const s = ((data as any)?.value ?? {}) as AlertSettings;
+    if ((kind === 'posts' && s.mute_posts) || (kind === 'paid' && s.mute_paid)) return false;
     return s.telegram_token && s.telegram_chat_id ? await telegram(s.telegram_token, s.telegram_chat_id, text) : false;
   } catch { return false; }
 }

@@ -537,6 +537,16 @@ export async function setPlanCalibration(_: unknown, f: FormData): Promise<{ err
  * Connect the owner's own Telegram bot: check the token, find the chat where they pressed Start,
  * save both, and send a test. The token is never sent back to the browser.
  */
+/** Which Telegram messages go out (worker/src/alerts.ts notify). Problems and the morning summary always do. */
+export async function setTelegramMessages(kind: 'posts' | 'paid', on: boolean) {
+  await guard();
+  if (isDemo) return;
+  if (kind !== 'posts' && kind !== 'paid') throw new Error('Unknown message');
+  const prev = (must(await db().from('worker_state').select('value').eq('key', 'alerts').limit(1)) as { value?: Record<string, unknown> }[])[0]?.value ?? {};
+  must(await db().from('worker_state').upsert({ key: 'alerts', value: { ...prev, [`mute_${kind}`]: !on }, updated_at: now() }));
+  refresh();
+}
+
 export async function connectTelegram(_: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
   await guard();
   if (isDemo) return { error: null, ok: true };

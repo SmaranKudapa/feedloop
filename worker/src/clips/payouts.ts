@@ -23,8 +23,9 @@ export const pays = (pay: Pay, platform: string) => !Object.keys(pay.rates).leng
 
 type Pub = { post_id: string; platform: string; url: string | null; published_at: string; posts: { title: string | null; spec: any } };
 
-/** Adds every published paid clip that isn't on the list yet and tells the owner. Safe to run again; never throws. */
-export async function trackPayouts(channel: Channel, postId?: string): Promise<void> {
+/** Adds every published paid clip that isn't on the list yet and tells the owner. Safe to run again; never throws. True = a message was sent. */
+export async function trackPayouts(channel: Channel, postId?: string): Promise<boolean> {
+  let told = false;
   try {
     let q = db.from('publications').select('post_id,platform,url,published_at,posts!inner(title,spec)').eq('channel_id', channel.id).eq('status', 'published')
       .gte('published_at', new Date(Date.now() - DAYS * 86400_000).toISOString());
@@ -34,12 +35,12 @@ export async function trackPayouts(channel: Channel, postId?: string): Promise<v
       if (!pay || !pays(pay, p.platform)) return [];
       return [{ channel_id: channel.id, post_id: p.post_id, platform: p.platform, title: p.posts.title, clip_url: p.url, site: pay.site, campaign: pay.campaign, campaign_url: pay.url, rate: pay.rates[p.platform] ?? null, cap: pay.cap, posted_at: p.published_at, submit_by: submitBy(pay.site, p.platform, p.published_at) }];
     });
-    if (!rows.length) return;
+    if (!rows.length) return false;
     const added = must(await db.from('payouts').upsert(rows, { onConflict: 'post_id,platform', ignoreDuplicates: true }).select('*')) as (typeof rows);
     for (const r of added) {
       const by = r.submit_by && new Date(r.submit_by).toLocaleTimeString('en-US', { timeZone: channel.timezone, hour: 'numeric', minute: '2-digit' });
       const late = r.submit_by && new Date(r.submit_by).getTime() < Date.now();
-      await notify(`💵 SUBMIT THIS CLIP: ${r.campaign}\n\nWhat happened: "${r.title ?? 'A paid clip'}" is live on ${r.platform}.\n\nWhat to do: hand it in on ${SITES[r.site]}${late ? `. Its time limit was ${by}, so check if it is still accepted` : by ? ` before ${by}` : ''}, then mark it submitted in Feedloop (${channel.name}, References).\n\nClip: ${r.clip_url ?? '(no link)'}\nCampaign: ${r.campaign_url}`).catch(() => {});
+      told = await notify(`💵 SUBMIT THIS CLIP: ${r.campaign}\n\nWhat happened: "${r.title ?? 'A paid clip'}" is live on ${r.platform}.\n\nWhat to do: hand it in on ${SITES[r.site]}${late ? `. Its time limit was ${by}, so check if it is still accepted` : by ? ` before ${by}` : ''}, then mark it submitted in Feedloop (${channel.name}, References).\n\nClip: ${r.clip_url ?? '(no link)'}\nCampaign: ${r.campaign_url}`, 'paid') || told;
     }
     void report(`payouts:${channel.id}`, 'Payouts', 'ok', `${channel.name}: paid clips are being tracked.`, undefined, channel.id);
   } catch (e) {
@@ -47,4 +48,5 @@ export async function trackPayouts(channel: Channel, postId?: string): Promise<v
     console.error('payout tracking failed', msg);
     void report(`payouts:${channel.id}`, 'Payouts', 'error', `${channel.name}: a paid clip could not be added to the payouts list. ${msg.slice(0, 200)}`, 'It is tried again every run. Until then, find the clip on the Videos tab and submit it yourself.', channel.id);
   }
+  return told;
 }

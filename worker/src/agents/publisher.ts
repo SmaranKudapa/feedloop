@@ -69,11 +69,11 @@ export async function publish(channel: Channel, post: Post, retry = false) {
         void report(`platform:${channel.id}:${acct.platform}`, 'Platforms', d.status, `${channel.name} · ${acct.platform}: posting failed. ${d.why}. ${msg.slice(0, 250)}`, d.status === 'error' ? d.fix ?? `Reconnect ${acct.platform} on ${channel.name}'s Accounts tab (tokens expire or get revoked). If it keeps failing, check the app's status in the ${acct.platform} developer portal.` : undefined, channel.id);
       }
     }
-    if (links.length) await trackPayouts(channel, post.id); // paid clips: on the list and on the owner's phone right away
+    const told = links.length > 0 && await trackPayouts(channel, post.id); // paid clips: on the list and on the owner's phone right away
     const status = ok > 0 ? 'published' : 'failed';
     if (retry) {
       await db.from('posts').update({ status: 'published', locked_by: null }).eq('id', post.id);
-      if (links.length) { await run.ok(`Posted to ${links.length} more platform${links.length > 1 ? 's' : ''}`); await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" went out on a platform that failed earlier.\n\n${links.join('\n')}`); }
+      if (links.length) { await run.ok(`Posted to ${links.length} more platform${links.length > 1 ? 's' : ''}`); if (!told) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" went out on a platform that failed earlier.\n\n${links.join('\n')}`, 'posts'); }
       else await run.fail(new Error('Retry failed again'));
       return;
     }
@@ -85,8 +85,8 @@ export async function publish(channel: Channel, post: Post, retry = false) {
     // Math War: wins/losses, debuts and the tournament only move once a video is actually live
     if (ok && math) await mathPublished(channel).catch((e) => run.log(`Couldn't update the Math War records: ${e instanceof Error ? e.message : e}`, 'warn'));
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
-    // Telegram ping per published video
-    if (links.length) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" is live.\n\n${links.join('\n')}`);
+    // Telegram ping per published video (a paid clip's own message already says it is live)
+    if (links.length && !told) await notify(`📺 POSTED: ${channel.name}\n\nWhat happened: "${post.title ?? post.hook ?? 'New video'}" is live.\n\n${links.join('\n')}`, 'posts');
   } catch (e) {
     if (!retry && await strictSeries((post as any).series_id).catch(() => false)) { await holdSeriesPart(channel, post, e instanceof Error ? e.message : String(e)); await run.fail(e); return; }
     await db.from('posts').update({ status: retry ? 'published' : 'failed', error: e instanceof Error ? e.message : String(e), locked_by: null }).eq('id', post.id);

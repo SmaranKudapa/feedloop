@@ -20,11 +20,11 @@ export function valid(tz: string) {
 }
 
 /** Where System health alerts go (Home → Alerts). */
-export async function getAlerts(): Promise<{ telegram: { bot: string | null; connected: boolean } }> {
+export async function getAlerts(): Promise<{ telegram: { bot: string | null; connected: boolean; posts: boolean; paid: boolean } }> {
   await connection();
-  if (isDemo) return { telegram: { bot: null, connected: false } };
+  if (isDemo) return { telegram: { bot: null, connected: false, posts: true, paid: true } };
   const { data } = await db().from('worker_state').select('value').eq('key', 'alerts').maybeSingle();
   const v = (data as { value?: Record<string, any> } | null)?.value ?? {};
   // never send the bot token to the browser
-  return { telegram: { bot: v.telegram_bot ?? null, connected: !!(v.telegram_token && v.telegram_chat_id) } };
+  return { telegram: { bot: v.telegram_bot ?? null, connected: !!(v.telegram_token && v.telegram_chat_id), posts: !v.mute_posts, paid: !v.mute_paid } };
 }
