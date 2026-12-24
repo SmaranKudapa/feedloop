@@ -13,6 +13,8 @@
  *    Otherwise: the attempt is logged and tried again later (at most 2 a day per format). After 4
  *    failed attempts since the pause, the format is retired with a reason saying why. A format the owner
  *    locked in is never retired here: it stays paused (no more attempts) until its renderer is fixed.
+ * Skipped without using an attempt (the format stays paused, the others go on): an engine with no code a patch can
+ * start from (stories, math fights, clips), and a format with no rejected video to test on yet.
  * Every attempt shows in Activity (Format Lab) and in System health (Video engines).
  * Telegram: the format status change itself is announced by the lifecycle alert, so nothing is sent here.
  */
@@ -20,7 +22,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
-import { db, Run, type Channel } from '../db.js';
+import { db, must, Run, type Channel } from '../db.js';
 import { report } from '../health.js';
 import { askJSON } from '../llm.js';
 import { isPlanLimit } from '../limits.js';
@@ -42,12 +44,30 @@ interface PausedRow { channel_id: string; format_id: string; reason: string; sta
 async function loadState(): Promise<RepairState> {
   const { data } = await db.from('worker_state').select('value').eq('key', REPAIR_KEY).maybeSingle();
   const v = ((data as any)?.value ?? {}) as Partial<RepairState>;
-  return { patches: v.patches ?? {}, attempts: v.attempts ?? {} };
+  // tries logged before Dec 24 2026 that stopped for lack of test videos never tested anything, so they don't count
+  const attempts = Object.fromEntries(Object.entries(v.attempts ?? {}).map(([k, a]) => [k, a.filter((x) => !x.summary.startsWith('error: no rejected videos to test a fix against'))]));
+  return { patches: v.patches ?? {}, attempts };
 }
 async function saveState(s: RepairState) {
   // keep the log short: the last 20 attempts per format
   for (const k of Object.keys(s.attempts)) s.attempts[k] = s.attempts[k].slice(-20);
   await db.from('worker_state').upsert({ key: REPAIR_KEY, value: s, updated_at: new Date().toISOString() });
+}
+
+/** The engine that draws a format (variants reuse a built-in one). */
+const engineIdOf = (def: FormatDef) => (def.kind === 'variant' ? def.engine! : def.id);
+/** Is there engine code a patch can start from? Not for engines outside api.builtins (stories, math fights, clips):
+ *  a "patch" there would be a whole new engine written blind, so those wait for a fix in the worker's own code. */
+const patchable = (def: FormatDef) => (def.kind !== 'generated' && engineIdOf(def) in api.builtins) || !!(currentEngineCode(def.id) ?? def.code);
+
+/** One plain line per worker run for a format self-repair leaves alone for now. True the first time. */
+const noted = new Set<string>();
+function note(formatId: string, line: string) {
+  const key = `${formatId}: ${line}`;
+  if (noted.has(key)) return false;
+  noted.add(key);
+  console.log(`[inventor] ${line}`);
+  return true;
 }
 
 /** Source of a built-in engine class (and the Sim base class), read from the worker's own files. */
@@ -79,20 +99,30 @@ const patchSchema = {
 };
 
 /** Cheap checks before spending a Reviewer call: the engine's own measurements and that it finishes. */
-function hardProblems(res: { qa: { key: string; value: number }[]; durationSec: number }) {
+function hardProblems(res: { qa: { key: string; label: string; value: number; min?: number }[]; durationSec: number }) {
   const out: string[] = [];
   for (const q of res.qa ?? []) {
     const lim = QA_MIN[q.key];
     if (lim && q.value < lim.min) out.push(`${lim.problem} (${Math.round(q.value * 100)}%, needs ${Math.round(lim.min * 100)}%)`);
+    // the engine's own floor, which the producer drops videos for
+    else if (q.min != null && q.value < q.min) out.push(`${q.label}: ${(q.value * 100).toFixed(1)}% (needs ${(q.min * 100).toFixed(0)}%)`);
   }
   if (res.durationSec > 75) out.push(`video is ${Math.round(res.durationSec)}s long; the sim never resolves`);
   return out;
 }
 
-/** Rejected specs for this format (the failures to fix), newest first, plus one fresh seed. */
+/**
+ * Rejected specs for this format (the failures to fix), newest first, plus one fresh seed. Empty if there are none.
+ * The Reviewer's rejections are iterations; a video that failed the engine's own checks never gets that far
+ * (agents/producer.ts), so its plan is only on the dropped post.
+ */
 async function testSpecs(formatId: string): Promise<SimSpec[]> {
-  const { data } = await db.from('post_iterations').select('spec,created_at').eq('spec->>template', formatId).order('created_at', { ascending: false }).limit(4);
-  const specs = ((data ?? []) as { spec: SimSpec }[]).map((r) => r.spec).filter(Boolean);
+  const its = must(await db.from('post_iterations').select('post_id,spec,created_at').eq('spec->>template', formatId).order('created_at', { ascending: false }).limit(4)) as { post_id: string; spec: SimSpec; created_at: string }[];
+  const dropped = must(await db.from('posts').select('id,spec,updated_at').eq('status', 'failed').like('error', "Didn't pass review after%").eq('spec->>template', formatId).order('updated_at', { ascending: false }).limit(4)) as { id: string; spec: SimSpec; updated_at: string }[];
+  const specs = [
+    ...its.map((r) => ({ spec: r.spec, at: Date.parse(r.created_at) })),
+    ...dropped.filter((p) => !its.some((r) => r.post_id === p.id)).map((p) => ({ spec: p.spec, at: Date.parse(p.updated_at) })),
+  ].sort((a, b) => b.at - a.at).map((r) => r.spec);
   const out: SimSpec[] = [];
   if (specs[0]) out.push(specs[0]);
   if (specs[1] && JSON.stringify(specs[1].competitors) !== JSON.stringify(specs[0].competitors)) out.push(specs[1]);
@@ -171,6 +201,14 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
     const failed = log.filter((a) => !a.ok && new Date(a.at).getTime() >= since);
     const channelIds = paused.map((r) => r.channel_id);
 
+    // ---- nothing to patch: it stays paused until its code changes (engine-recover.ts), and no try is used
+    if (def && !patchable(def)) {
+      if (note(formatId, `Self-repair skips ${label}: it can't patch this kind of engine, so the format stays paused until the engine's code is fixed.`)) {
+        await report(`engine:${formatId}`, 'Video engines', 'warn', `${label} videos are paused because of a bug in how this format is drawn. Self-repair can't patch this kind of engine. Other formats keep posting.`, `Ask Claude to fix the ${label} renderer. It comes back by itself once the fix is in.`);
+      }
+      continue;
+    }
+
     // ---- given up: retire it (the lifecycle alert tells the owner, using this reason). Channels that locked
     // it in keep it paused instead; with no other channel left to retire it on, there's nothing to do.
     if (failed.length >= RETIRE_AFTER || !def) {
@@ -187,15 +225,17 @@ export async function repairEngines(minutesLeft = Infinity): Promise<boolean> {
     if (minutesLeft < MIN_MINUTES_LEFT) return false; // not enough time left in this run; next run
     const { data: ch } = await db.from('channels').select('*').eq('id', channelIds[0]).maybeSingle();
     if (!ch) continue;
-    await attempt(def, ch as Channel, paused, state, failed.length + 1);
+    const specs = await testSpecs(formatId);
+    if (!specs.length) { note(formatId, `Self-repair waits with ${label}: there is no rejected video to test a fix on yet.`); continue; }
+    await attempt(def, ch as Channel, paused, state, failed.length + 1, specs);
     return true;
   }
   return false;
 }
 
-async function attempt(def: FormatDef, channel: Channel, paused: PausedRow[], state: RepairState, n: number) {
+async function attempt(def: FormatDef, channel: Channel, paused: PausedRow[], state: RepairState, n: number, specs: SimSpec[]) {
   const formatId = def.id, label = def.label;
-  const engineId = def.kind === 'variant' ? def.engine! : formatId;
+  const engineId = engineIdOf(def);
   const run = await Run.start('inventor', channel.id, null, `Self-repair: fixing the ${label} renderer (try ${n} of ${RETIRE_AFTER})`);
   const dir = join(config.workDir, `repair-${formatId}-${Date.now()}`);
   const meta = { channelId: channel.id, agent: 'inventor' as const };
@@ -206,8 +246,6 @@ async function attempt(def: FormatDef, channel: Channel, paused: PausedRow[], st
     await saveState(s);
   };
   try {
-    const specs = await testSpecs(formatId);
-    if (!specs.length) throw new Error('no rejected videos to test a fix against');
     const issues = await issueText(formatId, channel.id);
     const history = (state.attempts[formatId] ?? []).filter((a) => !a.ok).slice(-3).map((a) => `- ${a.summary}`).join('\n');
     let previous: { code: string; problems: string[] } | undefined;
