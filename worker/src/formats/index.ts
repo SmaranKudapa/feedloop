@@ -189,17 +189,17 @@ export const FORMATS: FormatDef[] = [
   clip({
     id: 'clip_clutch', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.',
     guide: 'Someone nearly loses and makes it. Start where the trouble is clear and end just after the win. The title says what is at stake, not that it works out.',
-    design: 'Real gameplay of a close call, ending right after it is won.',
+    design: 'Real gameplay of a close call, edited with captions and sounds, ending right after it is won.',
   }),
   clip({
     id: 'clip_fail', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.',
     guide: 'A fall, a loss or a plan that goes wrong. Start while it still goes well and end on the fail or the first reaction to it. The title never says that it fails.',
-    design: 'Real gameplay that ends on the fail or the reaction to it; an abrupt end there is intended.',
+    design: 'Real gameplay, edited with captions and sounds, that ends on the fail or the reaction to it; an abrupt end there is intended.',
   }),
   clip({
     id: 'clip_wild', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.',
     guide: 'A surprise, chaos, a glitch or a strong reaction. Start just early enough to understand it. The title makes people curious about what happens without saying it.',
-    design: 'Real gameplay of something unexpected, ending just after it.',
+    design: 'Real gameplay of something unexpected, edited with captions and sounds, ending just after it.',
   }),
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,

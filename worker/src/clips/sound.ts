@@ -1,0 +1,52 @@
+/**
+ * The sound of an edited clip: the game's own sound following the cut (skips, freezes) with effects on top. Every effect
+ * is made here from scratch, so there is no licence to worry about.
+ */
+import type { Cue, Timeline } from './edit.js';
+import { FPS } from './edit.js';
+
+export const RATE = 48000;
+const TAU = Math.PI * 2;
+
+function effect(kind: Cue['kind'], step: number): Float32Array {
+  let seed = 7;
+  const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed / 0x7fffffff) * 2 - 1; };
+  const make = (sec: number, f: (x: number, i: number) => number) => Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) => f(i / RATE, i));
+  if (kind === 'bell') { // a counter bell: bright strike, long clean ring, a tone higher each time
+    const f0 = 1568 * 2 ** ((Math.min(step, 7) * 2) / 12);
+    const parts = [[1, 1, 1.1], [2.005, 0.45, 0.7], [2.76, 0.4, 0.5], [4.07, 0.2, 0.28], [5.4, 0.16, 0.16]];
+    return make(1.5, (x) => Math.min(1, x * 2500) * (parts.reduce((s, [r, a, d]) => s + a * Math.exp(-x / (d * 0.42)) * Math.sin(TAU * f0 * r * x), 0) * 0.36 + (x < 0.006 ? noise() * 0.35 : 0)));
+  }
+  if (kind === 'boom') { let lp = 0; return make(1.1, (x) => { lp += (noise() - lp) * 0.06; return Math.min(1, x * 400) * (Math.sin(TAU * (46 * x + 5.5 * (1 - Math.exp(-x * 16)))) * Math.exp(-x * 4.2) * 0.95 + lp * Math.exp(-x * 11) * 0.9); }); }
+  if (kind === 'whoosh') { let a = 0, b = 0; return make(0.38, (x) => { const k = x / 0.38, n = noise(); a += (n - a) * (0.05 + 0.4 * k); b += (a - b) * 0.03; return (a - b) * Math.sin(Math.PI * k) ** 2 * 0.75; }); }
+  if (kind === 'riser') { let a = 0; return make(1.1, (x) => { const k = x / 1.1; a += (noise() - a) * (0.03 + 0.3 * k * k); return (a * 0.5 + Math.sin(TAU * (240 * x + 330 * x * x)) * 0.16) * k * k * Math.min(1, (1.1 - x) * 60); }); }
+  return make(0.12, (x) => Math.sin(TAU * (520 * x + 1900 * x * x)) * Math.exp(-x * 34) * Math.min(1, x * 900) * 0.7); // pop
+}
+
+/** game = the recording's sound from the start of the cut, interleaved stereo. Returns the finished mix. */
+export function mix(game: Float32Array, start: number, tl: Timeline): Float32Array {
+  const total = Math.round(tl.duration * RATE), out = new Float32Array(total * 2), per = RATE / FPS, fade = 200;
+  // one run per stretch that plays straight through; a freeze is silent under its effect
+  for (let i = 0; i < tl.frames.length;) {
+    let j = i + 1;
+    while (j < tl.frames.length && Math.abs(tl.frames[j] - tl.frames[j - 1] - 1 / FPS) < 1e-3) j++;
+    const still = j === i + 1 && (tl.frames[i + 1] === tl.frames[i] || tl.frames[i - 1] === tl.frames[i]);
+    if (!still || j - i > 1) {
+      const from = Math.round((tl.frames[i] - start) * RATE), at = Math.round(i * per), n = Math.round((j - i) * per);
+      for (let k = 0; k < n; k++) {
+        const g = Math.min(1, k / fade, (n - k) / fade);
+        for (const ch of [0, 1]) { const o = (at + k) * 2 + ch; if (o < out.length) out[o] = (game[(from + k) * 2 + ch] ?? 0) * g * 0.7; }
+      }
+    }
+    i = j;
+  }
+  for (const c of tl.cues) {
+    const fx = effect(c.kind, c.step), at = Math.round(c.t * RATE);
+    for (let k = 0; k < fx.length && at + k < total; k++) {
+      const duck = c.kind === 'bell' || c.kind === 'boom' ? 1 - 0.45 * Math.exp(-k / (RATE * 0.25)) : 1; // the hit is heard over the game
+      for (const ch of [0, 1]) { const o = (at + k) * 2 + ch; out[o] = out[o] * duck + fx[k] * c.level * 0.8; }
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i]);
+  return out;
+}

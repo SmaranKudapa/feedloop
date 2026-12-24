@@ -93,7 +93,7 @@ export function probe(file: string): Probe {
   return { duration, width: v.width, height: v.height, audio: (j.streams ?? []).some((s: any) => s.codec_type === 'audio') };
 }
 
-/** The recording on disk: downloaded once per run, the two latest kept. */
+/** The recording on disk: downloaded once per run, the latest ones kept. */
 export async function fetchFootage(link: string): Promise<string> {
   if (process.env.CLIP_LOCAL_FILE) return process.env.CLIP_LOCAL_FILE; // trying the engine on a file (clips/sample.ts)
   const url = fileUrl(link), dir = DIR();
@@ -101,9 +101,12 @@ export async function fetchFootage(link: string): Promise<string> {
   const file = join(dir, `${createHash('sha1').update(url).digest('hex')}.video`);
   if (existsSync(file)) { utimesSync(file, new Date(), new Date()); return file; }
   const old = readdirSync(dir).map((n) => join(dir, n)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  for (const f of old.slice(1)) rmSync(f, { force: true });
+  // the latest one always stays, and more as long as they are small (short ready-made clips are looked at together)
+  let kept = 0;
+  old.forEach((f, i) => { kept += statSync(f).size; if (i && kept > 1.5 * 1024 ** 3) rmSync(f, { force: true }); });
   const r = await open(url);
-  if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status}). Is it shared with "anyone with the link"?`);
+  if (r.status === 401 || r.status === 403) throw new Error(`The site refused the download (${r.status}). Share the file with "anyone with the link"; if it is already open to everyone, that site blocks Feedloop, so put the file on Google Drive and use that link`);
+  if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status})`);
   if (/text\/html/.test(r.headers.get('content-type') ?? '')) { await r.body.cancel(); throw new Error('The link opens a web page, not a video. Share the file with "anyone with the link"'); }
   if (Number(r.headers.get('content-length')) > MAX_BYTES) { await r.body.cancel(); throw new Error('The footage is over 6 GB. Split it into shorter files'); }
   let n = 0;

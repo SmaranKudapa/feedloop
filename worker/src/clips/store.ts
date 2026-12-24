@@ -2,6 +2,7 @@
  * Plans gameplay clips: picks a recording we may use, finds its moments (once), lets Claude look at the best unused
  * ones and choose, and turns the choice into a plan the renderer can cut (render/clip.ts).
  */
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,8 +17,9 @@ import { askJSON } from '../llm.js';
 import { clipOf, LAYOUTS, type Box, type ClipPlan, type Layout } from '../render/clip.js';
 import type { SimSpec } from '../render/types.js';
 import { briefing, loadVault } from '../vault.js';
+import { cleanEdit, SFX, timeline, type Edit } from './edit.js';
 import { captionLines, fetchFootage, payOf, permissionProblem, type Footage, type Moment } from './footage.js';
-import { findMoments } from './moments.js';
+import { findMoments, SHORT } from './moments.js';
 
 const PER_LOOK = 6, LOOKS = 3; // moments Claude sees at once, and how many times it may ask for others
 export const MIN_SEC = 8, MAX_SEC = 45;
@@ -44,18 +46,72 @@ async function usedWindows(channel: Channel, postId: string): Promise<{ windows:
   return { windows, last: posts.length ? clipOf(posts[0].spec)?.footage ?? null : null, titles: posts.slice(0, 20).map((p) => p.title ?? '').filter(Boolean) };
 }
 
+/** A moment together with the recording it is in: moments of several short files can be compared side by side. */
+interface Look { m: Moment; f: Footage; file: string }
 /** Rows of six frames, one row per moment, so Claude sees what happens and where the action and the face camera are. */
-function sheet(file: string, moments: Moment[], dir: string): string {
+function sheet(looks: Look[], dir: string): string {
   mkdirSync(dir, { recursive: true });
-  moments.forEach((m, r) => {
+  looks.forEach(({ m, file }, r) => {
     for (let k = 0; k < 6; k++) {
       const t = m.start + ((m.end - m.start) * (k + 0.5)) / 6;
       execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', t.toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2', join(dir, `m-${String(r * 6 + k).padStart(3, '0')}.png`)]);
     }
   });
   const out = join(dir, 'sheet.png');
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(dir, 'm-%03d.png'), '-vf', `tile=6x${moments.length}:padding=6:color=white`, '-frames:v', '1', out]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(dir, 'm-%03d.png'), '-vf', `tile=6x${looks.length}:padding=6:color=white`, '-frames:v', '1', out]);
   return `data:image/png;base64,${readFileSync(out).toString('base64')}`;
+}
+
+const COLS = 5, ROWS = 6, SHEETS = 3;
+/** The whole cut, frame by frame, each with its exact time: this is what the edit is timed on. */
+async function filmstrip(file: string, start: number, end: number, dir: string): Promise<{ images: string[]; every: number }> {
+  mkdirSync(dir, { recursive: true });
+  const every = Math.max(1 / 6, (end - start) / (COLS * ROWS * SHEETS)), times: number[] = [];
+  for (let t = start; t < end - 0.05; t += every) times.push(t);
+  const w = 300, h = 188, images: string[] = [];
+  for (let s = 0; s < times.length; s += COLS * ROWS) {
+    const part = times.slice(s, s + COLS * ROWS), c = createCanvas(COLS * (w + 4), Math.ceil(part.length / COLS) * (h + 4)), ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    for (const [i, t] of part.entries()) {
+      const p = join(dir, 'f.jpg'), x = (i % COLS) * (w + 4), y = Math.floor(i / COLS) * (h + 4);
+      execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', t.toFixed(3), '-i', file, '-frames:v', '1', '-q:v', '3', '-vf', `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`, p]);
+      ctx.drawImage(await loadImage(readFileSync(p)), x, y);
+      ctx.fillStyle = '#000'; ctx.fillRect(x, y + h - 26, 66, 26); ctx.fillStyle = '#ffe14d'; ctx.font = '700 20px Inter, "DejaVu Sans", sans-serif'; ctx.fillText(t.toFixed(2), x + 6, y + h - 6);
+    }
+    images.push(`data:image/png;base64,${c.toBuffer('image/png').toString('base64')}`);
+  }
+  return { images, every };
+}
+
+const editSchema = {
+  type: 'object', required: ['what_happens', 'start', 'end', 'hits', 'counter', 'hitSound', 'captions', 'skips', 'focus', 'title'],
+  properties: {
+    what_happens: { type: 'string', description: 'first, for yourself: what really happens, with times, only what the frames show' },
+    start: { type: 'number' }, end: { type: 'number' },
+    hits: { type: 'array', items: { type: 'number' }, description: 'the time of the FIRST frame in which each payoff has just happened (the kill, the save, the fall), at most 8' },
+    counter: { type: 'boolean', description: 'show one slot per hit that fills as they land (only when the hits are the same kind of thing)' },
+    hitSound: { type: 'string', enum: SFX },
+    captions: { type: 'array', items: { type: 'object', required: ['t', 'text', 'sound'], properties: { t: { type: 'number' }, text: { type: 'string', description: 'max 7 words; put *stars* around the words to colour' }, sound: { type: 'string', enum: SFX } } } },
+    skips: { type: 'array', items: { type: 'object', required: ['from', 'to'], properties: { from: { type: 'number' }, to: { type: 'number' } } }, description: 'dead time to cut out' },
+    focus: { type: 'array', items: { type: 'object', required: ['t', 'x'], properties: { t: { type: 'number' }, x: { type: 'number' } } }, description: 'where the crop looks over time (0 left edge, 0.5 middle, 1 right edge of the whole picture)' },
+    title: { type: 'string', description: 'the title, corrected if the frames show it was wrong; max 70 characters' },
+  },
+};
+
+/** Second look: Claude sees the whole cut frame by frame and edits it. The first look only chose the moment. */
+async function planEdit(channel: Channel, post: Post, c: Choice, clip: ClipPlan, f: Footage, file: string, before?: { edit?: Edit; problems: string }): Promise<{ clip: ClipPlan; title: string }> {
+  const dir = join(config.workDir, `edit-${post.id}`);
+  try {
+    const { images, every } = await filmstrip(file, clip.start, clip.end, dir);
+    const e = await askJSON<Partial<Edit> & { start: number; end: number; title: string }>(
+      `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nTHE CLIP TO EDIT: "${c.title}": ${c.concept}\nRecording: "${f.title}"${f.game ? `, game: ${f.game}` : ''}. The cut runs from ${clip.start}s to ${clip.end}s, layout "${clip.layout}".${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}${clip.endLine ? `\nAdded after your edit: "${clip.endLine}" over the last 2.4 seconds. Don't write it yourself.` : ''}\n\nFRAMES (images, left to right, top to bottom): the whole cut, one every ${every.toFixed(2)}s, its time in the recording in yellow at the bottom left. Use these times.${before ? `\n\nTHE LAST EDIT WAS TURNED DOWN: ${JSON.stringify(before.edit)}\nProblems: ${before.problems}` : ''}\n\nTASK: edit this clip so that someone scrolling stops at the first second and stays to the end.\n1. Go through the frames one by one and write down what really happens.\n2. hits: the exact payoffs. Take the first frame that shows each one. Count them carefully: a hit that is not in the frames is a lie.\n3. captions: they tell the story of the clip as it happens. The first one starts at the start of the cut and makes people need to know how it ends. Each later one adds something new right when it happens (a threat, a turn, a reaction). Nothing you can't see in the frames: no made-up numbers, distances or misses.\n4. skips: stretches where nothing happens. focus: only when the action leaves the middle.\n5. Tighten start and end if that helps; keep at least ${MIN_SEC} seconds.`,
+      editSchema, `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 4000, { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images });
+    let start = num(e.start, clip.start, clip.end, clip.start), end = num(e.end, clip.start, clip.end, clip.end);
+    if (end - start < MIN_SEC) { start = clip.start; end = clip.end; }
+    const edit = cleanEdit(e, start, end);
+    const hook = edit.captions[0] && edit.captions[0].t < start + 1.5 ? edit.captions[0].text.replace(/\*/g, '') : clip.hook;
+    return { clip: { ...clip, start, end, peak: num(edit.hits.at(-1), start, end, num(clip.peak, start, end, end)), edit, hook }, title: String(e.title || c.title) };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 export interface Choice {
@@ -107,7 +163,7 @@ export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
 export function toIdea(c: Choice, clip: ClipPlan): { idea: Idea; spec: SimSpec } {
   const title = String(c.title || c.concept).slice(0, 90);
   const spec: SimSpec = {
-    template: c.template, seed: 1, durationSec: clip.end - clip.start, hook: clip.hook ?? title, competitors: [], custom: { clip },
+    template: c.template, seed: 1, durationSec: timeline(clip.start, clip.end, cleanEdit(clip.edit, clip.start, clip.end), clip.endLine).duration, hook: clip.hook ?? title, competitors: [], custom: { clip },
     palette: { bg: '#000000', fg: '#ffffff', accent: '#ffffff' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 },
   };
   return { idea: { title, concept: c.concept, why_viral: c.why_viral, predicted_score: num(c.predicted_score, 0, 100, 50), caption: String(c.caption ?? ''), hashtags: Array.isArray(c.hashtags) ? c.hashtags.slice(0, 6).map(String) : [], spec }, spec };
@@ -126,6 +182,32 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   // the recording being redone first, then others than the last video's, so the channel isn't one creator in a row
   const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
+  /** Shows Claude some moments; the one it picks comes back planned and edited. */
+  const look = async (looks: Look[]): Promise<{ idea: Idea; spec: SimSpec } | null> => {
+    const dir = join(config.workDir, `look-${post.id}`), files = [...new Set(looks.map((l) => l.f))], many = files.length > 1;
+    const about = (f: Footage) => `"${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${length(Number(f.duration))}`;
+    const rules = [...new Set(files.map((f) => f.rules).filter(Boolean))], own = [...new Set(files.flatMap(captionLines))].join(' | '), ends = [...new Set(files.map((f) => f.end_line?.trim()).filter(Boolean))];
+    let c: Choice;
+    try {
+      c = await askJSON<Choice>(
+        `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${live.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\n${many ? 'THE RECORDINGS: several short ones, one moment each (named below)' : `THE RECORDING: ${about(files[0])}`}.${rules.length ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${rules.join('\n---\n')}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${own || 'nothing'}${ends.length ? `\nDrawn over the last seconds for you: "${ends.join('" or "')}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${looks.map(({ m, f }, i) => `${i + 1}. ${many ? `${about(f)}: ` : ''}${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut (you edit it in the next step). Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
+        choiceSchema(live.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
+        { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images: [sheet(looks, dir)] });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+    const l = looks[Math.round(Number(c.pick)) - 1];
+    if (l) {
+      const same = before && before.footage === l.f.id && Math.abs(before.peak - l.m.peak) < 30 ? { edit: before.edit, problems: redo!.problems } : undefined;
+      const r = await planEdit(channel, post, c, toPlan(c, l.m, l.f), l.f, l.file, same);
+      await run.log(`Edited "${r.title}": ${r.clip.edit!.hits.length} hits, ${r.clip.edit!.captions.length} captions`, 'info', { edit: r.clip.edit });
+      return toIdea({ ...c, title: r.title }, r.clip);
+    }
+    for (const x of looks) x.m.skip = true;
+    for (const f of files) await save(f.id, { moments: f.moments, ...((f.moments ?? []).every((m) => m.skip) ? { status: 'used_up' as const } : {}) });
+    await run.log(`None of the ${looks.length} moments shown were good enough`);
+    return null;
+  };
+  const broken: string[] = []; // why recordings couldn't be opened, so the error says that instead of "add more"
+  let short: Look[] = []; // ready-made clips wait here, so Claude picks the best of several and not the first one
   for (const f of order) {
     const no = permissionProblem(f);
     if (no) { await save(f.id, { status: 'error', error: `Not used: ${no}` }); await run.log(`Skipped "${f.title}": ${no}`, 'warn'); continue; }
@@ -142,26 +224,26 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await save(f.id, { status: 'error', error: msg.slice(0, 400) });
+      broken.push(msg);
       await run.log(`"${f.title}" can't be used: ${msg}`, 'warn');
       continue;
     }
-    for (let look = 0; look < LOOKS; look++) {
-      const batch = unused(f.moments ?? [], taken.filter((w) => w.footage === f.id)).slice(0, PER_LOOK);
+    const free = () => unused(f.moments ?? [], taken.filter((w) => w.footage === f.id)).slice(0, PER_LOOK).map((m) => ({ m, f, file }));
+    if (Number(f.duration) <= SHORT) {
+      const one = free();
+      if (!one.length) { await save(f.id, { status: 'used_up' }); continue; }
+      short.push(...one);
+      if (short.length >= PER_LOOK) { const r = await look(short); if (r) return r; short = []; }
+      continue;
+    }
+    for (let k = 0; k < LOOKS; k++) {
+      const batch = free();
       if (!batch.length) { await save(f.id, { status: 'used_up' }); break; }
-      const dir = join(config.workDir, `look-${post.id}`);
-      let c: Choice;
-      try {
-        c = await askJSON<Choice>(
-          `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${live.map((x) => `[${Math.round(x.weight * 100)}%] ${catalog([x.def])}`).join('\n')}\n\nTHE RECORDING: "${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${length(Number(f.duration))}.${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${captionLines(f).join(' | ') || 'nothing'}${f.end_line?.trim() ? `\nDrawn over the last 3 seconds for you: "${f.end_line.trim()}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${batch.map((m, i) => `${i + 1}. ${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut. Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
-          choiceSchema(live.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
-          { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images: [sheet(file, batch, dir)] });
-      } finally { rmSync(dir, { recursive: true, force: true }); }
-      const m = batch[Math.round(Number(c.pick)) - 1];
-      if (m) return toIdea(c, toPlan(c, m, f));
-      for (const b of batch) b.skip = true;
-      await save(f.id, { moments: f.moments });
-      await run.log(`None of the ${batch.length} moments shown from "${f.title}" were good enough`);
+      const r = await look(batch);
+      if (r) return r;
     }
   }
+  if (short.length) { const r = await look(short); if (r) return r; }
+  if (broken.length) throw new Error(`${broken.length} of ${order.length} recordings couldn't be opened, and the others have no moments left. ${broken[0]}`);
   throw new Error('No good moment is left in this channel\'s footage. Add more on the References tab.');
 }
