@@ -72,12 +72,12 @@ function drawCredit(ctx: SKRSContext2D, credit: string) {
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 20, y + (size + 26) / 2 + 1);
 }
-/** Paid clips say so from the first frame: high on the left, above where a hook starts. */
+/** Paid clips say so from the first frame: low on the left, right above the credit (Smaran, Dec 23 2026) and clear of the apps' own title and buttons. */
 function drawAd(ctx: SKRSContext2D) {
   ctx.font = `700 34px ${FONT}`;
   const w = ctx.measureText('Paid ad').width;
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(44, 150, w + 40, 60, 14); ctx.fill();
-  ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 181);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(44, 1458, w + 40, 60, 14); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 1489);
 }
 function drawHook(ctx: SKRSContext2D, hook: string) {
   let size = 84, lines: string[] = [];

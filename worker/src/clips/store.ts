@@ -126,6 +126,7 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   // the recording being redone first, then others than the last video's, so the channel isn't one creator in a row
   const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
+  const broken: string[] = []; // why recordings couldn't be opened, so the error says that instead of "add more"
   for (const f of order) {
     const no = permissionProblem(f);
     if (no) { await save(f.id, { status: 'error', error: `Not used: ${no}` }); await run.log(`Skipped "${f.title}": ${no}`, 'warn'); continue; }
@@ -142,6 +143,7 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await save(f.id, { status: 'error', error: msg.slice(0, 400) });
+      broken.push(msg);
       await run.log(`"${f.title}" can't be used: ${msg}`, 'warn');
       continue;
     }
@@ -163,5 +165,6 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
       await run.log(`None of the ${batch.length} moments shown from "${f.title}" were good enough`);
     }
   }
+  if (broken.length) throw new Error(`${broken.length} of ${order.length} recordings couldn't be opened, and the others have no moments left. ${broken[0]}`);
   throw new Error('No good moment is left in this channel\'s footage. Add more on the References tab.');
 }

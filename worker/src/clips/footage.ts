@@ -103,7 +103,8 @@ export async function fetchFootage(link: string): Promise<string> {
   const old = readdirSync(dir).map((n) => join(dir, n)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   for (const f of old.slice(1)) rmSync(f, { force: true });
   const r = await open(url);
-  if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status}). Is it shared with "anyone with the link"?`);
+  if (r.status === 401 || r.status === 403) throw new Error(`The site refused the download (${r.status}). Share the file with "anyone with the link"; if it is already open to everyone, that site blocks Feedloop, so put the file on Google Drive and use that link`);
+  if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status})`);
   if (/text\/html/.test(r.headers.get('content-type') ?? '')) { await r.body.cancel(); throw new Error('The link opens a web page, not a video. Share the file with "anyone with the link"'); }
   if (Number(r.headers.get('content-length')) > MAX_BYTES) { await r.body.cancel(); throw new Error('The footage is over 6 GB. Split it into shorter files'); }
   let n = 0;
