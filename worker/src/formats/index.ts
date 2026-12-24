@@ -201,6 +201,11 @@ export const FORMATS: FormatDef[] = [
     guide: 'A surprise, chaos, a glitch or a strong reaction. Start just early enough to understand it. The title makes people curious about what happens without saying it.',
     design: 'Real gameplay of something unexpected, edited with captions and sounds, ending just after it.',
   }),
+  clip({
+    id: 'clip_cut', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.',
+    guide: 'A scare, a scream or a surprise that the video stops dead on. Start in the calm before it and end the instant it hits (your end is the scare itself, not after it). Works best with a jump scare, a monster around the corner or a sudden death. The title is calm and gives nothing away.',
+    design: 'Real gameplay with a quiet build-up that stops dead on the scare or scream. The abrupt end in the middle of it is the joke and is intended; there is nothing after it.',
+  }),
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',

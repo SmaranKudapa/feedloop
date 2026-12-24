@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { probe, type Moment } from './footage.js';
 
-const HOP = 0.1; // seconds per loudness reading
+export const HOP = 0.1; // seconds per loudness reading
 const RATE = 8000;
 export const SHORT = 30; // a file this short was already cut by its owner: it is one moment, used as it is
 const LOOK = 30; // how many sound peaks get their picture checked
