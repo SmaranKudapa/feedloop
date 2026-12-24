@@ -31,7 +31,7 @@ import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
 import { CLIP_FAMILY, MATH_FAMILY } from './formats/index.js';
-import { hasFootage } from './clips/store.js';
+import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
 
@@ -57,9 +57,9 @@ async function plan(channel: Channel) {
   }
   // clips need footage: with none left the channel waits for more instead of failing every video
   if (channelFamily(channel) === CLIP_FAMILY) {
-    const some = await hasFootage(channel);
-    void report(`footage:${channel.id}`, 'Footage', some ? 'ok' : 'warn', some ? `${channel.name} has footage to clip.` : `${channel.name} has no footage left to clip, so it isn't making videos.`, some ? undefined : 'Open the channel → References and add a recording you may use.', channel.id);
-    if (!some) return;
+    const f = await footageLeft(channel), h = footageHealth(channel.name, f, channel.posts_per_day);
+    void report(`footage:${channel.id}`, 'Footage', h.status, h.message, h.fix, channel.id);
+    if (!f.left) return;
   }
   const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   const missing = channel.posts_per_day - (count ?? 0);
