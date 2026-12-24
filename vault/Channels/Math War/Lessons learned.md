@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Math War"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
-updated: "2026-12-22"
+updated: "2026-12-24"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Math War)
@@ -18,7 +18,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The title says "Quarterfinal 1" and the caption says "one spot in the semis" and "win the whole bracket". The video has no stage chip and no bracket screen. The end card shows only WINS and 1-0, so the viewer sees a plain duel.
 
 ## All videos
-- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 1×)_
+- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 2×)_
   - e.g. The caption "eˣ is its own derivative. x³ and x² aren't so lucky." points viewers to eˣ before they watch, and eˣ is the announced winner. It also implies x³ and x² suffer against d/dx, but both survive with more HP (67 and 85) than eˣ (38).
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
@@ -26,3 +26,4 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Boss fight] In a Boss fight, make the winner rule clear and fair. Either show the challengers' team win, or pick the winner by something visible, such as the finishing hit or the most damage dealt, and show that on screen. Don't crown a low-HP ball over a healthier survivor without a visible reason. _(seen 1×)_
 - [Math duel] Fix the move-explanation text so it is never truncated mid-number: shorten the string (e.g. "shots worth 1, 2, 6, 24…") or auto-fit or wrap it, and cut only at whole tokens. _(seen 1×)_
 - [Math duel] Fix the HP-bar move explanation so it is never truncated mid-number: shorten the string (e.g. "shots worth 1, 2, 6, 24…") or auto-fit and wrap the text, and fail the render if any explanation gets clipped. _(seen 1×)_
+- [Boss fight] Fix the n! move explanation so it never truncates a number mid-value: show '1, 2, 6, 24, 120…' (shortening the wording if needed), or '1, 2, 6, 24…' if the shots cycle. _(seen 1×)_
