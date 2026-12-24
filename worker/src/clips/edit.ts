@@ -60,7 +60,7 @@ export function timeline(start: number, end: number, edit: Edit, endLine?: strin
     while (holds.length && t >= holds[0].t - 1e-6) { hits.push((frames.length - 1) / FPS); for (let k = holds.shift()!.n; k > 0; k--) frames.push(t); }
   }
   // a closing line never covers the last hit: when the recording ends too soon after it, the last picture holds
-  if (endLine) while (frames.length / FPS < (hits.at(-1) ?? 0) + 0.9 + END_SEC) frames.push(frames[frames.length - 1]);
+  if (endLine) while (frames.length / FPS < (hits.at(-1) ?? 0) + 1.7 + END_SEC) frames.push(frames[frames.length - 1]);
   const duration = frames.length / FPS;
   const at = (t: number) => (map.find((m) => m.src >= t - 1e-6) ?? map[map.length - 1]).out;
   const endFrom = endLine ? duration - END_SEC : duration;

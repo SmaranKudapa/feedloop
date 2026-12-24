@@ -175,9 +175,11 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   if (!live.length) throw new Error(`${channel.name} has no clip formats in rotation`);
   const before = redo && clipOf(redo.spec);
   const { data: own } = await db.from('post_iterations').select('spec').eq('post_id', post.id);
-  // on a second try the turned-down moment may be cut differently; anything tried before that is out
-  const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && c.peak !== before?.peak);
-  const taken = [...windows.filter((w) => !(before && w.footage === before.footage && before.peak > w.start && before.peak < w.end)), ...mine];
+  // on another try the turned-down moment may be cut and edited differently (an edit moves its start, end and peak, so it is
+  // recognised by overlap); other moments tried for this post are out
+  const same = (w: Window) => !!before && w.footage === before.footage && Math.min(w.end, before.end) - Math.max(w.start, before.start) > 0;
+  const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && !same(c));
+  const taken = [...windows.filter((w) => !same(w)), ...mine];
   const rows = must(await db.from('footage').select('*').eq('channel_id', channel.id).in('status', ['new', 'ready']).order('created_at')) as Footage[];
   // the recording being redone first, then others than the last video's, so the channel isn't one creator in a row
   const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(a.id === last) - Number(b.id === last));
