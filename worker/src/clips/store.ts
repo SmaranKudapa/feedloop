@@ -202,8 +202,11 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && !same(c));
   const taken = [...windows.filter((w) => !same(w)), ...mine];
   const rows = must(await db.from('footage').select('*').eq('channel_id', channel.id).in('status', ['new', 'ready']).order('created_at')) as Footage[];
-  // the recording being redone first, then others than the last video's, so the channel isn't one creator in a row
-  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(a.id === last) - Number(b.id === last));
+  // the recording being redone first, then another game than the last video's (or at least another recording), so the
+  // channel isn't one game or creator in a row
+  const { data: prev } = last ? await db.from('footage').select('game').eq('id', last).maybeSingle() : { data: null };
+  const again = (f: Footage) => !!prev?.game && f.game === prev.game;
+  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(again(a)) - Number(again(b)) || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
   /** Shows Claude some moments; the one it picks comes back planned and edited. */
   const look = async (looks: Look[]): Promise<{ idea: Idea; spec: SimSpec } | null> => {
@@ -257,6 +260,8 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     if (Number(f.duration) <= SHORT) {
       const one = free();
       if (!one.length) { await save(f.id, { status: 'used_up' }); continue; }
+      // only clips of the same game are compared: another game has its own rules and closing line
+      if (short.length && short[0].f.game !== f.game) { const r = await look(short); if (r) return r; short = []; }
       short.push(...one);
       if (short.length >= PER_LOOK) { const r = await look(short); if (r) return r; short = []; }
       continue;
