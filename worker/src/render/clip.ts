@@ -8,8 +8,9 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanEdit, FPS, timeline, type Edit, type Timeline } from '../clips/edit.js';
+import { cleanEdit, FPS, timeline, type Edit, type Say, type Timeline } from '../clips/edit.js';
 import { fetchFootage, probe, type Pay } from '../clips/footage.js';
+import { drawReaction, loadFaces } from '../clips/reactions.js';
 import { mix, RATE } from '../clips/sound.js';
 import type { RenderResult } from './render.js';
 import type { SimSpec } from './types.js';
@@ -88,17 +89,19 @@ function drawAd(ctx: SKRSContext2D) {
   ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 1489);
 }
 const YELLOW = '#ffe14d', RED = '#ff3b4e';
-/** Big outlined words that pop in. *stars* mark the words in colour. */
-function drawCaption(ctx: SKRSContext2D, text: string, age: number, y: number, max = 96) {
+/** Big outlined words. *stars* mark the words in colour. How they arrive is the caption's `say`; late = seconds since the punchline landed. */
+function drawCaption(ctx: SKRSContext2D, text: string, age: number, y: number, max = 96, say: Say = 'pop', late = age) {
+  if (say === 'flat') max = 62;
   const words = text.split(/\s+/).filter(Boolean);
   let on = false;
   const parts = words.map((w) => { if (w.startsWith('*')) on = true; const r = { w: w.replace(/\*/g, ''), hot: on }; if (/\*\W*$/.test(w)) on = false; return r; }).filter((p) => p.w);
   const plain = parts.map((p) => p.w).join(' ');
   let size = max + 6, lines: string[] = [];
   do { size -= 6; ctx.font = `900 ${size}px ${FONT}`; lines = wrap(ctx, plain, 900); } while (size > 48 && (lines.length > 2 || lines.some((l) => ctx.measureText(l).width > 930)));
-  const pop = age < 0.1 ? 0.55 + 6 * age : 1.15 - 0.15 * Math.min(1, (age - 0.1) / 0.1);
+  const bounce = (a: number) => (a < 0.1 ? 0.55 + 6 * a : 1.15 - 0.15 * Math.min(1, (a - 0.1) / 0.1));
+  const pop = say === 'pop' || say === 'wait' ? bounce(age) : 1, shake = say === 'wait' && late >= 0 ? 15 * Math.exp(-late * 8) : 0;
   ctx.save();
-  ctx.translate(W / 2, y); ctx.scale(pop, pop);
+  ctx.translate(W / 2 + Math.sin(late * 95) * shake, y + Math.cos(late * 80) * shake); ctx.scale(pop, pop);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.24; ctx.strokeStyle = '#000';
   const space = ctx.measureText(' ').width;
   for (const pass of ['stroke', 'fill']) {
@@ -106,7 +109,16 @@ function drawCaption(ctx: SKRSContext2D, text: string, age: number, y: number, m
     lines.forEach((l, k) => {
       let x = -ctx.measureText(l).width / 2;
       const ly = (k - (lines.length - 1) / 2) * size * 1.14;
-      for (const w of l.split(' ')) { const p = parts[i++]; if (pass === 'stroke') ctx.strokeText(w, x, ly); else { ctx.fillStyle = p?.hot ? YELLOW : '#fff'; ctx.fillText(w, x, ly); } x += ctx.measureText(w).width + space; }
+      for (const w of l.split(' ')) {
+        const n = i, p = parts[i++], wide = ctx.measureText(w).width, since = say === 'build' ? age - n * 0.17 : say === 'wait' && p?.hot ? late : 9;
+        if (since >= 0) { // a word that hasn't come yet leaves its place empty, so nothing jumps around
+          const k = since < 0.2 ? bounce(since) : 1;
+          ctx.save(); ctx.translate(x + wide / 2, ly); ctx.scale(k, k);
+          if (pass === 'stroke') ctx.strokeText(w, -wide / 2, 0); else { ctx.fillStyle = p?.hot ? YELLOW : '#fff'; ctx.fillText(w, -wide / 2, 0); }
+          ctx.restore();
+        }
+        x += wide + space;
+      }
     });
   }
   ctx.restore();
@@ -124,20 +136,37 @@ function drawCounter(ctx: SKRSContext2D, hits: number[], t: number) {
   });
 }
 
+/** Where a spot of the recording (0-1) sits on the finished picture. */
+function spot(c: ClipPlan, sw: number, sh: number, t: number, x: number, y: number): { x: number; y: number } {
+  if (c.layout === 'wide') { const h = (W * sh) / sw; return { x: x * W, y: (H - h) / 2 + y * h }; }
+  const f = c.edit?.focus ?? [], n = f.findIndex((p) => p.t > t);
+  const look = !f.length ? c.focusX : n === 0 ? f[0].x : n < 0 ? f[f.length - 1].x : f[n - 1].x + ((f[n].x - f[n - 1].x) * (t - f[n - 1].t)) / Math.max(0.05, f[n].t - f[n - 1].t);
+  const [top, high, aspect] = c.layout === 'tall' ? [TALL_Y, 1440, 3 / 4] : c.layout === 'square' ? [(H - W) / 2, W, 1] : c.layout === 'stack' && c.face ? [720, 1200, W / 1200] : [0, H, 9 / 16];
+  const cw = Math.min(1, (sh * aspect) / sw), left = lim(look - cw / 2, 0, 1 - cw);
+  return { x: lim((x - left) / cw, 0, 1) * W, y: top + y * high };
+}
+
 /** Everything the edit puts over the picture at time t. */
-function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t: number) {
+function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t: number, size: { width: number; height: number }) {
   const last = [...tl.hits].reverse().find((h) => t >= h - 1e-6), age = last == null ? 9 : t - last, final = last != null && last === tl.hits.at(-1);
   const zoom = 1 + (final ? 0.24 : 0.13) * Math.exp(-age * (final ? 2.6 : 5)), shake = 16 * Math.exp(-age * 9);
   ctx.save();
   ctx.translate(W / 2 + Math.sin(t * 91) * shake, H * 0.46 + Math.cos(t * 77) * shake); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H * 0.46);
   ctx.drawImage(pic, 0, 0); ctx.restore();
+  const punch = tl.punches.find((p) => t >= p.from - 1e-6 && t < p.to - 1e-6);
+  if (punch) { // the frozen picture snaps in on the spot and keeps creeping closer
+    const a = t - punch.from, z = 1 + (punch.zoom - 1) * Math.min(1, a / 0.07) * (1 + 0.1 * (a / punch.hold)), s = 22 * Math.exp(-a * 9), p = spot(c, size.width, size.height, punch.t, punch.x, punch.y);
+    ctx.save(); ctx.translate(lim(W / 2 - p.x * z, W - W * z, 0) + Math.sin(t * 91) * s, lim(H * 0.5 - p.y * z, H - H * z, 0) + Math.cos(t * 77) * s); ctx.scale(z, z); ctx.drawImage(pic, 0, 0); ctx.restore();
+    if (punch.gray) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'color-dodge'; ctx.fillStyle = '#585858'; ctx.fillRect(0, 0, W, H); ctx.restore(); } // grey, and lighter so dark games stay readable
+  }
   if (age < 0.14) { ctx.fillStyle = `rgba(255,255,255,${(0.5 * (1 - age / 0.14)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   const closing = tl.end && t >= tl.end.from - 1e-6;
   if (closing) { ctx.fillStyle = `rgba(0,0,0,${(0.45 * Math.min(1, (t - tl.end!.from) / 0.2)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (c.edit?.counter) drawCounter(ctx, tl.hits, t);
+  for (const r of tl.reactions) if (t >= r.from - 1e-6 && t < r.to - 1e-6 && !closing) drawReaction(ctx, r.face, r.at, r.move, t - r.from, r.to - r.from);
   const cap = tl.captions.find((x) => t >= x.from - 1e-6 && t < x.to - 1e-6);
   if (closing) drawCaption(ctx, tl.end!.text, t - tl.end!.from, 820, 112);
-  else if (cap) drawCaption(ctx, cap.text, t - cap.from, 580);
+  else if (cap) drawCaption(ctx, cap.text, t - cap.from, 580, 96, cap.say, t - cap.reveal);
   ctx.textAlign = 'left';
   if (c.credit) drawCredit(ctx, c.credit);
   if (c.pay) drawAd(ctx);
@@ -151,7 +180,8 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   if (c.end > p.duration + 0.2 || len < 3) throw new Error('The planned moment is outside the footage');
   const edit = cleanEdit(c.edit, c.start, c.end, c.edit?.hardEnd ? 4 : undefined);
   const tl = timeline(c.start, c.end, edit, c.endLine);
-  if (!edit.captions.length && c.hook) tl.captions = [{ from: 0, to: Math.min(HOOK_SEC, tl.end?.from ?? tl.duration), text: c.hook }];
+  if (!edit.captions.length && c.hook) tl.captions = [{ from: 0, to: Math.min(HOOK_SEC, tl.end?.from ?? tl.duration), text: c.hook, say: 'pop', reveal: 0 }];
+  await loadFaces(tl.reactions.map((r) => r.face));
   const videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'), wav = join(outDir, 'mix.f32');
 
   const cut = ['-ss', c.start.toFixed(2), '-t', len.toFixed(2), '-i', src];
@@ -176,7 +206,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   let held: Buffer[] = [], have = 0, index = -1, i = 0;
   const step = async () => { // draws every output frame that shows the picture just read
     while (i < tl.frames.length && Math.round((tl.frames[i] - c.start) * FPS) <= index && !broken) {
-      drawFrame(ctx, pic, tl, c, i / FPS);
+      drawFrame(ctx, pic, tl, { ...c, edit }, i / FPS, p);
       if (!enc.stdin.write(canvas.data())) await Promise.race([once(enc.stdin, 'drain'), done]);
       if (++i % 30 === 0) opts.onProgress?.(Math.min(99, Math.round((i / tl.frames.length) * 100)));
     }
