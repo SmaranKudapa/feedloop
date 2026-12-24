@@ -1,0 +1,1 @@
+The emoji pictures in this folder are Microsoft Fluent Emoji (3D), MIT licence, Copyright (c) Microsoft Corporation (https://github.com/microsoft/fluentui-emoji). The mole faces ("diggy-...") are drawn by worker/src/clips/diggy.ts.

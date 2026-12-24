@@ -17,7 +17,9 @@ import { askJSON } from '../llm.js';
 import { clipOf, LAYOUTS, type Box, type ClipPlan, type Layout } from '../render/clip.js';
 import type { SimSpec } from '../render/types.js';
 import { briefing, loadVault } from '../vault.js';
-import { cleanEdit, SFX, timeline, type Edit } from './edit.js';
+import { cleanEdit, SAYS, SFX, timeline, type Edit } from './edit.js';
+import { videoExtras } from '../brand.js';
+import { facesFor, MOVES, PLACES } from './reactions.js';
 import { captionLines, fetchFootage, payOf, permissionProblem, type Footage, type Moment } from './footage.js';
 import { findMoments, HOP, loudness, SHORT } from './moments.js';
 
@@ -98,7 +100,7 @@ async function filmstrip(file: string, start: number, end: number, dir: string):
   return { images, every };
 }
 
-const editSchema = {
+const editSchema = (faces: string[]) => ({
   type: 'object', required: ['what_happens', 'start', 'end', 'hits', 'counter', 'hitSound', 'captions', 'skips', 'focus', 'title'],
   properties: {
     what_happens: { type: 'string', description: 'first, for yourself: what really happens, with times, only what the frames show' },
@@ -106,12 +108,14 @@ const editSchema = {
     hits: { type: 'array', items: { type: 'number' }, description: 'the time of the FIRST frame in which each payoff has just happened (the kill, the save, the fall), at most 8' },
     counter: { type: 'boolean', description: 'show one slot per hit that fills as they land (only when the hits are the same kind of thing)' },
     hitSound: { type: 'string', enum: SFX },
-    captions: { type: 'array', items: { type: 'object', required: ['t', 'text', 'sound'], properties: { t: { type: 'number' }, text: { type: 'string', description: 'max 7 words; put *stars* around the words to colour' }, sound: { type: 'string', enum: SFX } } } },
+    captions: { type: 'array', items: { type: 'object', required: ['t', 'text', 'sound'], properties: { t: { type: 'number' }, text: { type: 'string', description: 'max 7 words; put *stars* around the words to colour' }, sound: { type: 'string', enum: SFX }, say: { type: 'string', enum: SAYS, description: 'pop = all at once, build = word by word, wait = the *starred* last words come a beat after the rest, flat = small and deadpan' }, gap: { type: 'number', description: 'for wait: the beat before the starred words, 0.25-1.4 s' } } } },
+    reactions: { type: 'array', items: { type: 'object', required: ['t', 'face', 'at', 'move', 'sec', 'sound'], properties: { t: { type: 'number' }, face: { type: 'string', enum: faces }, at: { type: 'string', enum: PLACES }, move: { type: 'string', enum: MOVES }, sec: { type: 'number' }, sound: { type: 'string', enum: SFX } } }, description: 'faces thrown on screen, at most 6' },
+    punches: { type: 'array', items: { type: 'object', required: ['t', 'x', 'y', 'zoom', 'gray', 'hold', 'sound'], properties: { t: { type: 'number' }, x: { type: 'number', description: '0 left, 1 right edge of the WHOLE picture' }, y: { type: 'number', description: '0 top, 1 bottom' }, zoom: { type: 'number', description: '1.2-3.5' }, gray: { type: 'boolean' }, hold: { type: 'number', description: '0.2-1.4 s' }, sound: { type: 'string', enum: SFX } } }, description: 'freeze zooms, at most 4' },
     skips: { type: 'array', items: { type: 'object', required: ['from', 'to'], properties: { from: { type: 'number' }, to: { type: 'number' } } }, description: 'dead time to cut out' },
     focus: { type: 'array', items: { type: 'object', required: ['t', 'x'], properties: { t: { type: 'number' }, x: { type: 'number' } } }, description: 'where the crop looks over time (0 left edge, 0.5 middle, 1 right edge of the whole picture)' },
     title: { type: 'string', description: 'the title, corrected if the frames show it was wrong; max 70 characters' },
   },
-};
+});
 
 /** Second look: Claude sees the whole cut frame by frame and edits it. The first look only chose the moment. */
 async function planEdit(channel: Channel, post: Post, c: Choice, clip: ClipPlan, f: Footage, file: string, before?: { edit?: Edit; problems: string }): Promise<{ clip: ClipPlan; title: string }> {
@@ -121,11 +125,11 @@ async function planEdit(channel: Channel, post: Post, c: Choice, clip: ClipPlan,
     // a cut on a scream needs room after the planned end, to choose where exactly it stops
     const last = hard ? Math.min(Number(f.duration) || clip.end, clip.end + 2) : clip.end;
     const { images, every } = await filmstrip(file, clip.start, last, dir);
-    const db = await loudness(file), sound: string[] = [];
+    const faces = facesFor(videoExtras(channel).reactions), db = await loudness(file), sound: string[] = [];
     for (let t = clip.start; t < last - 0.05; t += every) { const part = [...db.slice(Math.floor(t / HOP), Math.max(Math.floor(t / HOP) + 1, Math.floor((t + every) / HOP)))]; sound.push(`${t.toFixed(2)}:${Math.round(Math.max(...part, -90))}`); }
     const e = await askJSON<Partial<Edit> & { start: number; end: number; title: string }>(
-      `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nTHE CLIP TO EDIT: "${c.title}": ${c.concept}\nRecording: "${f.title}"${f.game ? `, game: ${f.game}` : ''}. The cut runs from ${clip.start}s to ${clip.end}s, layout "${clip.layout}".${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}${clip.endLine ? `\nAdded after your edit: "${clip.endLine}" over the last 2.4 seconds. Don't write it yourself.` : ''}\n\nFRAMES (images, left to right, top to bottom): the whole cut, one every ${every.toFixed(2)}s, its time in the recording in yellow at the bottom left. Use these times.\nSOUND LEVEL at the same times (dB, higher = louder; a sudden jump is a scream, a bang or a hit): ${sound.join(' ')}${before ? `\n\nTHE LAST EDIT WAS TURNED DOWN: ${JSON.stringify(before.edit)}\nProblems: ${before.problems}` : ''}\n\nTASK: edit this clip so that someone scrolling stops at the first second and stays to the end.\n1. Go through the frames one by one and write down what really happens.\n2. hits: the exact payoffs. Take the first frame that shows each one. Count them carefully: a hit that is not in the frames is a lie.\n3. captions: they tell the story of the clip as it happens. The first one starts at the start of the cut and makes people need to know how it ends. Each later one adds something new right when it happens (a threat, a turn, a reaction). Nothing you can't see in the frames: no made-up numbers, distances or misses.\n4. skips: stretches where nothing happens. focus: only when the action leaves the middle.\n5. ${hard ? `This is a PERFECTLY CUT clip: it stops dead on the scare, scream or surprise. Set end 0.2 to 0.5 seconds after the sound jumps or the thing appears, never later, so it cuts off in the middle of it. Build-up first: calm, quiet, few captions (one that sets it up, at most one more), no caption on or after the scare, no counter, and hits only if something before the end deserves one. Keep it between ${CUT_MIN} and 15 seconds.` : `Tighten start and end if that helps; keep at least ${MIN_SEC} seconds.`}`,
-      editSchema, `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 4000, { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images });
+      `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nTHE CLIP TO EDIT: "${c.title}": ${c.concept}\nRecording: "${f.title}"${f.game ? `, game: ${f.game}` : ''}. The cut runs from ${clip.start}s to ${clip.end}s, layout "${clip.layout}".${f.rules ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${f.rules}"""` : ''}${clip.endLine ? `\nAdded after your edit: "${clip.endLine}" over the last 2.4 seconds. Don't write it yourself.` : ''}\n\nFRAMES (images, left to right, top to bottom): the whole cut, one every ${every.toFixed(2)}s, its time in the recording in yellow at the bottom left. Use these times.\nSOUND LEVEL at the same times (dB, higher = louder; a sudden jump is a scream, a bang or a hit): ${sound.join(' ')}${before ? `\n\nTHE LAST EDIT WAS TURNED DOWN: ${JSON.stringify(before.edit)}\nProblems: ${before.problems}` : ''}\n\nTASK: edit this clip so that someone scrolling stops at the first second and stays to the end.\n1. Go through the frames one by one and write down what really happens.\n2. hits: the exact payoffs. Take the first frame that shows each one. Count them carefully: a hit that is not in the frames is a lie.\n3. captions: they tell the story of the clip as it happens. The first one starts at the start of the cut and makes people need to know how it ends. Each later one adds something new right when it happens (a threat, a turn, a reaction). Nothing you can't see in the frames: no made-up numbers, distances or misses.\n4. skips: stretches where nothing happens. focus: only when the action leaves the middle.\n5. reactions and punches, as much as the channel's rules ask for: each one answers something that just happened in the frames. FACES: ${Object.entries(faces).map(([k, v]) => `${k} (${v})`).join('; ')}.\n6. ${hard ? `This is a PERFECTLY CUT clip: it stops dead on the scare, scream or surprise. Set end 0.2 to 1.2 seconds after the sound jumps or the thing appears, never later, so it cuts off in the middle of it, on a frame where the thing is big and clearly visible (some games go dark for an instant first: wait until it is lit). Build-up first: calm, quiet, few captions (one that sets it up, at most one more), no caption on or after the scare, no counter, hits only if something before the end deserves one, and jokes (reactions, punches) only in the build-up, never in the last 1.5 seconds. Keep it between ${CUT_MIN} and 15 seconds.` : `Tighten start and end if that helps; keep at least ${MIN_SEC} seconds.`}`,
+      editSchema(Object.keys(faces)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 4000, { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images });
     let start = num(e.start, clip.start, clip.end, clip.start), end = num(e.end, clip.start, last, clip.end);
     if (end - start < min) { start = clip.start; end = clip.end; }
     const edit = cleanEdit({ ...e, hardEnd: hard, ...(hard ? { counter: false } : {}) }, start, end, min);
@@ -202,8 +206,11 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && !same(c));
   const taken = [...windows.filter((w) => !same(w)), ...mine];
   const rows = must(await db.from('footage').select('*').eq('channel_id', channel.id).in('status', ['new', 'ready']).order('created_at')) as Footage[];
-  // the recording being redone first, then others than the last video's, so the channel isn't one creator in a row
-  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(a.id === last) - Number(b.id === last));
+  // the recording being redone first, then another game than the last video's (or at least another recording), so the
+  // channel isn't one game or creator in a row
+  const { data: prev } = last ? await db.from('footage').select('game').eq('id', last).maybeSingle() : { data: null };
+  const again = (f: Footage) => !!prev?.game && f.game === prev.game;
+  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(again(a)) - Number(again(b)) || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
   /** Shows Claude some moments; the one it picks comes back planned and edited. */
   const look = async (looks: Look[]): Promise<{ idea: Idea; spec: SimSpec } | null> => {
@@ -257,6 +264,8 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     if (Number(f.duration) <= SHORT) {
       const one = free();
       if (!one.length) { await save(f.id, { status: 'used_up' }); continue; }
+      // only clips of the same game are compared: another game has its own rules and closing line
+      if (short.length && short[0].f.game !== f.game) { const r = await look(short); if (r) return r; short = []; }
       short.push(...one);
       if (short.length >= PER_LOOK) { const r = await look(short); if (r) return r; short = []; }
       continue;
