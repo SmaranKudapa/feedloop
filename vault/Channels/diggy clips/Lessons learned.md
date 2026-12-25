@@ -18,7 +18,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. Frame 6 says "Now there are two" while the picture shows only one enemy (the player in the black jacket) and the slots show one kill. A viewer can't tell two of what, and may read it as two kills before the second has happened.
 - Pick a moment where every counted kill shows the victim large in the cropped frame at the instant of the hit. _(caught 2×)_
   - e.g. Two of the three kills can't be seen properly. At 'GOT ONE!' (frame 4, 0:10) the flash shows sky and buildings with no victim, and afterwards only a tiny pink body lies far off. At 'ANOTHER one down!' (0:07) the victim is again a speck in the distance. A viewer sees a name pop up, not a kill.
-- Choose a close fight where opponents are large on screen and something visibly turns, such as low health, two attackers at once or a comeback. _(caught 1×)_
+- Choose a close fight where opponents are large on screen and something visibly turns, such as low health, two attackers at once or a comeback. _(caught 2×)_
   - e.g. The fight has no readable turn: there is no clear near-death, outnumbering or comeback, only a faint red tint. Apart from the red-haired player in the middle, the other enemies are distant, which goes against the owner's rule to pick close fights.
 
 ## Clutch clip
