@@ -14,9 +14,10 @@ DESIGN = {
  'young': "An Indian man in his thirties with a clear Indian English accent, telling a gripping story to one listener. Warm, vivid and full of suspense, expressive, with natural pauses and emphasis, never like an announcer.",
 }
 t0 = time.time()
+def pcm(f): return np.frombuffer(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', '16000', '-f', 'f32le', '-']), np.float32)
 def ref_text():
     from faster_whisper import WhisperModel
-    segs, _ = WhisperModel('small.en', device='cpu', compute_type='int8').transcribe(REF)
+    segs, _ = WhisperModel('small.en', device='cpu', compute_type='int8').transcribe(pcm(REF))
     s = ' '.join(x.text.strip() for x in segs); print('ref says:', s, flush=True); return s
 def join(parts, sr, gap=0.42):
     o = []
@@ -53,7 +54,7 @@ else:
 x = np.asarray(x, dtype=np.float32).squeeze()
 sf.write(f'{out}/{cand}.wav', x, sr)
 from faster_whisper import WhisperModel
-segs, _ = WhisperModel('small.en', device='cpu', compute_type='int8').transcribe(f'{out}/{cand}.wav')
+segs, _ = WhisperModel('small.en', device='cpu', compute_type='int8').transcribe(pcm(f'{out}/{cand}.wav'))
 heard = ' '.join(s.text.strip() for s in segs)
 json.dump({'cand': cand, 'sr': sr, 'sec': len(x) / sr, 'made_in': time.time() - t0, 'heard': heard}, open(f'{out}/{cand}.json', 'w'))
 print(cand, sr, len(x) / sr, f'{time.time()-t0:.0f}s', heard)

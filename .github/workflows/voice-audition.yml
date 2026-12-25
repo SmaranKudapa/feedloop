@@ -20,7 +20,7 @@ jobs:
       - if: startsWith(matrix.cand, 'qwen')
         run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1
       - if: startsWith(matrix.cand, 'vox')
-        run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm
+        run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm torchcodec==0.7.0
       - run: python3 scripts/audition/say.py ${{ matrix.cand }} ../clips
       - run: |
           cd .. && ffmpeg -v error -y -i clips/${{ matrix.cand }}.wav -c:a flac clips/${{ matrix.cand }}.flac && rm clips/*.wav
