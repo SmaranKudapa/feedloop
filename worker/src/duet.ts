@@ -12,6 +12,7 @@ import { db } from './db.js';
  * Duet can't be called from here, so it's a mailbox in worker_state:
  *   duet            updated_at               Duet touches it while it is on duty
  *   duet_missed     { at }                   Duet didn't answer: it isn't asked again during this run
+ *   duet_away       { at }                   work waited because it was Duet's turn and it wasn't there
  *   operator_last   { who, agent, at }       who really answered last
  *   duet_job:<id>   { status: waiting|answered, prompt, schema, images, ..., answer }
  * The worker leaves one question, waits, checks the answer against the schema and carries on as usual. Duet
@@ -51,6 +52,18 @@ export async function duetOn(): Promise<boolean> {
     const at = Date.parse((data as { updated_at?: string } | null)?.updated_at ?? '');
     return Date.now() - at < FRESH;
   } catch { return false; }
+}
+
+/** It's Duet's turn (mode `duet`): is it there? Notes when not, so the overseers don't take the wait for a fault. */
+export async function duetTurn(): Promise<boolean> {
+  const on = await duetOn();
+  if (!on) await set('duet_away', { at: new Date().toISOString() });
+  return on;
+}
+/** Did work wait for Duet since then? */
+export async function waitedForDuet(since: number): Promise<boolean> {
+  const { data } = await db.from('worker_state').select('value').in('key', ['duet_away', 'duet_missed']);
+  return ((data ?? []) as { value?: { at?: string } }[]).some((r) => Date.parse(r.value?.at ?? '') > since);
 }
 
 export const duetMay = (agent?: string) => FOR_DUET.includes(agent ?? '');

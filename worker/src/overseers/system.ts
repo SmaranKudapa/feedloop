@@ -1,3 +1,4 @@
+import { waitedForDuet } from '../duet.js';
 import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { config } from '../config.js';
@@ -79,7 +80,8 @@ export async function workflowProblems(chans: Channel[]): Promise<Found[]> {
   const out = await repeated(chans, (a) => a !== 'renderer');
   const now = Date.now();
   const { data: state } = await db.from('worker_state').select('value').eq('key', 'llm_paused_until').maybeSingle();
-  const pausedLately = now - Date.parse((state as any)?.value?.until ?? 0) < 2 * DAY; // catching up after a Claude plan limit isn't a problem
+  // catching up after a Claude plan limit, or waiting for Claude Duet, isn't a problem
+  const pausedLately = now - Date.parse((state as any)?.value?.until ?? 0) < 2 * DAY || await waitedForDuet(now - 2 * DAY);
   for (const ch of chans) {
     const last = async (agent: string) => { const { data } = await db.from('agent_runs').select('finished_at').eq('agent', agent).eq('channel_id', ch.id).eq('status', 'succeeded').order('started_at', { ascending: false }).limit(1).maybeSingle(); return Date.parse((data as any)?.finished_at ?? ch_created(ch)); };
     for (const [agent, hours] of [['analyst', config.analyzeEveryHours], ['scout', config.scoutEveryHours], ['strategist', config.strategizeEveryHours]] as const) {

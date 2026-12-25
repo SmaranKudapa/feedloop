@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { config } from './config.js';
 import { recordLlm, type CostMeta } from './costs.js';
 import { diagnose, report } from './health.js';
-import { answeredBy, askDuet, duetMay, duetOn, operatorMode } from './duet.js';
+import { answeredBy, askDuet, duetMay, duetOn, duetTurn, operatorMode } from './duet.js';
 
 let anthropic: Anthropic | null = null;
 export interface AskOpts { model?: string; images?: string[] /* data: URLs */; web?: boolean /* may search and read the web (Claude Code only) */ }
@@ -21,7 +21,7 @@ export async function askJSON<T>(prompt: string, schema: Record<string, unknown>
   const name = { 'claude-code': 'Claude (your subscription, via Claude Code)', openai: 'OpenAI API', anthropic: 'Anthropic API' }[config.llmProvider];
   // the owner's switch: Claude, Claude Duet, or Duet only while the plan limit is reached (duet.ts)
   const mode = config.llmProvider === 'claude-code' && duetMay(meta?.agent) ? await operatorMode() : 'claude';
-  const duet = async () => (await duetOn()) ? askDuet<T>({ prompt, schema, system, images: opts.images, web: opts.web, agent: meta?.agent }) : null;
+  const duet = async () => (await (mode === 'duet' ? duetTurn() : duetOn())) ? askDuet<T>({ prompt, schema, system, images: opts.images, web: opts.web, agent: meta?.agent }) : null;
   if (mode === 'duet') {
     const out = await duet();
     if (out !== null) return out;
