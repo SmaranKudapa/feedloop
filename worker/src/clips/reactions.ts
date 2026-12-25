@@ -13,7 +13,8 @@ const EMOJI: Record<string, string> = {
 };
 /** Faces only a channel whose style.video.reactions names the set may use. */
 export const FACE_SETS: Record<string, Record<string, string>> = { diggy: DIGGY };
-export const facesFor = (set?: string): Record<string, string> => ({ ...(set ? FACE_SETS[set] : {}), ...EMOJI });
+/** Off unless the channel asks for it: style.video.reactions = 'emoji', or a mascot's set (which brings the emoji too). */
+export const facesFor = (set?: string): Record<string, string> => (!set ? {} : { ...FACE_SETS[set], ...EMOJI });
 const ALL = new Set([...Object.keys(EMOJI), ...Object.values(FACE_SETS).flatMap(Object.keys)]);
 export const isFace = (f: unknown): f is string => typeof f === 'string' && ALL.has(f);
 
