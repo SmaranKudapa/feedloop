@@ -1,0 +1,263 @@
+{
+ "cast": [
+  {
+   "id": "f1",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "skin": "#a86b45"
+  },
+  {
+   "id": "f2",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "hold": "rope",
+   "skin": "#e8b48c",
+   "style": "long"
+  },
+  {
+   "id": "steve",
+   "kind": "person",
+   "shirt": "#8fa3b5",
+   "pants": "#7a6a55",
+   "style": "bald",
+   "skin": "#e8b48c",
+   "glasses": true,
+   "hold": "coffee"
+  }
+ ],
+ "props": [
+  {
+   "id": "hole",
+   "kind": "hole"
+  },
+  {
+   "id": "lad",
+   "kind": "ladder"
+  },
+  {
+   "id": "truck",
+   "kind": "fire_truck"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "and_steve",
+   "say": "To save the calf, the rescue team brought a *ladder.*",
+   "set": "field",
+   "mood": "day",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "f1",
+     "lad"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -0.4,
+      0
+     ],
+     "face": "deadpan",
+     "pose": "hold"
+    }
+   ],
+   "props": [
+    {
+     "id": "lad",
+     "at": [
+      1.2,
+      -0.3
+     ]
+    },
+    {
+     "id": "truck",
+     "at": [
+      -4.5,
+      -5
+     ],
+     "turn": 60
+    }
+   ],
+   "acts": [
+    {
+     "who": "lad",
+     "do": "drop",
+     "at": "ladder"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "ladder+0.45",
+     "v": 1
+    }
+   ]
+  },
+  {
+   "gag": "and_steve",
+   "say": "They brought a *rope.*",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "f2"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f2",
+     "at": [
+      0,
+      0
+     ],
+     "face": "deadpan",
+     "pose": "hold"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -4.5,
+      -5
+     ],
+     "turn": 60
+    }
+   ],
+   "acts": [
+    {
+     "who": "f2",
+     "do": "nod",
+     "at": "rope"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "pop",
+     "at": "rope",
+     "v": 1
+    }
+   ]
+  },
+  {
+   "gag": "and_steve",
+   "say": "And they brought *Steve.*",
+   "cam": {
+    "size": "close",
+    "on": [
+     "steve"
+    ],
+    "move": "snap",
+    "from": "front"
+   },
+   "music": "none",
+   "cast": [
+    {
+     "id": "steve",
+     "at": [
+      0,
+      0
+     ],
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -4.5,
+      -5
+     ],
+     "turn": 60
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "steve",
+     "v": 1
+    },
+    {
+     "s": "crickets",
+     "at": "end",
+     "v": 1.4
+    }
+   ],
+   "hold": 1.5
+  },
+  {
+   "gag": "and_steve",
+   "say": "Nobody knows what Steve does.",
+   "music": "none",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "steve",
+     "f2"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -2.6,
+      0
+     ],
+     "face": "side_r"
+    },
+    {
+     "id": "steve",
+     "at": [
+      0,
+      0.2
+     ],
+     "face": "deadpan"
+    },
+    {
+     "id": "f2",
+     "at": [
+      2.6,
+      0
+     ],
+     "face": "side_l"
+    }
+   ],
+   "props": [
+    {
+     "id": "hole",
+     "at": [
+      0,
+      -3.4
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "steve",
+     "do": "wave",
+     "at": "does"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "wind",
+     "at": 0,
+     "v": 0.8
+    }
+   ],
+   "hold": 1.1
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+/**
+ * Plans Moo News episodes: finds a real, recent, harmless story on the web, writes it as a skit (render/news/plan.ts),
+ * then looks at a picture of every shot and fixes what is wrong before anything is rendered.
+ * The facts come from the article; the jokes are ours. A story is never used twice.
+ */
+import { readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Idea } from '../agents/ideator.js';
+import { config } from '../config.js';
+import { db, type Channel, type Post, type Run } from '../db.js';
+import { getFormat, NEWS_FAMILY } from '../formats/index.js';
+import { instructionsFor } from '../instructions.js';
+import { lessonsFor, lessonsText } from '../lessons.js';
+import { isPlanLimit } from '../limits.js';
+import { askJSON } from '../llm.js';
+import { check, GAGS, spoken, VOCAB, type NewsPlan } from '../render/news/plan.js';
+import { preview } from '../render/news/render.js';
+import type { SimSpec } from '../render/types.js';
+
+export interface Story { title: string; url: string; source: string; date: string; facts: string[]; twist: string; why_funny: string; found?: string }
+export const MAX_AGE_DAYS = 7;
+const FORMAT = 'moo_news';
+const newsOf = (spec: any): NewsPlan | null => spec?.custom?.news ?? null;
+const bare = (u: string) => String(u ?? '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+const days = (d: string) => (Date.now() - Date.parse(d)) / 86400_000;
+
+/** Every story this channel already told or tried, and the jokes of its latest videos (newest first). */
+async function history(channel: Channel, postId: string) {
+  const { data } = await db.from('posts').select('title,spec,status,publications(views)').eq('channel_id', channel.id).neq('id', postId).not('spec->custom->news', 'is', null).order('created_at', { ascending: false }).limit(300);
+  const rows = (data ?? []) as any[], plans = rows.map((r) => newsOf(r.spec)).filter((p): p is NewsPlan => !!p);
+  return {
+    urls: new Set(plans.map((p) => bare(p.url ?? '')).filter(Boolean)), headlines: plans.map((p) => p.headline).slice(0, 60),
+    recent: rows.slice(0, 8).map((r) => { const p = newsOf(r.spec)!, v = (r.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0); return `- "${r.title}" (${[...new Set(p.shots.map((s) => s.gag).filter(Boolean))].join(', ')})${r.status === 'published' ? ` ${v.toLocaleString()} views` : ''}; ending: ${p.shots.filter((s) => s.part === 'ending').map((s) => spoken(s.say)).filter(Boolean).join(' ')}`; }),
+    lastGags: rows.slice(0, 2).flatMap((r) => newsOf(r.spec)!.shots.map((s) => s.gag)).filter((g): g is string => !!g),
+  };
+}
+
+const storySchema = { type: 'object', required: ['stories'], properties: { stories: { type: 'array', items: { type: 'object', required: ['title', 'url', 'source', 'date', 'facts', 'twist', 'why_funny'], properties: {
+  title: { type: 'string' }, url: { type: 'string', description: 'the article you opened and read' }, source: { type: 'string', description: 'the outlet, short: "UPI", "AP", "BBC"' }, date: { type: 'string', description: 'when the article came out, YYYY-MM-DD' },
+  facts: { type: 'array', items: { type: 'string' }, description: '5-9 facts, each one stated in the article' }, twist: { type: 'string', description: 'the fact nobody would believe' }, why_funny: { type: 'string' },
+} } } } };
+
+/** Fresh stories for the channel, best first. Found ones are kept, so one web search feeds several videos. */
+async function stories(channel: Channel, used: Awaited<ReturnType<typeof history>>, post: Post, run: Run): Promise<Story[]> {
+  const key = `news:${channel.id}`, free = (l: Story[]) => l.filter((s) => s?.url && !used.urls.has(bare(s.url)) && days(s.date) <= MAX_AGE_DAYS && days(s.date) > -2);
+  const { data } = await db.from('worker_state').select('value').eq('key', key).maybeSingle(); const kept = free(((data as any)?.value?.stories ?? []) as Story[]);
+  if (kept.length >= 2) return kept;
+  if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} needs web search to find real news, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
+  const today = new Date().toISOString().slice(0, 10); await run.log('Looking for real, strange, harmless news');
+  const out = await askJSON<{ stories: Story[] }>(
+    `${instructionsFor('scout', channel)}\n\nToday is ${today}. Find 5 REAL news stories from the last ${MAX_AGE_DAYS} days that sound made up, for a comedy channel that tells them as skits and then reveals they are true.\nLook at odd-news sections first (UPI Odd News, AP Oddities, BBC, local TV stations), then search. OPEN every article you pick with WebFetch and take the facts only from it; if you can't open it, open another outlet's report of the same story or leave it out. Prefer stories two outlets reported.\n\nGOOD: one surprising situation that can be SHOWN with a few blocky characters, animals and objects: animals doing things they shouldn't, strange records, odd jobs and rules, harmless mix-ups, tiny problems treated as emergencies.\nNEVER: death, injury, illness, abuse, violent or sexual crime, missing people, disasters with victims, war, politics, elections, religion, anything whose joke is on a victim, a child, or a private person's looks, health or money. No story that only works with a real person's name.\n\nALREADY USED (never again, also not from another outlet):\n${used.headlines.map((h) => `- ${h}`).join('\n') || '(none)'}\n${kept.map((s) => `- ${s.title}`).join('\n')}\n\nRank them: the one viewers would most want to know the truth about first.`,
+    storySchema, `You are the news desk of "${channel.name}". You never invent a story, a fact, a date or a link.`, 4000, { channelId: channel.id, postId: post.id, agent: 'ideator' }, { web: true });
+  const fresh = free((out.stories ?? []).map((s) => ({ ...s, found: today })).filter((s) => /^https?:\/\//.test(s.url ?? '') && (s.facts ?? []).length >= 3)), all = [...fresh, ...kept];
+  await db.from('worker_state').upsert({ key, value: { stories: all }, updated_at: new Date().toISOString() });
+  await run.log(`Found ${fresh.length} stories: ${fresh.map((s) => `"${s.title}" (${s.source}, ${s.date})`).join('; ')}`, 'info', { stories: fresh });
+  return all;
+}
+
+const obj = { type: 'object' }, list = { type: 'array', items: obj };
+const planSchema = (o: { fix?: boolean } = {}) => ({ type: 'object', required: [...(o.fix ? ['good'] : []), 'title', 'caption', 'hashtags', 'concept', 'why_viral', 'predicted_score', 'headline', 'fact', 'cast', 'props', 'shots'], properties: {
+  ...(o.fix ? { good: { type: 'string', description: 'what you changed after looking at the pictures, or "nothing"' } } : {}),
+  title: { type: 'string', description: 'max 70 characters; the strange situation, never that it is true news' }, caption: { type: 'string', description: '1-2 lines, no hashtags' }, hashtags: { type: 'array', items: { type: 'string' } }, concept: { type: 'string' }, why_viral: { type: 'string' }, predicted_score: { type: 'number', description: '0-100, be calibrated' },
+  headline: { type: 'string', description: 'on the newspaper, max 8 words, exactly true' }, fact: { type: 'string', description: 'on the newspaper, max 9 words, the most unbelievable true fact' },
+  cast: list, props: list, shots: { type: 'array', minItems: 7, maxItems: 18, items: { type: 'object', required: ['part'], properties: { part: { type: 'string', enum: ['story', 'reveal', 'ending'] }, gag: { type: 'string', enum: GAGS }, say: { type: 'string' }, cut: { type: 'boolean' }, set: { type: 'string', enum: VOCAB.sets }, mood: { type: 'string', enum: VOCAB.moods }, music: { type: 'string', enum: VOCAB.music }, wait: { type: 'number' }, hold: { type: 'number' }, dur: { type: 'number' }, card: { type: 'string' }, cam: obj, cast: list, props: list, acts: list, fx: list, sounds: list, witness: obj } } },
+} });
+type Draft = Record<string, any> & { title: string; caption: string; hashtags: string[]; concept: string; why_viral: string; predicted_score: number };
+
+const EXAMPLE = join(dirname(fileURLToPath(import.meta.url)), 'samples/episode-calf-cave.json');
+export const vocabulary = () => `HOW A PLAN IS WRITTEN
+cast: [{id, kind (${VOCAB.kinds.join(', ')}), and for a person: shirt, pants, skin, hair (#rrggbb), style (${VOCAB.hair.join(', ')}), hat (${VOCAB.hats.join(', ')}), wear (${VOCAB.wear.join(', ')}), hold (${VOCAB.items.join(', ')}), glasses, beard, text (a word on the chest); for an animal: color, color2, hat}]. The channel's cow is always there as "moo": never add it to cast, just use the id.
+props: [{id, kind, text?, color?}]. Kinds: ${VOCAB.props.join(', ')}. "text" is written on sign, arrow_sign, lights_text, screen, timer and box. Anything else: leave kind out and build it from simple shapes: parts [{shape: box|cyl|ball|cone|text, size [width, height, depth], at [x, y, z] of its centre (it stands on y = 0), rot [degrees x, y, z], color, text?, glow?}]. A person is 3.3 tall and 2 wide.
+shots: one after the other. Each has:
+- part: story, then exactly one reveal, then ending. gag: the middle joke this shot belongs to.
+- say: what the narrator says. *Star* the 1-2 words that matter. cut: true chops the last word in the middle and jumps to the next shot.
+- set: ${VOCAB.sets.join(', ')}. mood: ${VOCAB.moods.join(', ')}. music: ${VOCAB.music.join(', ')}. All three carry over from the shot before.
+- cast / props: who and what is in this shot: {id, at [x, z], turn (degrees; 0 faces the viewer, 90 faces right, -90 left), face (${VOCAB.faces.join(', ')}), pose (${VOCAB.poses.join(', ')}), scale, puff (1 to 2: blown up like a balloon), y (height), roll, look (head turn in degrees), hidden}. x runs from -7 (left) to 7 (right), z from -5 (far) to 3 (near); the action is around [0, 0]. Leave both out to keep everybody where the last shot left them. Keep people at least 2.2 apart; animals smaller than a cow 1.6.
+- cam: {size: ${VOCAB.sizes.join(' | ')}, on: [ids it must show], from: ${VOCAB.from.join(' | ')}, move: ${VOCAB.moves.join(' | ')}, follow: true to go with someone who moves}. The picture is tall and narrow: at most 3 people side by side, within x -3 to 3.
+- acts: [{who, do, at, dur?, to?}]. "at" is a word of this shot's line ("rope"), a word plus seconds ("rope+0.4"), "end", or seconds from the shot's start. do: go [x, z] (walks), slide [x, z], fly [x, y, z], turn degrees, look degrees, face name, pose name, puff 1-2.4, grow factor, jump height, bounce height, spin degrees, tip degrees, shake, fall, launch (gone into the sky), drop (lands from above), sink depth, show, hide, wave, nod, no (shakes the head).
+- fx: [{kind: ${VOCAB.fx.join(', ')}, at, on: id or pos: [x, y, z], size}]. sounds: [{s, at, v}]: ${VOCAB.sounds.join(', ')}.
+- wait: silence before the line. hold: silence after it (0.2 normally, 1 to 1.6 to let a joke land). dur: length of a shot with no line. card: big words on black ("four hours later").
+- witness: the cow stands in the background of every shot by itself; {leaves: at} makes it walk off, {show: false} hides it.`;
+
+const toIdea = (d: Draft, plan: NewsPlan): { idea: Idea; spec: SimSpec } => {
+  const title = String(d.title || plan.headline).slice(0, 90), n = Number(d.predicted_score), spec: SimSpec = {
+    template: FORMAT, seed: 1, durationSec: 40, hook: spoken(plan.shots[0]?.say).slice(0, 70) || title, competitors: [], custom: { news: plan }, palette: { bg: '#000000', fg: '#ffffff', accent: '#ffe14a' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } };
+  return { idea: { title, concept: String(d.concept ?? ''), why_viral: String(d.why_viral ?? ''), predicted_score: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50, caption: `${String(d.caption ?? '').trim()}\nSource: ${plan.source}`, hashtags: Array.isArray(d.hashtags) ? d.hashtags.slice(0, 6).map(String) : [], spec }, spec };
+};
+
+/** The next episode. `redo` = the reviewer turned the last try down: same story, the plan fixed. */
+export async function planNews(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+  const used = await history(channel, post.id), before = redo && newsOf(redo.spec), lessons = await lessonsFor(channel, FORMAT);
+  const brief = post.origin === 'user' ? post.prompt : null;
+  const pool = before ? [] : brief ? [] : await stories(channel, used, post, run);
+  if (!before && !brief && !pool.length) throw new Error('No fresh harmless news story was found today; trying again on the next run.');
+  const rules = `${instructionsFor('ideator', channel, { format: getFormat(FORMAT), family: NEWS_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}\n\n${vocabulary()}\n\nAN EPISODE THE OWNER LIKES (copy its craft, never its jokes, characters or story):\n${JSON.stringify(JSON.parse(readFileSync(EXAMPLE, 'utf8')))}`;
+  const past = `OUR LATEST EPISODES (use other jokes and another kind of ending${used.lastGags.length ? `; the last two used ${[...new Set(used.lastGags)].join(', ')}, so pick different middle jokes unless one is perfect here` : ''}):\n${used.recent.join('\n') || '(none yet)'}`;
+  const system = `You are the head writer and director of "${channel.name}" (niche: ${channel.niche}). You write tight, deadpan, visual comedy that anyone follows on the first listen.`, meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const };
+  let source: Pick<Story, 'url' | 'source' | 'date'> | null = null, d: Draft;
+  if (before) {
+    const { cast, ...rest } = before; d = await askJSON<Draft>(`${rules}\n\nTHIS EPISODE WAS RENDERED AND TURNED DOWN.\nTITLE: ${redo!.idea.title}\nCAPTION: ${redo!.idea.caption.replace(/\nSource:.*$/s, '')}\nPLAN:\n${JSON.stringify({ ...rest, cast: cast.filter((c) => c.id !== 'moo') })}\n\nPROBLEMS: ${redo!.problems}\n\nReturn the whole plan with every problem fixed. Keep the story, its true facts and the jokes that work.`, planSchema(), system, 14000, meta, { model: config.storyModel });
+  } else if (brief) {
+    // the owner's own idea: it still has to be real, so the facts are looked up first
+    const f = await askJSON<{ stories: Story[] }>(`The owner of a comedy news channel wants this episode: """${brief}"""\nFind the real news report behind it (open the article with WebFetch) and return it as the only story. If no real report exists, return none.`, storySchema, 'You check facts. You never invent a story, a date or a link.', 3000, meta, { web: true });
+    if (!f.stories?.length) throw new Error('No real news report was found for that idea, and every episode has to be true.'); pool.push(f.stories[0]);
+    source = pool[0]; d = await askJSON<Draft>(`${rules}\n\n${past}\n\nTHE OWNER'S BRIEF (follow it faithfully): """${brief}"""\n\nTHE REAL STORY:\n${JSON.stringify(pool[0], null, 1)}\n\nWrite the episode.`, planSchema(), system, 14000, meta, { model: config.storyModel });
+  } else {
+    const s = planSchema() as any; s.required = ['story', ...s.required]; s.properties = { story: { type: 'number', description: 'number of the story you picked' }, ...s.properties };
+    d = await askJSON<Draft>(`${rules}\n\n${past}\n\nSTORIES (real, checked):\n${pool.slice(0, 6).map((x, i) => `${i + 1}. ${x.title} (${x.source}, ${x.date})\n   Facts: ${x.facts.join(' | ')}\n   Hard to believe: ${x.twist}`).join('\n')}\n\nPick the one with the most natural comedy and write the episode. The story part may exaggerate with obvious nonsense; the newspaper and the reveal line say only what the facts say.`, s, system, 14000, meta, { model: config.storyModel });
+    source = pool[Math.min(pool.length, Math.max(1, Math.round(Number(d.story) || 1))) - 1]; await run.log(`Story: "${(source as Story).title}" (${source.source})`, 'info', { story: source });
+  }
+  const when = source ? new Date(`${source.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).replace(',', '') : '';
+  const sign = <X extends object>(x: X) => ({ ...x, source: source ? `${source.source}, ${when}` : before!.source, url: source ? source.url : before!.url });
+  let { plan, problems } = check(sign(d));
+  // look at it before rendering: one picture per shot, what the stage measured, and one chance to fix it
+  const dir = join(config.workDir, `news-${post.id}`);
+  try {
+    const p = await preview(plan, dir), all = [...problems, ...p.notes, ...(p.duration > 48 ? [`it runs about ${Math.round(p.duration)} seconds; aim for 30 to 42`] : [])];
+    const better = await askJSON<Draft>(`${rules}\n\nYOUR PLAN, DRAWN: the images show its shots in order, left to right, top to bottom (two pictures for a shot where several things happen).\nTITLE: ${d.title}\nCAPTION: ${d.caption}\nPLAN:\n${JSON.stringify({ ...plan, cast: plan.cast.filter((c) => c.id !== 'moo') })}\n\n${all.length ? `MEASURED PROBLEMS (fix all of them):\n- ${all.join('\n- ')}\n\n` : ''}Look at every picture as a viewer with the sound on. Fix: a shot whose joke or event can't be seen or understood; people or things inside each other, floating, cut off or hidden; an empty or confusing picture; a joke that doesn't follow from what just happened; a line that needs a second listen. Leave alone what works. Return the whole plan.`, planSchema({ fix: true }), system, 14000, meta, { images: p.sheets, model: config.storyModel });
+    const next = check(sign(better)); if (next.plan.shots.length >= 6 && next.problems.length <= problems.length) { plan = next.plan; problems = next.problems; d = better; await run.log(`After looking at the drawn plan: ${String((better as any).good ?? 'done').slice(0, 300)}`); }
+  } catch (e) { if (isPlanLimit(e)) throw e; await run.log(`Couldn't check the drawn plan: ${e instanceof Error ? e.message : e}`, 'warn'); } finally { rmSync(dir, { recursive: true, force: true }); }
+  const fatal = problems.filter((x) => /no reveal|nothing happens after|says nothing after/.test(x)); if (fatal.length) throw new Error(`The episode plan is unfinished: ${fatal.join('; ')}`);
+  if (problems.length) await run.log(`Still open: ${problems.join('; ')}`, 'warn');
+  return toIdea(d, plan);
+}

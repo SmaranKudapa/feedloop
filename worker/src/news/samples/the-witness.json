@@ -1,0 +1,236 @@
+{
+ "cast": [
+  {
+   "id": "cop",
+   "kind": "person",
+   "shirt": "#2b3f73",
+   "pants": "#1b2238",
+   "hat": "police",
+   "wear": "badge",
+   "skin": "#c98a5e"
+  },
+  {
+   "id": "pig",
+   "kind": "pig"
+  },
+  {
+   "id": "law",
+   "kind": "goat",
+   "tie": true,
+   "hat": null,
+   "text": "LAWYER"
+  }
+ ],
+ "props": [
+  {
+   "id": "t",
+   "kind": "table",
+   "color": "#4a4f59"
+  },
+  {
+   "id": "c1",
+   "kind": "chair"
+  },
+  {
+   "id": "c2",
+   "kind": "chair"
+  },
+  {
+   "id": "clock",
+   "kind": "timer",
+   "text": "6:00:00"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "the_witness",
+   "say": "Police questioned the suspect for *six* *hours.*",
+   "set": "police_room",
+   "mood": "dim",
+   "music": "tense",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "cop",
+     "pig"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "cop",
+     "at": [
+      -2.7,
+      -0.2
+     ],
+     "turn": 70,
+     "face": "angry",
+     "pose": "point_r"
+    },
+    {
+     "id": "pig",
+     "at": [
+      2.5,
+      -0.2
+     ],
+     "turn": -35
+    }
+   ],
+   "props": [
+    {
+     "id": "t",
+     "at": [
+      0,
+      -0.3
+     ]
+    }
+   ],
+   "acts": [],
+   "sounds": []
+  },
+  {
+   "gag": "the_witness",
+   "say": "They asked him where he was *last* *night.*",
+   "cam": {
+    "size": "close",
+    "on": [
+     "cop"
+    ],
+    "move": "push",
+    "from": "left"
+   },
+   "cast": [
+    {
+     "id": "cop",
+     "at": [
+      -2.7,
+      -0.2
+     ],
+     "turn": 0,
+     "face": "angry",
+     "pose": "think"
+    },
+    {
+     "id": "pig",
+     "at": [
+      2.5,
+      -0.2
+     ],
+     "turn": -35
+    }
+   ],
+   "props": [
+    {
+     "id": "t",
+     "at": [
+      0,
+      -0.3
+     ]
+    }
+   ],
+   "acts": []
+  },
+  {
+   "gag": "the_witness",
+   "music": "none",
+   "dur": 2.6,
+   "cam": {
+    "size": "close",
+    "on": [
+     "pig"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "pig",
+     "at": [
+      0,
+      0
+     ]
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "pig",
+     "do": "face",
+     "at": 0.9,
+     "to": "side_r"
+    },
+    {
+     "who": "pig",
+     "do": "face",
+     "at": 1.5,
+     "to": "deadpan"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "heartbeat",
+     "at": 0.1,
+     "v": 0.8
+    },
+    {
+     "s": "oink",
+     "at": 2,
+     "v": 1
+    }
+   ]
+  },
+  {
+   "gag": "the_witness",
+   "say": "He wants a *lawyer.*",
+   "music": "none",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "pig",
+     "law"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "pig",
+     "at": [
+      -1.3,
+      0
+     ]
+    },
+    {
+     "id": "law",
+     "at": [
+      1.6,
+      0
+     ],
+     "hidden": true
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "law",
+     "do": "drop",
+     "at": "lawyer"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "lawyer+0.45",
+     "v": 1.3
+    },
+    {
+     "s": "ding",
+     "at": "lawyer+0.9",
+     "v": 1
+    }
+   ],
+   "hold": 1.4
+  }
+ ]
+}

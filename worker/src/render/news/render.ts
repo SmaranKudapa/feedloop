@@ -1,0 +1,77 @@
+/** Renders a Moo News plan: narration (Kokoro), the 3D stage in headless Chrome, sound, and one MP4. */
+import { execFile, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { ensureVoiceModel } from '../../story/voice.js';
+import type { RenderResult } from '../render.js';
+import type { SimSpec } from '../types.js';
+import { check, guessVoice, spoken, timeline, type LineVoice, type NewsPlan, type Resolved } from './plan.js';
+import { writeMix } from './sound.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
+/** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
+export const NEWS_VERSION = 'news-1';
+export const NEWS_VOICE = 'am_puck';
+
+/** Chrome: on GitHub's runner it is already installed; CHROME_PATH points anywhere else. */
+function chromePath(): string {
+  const pw = ['/opt/pw-browsers', join(process.env.HOME ?? '', '.cache/ms-playwright')].flatMap((d) => (existsSync(d) ? readdirSync(d).filter((x) => /^chromium-\d+$/.test(x)).flatMap((x) => ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((c) => join(d, x, c))) : []));
+  const p = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', ...pw].find((x) => x && existsSync(x));
+  if (!p) throw new Error('Moo News needs Chrome to draw its videos, and none was found (set CHROME_PATH).'); return p;
+}
+let bundle: Promise<string> | null = null;
+const stageCode = () => (bundle ??= build({ entryPoints: [join(HERE, 'stage.js')], bundle: true, format: 'iife', write: false, minify: true, absWorkingDir: ROOT, logLevel: 'silent' }).then((r) => r.outputFiles[0].text));
+
+export async function openStage(r: Resolved): Promise<{ page: Page; close: () => Promise<void> }> {
+  const browser: Browser = await chromium.launch({ executablePath: chromePath(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage'] });
+  try {
+    const page = await browser.newPage(); const errs: string[] = []; page.on('pageerror', (e) => errs.push(e.message));
+    await page.addScriptTag({ content: await stageCode() }); if (errs.length) throw new Error(errs[0]);
+    const font = readFileSync(join(ROOT, 'assets/news/caption.ttf')).toString('base64'); await page.evaluate(([p, f]) => (window as any).boot(p, f), [r, font] as any);
+    return { page, close: () => browser.close() };
+  } catch (e) { await browser.close(); throw e; }
+}
+const frame = async (page: Page, t: number, q = 0.93) => Buffer.from(((await page.evaluate(([a, b]) => (window as any).frame(a, b), [t, q])) as string).split(',')[1], 'base64');
+
+/** Speaks every line; returns one voice per shot (null = nothing is said). */
+async function speak(plan: NewsPlan, dir: string): Promise<{ voices: (LineVoice | null)[]; wav: (i: number) => string }> {
+  const files = await ensureVoiceModel(); mkdirSync(dir, { recursive: true }); const job = join(dir, 'job.json');
+  writeFileSync(job, JSON.stringify({ ...files, voice: NEWS_VOICE, lines: plan.shots.map((s) => ({ text: spoken(s.say), speed: s.speed })) }));
+  const out = await new Promise<string>((res, rej) => execFile(process.env.PYTHON || 'python3', [join(ROOT, 'scripts/tts_news.py'), job, dir], { timeout: 8 * 60_000, maxBuffer: 1 << 25 }, (e, o, err) => (e ? rej(new Error(`Narration failed: ${e.message}\n${String(err).slice(-800)}`)) : res(o))));
+  const r = JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? '{}'); if (!r.lines) throw new Error('Narration failed: no timing output');
+  return { voices: r.lines.map((l: LineVoice) => (l.words.length ? l : null)), wav: (i) => join(dir, `line-${i}.wav`) };
+}
+const ff = (args: string[]) => new Promise<string>((res, rej) => execFile('ffmpeg', ['-hide_banner', '-y', ...args], { timeout: 10 * 60_000, maxBuffer: 1 << 26 }, (e, _o, err) => (e ? rej(new Error(String(err).slice(-800))) : res(String(err)))));
+
+/** What is wrong with the picture, shot by shot (measured, not guessed). */
+export async function measure(page: Page): Promise<{ framed: number; clear: number; notes: string[] }> {
+  const m = (await page.evaluate(() => (window as any).measure())) as { framed: number; clear: number; hits: string[] }[];
+  const notes = m.flatMap((x, i) => [...(x.framed < 1 ? [`shot ${i + 1}: who the camera is on is not in the picture`] : []), ...(x.hits.length ? [`shot ${i + 1}: ${x.hits.join(', ')} stand inside each other; move them apart`] : [])]);
+  return { framed: m.reduce((a, x) => a + x.framed, 0) / Math.max(1, m.length), clear: m.reduce((a, x) => a + x.clear, 0) / Math.max(1, m.length), notes };
+}
+/** One picture per shot (two for shots where things happen), with estimated timing: the planner looks at this before anything is rendered. */
+export async function preview(plan: NewsPlan, dir: string): Promise<{ sheets: string[]; notes: string[]; duration: number }> {
+  mkdirSync(dir, { recursive: true }); const r = timeline(plan, plan.shots.map((s) => (s.say ? guessVoice(s.say, s.speed) : null))), st = await openStage(r);
+  try {
+    const { notes } = await measure(st.page), files: string[] = []; for (const [i, s] of r.shots.entries()) for (const k of s.acts.length > 1 ? [0.25, 0.85] : [0.6]) { const f = join(dir, `p-${String(files.length).padStart(3, '0')}.jpg`); writeFileSync(f, await frame(st.page, s.t0 + (s.t1 - s.t0) * k, 0.8)); files.push(f); void i; }
+    const sheets: string[] = []; for (let a = 0; a < files.length; a += 12) { const out = join(dir, `sheet-${a}.png`), n = Math.min(12, files.length - a); await ff(['-loglevel', 'error', '-start_number', String(a), '-i', join(dir, 'p-%03d.jpg'), '-frames:v', '1', '-vf', `scale=300:-1,tile=6x${Math.ceil(n / 6)}:padding=6:color=white:nb_frames=${n}`, out]); sheets.push(`data:image/png;base64,${readFileSync(out).toString('base64')}`); }
+    return { sheets, notes, duration: r.duration };
+  } finally { await st.close(); }
+}
+
+export async function renderNews(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
+  const { plan } = check((spec.custom as any)?.news); if (!plan.shots.length) throw new Error('This Moo News plan has no shots'); mkdirSync(outDir, { recursive: true });
+  const { voices, wav } = await speak(plan, join(outDir, 'voice')), r = timeline(plan, voices), raw = join(outDir, 'mix.wav'), silent = join(outDir, 'silent.mp4'), videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png');
+  writeMix(r, wav, raw); const st = await openStage(r); let qa: Awaited<ReturnType<typeof measure>>;
+  try {
+    qa = await measure(st.page); const n = Math.ceil(r.duration * FPS), hot = r.shots.find((s) => s.fx.length) ?? r.shots[Math.min(1, r.shots.length - 1)], thumbT = Math.min(hot.t1 - 0.05, hot.t0 + 0.45);
+    const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'ignore', 'pipe'] }); let err = ''; p.stderr.on('data', (d) => { err = (err + d).slice(-2000); }); const done = new Promise<void>((res, rej) => p.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}: ${err}`)))));
+    for (let f = 0; f < n; f++) { if (!p.stdin.write(await frame(st.page, f / FPS))) await new Promise((q) => p.stdin.once('drain', q)); if (f % 60 === 0) opts.onProgress?.(Math.round((f / n) * 100)); } p.stdin.end(); await done;
+    const tj = join(outDir, 'thumb.jpg'); writeFileSync(tj, await frame(st.page, thumbT)); await ff(['-loglevel', 'error', '-i', tj, thumbPath]);
+  } finally { await st.close(); }
+  await ff(['-loglevel', 'error', '-i', silent, '-i', raw, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=9', '-ar', '48000', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-shortest', videoPath]);
+  return { videoPath, thumbPath, durationSec: r.duration, winner: null, qa: [{ key: 'news_framed', label: 'Who the shot is about is in the picture', value: qa.framed }, { key: 'news_clear', label: 'Nobody stands inside anybody else', value: qa.clear }] };
+}

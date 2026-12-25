@@ -1,0 +1,842 @@
+{
+ "headline": "Calf falls in hole, finds secret cave",
+ "fact": "nobody knew the cave was there",
+ "source": "UPI, Dec 23 2026",
+ "url": "https://www.upi.com/Odd_News/2026/12/23/calf-rescue-sinkhole-cave-system/3791798033938",
+ "cast": [
+  {
+   "id": "f1",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "skin": "#a86b45"
+  },
+  {
+   "id": "f2",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "hold": "rope",
+   "skin": "#e8b48c",
+   "style": "long"
+  },
+  {
+   "id": "steve",
+   "kind": "person",
+   "shirt": "#8fa3b5",
+   "pants": "#7a6a55",
+   "style": "bald",
+   "skin": "#e8b48c",
+   "glasses": true,
+   "hold": "coffee"
+  },
+  {
+   "id": "owner",
+   "kind": "person",
+   "shirt": "#b5443a",
+   "pants": "#3a4a6b",
+   "hat": "cap",
+   "skin": "#d9a27c",
+   "beard": true,
+   "hair": "#8a5a2c"
+  },
+  {
+   "id": "calf",
+   "kind": "calf"
+  }
+ ],
+ "props": [
+  {
+   "id": "hole",
+   "kind": "hole"
+  },
+  {
+   "id": "lad",
+   "kind": "ladder"
+  },
+  {
+   "id": "truck",
+   "kind": "fire_truck"
+  },
+  {
+   "id": "sofa",
+   "kind": "sofa"
+  },
+  {
+   "id": "lamp",
+   "kind": "lamp"
+  },
+  {
+   "id": "rug",
+   "kind": "rug"
+  },
+  {
+   "id": "plant",
+   "kind": "plant"
+  }
+ ],
+ "shots": [
+  {
+   "part": "story",
+   "say": "This *calf* fell into a *hole,* and found something *nobody* knew was there.",
+   "set": "field",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "calf"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "calf",
+     "at": [
+      -2.4,
+      0.2
+     ],
+     "turn": 80,
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "hole",
+     "at": [
+      0.4,
+      0
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "calf",
+     "do": "go",
+     "at": 0.05,
+     "to": [
+      0.4,
+      0
+     ],
+     "dur": 1.0,
+     "end": 20
+    },
+    {
+     "who": "calf",
+     "do": "face",
+     "at": "hole",
+     "to": "scared"
+    },
+    {
+     "who": "calf",
+     "do": "sink",
+     "at": "hole",
+     "to": 4.5,
+     "dur": 0.55
+    }
+   ],
+   "sounds": [
+    {
+     "s": "steps",
+     "at": 0.05,
+     "v": 1
+    },
+    {
+     "s": "riser",
+     "at": "into",
+     "v": 0.6
+    },
+    {
+     "s": "thud",
+     "at": "hole+0.75",
+     "v": 1.3
+    }
+   ]
+  },
+  {
+   "part": "story",
+   "say": "The owner tried to pull it out, but it only fell *deeper.*",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "owner"
+    ],
+    "move": "push",
+    "from": "left"
+   },
+   "cast": [
+    {
+     "id": "owner",
+     "at": [
+      -2.6,
+      0.2
+     ],
+     "turn": 70,
+     "face": "strain",
+     "pose": "pull"
+    }
+   ],
+   "props": [
+    {
+     "id": "hole",
+     "at": [
+      0.6,
+      0
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "owner",
+     "do": "shake",
+     "at": "pull",
+     "to": 1.4,
+     "dur": 1.2
+    },
+    {
+     "who": "owner",
+     "do": "face",
+     "at": "deeper",
+     "to": "awe"
+    },
+    {
+     "who": "owner",
+     "do": "pose",
+     "at": "deeper",
+     "to": "stand"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "deeper+0.2",
+     "v": 1.2
+    },
+    {
+     "s": "moo",
+     "at": "end",
+     "v": 0.7
+    }
+   ],
+   "hold": 0.4
+  },
+  {
+   "part": "story",
+   "say": "So a rescue team came with a *ladder* and a *rope.*",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "f2"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -1.5,
+      0
+     ],
+     "face": "deadpan",
+     "pose": "hold"
+    },
+    {
+     "id": "f2",
+     "at": [
+      2.1,
+      0
+     ],
+     "face": "deadpan",
+     "pose": "hold"
+    }
+   ],
+   "props": [
+    {
+     "id": "lad",
+     "at": [
+      0.2,
+      -0.6
+     ],
+     "hidden": true
+    },
+    {
+     "id": "truck",
+     "at": [
+      -5,
+      -5.5
+     ],
+     "turn": 60
+    }
+   ],
+   "acts": [
+    {
+     "who": "lad",
+     "do": "drop",
+     "at": "ladder",
+     "dur": 0.4
+    },
+    {
+     "who": "f2",
+     "do": "nod",
+     "at": "rope"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "siren",
+     "at": 0,
+     "v": 0.8
+    },
+    {
+     "s": "thud",
+     "at": "ladder+0.35",
+     "v": 1
+    },
+    {
+     "s": "pop",
+     "at": "rope",
+     "v": 1
+    }
+   ]
+  },
+  {
+   "part": "story",
+   "gag": "and_steve",
+   "say": "They also brought *Steve.*",
+   "music": "none",
+   "cam": {
+    "size": "close",
+    "on": [
+     "steve"
+    ],
+    "move": "snap",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "steve",
+     "at": [
+      0,
+      0
+     ],
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -5,
+      -5.5
+     ],
+     "turn": 60
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "steve",
+     "v": 1
+    },
+    {
+     "s": "crickets",
+     "at": "end",
+     "v": 1.4
+    }
+   ],
+   "hold": 1.35
+  },
+  {
+   "part": "story",
+   "say": "Down below, the calf was standing in a small *room* under the ground.",
+   "set": "cave",
+   "mood": "eerie",
+   "music": "eerie",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "calf"
+    ],
+    "move": "push",
+    "from": "right"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -2.4,
+      0.4
+     ],
+     "turn": 55,
+     "face": "worry"
+    },
+    {
+     "id": "calf",
+     "at": [
+      1.8,
+      0
+     ],
+     "turn": -30
+    }
+   ],
+   "props": [
+    {
+     "id": "lad",
+     "at": [
+      -3.8,
+      -1.4
+     ]
+    }
+   ],
+   "acts": [],
+   "sounds": [
+    {
+     "s": "drip",
+     "at": 0.6,
+     "v": 1
+    },
+    {
+     "s": "drip",
+     "at": 2.1,
+     "v": 1
+    }
+   ]
+  },
+  {
+   "part": "story",
+   "gag": "wrong_priority",
+   "say": "It had already started *decorating.*",
+   "music": "none",
+   "mood": "cozy",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "calf",
+     "sofa"
+    ],
+    "move": "pull",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "calf",
+     "at": [
+      1.2,
+      0.9
+     ],
+     "turn": -15,
+     "face": "calm"
+    },
+    {
+     "id": "f1",
+     "at": [
+      -3.4,
+      1.2
+     ],
+     "turn": 60,
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "rug",
+     "at": [
+      0.6,
+      0.2
+     ]
+    },
+    {
+     "id": "sofa",
+     "at": [
+      0.2,
+      -1.9
+     ]
+    },
+    {
+     "id": "lamp",
+     "at": [
+      2.9,
+      -1.5
+     ]
+    },
+    {
+     "id": "plant",
+     "at": [
+      -2.3,
+      -2.2
+     ]
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": "decorating",
+     "v": 1
+    },
+    {
+     "s": "drip",
+     "at": "end+0.5",
+     "v": 1
+    }
+   ],
+   "hold": 1.2
+  },
+  {
+   "part": "story",
+   "gag": "cut_off",
+   "say": "Back outside, everyone was told the ground was *safe.*",
+   "cut": true,
+   "set": "field",
+   "mood": "day",
+   "music": "soft",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f2",
+     "steve",
+     "owner"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f2",
+     "at": [
+      -2.6,
+      0
+     ],
+     "face": "happy"
+    },
+    {
+     "id": "steve",
+     "at": [
+      0,
+      0.3
+     ],
+     "face": "deadpan"
+    },
+    {
+     "id": "owner",
+     "at": [
+      2.6,
+      0
+     ],
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -5,
+      -5.5
+     ],
+     "turn": 60
+    }
+   ],
+   "acts": []
+  },
+  {
+   "part": "story",
+   "gag": "cut_off",
+   "music": "none",
+   "dur": 2.3,
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f2",
+     "owner"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f2",
+     "at": [
+      -2.6,
+      0
+     ],
+     "face": "scared"
+    },
+    {
+     "id": "steve",
+     "at": [
+      0,
+      0.3
+     ],
+     "face": "deadpan"
+    },
+    {
+     "id": "owner",
+     "at": [
+      2.6,
+      0
+     ],
+     "face": "scared"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -5,
+      -5.5
+     ],
+     "turn": 60
+    },
+    {
+     "id": "hole",
+     "at": [
+      0,
+      0.3
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "steve",
+     "do": "sink",
+     "at": 0,
+     "to": 5,
+     "dur": 0.35
+    },
+    {
+     "who": "steve",
+     "do": "hide",
+     "at": 0.36
+    },
+    {
+     "who": "f2",
+     "do": "face",
+     "at": 1.1,
+     "to": "side_r"
+    },
+    {
+     "who": "owner",
+     "do": "face",
+     "at": 1.1,
+     "to": "side_l"
+    }
+   ],
+   "fx": [
+    {
+     "kind": "boom",
+     "at": 0
+    },
+    {
+     "kind": "dust",
+     "at": 0,
+     "pos": [
+      0,
+      0.6,
+      0.3
+     ],
+     "size": 0.55
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": 0.9,
+     "v": 1.2
+    },
+    {
+     "s": "wind",
+     "at": 1,
+     "v": 0.8
+    }
+   ]
+  },
+  {
+   "part": "reveal",
+   "say": "This is a *true* *story.* Rescuers in *Tennessee* went down to save a calf and found a hidden *cave* system.",
+   "music": "beat",
+   "cast": [
+    {
+     "id": "f2",
+     "at": [
+      -2.6,
+      0
+     ]
+    },
+    {
+     "id": "owner",
+     "at": [
+      2.6,
+      0
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -5,
+      -5.5
+     ],
+     "turn": 60
+    }
+   ],
+   "hold": 0.35
+  },
+  {
+   "part": "ending",
+   "say": "The calf is back *home* with its mom.",
+   "music": "soft",
+   "mood": "sunset",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "calf",
+     "moo"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "calf",
+     "at": [
+      -1.2,
+      0.4
+     ],
+     "turn": 20,
+     "face": "happy"
+    },
+    {
+     "id": "moo",
+     "at": [
+      1.4,
+      -0.2
+     ],
+     "turn": -10
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "calf",
+     "do": "bounce",
+     "at": 0.2,
+     "to": 0.2,
+     "dur": 1.4
+    }
+   ],
+   "sounds": [
+    {
+     "s": "moo",
+     "at": "end",
+     "v": 0.6
+    }
+   ],
+   "hold": 0.35
+  },
+  {
+   "part": "ending",
+   "say": "*Steve* lives in the cave now.",
+   "music": "none",
+   "set": "cave",
+   "mood": "cozy",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "steve",
+     "moo"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "steve",
+     "at": [
+      -0.5,
+      -1.3
+     ],
+     "pose": "sit",
+     "face": "relief",
+     "y": 0.25
+    },
+    {
+     "id": "moo",
+     "at": [
+      2.5,
+      0.2
+     ],
+     "turn": -60,
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "rug",
+     "at": [
+      0.6,
+      0.2
+     ]
+    },
+    {
+     "id": "sofa",
+     "at": [
+      0.2,
+      -1.7
+     ]
+    },
+    {
+     "id": "lamp",
+     "at": [
+      -2.9,
+      -1.7
+     ]
+    },
+    {
+     "id": "plant",
+     "at": [
+      -3.4,
+      -2.4
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "moo",
+     "do": "turn",
+     "at": "end+0.45",
+     "to": 0
+    },
+    {
+     "who": "steve",
+     "do": "face",
+     "at": "now",
+     "to": "smirk"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "drip",
+     "at": 0.2,
+     "v": 1
+    },
+    {
+     "s": "ding",
+     "at": "cave",
+     "v": 1
+    },
+    {
+     "s": "moo",
+     "at": "end+0.5",
+     "v": 0.9
+    }
+   ],
+   "hold": 1.5
+  }
+ ]
+}

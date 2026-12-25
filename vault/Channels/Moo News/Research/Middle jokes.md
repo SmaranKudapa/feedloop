@@ -1,0 +1,23 @@
+---
+type: research
+channel: "Moo News"
+tags: [research]
+---
+# Middle jokes
+
+Every episode has at least two different ones before the newspaper. The writer's full notes on each are in `NEWS_CRAFT` (`worker/src/families.ts`).
+
+| Joke | In one line | Sample plan |
+|---|---|---|
+| quiet_exit | Everyone calmly keeps their distance | first episode (desks) |
+| cut_off | "All goo-" | episode-calf-cave |
+| sus_then_normal | Told like a crime, turns out he works there | sus-then-normal |
+| and_steve | A ladder, a rope, and Steve | and-steve |
+| narrator_corrected | He shakes his head at the narrator | narrator-corrected |
+| smash_cut | "Calm and organized", then chaos | smash-cut |
+| the_witness | Six hours of questions, one oink | the-witness |
+| dead_silence | It only happens when nobody is there | dead-silence |
+| background_guy | The camera finds someone stranger at the back | |
+| wrong_priority | Decorating during an emergency | episode-calf-cave |
+| time_card | "four hours later" | dead-silence |
+| build_up | Three times bigger, then tiny | |

@@ -4,7 +4,7 @@ import { db } from '../db.js';
 import { api, enabled } from '../vault.js';
 import { config } from '../config.js';
 import { report } from '../health.js';
-import { FORMATS, getFormat, CLIP_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { FORMATS, getFormat, CLIP_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { BOT, MARK, NOT_UNDONE, REFUSED, UNDONE } from './paths.js';
 import { caseText, DAY, iso, save, tell, type Case, type Fix } from './store.js';
 
@@ -57,9 +57,9 @@ export async function handOver(cases: Case[], auto: boolean) {
   appendFileSync(out, `${open ? '' : 'fix=true\n'}${auto ? 'check=true\n' : ''}`);
 }
 
-/** The latest published video of every built-in format (stories need voices the check has no models for, clips need their footage). */
+/** The latest published video of every built-in format (stories and Moo News need voices the check has no models for, clips need their footage). */
 async function sampleSpecs() {
-  const ids = FORMATS.filter((f) => f.kind === 'builtin' && f.family !== STORY_FAMILY && f.family !== CLIP_FAMILY).map((f) => f.id);
+  const ids = FORMATS.filter((f) => f.kind === 'builtin' && f.family !== STORY_FAMILY && f.family !== CLIP_FAMILY && f.family !== NEWS_FAMILY).map((f) => f.id);
   const rows = await Promise.all(ids.map((id) => db.from('posts').select('spec').eq('status', 'published').eq('spec->>template', id).order('published_at', { ascending: false }).limit(1).maybeSingle()));
   return rows.flatMap(({ data }) => (data as any)?.spec ?? []);
 }

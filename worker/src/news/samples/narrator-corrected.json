@@ -1,0 +1,254 @@
+{
+ "cast": [
+  {
+   "id": "f",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "hold": "flashlight",
+   "skin": "#a86b45"
+  }
+ ],
+ "props": [
+  {
+   "id": "l",
+   "kind": "ladder"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "narrator_corrected",
+   "say": "A firefighter climbed down into the *dark.* He was not *scared* at all.",
+   "set": "cave",
+   "mood": "eerie",
+   "music": "beat",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "f"
+    ],
+    "move": "push",
+    "from": "low"
+   },
+   "cast": [
+    {
+     "id": "f",
+     "at": [
+      0,
+      0
+     ],
+     "face": "worry",
+     "y": 5,
+     "look": 20
+    }
+   ],
+   "props": [
+    {
+     "id": "l",
+     "at": [
+      1.7,
+      -1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f",
+     "do": "fly",
+     "at": 0.05,
+     "to": [
+      0,
+      0,
+      0
+     ],
+     "dur": 1.5
+    },
+    {
+     "who": "f",
+     "do": "look",
+     "at": "scared",
+     "to": 0
+    },
+    {
+     "who": "f",
+     "do": "face",
+     "at": "scared",
+     "to": "deadpan"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "steps",
+     "at": 0.2,
+     "v": 1
+    },
+    {
+     "s": "drip",
+     "at": 2,
+     "v": 1
+    },
+    {
+     "s": "drip",
+     "at": 3.1,
+     "v": 1
+    }
+   ],
+   "hold": 0.35
+  },
+  {
+   "gag": "narrator_corrected",
+   "cam": {
+    "size": "close",
+    "on": [
+     "f"
+    ],
+    "move": "snap",
+    "from": "front"
+   },
+   "music": "none",
+   "cast": [
+    {
+     "id": "f",
+     "at": [
+      0,
+      0
+     ],
+     "face": "scared"
+    }
+   ],
+   "props": [
+    {
+     "id": "l",
+     "at": [
+      1.7,
+      -1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f",
+     "do": "no",
+     "at": 0.35,
+     "dur": 1.3
+    }
+   ],
+   "sounds": [
+    {
+     "s": "scratch",
+     "at": 0,
+     "v": 1
+    },
+    {
+     "s": "drip",
+     "at": 1,
+     "v": 1
+    }
+   ],
+   "dur": 1.9
+  },
+  {
+   "gag": "narrator_corrected",
+   "say": "He was a *little* scared.",
+   "music": "none",
+   "cam": {
+    "size": "close",
+    "on": [
+     "f"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f",
+     "at": [
+      0,
+      0
+     ],
+     "face": "worry"
+    }
+   ],
+   "props": [
+    {
+     "id": "l",
+     "at": [
+      1.7,
+      -1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f",
+     "do": "no",
+     "at": "scared",
+     "dur": 0.9
+    },
+    {
+     "who": "f",
+     "do": "face",
+     "at": "end",
+     "to": "scared"
+    }
+   ],
+   "sounds": [],
+   "hold": 0.9
+  },
+  {
+   "gag": "narrator_corrected",
+   "say": "He was *extremely* scared.",
+   "music": "none",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "f"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "f",
+     "at": [
+      0,
+      0
+     ],
+     "face": "relief"
+    }
+   ],
+   "props": [
+    {
+     "id": "l",
+     "at": [
+      1.7,
+      -1.2
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f",
+     "do": "nod",
+     "at": "extremely",
+     "dur": 1.6
+    },
+    {
+     "who": "f",
+     "do": "pose",
+     "at": "scared",
+     "to": "thumbs_up"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": "scared",
+     "v": 1
+    }
+   ],
+   "hold": 0.9
+  }
+ ]
+}

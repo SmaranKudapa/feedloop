@@ -6,7 +6,7 @@ import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { CLIP_FAMILY, FORMATS, getFormat, MATH_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
@@ -202,7 +202,7 @@ async function storyReady(channel: Channel, spec: SimSpec, postId: string) {
 function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
-  if (![STORY_FAMILY, CLIP_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
   const extra = clipOf(spec)?.caption ?? [];
   if (extra.includes('#ad')) lines[0] = `#ad ${lines[0]}`; // campaigns want the paid label first, where nobody can miss it
