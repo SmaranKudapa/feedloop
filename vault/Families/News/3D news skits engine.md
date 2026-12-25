@@ -11,6 +11,9 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - A plan is a cast, props and 7 to 18 shots. Each shot has a line, a place, a mood, a camera, who stands where, and moves and sounds timed on words.
 - Places: field, cave, street, town square, store, classroom, police room, living room, office, stage, airport. People (hats, clothes, things in hand) and animals (cow, calf, cat, dog, pig, goat, horse, raccoon, bear). About 40 props; anything else is built from simple shapes.
 - Before rendering, every shot is drawn once. Overlaps and people outside the picture are measured, and the planner sees the pictures and fixes the plan.
+- Acting: 29 expressions, 34 poses, 32 gestures and 6 ways to walk, all blending into each other (`worker/src/render/news/moves.js`). A feeling shows in the body as well as the face. The writer can invent a move from key frames ("move"), pick up and throw things, and put comic marks above heads.
+- Cartoon physics: coyote (hang in the air, look down, drop), zip, flatten, boing, wild_take, steam, stars, soot, plus an anvil, a bomb, dynamite and a trampoline. Each move brings its own sound.
+- A sound effect belongs to its scene and fades out before the next one.
 - The reveal is drawn by the engine: a newspaper with the headline, one fact and the source, and the line always starts with "This is a true story."
 - After the reveal come one or two "explain" shots that show and say how it really happened, then the ending. A plan lists at least 3 true facts the narrator says out loud ("facts").
 - The channel's cow stands in the background or at a window by itself. If a plan forgets it in the ending, a short shot of it is added.

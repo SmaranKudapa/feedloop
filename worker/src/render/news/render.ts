@@ -9,12 +9,12 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { ensureVoiceModel } from '../../story/voice.js';
 import type { RenderResult } from '../render.js';
 import type { SimSpec } from '../types.js';
-import { check, guessVoice, spoken, timeline, type LineVoice, type NewsPlan, type Resolved } from './plan.js';
+import { check, guessVoice, spoken, timeline, VOCAB, type LineVoice, type NewsPlan, type Resolved } from './plan.js';
 import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-2';
+export const NEWS_VERSION = 'news-4';
 export const NEWS_VOICE = 'am_puck';
 
 /** Chrome: on GitHub's runner it is already installed; CHROME_PATH points anywhere else. */
@@ -71,7 +71,7 @@ export async function measure(page: Page): Promise<{ framed: number; clear: numb
 export async function preview(plan: NewsPlan, dir: string): Promise<{ sheets: string[]; notes: string[]; duration: number }> {
   mkdirSync(dir, { recursive: true }); const r = timeline(plan, plan.shots.map((s) => (s.say ? guessVoice(s.say, s.speed) : null))), st = await openStage(r);
   try {
-    const { notes } = await measure(st.page), files: string[] = []; for (const [i, s] of r.shots.entries()) for (const k of s.acts.length > 1 ? [0.25, 0.85] : [0.6]) { const f = join(dir, `p-${String(files.length).padStart(3, '0')}.jpg`); writeFileSync(f, await frame(st.page, s.t0 + (s.t1 - s.t0) * k, 0.8)); files.push(f); void i; }
+    const { notes } = await measure(st.page); r.shots.forEach((s, i) => { for (const a of s.acts) if (VOCAB.toons.includes(a.do) && a.t + a.dur > s.t1 + 0.1) notes.push(`shot ${i + 1}: "${a.do}" is cut off ${(a.t + a.dur - s.t1).toFixed(1)} s before it is done; make the shot longer or start it earlier`); }); const files: string[] = []; for (const [i, s] of r.shots.entries()) for (const k of s.acts.length > 1 ? [0.25, 0.85] : [0.6]) { const f = join(dir, `p-${String(files.length).padStart(3, '0')}.jpg`); writeFileSync(f, await frame(st.page, s.t0 + (s.t1 - s.t0) * k, 0.8)); files.push(f); void i; }
     const sheets: string[] = []; for (let a = 0; a < files.length; a += 12) { const out = join(dir, `sheet-${a}.png`), n = Math.min(12, files.length - a); await ff(['-loglevel', 'error', '-start_number', String(a), '-i', join(dir, 'p-%03d.jpg'), '-frames:v', '1', '-vf', `scale=300:-1,tile=6x${Math.ceil(n / 6)}:padding=6:color=white:nb_frames=${n}`, out]); sheets.push(`data:image/png;base64,${readFileSync(out).toString('base64')}`); }
     return { sheets, notes, duration: r.duration };
   } finally { await st.close(); }

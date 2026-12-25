@@ -18,6 +18,7 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - The joke samples except Steve: suspicious then normal, narrator corrected, smash cut, the witness, dead silence.
 
 - One thread through the whole episode: planted early, paid off at the cut, and again in the last line.
+- Old chase-cartoon physics (owner, Dec 25 2026): hanging in the air before the drop, being flattened, eyes popping out. Big, clear expressions and fluid movement.
 
 ## Did not work
 - A calf decorating the cave: it came from nowhere.

@@ -110,6 +110,12 @@
      "at": "hole",
      "to": 4.5,
      "dur": 0.55
+    },
+    {
+     "who": "calf",
+     "do": "emote",
+     "at": "hole",
+     "to": "!"
     }
    ],
    "sounds": [
@@ -167,20 +173,27 @@
      "who": "owner",
      "do": "shake",
      "at": "pull",
-     "to": 1.4,
-     "dur": 1.2
-    },
-    {
-     "who": "owner",
-     "do": "face",
-     "at": "deeper",
-     "to": "awe"
+     "to": 1,
+     "dur": 1.0
     },
     {
      "who": "owner",
      "do": "pose",
      "at": "deeper",
      "to": "stand"
+    },
+    {
+     "who": "owner",
+     "do": "turn",
+     "at": "deeper",
+     "to": 25,
+     "dur": 0.2
+    },
+    {
+     "who": "owner",
+     "do": "wild_take",
+     "at": "deeper+0.1",
+     "dur": 1.0
     }
    ],
    "sounds": [
@@ -195,7 +208,7 @@
      "v": 0.7
     }
    ],
-   "hold": 0.4
+   "hold": 0.75
   },
   {
    "part": "story",
@@ -203,6 +216,7 @@
    "cam": {
     "size": "wide",
     "on": [
+     "lad",
      "f1",
      "f2"
     ],
@@ -213,20 +227,22 @@
     {
      "id": "f1",
      "at": [
-      -1.5,
+      -4.6,
       0
      ],
      "face": "deadpan",
-     "pose": "hold"
+     "pose": "stand",
+     "turn": 80
     },
     {
      "id": "f2",
      "at": [
-      2.1,
+      4.8,
       0
      ],
      "face": "deadpan",
-     "pose": "hold"
+     "pose": "stand",
+     "turn": -80
     }
    ],
    "props": [
@@ -249,10 +265,51 @@
    ],
    "acts": [
     {
+     "who": "f1",
+     "do": "zip",
+     "at": 0,
+     "to": [
+      -1.5,
+      0
+     ],
+     "dur": 0.3,
+     "end": 0
+    },
+    {
+     "who": "f2",
+     "do": "zip",
+     "at": 0.12,
+     "to": [
+      2.1,
+      0
+     ],
+     "dur": 0.3,
+     "end": 0
+    },
+    {
      "who": "lad",
      "do": "drop",
      "at": "ladder",
      "dur": 0.4
+    },
+    {
+     "who": "lad",
+     "do": "boing",
+     "at": "ladder+0.38",
+     "to": 0.7,
+     "dur": 0.8
+    },
+    {
+     "who": "f1",
+     "do": "pose",
+     "at": "ladder",
+     "to": "hips"
+    },
+    {
+     "who": "f2",
+     "do": "face",
+     "at": "rope",
+     "to": "proud"
     },
     {
      "who": "f2",
@@ -298,7 +355,8 @@
       0,
       0
      ],
-     "face": "deadpan"
+     "face": "worry",
+     "pose": "stand"
     }
    ],
    "props": [
@@ -323,7 +381,34 @@
      "v": 1.4
     }
    ],
-   "hold": 1.35
+   "hold": 1.35,
+   "acts": [
+    {
+     "who": "owner",
+     "do": "face",
+     "at": "not",
+     "to": "suspicious"
+    },
+    {
+     "who": "owner",
+     "do": "no",
+     "at": "not",
+     "dur": 0.8
+    },
+    {
+     "who": "owner",
+     "do": "pose",
+     "at": "down",
+     "to": "crossed"
+    },
+    {
+     "who": "owner",
+     "do": "emote",
+     "at": "end+0.35",
+     "to": "...",
+     "dur": 0.9
+    }
+   ]
   },
   {
    "part": "story",
@@ -344,11 +429,11 @@
     {
      "id": "f1",
      "at": [
-      -2.4,
+      -4.4,
       0.4
      ],
-     "turn": 55,
-     "face": "worry"
+     "turn": 80,
+     "face": "nervous"
     },
     {
      "id": "calf",
@@ -368,16 +453,53 @@
      ]
     }
    ],
-   "acts": [],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "go",
+     "at": 0,
+     "to": [
+      -2.2,
+      0.4
+     ],
+     "dur": 1.7,
+     "style": "sneak",
+     "end": 55
+    },
+    {
+     "who": "f1",
+     "do": "face",
+     "at": "calf",
+     "to": "awe"
+    },
+    {
+     "who": "f1",
+     "do": "emote",
+     "at": "calf",
+     "to": "!"
+    },
+    {
+     "who": "calf",
+     "do": "turn",
+     "at": "standing",
+     "to": -60
+    },
+    {
+     "who": "calf",
+     "do": "no",
+     "at": "secret",
+     "dur": 0.9
+    }
+   ],
    "sounds": [
     {
-     "s": "drip",
-     "at": 0.6,
+     "s": "tiptoe",
+     "at": 0.1,
      "v": 1
     },
     {
      "s": "drip",
-     "at": 2.1,
+     "at": "secret",
      "v": 1
     }
    ]
@@ -405,7 +527,7 @@
       0,
       0
      ],
-     "face": "scared"
+     "face": "nervous"
     }
    ],
    "props": [
@@ -415,6 +537,20 @@
       1.7,
       -1.2
      ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "shiver",
+     "at": 0.1,
+     "dur": 1.8
+    },
+    {
+     "who": "f1",
+     "do": "face",
+     "at": "scared",
+     "to": "scared"
     }
    ]
   },
@@ -427,8 +563,8 @@
     {
      "who": "f1",
      "do": "no",
-     "at": 0.2,
-     "dur": 1.1
+     "at": 0.15,
+     "dur": 1.2
     }
    ],
    "sounds": [
@@ -493,7 +629,8 @@
       -2.6,
       0
      ],
-     "face": "happy"
+     "face": "happy",
+     "pose": "thumbs_up"
     },
     {
      "id": "owner",
@@ -501,7 +638,8 @@
       0,
       0.3
      ],
-     "face": "deadpan"
+     "face": "proud",
+     "pose": "crossed"
     },
     {
      "id": "f1",
@@ -509,7 +647,8 @@
       2.6,
       0
      ],
-     "face": "happy"
+     "face": "happy",
+     "pose": "hips"
     }
    ],
    "props": [
@@ -528,11 +667,12 @@
    "part": "story",
    "gag": "cut_off",
    "music": "none",
-   "dur": 2.3,
+   "dur": 3.6,
    "cam": {
     "size": "wide",
     "on": [
      "f2",
+     "owner",
      "f1"
     ],
     "move": "still",
@@ -545,7 +685,8 @@
       -2.6,
       0
      ],
-     "face": "scared"
+     "face": "shock",
+     "pose": "thumbs_up"
     },
     {
      "id": "owner",
@@ -553,7 +694,8 @@
       0,
       0.3
      ],
-     "face": "deadpan"
+     "face": "deadpan",
+     "pose": "stand"
     },
     {
      "id": "f1",
@@ -561,7 +703,8 @@
       2.6,
       0
      ],
-     "face": "scared"
+     "face": "shock",
+     "pose": "hips"
     }
    ],
    "props": [
@@ -584,26 +727,83 @@
    "acts": [
     {
      "who": "owner",
-     "do": "sink",
+     "do": "face",
      "at": 0,
-     "to": 5,
-     "dur": 0.35
+     "to": "deadpan"
     },
     {
      "who": "owner",
-     "do": "hide",
-     "at": 0.36
+     "do": "coyote",
+     "at": 0.3,
+     "to": 5,
+     "dur": 2.3
+    },
+    {
+     "who": "f2",
+     "do": "jump",
+     "at": 0.02,
+     "to": 0.5,
+     "dur": 0.5
+    },
+    {
+     "who": "f1",
+     "do": "jump",
+     "at": 0.05,
+     "to": 0.45,
+     "dur": 0.5
+    },
+    {
+     "who": "f1",
+     "do": "pose",
+     "at": 0.3,
+     "to": "hands_on_head"
+    },
+    {
+     "who": "f2",
+     "do": "pose",
+     "at": 0.5,
+     "to": "cover_mouth"
+    },
+    {
+     "who": "f2",
+     "do": "look",
+     "at": 0.9,
+     "to": 24
+    },
+    {
+     "who": "f1",
+     "do": "look",
+     "at": 0.9,
+     "to": -24
     },
     {
      "who": "f2",
      "do": "face",
-     "at": 1.1,
+     "at": 0.9,
+     "to": "awe"
+    },
+    {
+     "who": "f1",
+     "do": "face",
+     "at": 0.9,
+     "to": "awe"
+    },
+    {
+     "who": "f2",
+     "do": "nod",
+     "at": 2.6,
+     "dur": 0.5
+    },
+    {
+     "who": "f2",
+     "do": "face",
+     "at": 3.0,
      "to": "side_r"
     },
     {
      "who": "f1",
      "do": "face",
-     "at": 1.1,
+     "at": 3.0,
      "to": "side_l"
     }
    ],
@@ -620,18 +820,13 @@
       0.6,
       0.3
      ],
-     "size": 0.55
+     "size": 0.32
     }
    ],
    "sounds": [
     {
-     "s": "thud",
-     "at": 0.9,
-     "v": 1.2
-    },
-    {
      "s": "wind",
-     "at": 1,
+     "at": 3,
      "v": 0.8
     }
    ]
@@ -686,8 +881,8 @@
     {
      "id": "calf",
      "at": [
-      -1.2,
-      0.4
+      -3.6,
+      0.5
      ],
      "turn": 20,
      "face": "happy"
@@ -705,10 +900,28 @@
    "acts": [
     {
      "who": "calf",
+     "do": "go",
+     "at": 0,
+     "to": [
+      -0.9,
+      0.5
+     ],
+     "dur": 0.8,
+     "style": "run",
+     "end": 30
+    },
+    {
+     "who": "calf",
      "do": "bounce",
-     "at": 0.2,
-     "to": 0.2,
-     "dur": 1.4
+     "at": 0.85,
+     "to": 0.25,
+     "dur": 1.3
+    },
+    {
+     "who": "moo",
+     "do": "emote",
+     "at": "mom",
+     "to": "heart"
     }
    ],
    "sounds": [
@@ -742,8 +955,10 @@
       -0.9,
       0.2
      ],
-     "face": "deadpan",
-     "turn": 10
+     "face": "dizzy",
+     "turn": 10,
+     "pose": "stand",
+     "hidden": true
     },
     {
      "id": "moo",
@@ -758,36 +973,58 @@
    "props": [],
    "acts": [
     {
+     "who": "owner",
+     "do": "drop",
+     "at": 0,
+     "dur": 0.22
+    },
+    {
+     "who": "owner",
+     "do": "flatten",
+     "at": 0.22,
+     "dur": 2.15
+    },
+    {
+     "who": "moo",
+     "do": "jump",
+     "at": 0.24,
+     "to": 0.25,
+     "dur": 0.35
+    },
+    {
+     "who": "moo",
+     "do": "look",
+     "at": 0.6,
+     "to": 0
+    },
+    {
      "who": "moo",
      "do": "turn",
-     "at": "end+0.45",
+     "at": "end+0.95",
      "to": 0
     },
     {
      "who": "owner",
-     "do": "look",
-     "at": "end+0.45",
-     "to": 0
+     "do": "face",
+     "at": "end+0.6",
+     "to": "deadpan"
+    },
+    {
+     "who": "owner",
+     "do": "shrug",
+     "at": "end+1.0",
+     "dur": 1.1
     }
    ],
    "sounds": [
     {
-     "s": "drip",
-     "at": 0.2,
-     "v": 1
-    },
-    {
-     "s": "ding",
-     "at": "cave",
-     "v": 1
-    },
-    {
      "s": "moo",
-     "at": "end+0.5",
+     "at": "end+1.35",
      "v": 0.9
     }
    ],
-   "hold": 1.5
+   "hold": 2.3,
+   "wait": 0.45
   }
  ],
  "facts": [
