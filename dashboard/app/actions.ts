@@ -1,5 +1,6 @@
 'use server';
 
+import { setDemoMode, type Mode } from '@/lib/operator';
 import { refresh } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -367,6 +368,15 @@ export async function useIteration(postId: string, iterationId: string) {
   }).eq('id', postId));
   const allows = (it.issues ?? []).slice(0, 4).map((x) => ({ channel_id: p.channel_id, format_id: it.spec?.template ?? null, rule: `Fine by the owner: ${x.problem}`.slice(0, 400), source: 'owner', kind: 'allow', hits: 1, active: true }));
   if (allows.length) await db().from('lessons').insert(allows);
+  refresh();
+}
+
+/** Who thinks for the videos: Claude, Claude Duet, or Duet only at the plan limit. The worker reads it before every question. */
+export async function setOperator(mode: Mode) {
+  await guard();
+  if (!['auto', 'claude', 'duet'].includes(mode)) throw new Error('Unknown operator');
+  if (isDemo) setDemoMode(mode);
+  else must(await db().from('worker_state').upsert({ key: 'operator', value: { mode }, updated_at: now() }).select('key'));
   refresh();
 }
 

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { config } from './config.js';
 import { recordLlm, type CostMeta } from './costs.js';
 import { diagnose, report } from './health.js';
+import { answeredBy, askDuet, duetMay, duetOn, duetTurn, operatorMode } from './duet.js';
 
 let anthropic: Anthropic | null = null;
 export interface AskOpts { model?: string; images?: string[] /* data: URLs */; web?: boolean /* may search and read the web (Claude Code only) */ }
@@ -18,12 +19,25 @@ export interface AskOpts { model?: string; images?: string[] /* data: URLs */; w
 export async function askJSON<T>(prompt: string, schema: Record<string, unknown>, system?: string, maxTokens = 4000, meta?: CostMeta, opts: AskOpts = {}): Promise<T> {
   const model = opts.model ?? config.model;
   const name = { 'claude-code': 'Claude (your subscription, via Claude Code)', openai: 'OpenAI API', anthropic: 'Anthropic API' }[config.llmProvider];
-  await assertNotPaused(); // inside a plan-limit window: don't call Claude at all
+  // the owner's switch: Claude, Claude Duet, or Duet only while the plan limit is reached (duet.ts)
+  const mode = config.llmProvider === 'claude-code' && duetMay(meta?.agent) ? await operatorMode() : 'claude';
+  const duet = async () => (await (mode === 'duet' ? duetTurn() : duetOn())) ? askDuet<T>({ prompt, schema, system, images: opts.images, web: opts.web, agent: meta?.agent }) : null;
+  if (mode === 'duet') {
+    const out = await duet();
+    if (out !== null) return out;
+    throw new PlanLimitError(new Date(Date.now() + 3600_000), false, 'Claude Duet is away'); // waits its turn, like at the plan limit
+  }
   try {
+    await assertNotPaused(); // inside a plan-limit window: don't call Claude at all
     const out = await ask<T>(prompt, schema, system, maxTokens, meta, opts, model);
     void report('llm', 'AI model', 'ok', `${name} is working (${model}).`);
+    void answeredBy('claude', meta?.agent);
     return out;
   } catch (e) {
+    if (isPlanLimit(e) && mode === 'auto') {
+      const out = await duet(); // Duet stands in until the reset
+      if (out !== null) return out;
+    }
     if (isPlanLimit(e)) throw e; // shown once, in System health (Claude plan), not as an AI-model error
     const msg = e instanceof Error ? e.message : String(e);
     const d = diagnose(msg);

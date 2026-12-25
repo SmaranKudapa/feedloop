@@ -25,6 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
+import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
 import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
@@ -112,9 +113,11 @@ async function tick(): Promise<boolean> {
 
   // Claude plan limit hit earlier? Skip every AI step until it resets (publishing still runs).
   const aiOk = async () => !(await pausedUntil());
+  // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
+  const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
     // Moo News finds its stories itself (news/store.ts); the scout's trend search costs money and nothing there would read it
-    if (channelFamily(ch) !== NEWS_FAMILY && await aiOk() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    if (channelFamily(ch) !== NEWS_FAMILY && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
@@ -187,7 +190,7 @@ async function tick(): Promise<boolean> {
   }
 
   // make one video per tick (user prompts first, thanks to priority)
-  const { data: claimed } = (failing.size === chans.length && chans.length) || !(await aiOk()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
+  const { data: claimed } = (failing.size === chans.length && chans.length) || !(await canMake()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
   if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
   else if (post) {
@@ -205,7 +208,7 @@ async function tick(): Promise<boolean> {
     }
   }
   // videos queued before the reviewer existed (or while it was unavailable) get reviewed too
-  if (!post && await aiOk()) busy = (await reviewBacklog(byId)) || busy;
+  if (!post && await canMake()) busy = (await reviewBacklog(byId)) || busy;
 
   // formats paused for renderer problems: Claude patches that format's engine (sandboxed), tests it, and
   // brings it back only if the test videos pass (at most one attempt per run, 2 a day per format)
