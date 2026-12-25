@@ -1,17 +1,21 @@
-# TEMPORARY (branch voice-audition only, never merged): checks tonight's rendered video
-name: check-video
+# TEMPORARY (branch voice-audition only, never merged): how narrator 7 says Sanskrit names, four ways
+name: names-test
 on: { push: { branches: [voice-audition] } }
 permissions: { contents: write }
 jobs:
-  look:
+  gen:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { mode: [lat, dev, say, devref] } }
+    defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm==2.0.3 torchcodec==0.7.0 soundfile faster-whisper phonemizer rapidfuzz speechbrain
+      - run: python3 scripts/audition/names.py ${{ matrix.mode }} ../names 2>&1 | grep -v -i warn
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          mkdir -p look && cd look
-          curl -sfL -o v.mp4 "https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/13fcd81a-5c18-42c6-be8e-85e697301ab5/bf2f59f5-31d6-4a48-a00a-3295ab4242c0-my2anidg.mp4"
-          ffmpeg -v error -y -i v.mp4 -vf scale=720:-2 -c:v libx264 -crf 25 -preset fast -c:a copy tonight.mp4 && rm v.mp4
-          cd .. && git config user.name x && git config user.email x@users.noreply.github.com && git add -f look && git commit -qm "look [skip]" && git pull --rebase -q && git push -q
+          cd .. && git config user.name x && git config user.email x@users.noreply.github.com && git add -f names && git commit -qm "names ${{ matrix.mode }} [skip]"
+          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 10 + 3)); done
