@@ -79,9 +79,12 @@ One narrator reads every `say` (a female character's own line is in the channel'
 
 ## On-screen Devanagari (Dec 13 2026)
 Cinzel and Cormorant have no Devanagari letters, and the GitHub runner has no system font to fall back on, so Devanagari drawn in them came out as empty boxes (a "राम" name card on "The bridge of floating stones"). All card and thumbnail text now goes through `fillT` / `measureT` in `worker/src/render/story/textfont.ts` (no Node imports there: the dashboard bundles part of the story engine for the browser rig viewer): text containing Devanagari switches to the bundled Noto Serif Devanagari (20% bigger, no letter spacing). Painted marks on objects (the "राम" on the Setu stones) use the same font. Never draw Devanagari with `ctx.fillText` in Cinzel or Cormorant directly.
-- Sound: a tanpura drone is the background music (off when the channel sets `style.video.music: false`); sound effects (bells, whooshes, booms, shimmers) always play. Queued videos re-render with the channel's current video extras.
+- Sound: a quiet score (slow tanpura plucks over a soft pad, `worker/src/story/score.ts`) is mixed under the narration at -32 LUFS, the volume Smaran picked on Dec 24 2026 (off when the channel sets `style.video.music: false`); sound effects (bells, whooshes, booms, shimmers) always play. Queued videos re-render with the channel's current video extras.
 
 ## One listen (Smaran, Dec 24 2026)
 Anyone must follow a story without pausing or watching again. Every script goes through `worker/src/story/editor.ts` before it is rendered: code checks (sentences of 14 words at most, 6-9 on average, nobody called "he" before we know who he is, words and picture agree), a check that the narration says where, who, what is wrong, why and how it ends, and a separate first-time listener who gets only the spoken words, once, and reports where they got lost. Up to three rewrites. The rules are `STORY_CRAFT` in `worker/src/families.ts`.
+
+## Names (Smaran, Dec 24 2026)
+Names are said with their own Indian sounds and English words as normal Indian English. The VoxCPM2 voices (`gentle`, `storyteller_vox`) read Hindi script, so each name is swapped for its Devanagari just before it is spoken (`hindiNames` in `worker/src/story/names.ts`: a final a is always said, English plurals stay English). A name the table doesn't know is looked up once when the story is planned (`worker/src/story/sounds.ts`) and saved with the video (`custom.sounds`). A name that sounds off: fix its Devanagari in `NAMES`. Captions always keep the English spelling.
 
 The narration is finished before it goes into the video (`polishNarration` in `worker/src/story/voice.ts`): rumble and boxiness out, clearer, evened out, a little room, -14 LUFS.

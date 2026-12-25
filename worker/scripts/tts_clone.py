@@ -27,7 +27,11 @@ Sanskrit name with its own sounds. A character's own line keeps its built-in (Ko
 IndicF5 when the verse voice is this voice, else by the verse voice. Its packages clash with Chatterbox's, so the worker
 runs it from its own Python (voice.ts makes a separate virtualenv the first time an IndicF5 voice is used in a run).
 
-Writes out_dir/narration.wav (24 kHz mono) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
+job.engine "voxcpm": VoxCPM2 (Apache 2.0, OpenBMB), 48 kHz, continuing job.ref with its transcript job.ref_text. It speaks English
+and Hindi, so names go in Devanagari (job.hindi) inside the English line. job.engine "qwen": Qwen3-TTS 1.7B (Apache 2.0), cloned
+from job.ref + job.ref_text; no Hindi, so names are respelled. Both run in their own Python (voice.ts).
+
+Writes out_dir/narration.wav (24 kHz mono, 48 kHz with VoxCPM2) and prints { "total": s, "beats": [ { "start", "dur", "words" } ] }.
 Word times are estimated from each word's length inside the spoken part of the beat.
 """
 import json, os, re, sys, time
@@ -153,6 +157,46 @@ class IndicF5:
         return resample(np.asarray(wav, dtype=np.float32), sr)
 
 
+class Vox:
+    """VoxCPM2: the reference and its transcript keep the voice the same in every line."""
+    def __init__(self, ref, ref_text):
+        from voxcpm import VoxCPM
+        self.m = VoxCPM.from_pretrained('openbmb/VoxCPM2', load_denoiser=False, optimize=False, device='cpu')
+        self.sr = self.m.tts_model.sample_rate
+        self.kw = dict(reference_wav_path=ref, prompt_wav_path=ref, prompt_text=ref_text, cfg_value=2.0, inference_timesteps=10)
+
+    def say(self, text):
+        return resample(np.asarray(self.m.generate(text=text, **self.kw), dtype=np.float32).squeeze(), self.sr)
+
+
+class Qwen:
+    def __init__(self, ref, ref_text):
+        import torch
+        from qwen_tts import Qwen3TTSModel
+        self.m = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', device_map='cpu', dtype=torch.float32)
+        self.p = self.m.create_voice_clone_prompt(ref_audio=ref, ref_text=ref_text)
+
+    def say(self, text):
+        a, sr = self.m.generate_voice_clone(text=text, language='English', voice_clone_prompt=self.p)
+        return resample(np.asarray(a[0], dtype=np.float32).squeeze(), sr)
+
+
+def steady(say, text, tries=3):
+    """A line now and then comes out cut short or with a long babble after it: say it again when its length can't be right."""
+    n = max(1, len(text.split()))
+    best = None
+    for _ in range(tries):
+        a = trim(say(text))
+        per = len(a) / SR / n
+        off = max(0.0, 0.2 - per, per - 0.75 - 0.5 / n)
+        if best is None or off < best[0]:
+            best = (off, a)
+        if off == 0:
+            break
+        print(f'  odd length ({per:.2f}s a word), trying again', file=sys.stderr, flush=True)
+    return best[1]
+
+
 def kokoro_audio(job, kind, text, voice, speed, names):
     """A line in a built-in (Kokoro) voice: in this Python if it has Kokoro, else through job.kokoro_python
     (IndicF5's Python can't install kokoro-onnx)."""
@@ -169,7 +213,7 @@ def kokoro_audio(job, kind, text, voice, speed, names):
     if _KOKORO is None:
         _KOKORO = Kokoro(job['model'], job['voices'])
     if kind == 'line':
-        return kokoro_line(_KOKORO, text, 'en-us', voice, speed, names)[0]
+        return resample(kokoro_line(_KOKORO, text, 'en-us', voice, speed, names)[0], 24000)
     a, sr = _KOKORO.create(text, voice=voice, speed=0.85, lang='hi')
     return resample(np.asarray(a, dtype=np.float32), sr)
 
@@ -178,17 +222,23 @@ _KOKORO = None
 
 
 def main():
+    global SR
     job = json.load(open(sys.argv[1], encoding='utf-8'))
+    if job.get('engine') == 'voxcpm':
+        SR = 48000
     out = sys.argv[2]
     import torch
     torch.set_num_threads(max(1, torch.get_num_threads()))
     t_load = time.time()
     engine = job.get('engine', 'turbo')
     turbo = engine == 'turbo'
-    mio = f5 = None
+    mio = f5 = own = None
     if engine == 'indicf5':
         from indic_english import to_devanagari
         f5 = IndicF5(job['ref'], job['ref_text'])
+        model = None
+    elif engine in ('voxcpm', 'qwen'):
+        own = (Vox if engine == 'voxcpm' else Qwen)(job['ref'], job['ref_text'])
         model = None
     elif engine == 'mio':
         mio = Mio()
@@ -243,6 +293,10 @@ def main():
             spoken = text if hi else to_devanagari(text, names)
             said_log.append({'beat': i, 'text': text, 'spoken': spoken})
             audio = f5.say(spoken, float(job.get('speed', 1.0)))
+        elif own is not None and not b.get('voice') and (not hi or (engine == 'voxcpm' and job.get('verse_voice') == job.get('voice'))):
+            spoken = text if hi else devanagari_names(text, job['hindi']) if engine == 'voxcpm' else speakable(text, names, say, joined)
+            said_log.append({'beat': i, 'text': text, 'spoken': spoken})
+            audio = steady(own.say, spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -261,7 +315,7 @@ def main():
         audio = trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
-        said = words if hi or b.get('voice') or mio is not None or f5 is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
+        said = words if hi or b.get('voice') or mio is not None or f5 is not None or own is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
         if len(said) != len(words):
             said = words
         weights = [max(1, len(re.sub(r"[^\wऀ-ॿ]", '', w))) + sum(PUNCT_PAUSE.get(ch, 0) * 3 for ch in w if ch in PUNCT_PAUSE) for w in said]

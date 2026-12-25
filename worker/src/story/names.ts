@@ -28,8 +28,31 @@ export const NAMES: Record<string, string> = {
   bali: 'बलि', mahabali: 'महाबली', jambavan: 'जाम्बवान', jambavanta: 'जाम्बवंत', vayu: 'वायु', amrit: 'अमृत', bhagirath: 'भगीरथ', bhagiratha: 'भगीरथ',
   nala: 'नल', nila: 'नील', onam: 'ओणम', sumati: 'सुमति', kumati: 'कुमति', sangi: 'संगी', ke: 'के', guru: 'गुरु', angada: 'अंगद', sagar: 'सगर', kapila: 'कपिल',
   vanara: 'वानर', vanaras: 'वानरों', rakshasa: 'राक्षस', rakshasas: 'राक्षसों', asura: 'असुर', asuras: 'असुरों', deva: 'देव', devas: 'देवों', mantra: 'मंत्र', yagna: 'यज्ञ',
+  kaliya: 'कालिया', nanda: 'नंद', yashoda: 'यशोदा', devaki: 'देवकी', vasudev: 'वासुदेव', vasudeva: 'वासुदेव', kansa: 'कंस', kamsa: 'कंस', putana: 'पूतना', balaram: 'बलराम', balarama: 'बलराम',
+  radha: 'राधा', sudama: 'सुदामा', vraj: 'व्रज', braj: 'ब्रज', gopal: 'गोपाल', govinda: 'गोविंद', vyasa: 'व्यास', vyas: 'व्यास', sanjaya: 'संजय', sushena: 'सुषेण', ahiravan: 'अहिरावण', vasuki: 'वासुकि', anjana: 'अंजना',
+  kesari: 'केसरी', agastya: 'अगस्त्य', sampati: 'संपाति', maricha: 'मारीच', marich: 'मारीच', tara: 'तारा', ahalya: 'अहल्या', janak: 'जनक', janaka: 'जनक', mithila: 'मिथिला', sumitra: 'सुमित्रा', kaushalya: 'कौशल्या',
+  shatrughna: 'शत्रुघ्न', luv: 'लव', kush: 'कुश', panchajanya: 'पाञ्चजन्य', partha: 'पार्थ', kuru: 'कुरु', drupada: 'द्रुपद', drupad: 'द्रुपद', dushasana: 'दुःशासन', vidura: 'विदुर', vidur: 'विदुर', shakuntala: 'शकुंतला',
+  savitri: 'सावित्री', satyavan: 'सत्यवान', nachiketa: 'नचिकेता', dhruva: 'ध्रुव', mohini: 'मोहिनी', nandi: 'नंदी', sati: 'सती', daksha: 'दक्ष', neelkanth: 'नीलकंठ', kartavirya: 'कार्तवीर्य', varuna: 'वरुण', agni: 'अग्नि', kubera: 'कुबेर',
+  chitrakoot: 'चित्रकूट', narmada: 'नर्मदा', saryu: 'सरयू', tamasa: 'तमसा', himavan: 'हिमवान', jayanti: 'जयंती', ekadashi: 'एकादशी', mokshada: 'मोक्षदा', bhogi: 'भोगी', veda: 'वेद', vedas: 'वेद', sankat: 'संकट', mochan: 'मोचन', holika: 'होलिका',
   dev: 'देव', moksha: 'मोक्ष', bhagavad: 'भगवद्', sanjay: 'संजय', bheem: 'भीम',
 };
+
+/**
+ * Voices that read Hindi script inside an English line (VoxCPM2: gentle, storyteller_vox) get the name in Devanagari, so it
+ * comes out with its own sounds, and every other word as normal English. Two things Hindi spelling gets wrong here:
+ * a name written with a final a says it (owner, Dec 2026: "that sound is made"), so Shiva is शिवा and not शिव; and an English
+ * plural is not a Hindi one (Pandavas is पांडवाज़, not पांडवों). Words that are English by now stay English.
+ */
+const PLAIN = new Set(['avatar', 'guru', 'karma', 'mantra', 'ke']);
+export function hindiNames(extra: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, d] of Object.entries({ ...extra, ...NAMES })) {
+    if (PLAIN.has(k)) continue;
+    const one = k.endsWith('as') ? NAMES[k.slice(0, -1)] : undefined;
+    out[k] = one ? `${one}ाज़` : k.endsWith('a') && /[क-ह़]$/.test(d) ? `${d}ा` : d;
+  }
+  return out;
+}
 
 /**
  * How the Storyteller voice (Chatterbox Turbo, English only) says each name. Re-picked Dec 11 2026 for ~60 names

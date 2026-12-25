@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { NAMES, SAY, SAY_FULL } from './names.js';
+import { writeScore } from './score.js';
+import { hindiNames, NAMES, SAY, SAY_FULL } from './names.js';
 
 /**
  * Narration for Guru Tales: Kokoro TTS (free, open source) running on the worker itself, no API (owner,
@@ -22,7 +23,16 @@ export const CLONED: Record<string, string> = {
   storyteller: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_full: join(ROOT, 'assets/voices/storyteller.wav'), storyteller_clean: join(ROOT, 'assets/voices/storyteller_clean.wav'),
   narrator: join(ROOT, 'assets/voices/narrator.wav'), narrator_mio: join(ROOT, 'assets/voices/narrator.wav'),
   narrator_f5: join(ROOT, 'assets/voices/narrator_f5.wav'),
+  gentle: join(ROOT, 'assets/voices/gentle.wav'), storyteller_vox: join(ROOT, 'assets/voices/storyteller.wav'),
+  deep: join(ROOT, 'assets/voices/deep.wav'), young: join(ROOT, 'assets/voices/young.wav'), storyteller_qwen: join(ROOT, 'assets/voices/storyteller.wav'),
 };
+/** Voices spoken by VoxCPM2 (Apache 2.0, OpenBMB): English and Hindi in one model, so names go in as Devanagari (names.ts
+ * hindiNames) and the rest stays normal English. gentle: designed from a description, no real person (Dec 24 2026), the
+ * owner's pick of ten ("soft and gentle"). Its reference clip and transcript keep it the same voice in every video. */
+export const VOX = new Set(['gentle', 'storyteller_vox']);
+/** Voices spoken by Qwen3-TTS (Apache 2.0, Alibaba): no Hindi, so names are respelled (SAY). deep and young were designed from a
+ * description too. Kept by the owner for later. */
+export const QWEN = new Set(['deep', 'young', 'storyteller_qwen']);
 /** Cloned voices spoken by Indic-Mio (Indian English + Indian scripts: every Sanskrit sound, emotion tags) instead of
  * Chatterbox. narrator.wav: 11 s of the owner's old channel's narrator, music removed (Dec 10 2026). */
 export const MIO = new Set(['narrator_mio']);
@@ -38,6 +48,8 @@ export const FULL = new Set(['storyteller_full']);
 
 /** Voices the owner can pick (channels.style.story.voice / verse_voice). */
 export const VOICES: Record<string, string> = {
+  gentle: 'Gentle narrator (VoxCPM2: soft Indian storyteller, names in Hindi sounds)', storyteller_vox: 'Storyteller on VoxCPM2 (the owner\'s cloned voice)',
+  deep: 'Deep narrator (Qwen3-TTS, Indian storyteller)', young: 'Young narrator (Qwen3-TTS, Indian storyteller)', storyteller_qwen: 'Storyteller on Qwen3-TTS (the owner\'s cloned voice)',
   storyteller: 'Storyteller (Turbo, the owner\'s cloned voice)', storyteller_full: 'Storyteller (full model, the owner\'s cloned voice)', storyteller_clean: 'Storyteller, clean reference (the owner\'s cloned voice)',
   narrator: 'Old channel narrator (cloned; Chatterbox)', narrator_mio: 'Old channel narrator (cloned; Indic-Mio: Indian English, every Sanskrit sound)',
   narrator_f5: 'Old channel narrator (cloned; IndicF5: Indian English, Sanskrit names said right)',
@@ -114,13 +126,27 @@ async function f5Python(): Promise<string> {
   return py;
 }
 
+/** VoxCPM2 and Qwen3-TTS each get their own Python too (their torch and transformers clash with Chatterbox's), made the
+ * first time a channel uses one in a run. VOX_PYTHON / QWEN_PYTHON point at existing ones. */
+async function ownPython(name: 'vox' | 'qwen', packages: string[], torch: string): Promise<string> {
+  const given = process.env[`${name.toUpperCase()}_PYTHON`];
+  if (given && existsSync(given)) return given;
+  const dir = join(homedir(), `${name}-venv`), py = join(dir, 'bin', 'python'), pip = join(dir, 'bin', 'pip'), done = join(dir, 'ready');
+  if (existsSync(done)) return py;
+  await run(process.env.PYTHON || 'python3', ['-m', 'venv', '--clear', dir], 120_000);
+  await run(pip, ['install', '-q', `torch==${torch}`, `torchaudio==${torch}`, '--index-url', 'https://download.pytorch.org/whl/cpu'], 15 * 60_000);
+  await run(pip, ['install', '-q', ...packages], 15 * 60_000);
+  writeFileSync(done, new Date().toISOString());
+  return py;
+}
+
 /** Speaks every beat (with gaps) into one track and returns where each beat and word falls. */
-export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number } = {}): Promise<Narration> {
+export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number; sounds?: Record<string, string> } = {}): Promise<Narration> {
   const files = await ensureVoiceModel();
   mkdirSync(dir, { recursive: true });
   const job = {
     ...files, voice: VOICES[opts.voice ?? ''] ? opts.voice : DEFAULT_VOICE, verse_voice: VOICES[opts.verseVoice ?? ''] ? opts.verseVoice : DEFAULT_VERSE_VOICE,
-    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: NAMES, say: FULL.has(opts.voice ?? '') ? { ...SAY, ...SAY_FULL } : SAY,
+    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: { ...(opts.sounds ?? {}), ...NAMES }, hindi: VOX.has(opts.voice ?? '') ? hindiNames(opts.sounds) : undefined, say: FULL.has(opts.voice ?? '') ? { ...SAY, ...SAY_FULL } : SAY,
     beats: beats.map((b) => (b.voice && VOICES[b.voice] && !CLONED[b.voice] ? b : { ...b, voice: undefined })),
   };
   // A cloned verse voice can only speak the verses when it is also the narrator (one cloned model per run); with
@@ -130,20 +156,23 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   if (MIO.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
   // an IndicF5 voice may also speak the verses (verse voice set to the same voice): it reads Sanskrit in Devanagari
   if (F5.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
+  // so may a VoxCPM2 voice (it reads Hindi)
+  if (VOX.has(opts.verseVoice ?? '') && opts.verseVoice === job.voice) job.verse_voice = opts.verseVoice;
   const jp = join(dir, 'tts-job.json');
   const ref = CLONED[job.voice ?? ''];
   const mio = MIO.has(job.voice ?? ''), f5 = F5.has(job.voice ?? '');
   const full = FULL.has(job.voice ?? '');
-  const engine = f5 ? 'indicf5' : mio ? 'mio' : full ? 'full' : process.env.CLONE_ENGINE || 'turbo';
-  const refText = f5 ? readFileSync(ref.replace(/\.wav$/, '.txt'), 'utf8').trim() : undefined;
+  const vox = VOX.has(job.voice ?? ''), qwen = QWEN.has(job.voice ?? '');
+  const engine = vox ? 'voxcpm' : qwen ? 'qwen' : f5 ? 'indicf5' : mio ? 'mio' : full ? 'full' : process.env.CLONE_ENGINE || 'turbo';
+  const refText = f5 || vox || qwen ? readFileSync(ref.replace(/\.wav$/, '.txt'), 'utf8').trim() : undefined;
   writeFileSync(jp, JSON.stringify(ref ? { ...job, ref, ref_text: refText, engine, exaggeration: 0.55, cfg: 0.45, kokoro_python: process.env.PYTHON || 'python3' } : job));
   // a cloned voice runs Chatterbox or Indic-Mio on the CPU: slower than Kokoro (minutes for a one-minute story).
   // Indic-Mio has its own Python (its packages clash with Chatterbox's)
   // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min; slower
   // speech, e.g. speed 0.75, is proportionally longer). It speaks at the channel's speed setting (Kokoro voices too;
   // Chatterbox has no speed control)
-  const py = mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
+  const py = vox ? await ownPython('vox', ['voxcpm==2.0.3', 'torchcodec==0.7.0', 'soundfile'], '2.8.0') : qwen ? await ownPython('qwen', ['qwen-tts==0.1.1', 'soundfile'], '2.8.0') : mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : vox || qwen ? 45 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);
@@ -177,6 +206,19 @@ export async function polishNarration(n: Narration): Promise<Narration> {
 }
 /** How loud the room is under the voice, in dB. */
 const ROOM_DB = -19;
+
+/** The narration with the score under it (story/score.ts), at the volume the owner picked: -32 LUFS against a -14 LUFS voice,
+ * dipping a little more while he speaks. Returns the plain narration if anything goes wrong. */
+export async function underscore(n: Narration): Promise<string> {
+  const out = n.wav.replace(/\.wav$/, '') + '-score.wav', music = n.wav.replace(/\.wav$/, '') + '-music.wav';
+  try {
+    writeScore(music, n.total + 1);
+    await run('ffmpeg', ['-y', '-v', 'error', '-i', n.wav, '-i', music, '-filter_complex',
+      `[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[v][k];[1:a]loudnorm=I=-32:TP=-6,aresample=48000[m];[m][k]sidechaincompress=threshold=0.05:ratio=3:attack=30:release=500[md];[v][md]amix=inputs=2:duration=first:normalize=0,afade=t=out:st=${Math.max(0, n.total - 0.9).toFixed(2)}:d=0.9,alimiter=limit=0.84:level=false[o]`,
+      '-map', '[o]', '-c:a', 'pcm_s16le', out], 180_000);
+    return out;
+  } catch (e) { console.error('score skipped:', e instanceof Error ? e.message : e); return n.wav; }
+}
 
 /** Longest a Guru Tales video may run (owner, Dec 22 2026: under 60 s; the 60 s videos were the only ones YouTube showed in the feed). */
 export const MAX_STORY_SEC = 58;
