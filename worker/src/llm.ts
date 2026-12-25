@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { config } from './config.js';
 import { recordLlm, type CostMeta } from './costs.js';
 import { diagnose, report } from './health.js';
+import { askDuet, duetMay, duetOn } from './duet.js';
 
 let anthropic: Anthropic | null = null;
 export interface AskOpts { model?: string; images?: string[] /* data: URLs */; web?: boolean /* may search and read the web (Claude Code only) */ }
@@ -18,12 +19,16 @@ export interface AskOpts { model?: string; images?: string[] /* data: URLs */; w
 export async function askJSON<T>(prompt: string, schema: Record<string, unknown>, system?: string, maxTokens = 4000, meta?: CostMeta, opts: AskOpts = {}): Promise<T> {
   const model = opts.model ?? config.model;
   const name = { 'claude-code': 'Claude (your subscription, via Claude Code)', openai: 'OpenAI API', anthropic: 'Anthropic API' }[config.llmProvider];
-  await assertNotPaused(); // inside a plan-limit window: don't call Claude at all
   try {
+    await assertNotPaused(); // inside a plan-limit window: don't call Claude at all
     const out = await ask<T>(prompt, schema, system, maxTokens, meta, opts, model);
     void report('llm', 'AI model', 'ok', `${name} is working (${model}).`);
     return out;
   } catch (e) {
+    if (isPlanLimit(e) && config.llmProvider === 'claude-code' && duetMay(meta?.agent) && await duetOn()) {
+      const out = await askDuet<T>({ prompt, schema, system, images: opts.images, web: opts.web, agent: meta?.agent }); // Duet stands in until the reset
+      if (out !== null) return out;
+    }
     if (isPlanLimit(e)) throw e; // shown once, in System health (Claude plan), not as an AI-model error
     const msg = e instanceof Error ? e.message : String(e);
     const d = diagnose(msg);
