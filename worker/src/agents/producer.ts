@@ -12,7 +12,7 @@ import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
-import { reviewerOn, reviewVideo } from './reviewer.js';
+import { reviewerOn, reviewVideo, type Verdict } from './reviewer.js';
 import { recordLessons } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import { report } from '../health.js';
@@ -39,6 +39,14 @@ export async function upload(path: string, key: string, type: string, meta: { ch
 }
 
 const MAX_ATTEMPTS = 3;
+
+const short = (t: string, max: number) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s; };
+/** Why the reviewer turned a try down, in one short line: what blocked it, or its verdict when nothing single did (a low score). */
+function objections(v: Verdict): string {
+  const main = [...v.issues.filter((i) => i.severity === 'blocker').map((i) => i.problem), ...v.violated.filter((l) => l.source === 'owner').map((l) => `breaks the owner's rule "${l.rule}"`)];
+  const all = main.length ? main : [v.summary, ...v.violated.map((l) => `breaks the rule "${l.rule}"`), ...v.issues.map((i) => i.problem)];
+  return `${v.score}/10: ${short(all.filter(Boolean).join('; ') || 'no reason given', 180)}`;
+}
 
 async function withStats(spec: SimSpec): Promise<SimSpec> {
   // real numbers only: the data step fills in each competitor's stat from the dataset / World Bank
@@ -73,7 +81,7 @@ export async function produce(channel: Channel, post: Post) {
   const meta = { channelId: channel.id, postId: post.id };
   const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
   let attempt = (prior ?? 0);
-  const problems: string[] = [];
+  const turnedDown: string[] = []; // one line per try: why it wasn't good enough
 
   for (let tries = 0; tries < MAX_ATTEMPTS; tries++) {
     attempt++;
@@ -101,7 +109,7 @@ export async function produce(channel: Channel, post: Post) {
       const below = (res.qa ?? []).filter((q) => q.min != null && q.value < q.min);
       if (below.length) {
         const what = below.map((q) => `${q.label}: ${(q.value * 100).toFixed(1)}% (needs ${(q.min! * 100).toFixed(0)}%)`).join('; ');
-        problems.push(what);
+        turnedDown.push(`Try ${tries + 1}, failed the engine's own checks: ${short(what, 180)}`);
         if (tries >= 1) {
           await run.fail(new Error(`The ${format.label} renderer failed its own checks again (${what}). Pausing this format until it's fixed.`));
           await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (failed its own checks: ${below.map((q) => q.key).join(', ')}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
@@ -153,7 +161,7 @@ export async function produce(channel: Channel, post: Post) {
       const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
       await db.from('post_iterations').insert({ post_id: post.id, attempt: (prior ?? 0) + 1, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
       const blockers = verdict.issues.filter((i) => i.severity === 'blocker');
-      problems.push(...blockers.map((i) => i.problem));
+      turnedDown.push(`Try ${tries + 1}, ${objections(verdict)}`);
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
       // and push this format out of rotation until its renderer is fixed. (Clips are never drawn, so a new cut is always the fix.)
       const engineOnly = !clipOf(spec) && blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
@@ -164,7 +172,8 @@ export async function produce(channel: Channel, post: Post) {
         break;
       }
       await rv.log(`Rejected (${verdict.score}/10): ${verdict.summary}${added ? ` Learned ${added} new lesson${added > 1 ? 's' : ''}.` : ''}`, 'warn', { ...detail, video: ivid });
-      if (tries === MAX_ATTEMPTS - 1) { await rv.fail(new Error(`Still not good enough after ${MAX_ATTEMPTS} tries; dropped this video. Lessons saved so the next one avoids these problems.`)); break; }
+      // a video that isn't good enough is an expected outcome: the review itself worked, so it's no error (and has no stack trace)
+      if (tries === MAX_ATTEMPTS - 1) { await rv.ok(`Dropped "${short(idea.title, 90)}" after ${MAX_ATTEMPTS} tries, not good enough to post. ${turnedDown.join(' | ')}`, { ...detail, dropped: true, post_id: post.id, tries: MAX_ATTEMPTS, reasons: turnedDown }); break; }
       await rv.ok(`Rejected (${verdict.score}/10). Fixing: ${verdict.fix || verdict.issues.map((i) => i.problem).join('; ')}`);
       if (engineOnly) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
       const revised = await revise(channel, post, idea, spec, verdict);
@@ -183,7 +192,8 @@ export async function produce(channel: Channel, post: Post) {
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${MAX_ATTEMPTS} tries: ${problems.slice(-3).join('; ').slice(0, 400)}` }).eq('id', post.id));
+  // the first words are how the morning summary (digest.ts) and self-repair (engine-repair.ts) recognise a dropped video
+  must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
 }
 
 const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMILY;
