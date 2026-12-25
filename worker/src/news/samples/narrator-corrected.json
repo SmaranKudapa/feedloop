@@ -1,4 +1,5 @@
 {
+ "why_it_works": "The person being praised won't go along with it. The narrator gives in one small step at a time (not scared, a little scared, extremely scared), and only the most humiliating version gets a proud thumbs up.",
  "cast": [
   {
    "id": "f",
@@ -94,7 +95,13 @@
      "v": 1
     }
    ],
-   "hold": 0.35
+   "hold": 0.22,
+   "shows": [
+    {
+     "word": "firefighter",
+     "id": "f"
+    }
+   ]
   },
   {
    "gag": "narrator_corrected",
@@ -146,7 +153,7 @@
      "v": 1
     }
    ],
-   "dur": 1.9
+   "dur": 1.6
   },
   {
    "gag": "narrator_corrected",
@@ -194,7 +201,13 @@
     }
    ],
    "sounds": [],
-   "hold": 0.9
+   "hold": 0.3,
+   "shows": [
+    {
+     "word": "He",
+     "id": "f"
+    }
+   ]
   },
   {
    "gag": "narrator_corrected",
@@ -248,7 +261,13 @@
      "v": 1
     }
    ],
-   "hold": 0.9
+   "hold": 0.9,
+   "shows": [
+    {
+     "word": "He",
+     "id": "f"
+    }
+   ]
   }
  ]
 }

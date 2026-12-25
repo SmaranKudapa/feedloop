@@ -59,7 +59,7 @@ const ITEMS = {
   coffee: () => G(cyl(0.12, 0.34, '#f3efe6', 0, 0.1, 0, 0, 0.15), cyl(0.15, 0.06, '#6b4028', 0, 0.3, 0)), medal: () => G(cyl(0.2, 0.05, '#f0b429', 0, -0.1, 0.02).rotateX(Math.PI / 2), box(0.12, 0.5, 0.03, '#c5282f', 0, 0.25, 0, 0.01)),
   meter: () => G(box(0.34, 0.6, 0.14, '#23262f', 0, 0.16, 0), box(0.26, 0.2, 0.15, '#7bf0a0', 0, 0.28, 0.01, 0.02, 0.8), ball(0.1, '#111', 0, 0.54, 0)), rope: () => { const g = G(); for (let i = 0; i < 3; i++) { const m = sh(new T.Mesh(new T.TorusGeometry(0.24 + i * 0.02, 0.05, 8, 24), M('#c99a5b'))); m.position.z = i * 0.07; g.add(m); } return g; },
   box: () => box(0.8, 0.6, 0.6, '#c59a66', 0, 0, 0.1), screw: () => G(cyl(0.09, 0.06, '#c9ccd6', 0, 0.2, 0), cyl(0.04, 0.34, '#aeb2c0', 0, 0, 0)), donut: () => { const m = sh(new T.Mesh(new T.TorusGeometry(0.17, 0.08, 10, 22), M('#f08bb4'))); return G(m); },
-  trophy: () => G(cyl(0.16, 0.1, '#6b4028', 0, -0.1, 0), cyl(0.05, 0.2, '#f0b429', 0, 0.05, 0), cyl(0.12, 0.3, '#f0b429', 0, 0.28, 0, 0, 0.22)), paper: () => box(0.4, 0.55, 0.02, '#fbf8ef', 0, 0.12, 0, 0.01),
+  trophy: () => G(cyl(0.16, 0.1, '#6b4028', 0, -0.1, 0), cyl(0.05, 0.2, '#f0b429', 0, 0.05, 0), cyl(0.12, 0.3, '#f0b429', 0, 0.28, 0, 0, 0.22)), paper: () => box(0.4, 0.55, 0.02, '#fbf8ef', 0, 0.12, 0, 0.01), lemon: () => { const b = ball(0.26, '#ffdc1f', 0, 0, 0.06), g = G(b, ball(0.07, '#ffdc1f', 0.27, 0, 0.06), ball(0.07, '#ffdc1f', -0.27, 0, 0.06)); b.scale.set(1.2, 0.95, 0.95); return g; },
 };
 const HATS = {
   helmet: () => G(box(1.12, 0.36, 1.08, '#f0b429', 0, 1, 0, 0.16), box(1.3, 0.1, 1.44, '#f0b429', 0, 0.84, 0.02, 0.05), box(0.3, 0.3, 0.06, '#c5282f', 0, 1.02, 0.56, 0.03)),
@@ -194,7 +194,9 @@ window.boot = async (plan, fontB64) => {
   { const n = 600, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = rnd() * 6.28, e = 0.06 + rnd() * 1.4; p.set([Math.cos(a) * Math.cos(e) * 180, Math.sin(e) * 180, Math.sin(a) * Math.cos(e) * 180], i * 3); } stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(p, 3)), new T.PointsMaterial({ color: '#dfe6ff', size: 3, sizeAttenuation: false })); S.add(stars); }
   for (const sh2 of P.shots) if (!sets[sh2.set]) { sets[sh2.set] = (SETS[sh2.set] ?? SETS.field)(); S.add(sets[sh2.set]); }
   for (const c of P.cast) { const a = c.kind === 'person' ? person(c) : animal(c.kind, c); a.visible = false; actors[c.id] = a; S.add(a); }
-  for (const p of P.props) { const a = p.parts?.length ? designed(p.parts) : G((PROPS[p.kind] ?? PROPS.box)(p)); const b = new T.Box3().setFromObject(a), z = b.getSize(V(0, 0, 0)); a.H = Math.max(0.4, b.max.y); a.R = Math.max(z.x, z.z) / 2; a.visible = false; props[p.id] = a; S.add(a); }
+  for (const p of P.props) { const a = p.parts?.length ? designed(p.parts) : G((PROPS[p.kind] ?? PROPS.box)(p)); const b = new T.Box3().setFromObject(a), z = b.getSize(V(0, 0, 0)); a.H = Math.max(0.4, b.max.y); a.R = Math.max(z.x, z.z) / 2; a.mid = b.getCenter(V(0, 0, 0)); a.size = Math.max(z.x, z.y, z.z); a.floats = !!p.floats || ['ceiling_hole', 'hanging_lamp'].includes(p.kind); a.pieces = p.parts?.length ? pieces(a) : [0]; a.visible = false; props[p.id] = a; S.add(a); }
+  // small things are carried in one hand, unless the plan says otherwise
+  for (const s2 of P.shots) for (const a of s2.acts) if (a.do === 'grab' && !HANDS.includes(a.to)) a.to = props[a.on]?.size < 0.95 ? 'right' : 'both';
   witness = animal('cow', { tie: true }); witness.visible = false; S.add(witness);
   buildPaper();
   const pc = cv(256, 256), x = pc.getContext('2d'); for (const [a, b, q] of [[128, 128, 92], [80, 120, 62], [176, 116, 64], [108, 82, 58], [152, 170, 62], [96, 168, 56]]) { const g = x.createRadialGradient(a, b, 4, a, b, q); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.6, 'rgba(240,240,235,.5)'); g.addColorStop(1, 'rgba(240,240,235,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
@@ -278,6 +280,33 @@ function effects(shot, t) {
     if (f.kind === 'confetti' || f.kind === 'papers') bits.forEach((b, i) => { const d = b.d; if (u > 3.2) return; b.visible = true; if (f.kind === 'papers') b.material.color.set('#fbf8ef'); b.position.set(x + d.x + d.vx * u, Math.max(0.05, y + d.vy * u - 3.4 * u * u), z + d.z + d.vz * u * 0.6); b.rotation.set(d.r + u * 7, u * 5, u * 3); });
   }
 }
+const HANDS = ['right', 'left', 'both'];
+/** The separate pieces a built thing consists of (how high the lowest point of each is above the thing's own): more than one means it hangs apart. */
+function pieces(g) {
+  g.updateMatrixWorld(true); const b = g.children.map((c) => new T.Box3().setFromObject(c).expandByScalar(0.09)), own = b.map((_, i) => i), root = (i) => (own[i] === i ? i : root(own[i]));
+  for (let i = 0; i < b.length; i++) for (let k = 0; k < i; k++) if (b[i].intersectsBox(b[k])) own[root(i)] = root(k);
+  const low = {}; b.forEach((x, i) => { const q = root(i); low[q] = Math.min(low[q] ?? 1e9, x.min.y); }); const min = Math.min(...Object.values(low)); return Object.values(low).map((y) => y - min);
+}
+/** Which hand a thing is in right now, or null. */
+const grip = (shot, id, t) => { const a = shot.acts.filter((q) => q.on === id && ['grab', 'toss'].includes(q.do) && t >= q.t).pop(); return a?.do === 'grab' && a.to !== 'both' && actors[a.who]?.j?.aL?.lo && t - a.t > 0.18 ? a : null; };
+/** Puts what is held in one hand into that hand, wherever the arm is. */
+function inHand(shot, st, t) {
+  for (const pl of shot.props) { const a = st[pl.id]?.vis && grip(shot, pl.id, t); if (!a) continue; const o = props[pl.id], who = actors[a.who], l = who.j[a.to === 'left' ? 'aL' : 'aR'].lo, k = ss((t - a.t - 0.18) / 0.16); who.updateMatrixWorld(true);
+    const h = l.localToWorld(V(0, -0.6, 0.14 + Math.min(0.35, o.size * 0.4))), m = o.mid.clone().multiply(o.scale).applyEuler(o.rotation), f = who.rotation.y; h.x += Math.sin(f) * 0.2; h.z += Math.cos(f) * 0.2; o.position.lerp(h.sub(m), k); st[pl.id] = { ...st[pl.id], x: o.position.x, y: o.position.y, z: o.position.z, inHand: true }; }
+}
+/** Things that hang in the air with nothing under or behind them. */
+function floating(shot) {
+  const bad = new Set(), set = sets[shot.set], tied = new Set((shot.links ?? []).flatMap((l) => [l.from, l.to]));
+  for (const pl of shot.props) { const o = props[pl.id]; if (o.floats) continue; const p = o.pieces, carried = shot.acts.some((a) => a.on === pl.id && a.do === 'grab'); if (p.length > 1 && (carried || p.some((y) => y > 0.12))) bad.add(`"${pl.id}" is built from pieces that don't touch each other, so parts of it float`); }
+  for (const t of [shot.t0 + 0.03, (shot.t0 + shot.t1) / 2, shot.t1 - 0.06]) {
+    const { st } = render3d(t); let solid = null;
+    for (const pl of shot.props) { const o = props[pl.id], s = st[pl.id]; if (!s?.vis || o.floats || tied.has(pl.id) || s.inHand) continue; if (shot.acts.some((a) => (a.who === pl.id && ['fly', 'launch', 'drop', 'jump', 'bounce', 'boing', 'fall', 'tip', 'spin'].includes(a.do)) || (a.on === pl.id && ['grab', 'toss'].includes(a.do) && t >= a.t))) continue;
+      o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o).expandByScalar(0.12); if (b.min.y <= 0.05) continue;
+      if (!solid) { solid = []; set.updateMatrixWorld(true); set.traverse((m) => { if (m.isMesh) solid.push(new T.Box3().setFromObject(m)); }); }
+      const rest = shot.props.filter((q) => q.id !== pl.id && st[q.id]?.vis && !st[q.id].inHand).map((q) => new T.Box3().setFromObject(props[q.id])); if (![...rest, ...solid].some((q) => q.intersectsBox(b))) bad.add(`"${pl.id}" hangs in the air${t < shot.t0 + 0.1 && shot.acts.some((a) => a.on === pl.id) ? ' until it is picked up' : ''}`); }
+  }
+  return [...bad];
+}
 /** A thing somebody picked up, carries, or has thrown: it follows their hands, then flies to where it was thrown. */
 function held(shot, pl, t) {
   const a = shot.acts.filter((q) => q.on === pl.id && ['grab', 'toss'].includes(q.do) && t >= q.t).pop(); if (!a) return null; const who = shot.cast.find((c) => c.id === a.who); if (!who) return null;
@@ -306,14 +335,15 @@ function render3d(t) {
   // the witness: in the window of a room, or standing far back outdoors; it leaves when the plan says so
   const cw = shot.witness; const gone = cw.leaves !== null && t > cw.leaves; const lk = cw.leaves === null ? 0 : cl((t - cw.leaves) / 0.9);
   if (g.cowPane) setPane(g, cw.show && lk < 1, gone ? -600 * ss(lk) : 0); else if (cw.show && g.cow && lk < 1) { const [x, z, r] = g.cow; dress(witness, { ...ZERO, x: x - (gone ? 14 * lk : 0), z, turn: gone ? -90 : (r * 180) / Math.PI, gait: gone ? ['walk', 14 * lk, 1] : null }, t, 3); }
-  for (const c of shot.cast) if (st[c.id]) st[c.id].at = t; tie(shot, st); effects(shot, t); shoot(shot, st, t);
+  for (const c of shot.cast) if (st[c.id]) st[c.id].at = t; inHand(shot, st, t); tie(shot, st); effects(shot, t); shoot(shot, st, t);
   if (paper) { paper.visible = !!shot.paper; if (shot.paper) { const u = t - shot.t0, z = eo(u / 0.45), D = 6.2, hh = D * Math.tan((cam.fov * Math.PI) / 360); paper.position.set(0, hh * 0.13, -D); paper.scale.setScalar(((hh * 2 * (W / H) * 0.86) / 3.62) * mix(0.1, 1, z)); paper.rotation.set(mix(0.8, 0.03 * Math.sin(t * 1.8), z), mix(-6.28, -0.05 + 0.08 * Math.sin(t * 1.4), z), 0); } }
   R.render(S, cam); return { shot, st };
 }
 function caption(t) {
   for (const l of P.lines) {
     if (t < l.t0 || t > l.t1) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue; const { w, t: s, big } = l.words[n], a = cl((t - s) / 0.1), z = a < 0.6 ? mix(0.72, 1.08, a / 0.6) : mix(1.08, 1, (a - 0.6) / 0.4);
-    g2.save(); g2.translate(W / 2, 1400); g2.font = (big ? 138 : 92) + 'px Cap'; const fit = Math.min(1, 960 / g2.measureText(w).width); g2.scale(z * fit, z * fit); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = big ? 28 : 22; g2.strokeStyle = '#12101c'; g2.strokeText(w, 0, 5); g2.fillStyle = big ? '#ffe14a' : '#fff'; g2.fillText(w, 0, 0); g2.restore();
+    g2.save(); g2.translate(W / 2, P.shots.some((s) => s.paper && t >= s.t0 && t < s.t1) ? 1535 : 1400); // under the newspaper, not on it
+    g2.font = (big ? 138 : 92) + 'px Cap'; const fit = Math.min(1, 960 / g2.measureText(w).width); g2.scale(z * fit, z * fit); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = big ? 28 : 22; g2.strokeStyle = '#12101c'; g2.strokeText(w, 0, 5); g2.fillStyle = big ? '#ffe14a' : '#fff'; g2.fillText(w, 0, 0); g2.restore();
   }
 }
 window.frame = (t, q = 0.93) => {
@@ -324,11 +354,11 @@ window.frame = (t, q = 0.93) => {
 };
 /** Facts measured in the middle of each shot: is what it is about in the picture, and does anyone stand inside someone else? */
 window.measure = () => P.shots.map((s) => {
-  const t = (s.t0 + s.t1) / 2, { shot, st } = render3d(t); if (shot.card || shot.paper) return { framed: 1, clear: 1, hits: [], lost: [], named: 0 };
+  const t = (s.t0 + s.t1) / 2, { shot, st } = render3d(t); if (shot.card || shot.paper) return { framed: 1, clear: 1, hits: [], lost: [], named: 0, air: [] };
   const ids = (Array.isArray(shot.cam.on) ? shot.cam.on : [shot.cam.on]).filter((i) => st[i]?.vis && st[i].y < 9); const seen = ids.filter((id) => { const q = st[id], o = thing(id), p = V(q.x, q.y + o.H * q.scale * 0.7, q.z).project(cam); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1; });
   const who = shot.cast.map((c) => c.id).filter((i) => st[i]?.vis), hits = []; for (let a = 0; a < who.length; a++) for (let b = a + 1; b < who.length; b++) { const p = st[who[a]], q = st[who[b]], min = (actors[who[a]].R * p.scale + actors[who[b]].R * q.scale) * 0.72; if (Math.hypot(p.x - q.x, p.z - q.z) < min && Math.abs(p.y - q.y) < 2) hits.push(`${who[a]} and ${who[b]}`); }
   // what the narrator names: in the picture on its word, or a moment later in the shot
   const lost = (s.shows ?? []).filter((w) => ![w.t, (w.t + s.t1) / 2, s.t1 - 0.06].some((u) => { const { st: q } = render3d(u), a = q[w.id], o = a && thing(w.id); if (!a?.vis) return false; const top = a.y + o.H * a.scale * cl(a.sq ?? 1, 0.1, 1.5); if (top < 0.02) return false; const y = Math.abs(a.roll) > 150 ? a.y - o.H * a.scale * 0.8 : Math.max(0.05, a.y + o.H * a.scale * 0.55), p = V(a.x, y, a.z).project(cam); return Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98 && p.z < 1; })).map((w) => `"${w.word}" (${w.id})`);
-  return { framed: ids.length ? seen.length / ids.length : 1, clear: hits.length ? 0 : 1, hits, lost, named: (s.shows ?? []).length };
+  return { framed: ids.length ? seen.length / ids.length : 1, clear: hits.length ? 0 : 1, hits, lost, named: (s.shows ?? []).length, air: floating(shot) };
 });
 window.vocab = { sets: Object.keys(SETS), props: Object.keys(PROPS), faces: Object.keys(FACES), poses: Object.keys(POSES), gestures: GESTURE_NAMES, gaits: GAIT_NAMES, toons: TOONS, marks: Object.keys(MARKS), hats: Object.keys(HATS), items: Object.keys(ITEMS), moods: Object.keys(MOODS) };

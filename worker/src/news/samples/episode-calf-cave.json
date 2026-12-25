@@ -1194,5 +1194,30 @@
   "Behind it was a cave system nobody knew about",
   "The calf went back to its mother"
  ],
- "say_as": []
+ "say_as": [],
+ "why": {
+  "question": "How can a calf find something nobody knew about?",
+  "answer": "A sinkhole opened in the field, and under it was a cave with no other way in.",
+  "line": "This calf fell into a hole, and found something nobody knew was there."
+ },
+ "jokes": [
+  {
+   "kind": "called_it",
+   "setup": "The farmer calmly says he is not going down there.",
+   "turn": "He falls in on the word \"safe\", and at the end he lives in the cave.",
+   "why_funny": "The only one who refused is the one who ends up there for good."
+  },
+  {
+   "kind": "narrator_corrected",
+   "setup": "The narrator says the rescuer was not scared at all.",
+   "turn": "The rescuer looks at us and shakes his head.",
+   "why_funny": "He would rather be honest than brave."
+  },
+  {
+   "kind": "cut_off",
+   "setup": "Everyone is told the ground is safe.",
+   "turn": "The ground opens in the middle of the word.",
+   "why_funny": "The proof arrives before the sentence is over."
+  }
+ ]
 }
