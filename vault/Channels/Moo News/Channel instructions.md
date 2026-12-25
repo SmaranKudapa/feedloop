@@ -31,3 +31,4 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Give context. Say in plain words why they did it or why they thought it would work (lemon juice is invisible ink, so he thought it would make him invisible), so somebody who never heard of it gets it and learns something.
 - The middle jokes are as good as the sample jokes (the pig who wants a lawyer, the mattress, the marathon in the furniture store): a real setup and a real turn, never only a funny face or a dance.
 - Nothing floats in the air unless it really flies. Things are held in a hand or stand on something.
+- Every joke is obvious at once, even for somebody half watching on a phone. The camera zooms in on the thing that makes it funny, or the narrator says it in plain words. Never a joke that hangs on a small detail.
