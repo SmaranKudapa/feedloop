@@ -20,12 +20,14 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The middle captions are out of step with the picture. 'One gets really close' (4:45) plays over players at mid-distance, two of them visible. 'Now two players ahead' (4:44) then plays over a single player filling the screen up close. A viewer reads 'two' and sees one.
 - Cut from the death screen straight to the next enemy coming into view, keeping no respawn or walking footage beyond a brief beat. _(caught 2×)_
   - e.g. After the death screen (frame 5, 4:25), frames 6 and 7 (4:23 to 4:21) show only walking past rocks and the wreck with no enemy, joke or caption. This dead time sits in the middle of a 12s clip, where viewers would scroll away.
-- Aim each freeze zoom at a frame where a recognisable face or object sits at the zoom point, and never at a moment when an arm, body or effect right against the camera fills the view. _(caught 2×)_
-  - e.g. The late freeze zoom (ninth frame of the sheet, between the FuzzyPickle_12 and Jake kills, apparently the one at 13.22s) fills the screen with a blurry white and pink shape, a '50' and oversized LMB/E/CTRL buttons. No face or recognisable enemy can be made out, so the punchline reads as a broken pic
 - Time each caption to the frames it describes: a count goes on screen only while the picture shows exactly that many. _(caught 2×)_
   - e.g. Frame 6 says "Now there are two" while the picture shows only one enemy (the player in the black jacket) and the slots show one kill. A viewer can't tell two of what, and may read it as two kills before the second has happened.
+- Aim each freeze zoom at a frame where a recognisable face or object sits at the zoom point, and never at a moment when an arm, body or effect right against the camera fills the view. _(caught 2×)_
+  - e.g. The late freeze zoom (ninth frame of the sheet, between the FuzzyPickle_12 and Jake kills, apparently the one at 13.22s) fills the screen with a blurry white and pink shape, a '50' and oversized LMB/E/CTRL buttons. No face or recognisable enemy can be made out, so the punchline reads as a broken pic
 - Freeze zoom only on a frame where the target's face or whole body is clear of the game HUD and sits at the zoom point. _(caught 1×)_
   - e.g. The first freeze zoom (recording 6.97s, the 3:59 frame) magnifies the HUD along with a flying player. The timer/DEATHMATCH panel and the #6 portrait fill the top and cover the player's head, leaving only legs and a fist, with a blurry pale shape at the bottom. There is no face or clear funny thing f
+- End a horror clip on the scare itself or within a split second of it, never back on routine gameplay or an unreadable close-up. _(caught 1×)_
+  - e.g. After the big monster face (11th sheet frame), the clip goes back to routine cleaning (63% bar) and ends on a near-black and green blur of the tool or couch. The final frame shows no monster, reaction or death, so the surprise fizzles out and the ending looks like a glitch.
 
 ## Clutch clip
 - For a Clutch clip, only pick moments where the player survives or wins, and cut right after that win, before any later death or kill-cam. _(caught 2×)_
