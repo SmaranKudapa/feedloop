@@ -19,3 +19,25 @@ jobs:
       - run: |
           cd .. && git config user.name x && git config user.email x@users.noreply.github.com && git add -f names && git commit -qm "names ${{ matrix.mode }} [skip]"
           for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 10 + 3)); done
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: guru-plain-scripts }
+      - uses: actions/checkout@v4
+        with: { path: aud }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji > /dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - run: cp aud/check/render.mts worker/scripts/_render.mts && cp aud/check/spec.json worker/scripts/_spec.json && cd worker && npm ci && time npx tsx scripts/_render.mts
+        env: { SUPABASE_URL: "http://x.local", SUPABASE_SERVICE_ROLE_KEY: x }
+      - run: |
+          mkdir -p aud/check/out && ffmpeg -v error -y -i worker/out-check/video.mp4 -vf scale=720:-2 -c:v libx264 -crf 25 -preset fast -c:a copy aud/check/out/v.mp4
+          cp worker/out-check/voice/spoken.json worker/out-check/voice/narration.wav aud/check/out/
+          cd aud && git config user.name x && git config user.email x@users.noreply.github.com && git add -f check/out && git commit -qm "render [skip]"
+          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep 5; done
