@@ -13,7 +13,7 @@ type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
 export const W = 1080, H = 1920;
 
-export type Scene = 'palace' | 'throne' | 'forest' | 'ashram' | 'lanka' | 'ocean' | 'battlefield' | 'kailash' | 'mountain' | 'temple' | 'river' | 'village' | 'cosmos' | 'heaven' | 'underworld' | 'sky' | 'cave' | 'void';
+export type Scene = 'palace' | 'throne' | 'forest' | 'ashram' | 'lanka' | 'ocean' | 'battlefield' | 'kailash' | 'mountain' | 'temple' | 'river' | 'village' | 'cosmos' | 'heaven' | 'underworld' | 'sky' | 'cave' | 'void' | 'underwater';
 export const SCENES: Record<Scene, string> = {
   palace: 'royal court interior: pillars, arches, hanging lamps (Ayodhya, Hastinapur, Lanka court)',
   throne: 'the palace with a golden throne in the middle (coronations, kings giving orders)',
@@ -32,6 +32,7 @@ export const SCENES: Record<Scene, string> = {
   underworld: 'a fiery cavern (Yamalok, Patala, hell)',
   sky: 'open sky among clouds (flying, the sun)',
   cave: 'a rocky cave mouth (meditation, hiding, Jambavan\'s cave)',
+  underwater: 'under the surface of a river, lake or sea: blue-green light from above, weeds, bubbles (Kaliya\'s lair, Matsya, the sea god\'s home)',
   void: 'a plain glowing backdrop (titles, explanations, rankings, diagrams)',
 };
 
@@ -213,7 +214,7 @@ const FLOOR: Partial<Record<Scene, (p: Pal) => string>> = {
   palace: (p) => p.ground, throne: (p) => p.ground, temple: (p) => p.ground, forest: (p) => mix(p.ground, '#3a4a2a', 0.25), ashram: (p) => mix(p.ground, '#3a4a2a', 0.2),
   lanka: (p) => mix(p.ground, '#c9a46a', 0.15), ocean: (p) => mix(p.ground, '#1f4a6a', 0.3), battlefield: (p) => mix(p.ground, '#7a5a3a', 0.3), kailash: (p) => mix(p.ground, '#dfe6f0', 0.45),
   mountain: (p) => shade(p.near, -0.1), river: (p) => mix(p.ground, '#b89a6a', 0.2), village: (p) => mix(p.ground, '#5a5a2a', 0.3), heaven: (p) => mix(p.light, '#ffffff', 0.5),
-  underworld: () => '#2a0c06', cave: (p) => mix(shade(p.ground, -0.05), '#4a3a30', 0.3), void: (p) => shade(p.ground, 0.05),
+  underworld: () => '#2a0c06', underwater: (p) => mix(p.ground, '#2f6a68', 0.7), cave: (p) => mix(shade(p.ground, -0.05), '#4a3a30', 0.3), void: (p) => shade(p.ground, 0.05),
 };
 /** Everything behind the characters. */
 export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
@@ -241,6 +242,23 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
       if (scene !== 'river') hills(ctx, cam, p.far, -40, 240, scene.length, 0.12, 320);
       drawSet(ctx, scene, p, cam, t, mood);
       break;
+    case 'underwater': {
+      screen(ctx);
+      const top = mix('#4fb8b4', p.skyBot, 0.18), deep = mix('#0d3f55', p.skyTop, 0.2), hz = Math.max(0, cam.horizon);
+      const g = ctx.createLinearGradient(0, 0, 0, hz + 60); g.addColorStop(0, top); g.addColorStop(1, deep); ctx.fillStyle = g; ctx.fillRect(0, 0, W, hz + 4);
+      const fl = ctx.createLinearGradient(0, hz, 0, H); fl.addColorStop(0, deep); fl.addColorStop(1, rgba(deep, 0)); ctx.fillStyle = fl; ctx.fillRect(0, hz, W, H - hz);
+      // the bright skin of the surface, seen from below, and the light that falls through it
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 4; k++) { ctx.strokeStyle = `rgba(220,255,245,${0.26 - k * 0.05})`; ctx.lineWidth = 10 - k * 2; ctx.beginPath(); for (let x = -20; x <= W + 20; x += 30) { const y = 34 + k * 34 + Math.sin(x * 0.013 + t * 1.3 + k * 2) * 13 + Math.sin(x * 0.031 - t * 0.9) * 6; if (x < 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
+      for (let i = 0; i < 6; i++) { const x = 90 + i * 190 + Math.sin(t * 0.4 + i * 1.9) * 60, w = 60 + (i % 3) * 34; const r = ctx.createLinearGradient(0, 0, 0, H * 0.8); r.addColorStop(0, `rgba(190,255,235,${0.17 + 0.06 * Math.sin(t * 0.8 + i)})`); r.addColorStop(1, 'rgba(190,255,235,0)'); ctx.fillStyle = r; ctx.beginPath(); ctx.moveTo(x - w * 0.5, 0); ctx.lineTo(x + w * 0.5, 0); ctx.lineTo(x + w * 1.5 - 160, H * 0.8); ctx.lineTo(x - w * 1.2 - 160, H * 0.8); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // river weed, swaying, and stones on the bed
+      layer(ctx, cam, 0.62); ctx.lineCap = 'round';
+      for (let i = 0; i < 34; i++) { const x = (i - 17) * 150 + (i * 53) % 70, h = 260 + (i * 97) % 420; ctx.strokeStyle = shade(mix('#1f6a4c', deep, 0.35), ((i % 4) - 1.5) * 0.08); ctx.lineWidth = 24; ctx.beginPath(); ctx.moveTo(x, 40); ctx.bezierCurveTo(x + Math.sin(t * 0.9 + i) * 40, -h * 0.35, x - Math.sin(t * 0.9 + i + 0.8) * 70, -h * 0.7, x + Math.sin(t * 0.9 + i + 1.6) * 90, -h); ctx.stroke(); }
+      layer(ctx, cam, 1);
+      for (let i = 0; i < 26; i++) { const x = (i - 13) * 170 + (i * 71) % 90, y = 30 + (i * 137) % 330; ctx.fillStyle = shade(mix(p.ground, '#3f7a74', 0.6), ((i % 3) - 1) * 0.1); ctx.beginPath(); ctx.ellipse(x, y, 46 + (i % 4) * 16, 16 + (i % 3) * 5, 0, 0, TAU); ctx.fill(); }
+      break;
+    }
     case 'lanka': case 'ocean': case 'sky':
       celestial(ctx, p, cam, t, scene === 'lanka' ? -300 : 220);
       if (scene !== 'sky') clouds(ctx, cam, p, t, -900, 0.3, 5, 0.12, 5);
@@ -317,8 +335,12 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
 export function drawFront(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
   const p = PALETTES[mood] ?? PALETTES.dawn;
   setView.base = view.base;
-  drawParticles(ctx, scene, mood, cam, t, p);
+  if (scene !== 'underwater') drawParticles(ctx, scene, mood, cam, t, p);
   screen(ctx);
+  if (scene === 'underwater') { // everything is seen through water: a blue-green veil, and bubbles rising in front
+    ctx.fillStyle = 'rgba(30,120,130,0.2)'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 34; i++) { const sp = 90 + (i * 37) % 130, y = H - ((t * sp + i * 211) % (H + 120)), x = (i * 173) % W + Math.sin(t * 1.6 + i) * 18, r = 4 + (i * 7) % 13; ctx.strokeStyle = 'rgba(225,255,250,0.6)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.22, 0, TAU); ctx.fill(); }
+  }
   // low fog band and a soft vignette: the reference channels' "paper theatre" depth
   const g = ctx.createLinearGradient(0, H * 0.55, 0, H);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, rgba(shade(p.ground, -0.5), 0.35)); g.addColorStop(1, rgba(shade(p.ground, -0.6), 0.72));

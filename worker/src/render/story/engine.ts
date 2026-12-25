@@ -2,7 +2,7 @@ import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { CharDesign } from '../../story/characters.js';
 import { CLEAN_SHOT, POS_X, PLACES, type Beat, type CastSlot, type PathStop, type Shot, type Story } from '../../story/script.js';
 import type { Competitor, SimSpec, SoundEvent } from '../types.js';
-import { mix, rgba } from './color.js';
+import { mix, rgba, shade } from './color.js';
 import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './acting.js';
 import { bolt, drawFx } from './fx.js';
 import { drawItem, glowCircle } from './items.js';
@@ -41,13 +41,14 @@ const FPS = 30;
 const CHARIOT_DECK = 300;
 const BACK_ROW = 650; // the second row of a bigger group (DEPTH.mid) // height of a chariot's floor (world units at size 1)
 export interface Timed { start: number; dur: number; words: [string, number, number][] }
-interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number }; propLay: PropLay[]; cut?: { t: number; shot: Shot; focus?: string } }
+interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number }; propLay: PropLay[]; splashes?: { t: number; x: number; z: number }[]; cut?: { t: number; shot: Shot; focus?: string } }
 /** Where a beat prop really stands: x, depth z (0 = the cast's row), and the character riding in it (a chariot). */
 interface PropLay { x: number; z: number; on?: string; wraps?: string; rider?: string; face?: number; size?: number; long?: boolean }
 interface Actor {
   slot: CastSlot; d: CharDesign; x: number; z: number; size0: number; size1: number;
   plan: ActorPlan; lift: (t: number) => number; xAt: (t: number) => number | null; alpha: (t: number) => number; glow: (t: number) => number;
   airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number; stepTo?: number;
+  zAt?: (t: number) => number; wet?: boolean; // jumping into the water: how far out, and hidden below the surface
   rot?: (t: number) => number; sizeK?: (t: number) => number; // free movement (cast path)
   deck?: number; // standing in a chariot: the height of its floor
 }
@@ -451,13 +452,14 @@ export class StorySim {
         // (owner, Dec 14 2026: movement must be fluid, not stiff): within a scene a changed pose always flows into the new one
         const sameShot = !!prev && prev.beat.scene === b.scene;
         if (sameShot && prevSlot2?.pose && prevSlot2.pose !== plan.stance && !['fly', 'lie'].includes(prevSlot2.pose) && !['fly_across', 'fly_in', 'rise'].includes(prevSlot2.move ?? '')) { plan.prevStance = prevSlot2.pose; plan.stanceT0 = s.a; }
-        const free = slot.path ? this.pathOf(s, slot.path, { x, y: 0, rot: 0, size: sz, alpha: 1 }, M) : null;
+        const free = slot.path ? this.pathOf(s, slot.path, { x, y: 0, rot: 0, size: sz, alpha: 1 }, M, z) : null;
+        const wet = !!slot.path?.some((q) => q.into);
         if (free) {
           const lift0 = lift, xAt0 = xAt, alpha0 = alpha, H1 = rigHeight(d);
-          lift = (t) => lift0(t) + free(t).y * H1; xAt = (t) => slot.path!.some((q) => q.x !== undefined) ? free(t).x : xAt0(t); alphaF = (t) => alpha0(t) * free(t).alpha;
+          lift = (t) => lift0(t) + free(t).y * H1; xAt = (t) => slot.path!.some((q) => q.x !== undefined || q.into) ? free(t).x : xAt0(t); alphaF = (t) => alpha0(t) * free(t).alpha;
           airborne = () => false; // the pose is the plan's: a path can carry any pose through the air
         }
-        s.actors.push({ ...(free ? { rot: (t: number) => free(t).rot, sizeK: (t: number) => free(t).size / sz } : {}), slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha: alphaF, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir, stepTo: stepDir });
+        s.actors.push({ ...(free ? { ...(wet ? { zAt: (t: number) => free(t).z, wet: true } : {}), rot: (t: number) => free(t).rot, sizeK: (t: number) => free(t).size / sz } : {}), slot: { ...slot, move: mv }, d, x, z, size0, size1: sz, plan, lift, xAt, alpha: alphaF, glow: glowF, airborne, enterT, flyFrom: mv === 'fly_in' ? 800 : undefined, flyTo: mv === 'fly_across' ? flyDir : leapDir, stepTo: stepDir });
         lastX.set(slot.c, { x: mv === 'exit_left' || mv === 'exit_right' ? x : x, scene: b.scene });
       });
       // an arrow or discus between two people flies across the row (they keep their places; the camera holds on both)
@@ -508,6 +510,7 @@ export class StorySim {
       }
       for (const a of s.actors) { if (a.plan.faceX === null) lastFace.delete(a.slot.c); else lastFace.set(a.slot.c, { dir: (Math.sign(a.plan.faceX - (a.plan.walk?.to ?? a.x)) || 1) * M, scene: b.scene }); } // in story sides (M), as a beat may be mirrored
       s.propLay = this.placeProps(s);
+      if (b.water === 'in') for (const [k, L] of s.propLay.entries()) if (['serpent', 'lotus', 'boulder', 'mountain'].includes(b.props[k].p)) L.z = 0; // they rise out of the water, at the waterline
       for (const a of s.actors) if (a.deck !== undefined) lastX.set(a.slot.c, { x: a.x, scene: b.scene }); // where the chariot put its crew
       // objects: who holds what, and what gets grabbed, thrown, given, eaten, lifted or dropped (objects.ts)
       const refs = s.actors.map((a) => ({ key: a.slot.c, x: a.x, z: a.z, face: Math.sign((a.plan.faceX ?? (a.x > 0 ? -1e4 : 1e4)) - a.x) || 1, acts: a.plan.acts, holds: a.slot.holds ?? [] }));
@@ -523,13 +526,22 @@ export class StorySim {
   }
 
   /** A free path as a function of time: every stop is reached on its word, eased the way it says. */
-  private pathOf(s: Seg, stops: PathStop[], from: { x: number; y: number; rot: number; size: number; alpha: number }, M: number) {
+  private pathOf(s: Seg, stops: PathStop[], from: { x: number; y: number; rot: number; size: number; alpha: number }, M: number, z0 = 0) {
     const used = new Set<number>(), T0 = s.timed.start, TD = Math.max(0.5, s.timed.dur);
-    const keys = [{ t: s.a, ...from, ease: 'smooth' as string }];
+    const keys: { t: number; x: number; y: number; z: number; rot: number; size: number; alpha: number; ease: string; wet?: boolean }[] = [{ t: s.a, ...from, z: z0, ease: 'smooth' }];
     stops.forEach((q, i) => {
       const prev = keys[keys.length - 1];
       const t = Math.max(prev.t + (i || q.on || q.at ? 0.12 : 0), (q.at !== undefined ? T0 + TD * q.at : this.wordTime(s, q.on, used)) ?? (i === 0 && !q.on ? s.a : T0 + TD * ((i + 1) / (stops.length + 0.5))));
-      const k = { t, x: q.x !== undefined ? q.x * 500 * M : prev.x, y: q.y ?? prev.y, rot: q.rot !== undefined ? q.rot * Math.PI / 180 : prev.rot, size: q.size ?? prev.size, alpha: q.alpha ?? prev.alpha, ease: q.ease ?? 'smooth' };
+      if (q.into === 'water') { // up, over, and in: the water's own place, never where somebody stands
+        const w = this.openWater(s, prev.x), up = Math.max(prev.t + 0.05, t - 0.34);
+        keys.push({ ...prev, t: up, x: lerp(prev.x, w.x, 0.4), z: lerp(prev.z, w.z, 0.3), y: Math.max(prev.y, 0.25) + 0.45, rot: 0.5, ease: 'fast' });
+        keys.push({ ...prev, t: Math.max(up + 0.28, t), x: w.x, z: w.z, y: 0, rot: 2.5, ease: 'fall' });
+        const hit = keys[keys.length - 1].t;
+        keys.push({ ...prev, t: hit + 0.22, x: w.x, z: w.z, y: -1.4, rot: 2.8, ease: 'fast', wet: true }, { ...prev, t: hit + 0.3, x: w.x, z: w.z, y: -1.4, rot: 2.8, alpha: 0, ease: 'fast', wet: true });
+        s.splashes = [...(s.splashes ?? []).filter((v) => Math.abs(v.t - hit) > 0.01 || v.x !== w.x), { t: hit - 0.04, x: w.x, z: w.z }];
+        return;
+      }
+      const k = { t, z: prev.z, x: q.x !== undefined ? q.x * 500 * M : prev.x, y: q.y ?? prev.y, rot: q.rot !== undefined ? q.rot * Math.PI / 180 : prev.rot, size: q.size ?? prev.size, alpha: q.alpha ?? prev.alpha, ease: q.ease ?? 'smooth' };
       if (i === 0 && !q.on && q.at === undefined) keys[0] = { ...k, t: s.a }; else keys.push(k); // a first stop with no word is where it starts
     });
     return (t: number) => {
@@ -539,8 +551,20 @@ export class StorySim {
       // it leaves in time to arrive on the word (a quick move doesn't creep there over the whole beat)
       const len = b.ease === 'fast' ? 0.35 : b.ease === 'fall' ? 0.55 : b.ease === 'bounce' ? 0.7 : 1.6, t0 = Math.max(a.t, b.t - len), u = clamp((t - t0) / Math.max(0.05, b.t - t0));
       const k = b.ease === 'fall' ? u * u : b.ease === 'fast' ? easeOut(u) : b.ease === 'bounce' ? 1 - Math.abs(Math.cos(u * Math.PI * 1.5)) * (1 - u) : ease(u);
-      return { t, x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), rot: lerp(a.rot, b.rot, k), size: lerp(a.size, b.size, k), alpha: lerp(a.alpha, b.alpha, clamp(u)), ease: '' };
+      return { t, z: lerp(a.z, b.z, k), wet: true, x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), rot: lerp(a.rot, b.rot, k), size: lerp(a.size, b.size, k), alpha: lerp(a.alpha, b.alpha, clamp(u)), ease: '' };
     };
+  }
+
+  /** Open water to jump into: on the water's side of the shore, away from everyone who stands on the bank (on screen). */
+  private openWater(s: Seg, x0: number) {
+    const side = this.waterSide(s);
+    if (side) return { x: side * 1050, z: 350 };
+    if (s.beat.water === 'in') return { x: x0 + (x0 > 0 ? -260 : 260), z: 350 };
+    const z = s.beat.scene === 'ocean' ? 1500 : 2050, k = DIST / (z + DIST); // how much closer to the middle things look out there
+    const others = s.actors.filter((a) => Math.abs(a.x - x0) > 5).map((a) => a.x);
+    if (s.beat.scene === 'river') others.push(1200 * DIST / (3600 + DIST)); // the moored boat
+    const at = [-420, -280, -140, 0, 140, 280, 420].map((sx) => ({ sx, free: Math.min(300, ...others.map((o) => Math.abs(o - sx))) - Math.abs(sx - x0) * 0.3 })).sort((p, q) => q.free - p.free)[0].sx;
+    return { x: at / k, z };
   }
 
   private pickThumb() {
@@ -560,6 +584,7 @@ export class StorySim {
       if (prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood)) ev(s.a + 0.05, 'bell', 0.45);
       else if (prev && !s.glideIn) ev(s.a, 'whoosh', 0.18);
       for (const a of s.actors) {
+        for (const v of s.splashes ?? []) if (a.wet) { ev(v.t - 0.45, 'whoosh', 0.6); ev(v.t, 'boom', 0.8); ev(v.t + 0.05, 'whoosh', 0.9); }
         if (a.slot.move === 'fly_in' || a.slot.move === 'fly_across') ev(s.a + 0.1, 'whoosh', 0.7);
         if (a.slot.move === 'glow' || a.slot.move === 'grow') ev(s.a + 0.2, 'shimmer', 0.6);
         for (const x of a.plan.acts) {
@@ -683,11 +708,13 @@ export class StorySim {
     const extra = b.props.flatMap((p, i) => !p.high && !p.on && s.actors.some((a) => a.slot.act?.some((x) => x.obj === p.p && ['grab', 'catch', 'eat', 'lift', 'reach'].includes(x.do))) ? [{ x: (this.mir[s.i] ? -1 : 1) * (typeof p.at === 'number' ? p.at * 500 : POS_X[p.at ?? 'center']), z: 0, h: propHeight(p.p) * (p.size ?? 1), lift: 0, w: propHeight(p.p) * (p.size ?? 1) * 0.5 }] : []);
     // big things in the scene belong in the picture: a serpent, a mountain or a horse is never cut off by the frame
     for (const [i, p] of b.props.entries()) {
-      const L0 = s.propLay[i]; if (p.high || p.on || p.move || p.path || L0?.wraps) continue;
+      const L0 = s.propLay[i]; if (p.high || p.on || p.move || L0?.wraps || (p.path && Math.abs(p.path[0].on || p.path[0].at ? 0 : p.path[0].x ?? 0) > 1.3)) continue;
       const h = propHeight(p.p) * (L0?.size ?? p.size ?? 1);
       if (h > 420 && ['serpent', 'mountain', 'horse', 'cow', 'deer', 'boulder', 'lotus'].includes(p.p)) extra.push({ x: L0?.x ?? 0, z: L0?.z ?? 0, h, lift: 0, w: h * (p.p === 'serpent' ? 0.56 : 0.42) });
     }
     for (const p of b.props) for (const q of p.path ?? []) if (!p.high && q.x !== undefined && Math.abs(q.x) <= 1.3 && (q.y ?? 0) <= 1.7) extra.push({ x: q.x * 500 * (this.mir[s.i] ? -1 : 1), z: 0, h: 160, lift: Math.max(0, q.y ?? 0) * 900, w: 120 });
+    // where somebody goes into the water is always in the picture, with room for the leap and the splash
+    for (const a of acts) if (a.wet) for (const v of s.splashes ?? []) { extra.push({ x: v.x, z: v.z, h: 620, lift: 0, w: 420 }); extra.push({ x: a.x, z: 0, h: this.bodyH(a, s), lift: rigHeight(a.d) * 0.75, w: 300 }); }
     // and so do the stops of a free path (unless they leave the picture on purpose)
     for (const a of acts) for (const q of a.slot.path ?? []) if (Math.abs(q.x ?? 0) <= 1.3 && (q.y ?? 0) <= 1.7) extra.push({ x: q.x !== undefined ? q.x * 500 * (this.mir[s.i] ? -1 : 1) : a.x, z: 0, h: this.bodyH(a, s) * (q.size ? q.size / a.size1 : 1), lift: Math.max(0, q.y ?? 0) * rigHeight(a.d), w: 260 * (q.size ?? a.size1) });
     const wide = () => this.solve(s, acts, { YT: 400, YB: 1530, hc: 540, extra });
@@ -819,9 +846,10 @@ export class StorySim {
     const out: Drawn[] = [];
     for (const a of s.actors) {
       const x = this.posAt(a, t), size = this.sizeAt(a, s, t), lift = a.lift(t), alpha = a.alpha(t);
-      if (a.z - (cam.z ?? 0) + DIST < 150) continue; // the camera has flown past them
-      const p = project(cam, x, 0, a.z);
-      out.push({ a, x, z: a.z, size, lift, alpha, sx: p.x, sy: p.y, s: p.s * size, f: 1 });
+      const z = a.zAt?.(t) ?? a.z;
+      if (z - (cam.z ?? 0) + DIST < 150) continue; // the camera has flown past them
+      const p = project(cam, x, 0, z);
+      out.push({ a, x, z, size, lift, alpha, sx: p.x, sy: p.y, s: p.s * size, f: 1 });
     }
     return out;
   }
@@ -834,6 +862,8 @@ export class StorySim {
     cam = { ...cam, x: cam.x - k.x / s0, horizon: cam.horizon + k.y };
     const now = this.placed(s, cam, t);
     setOpts.waterSide = this.waterSide(s);
+    const wading = b.water === 'in' && ['river', 'ocean', 'lanka'].includes(b.scene);
+    setOpts.inWater = wading;
     // background (blurred for tight shots: depth of field)
     const dof = DOF[b.shot] ?? 0;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -874,6 +904,8 @@ export class StorySim {
       this.lit(ctx, s, d, t, pal, haze, blur, b.scene);
     }
     this.drawChariotFronts(ctx, s, { ...cam, t });
+    if (wading) this.waterFront(ctx, cam, t, pal, b.scene === 'river');
+    for (const v of s.splashes ?? []) { const u = (t - v.t) / 0.95; if (u > 0 && u < 1) { const q = project(cam, v.x, 0, v.z); splash(ctx, q.x, q.y, Math.max(0.5, q.s * 1.5), u); this.plume(ctx, q.x, q.y, Math.max(0.5, q.s * 1.6), u); if (u < 0.7) splash(ctx, q.x, q.y, Math.max(0.3, q.s * 0.7), u / 0.7); } }
     this.drawObjects(ctx, s, t, now, cam);
     this.drawEvent(ctx, s, t, now, cam);
     if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, true);
@@ -923,6 +955,30 @@ export class StorySim {
     return rig;
   }
 
+  /** The water thrown up where somebody goes in: a crown of white water that rises, breaks and falls back. */
+  private plume(ctx: Ctx, x: number, y: number, k: number, u: number) {
+    const h = Math.sin(Math.min(1, u * 1.15) * Math.PI) * 430 * k; if (h <= 2) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.9 * (1 - u * u);
+    for (const [dx, hh, w] of [[-120, 0.55, 46], [120, 0.6, 46], [-62, 0.85, 52], [66, 0.8, 52], [0, 1, 58]] as const) {
+      const tx = x + dx * k * (1 + u * 0.9), g = ctx.createLinearGradient(0, y - h * hh, 0, y); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(190,226,236,0.55)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + dx * k * 0.6 - w * k, y); const r = w * k * 0.62, top = y - h * hh + r; ctx.quadraticCurveTo(tx - r * 0.7, y - h * hh * 0.45, tx - r, top); ctx.arc(tx, top, r, Math.PI, 0); ctx.quadraticCurveTo(tx + r * 0.7, y - h * hh * 0.45, x + dx * k * 0.6 + w * k, y); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** The water in front of people who stand in it: it covers their feet, breaks around them, and runs on toward us. */
+  private waterFront(ctx: Ctx, cam: Cam, t: number, pal: Pal, river: boolean) {
+    const q = project(cam, 0, 0, 0), y0 = q.y - 78 * q.s, deep = mix(river ? '#2a7486' : '#1f5488', pal.skyBot, 0.12);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const wave = (x: number) => y0 + Math.sin(x * 0.012 + t * 1.7) * 9 * q.s + Math.sin(x * 0.031 - t * 2.3) * 5 * q.s;
+    ctx.beginPath(); ctx.moveTo(0, wave(0)); for (let x = 24; x <= W + 24; x += 24) ctx.lineTo(x, wave(x)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+    const g = ctx.createLinearGradient(0, y0, 0, H); g.addColorStop(0, rgba(mix(deep, pal.light, 0.2), 0.72)); g.addColorStop(0.25, rgba(deep, 0.93)); g.addColorStop(1, shade(deep, -0.35)); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(244,250,246,0.75)'; ctx.lineWidth = Math.max(3, 7 * q.s); ctx.beginPath(); for (let x = 0; x <= W + 24; x += 24) if (x) ctx.lineTo(x, wave(x)); else ctx.moveTo(x, wave(x)); ctx.stroke();
+    ctx.lineCap = 'round'; ctx.lineWidth = 4;
+    for (let i = 0; i < 26; i++) { const k = (i * 0.618) % 1, y = y0 + 40 + k * k * (H - y0), x = ((i * 397 + t * (30 + k * 60)) % (W + 300)) - 150, w = 50 + k * 120; ctx.strokeStyle = rgba(mix(deep, '#ffffff', 0.45), 0.4); ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - 9, x + w, y); ctx.stroke(); }
+    ctx.restore();
+  }
+
   private rim = createCanvas(W, H);
   /**
    * An actor in the light of the scene (Dec 24 2026: flat cut-outs on a backdrop looked pasted on): the sun side is
@@ -932,13 +988,14 @@ export class StorySim {
   private lit(ctx: Ctx, s: Seg, d: Drawn, t: number, pal: Pal, haze: number, blur: number, scene: string) {
     // room for what they hold up: a lifted mountain is part of the actor's layer
     const held = Math.max(0, ...s.beat.props.filter((p) => p.on === d.a.slot.c).map((p) => propHeight(p.p) * (p.size ?? 1)));
+    const b0 = s.beat.water;
     const reach = Math.max(880, held * 0.75) * d.s, up = (rigHeight(d.a.d) * 1.75 + d.lift + 330 + held) * d.s;
     const x0 = Math.max(0, Math.floor(d.sx - reach)), x1 = Math.min(W, Math.ceil(d.sx + reach)), y0 = Math.max(0, Math.floor(d.sy - up)), y1 = Math.min(H, Math.ceil(d.sy + 140 * d.s));
     const w = x1 - x0, h = y1 - y0;
     if (w < 4 || h < 4) return;
     const c = this.lay.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(x0 - 2, y0 - 2, w + 4, h + 4);
-    c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); this.drawActor(c, s, d, t); c.restore();
+    c.save(); c.beginPath(); c.rect(x0, y0, w, d.a.wet && d.z > 100 ? Math.max(0, Math.min(h, d.sy - y0)) : h); c.clip(); this.drawActor(c, s, d, t); c.restore(); // below the surface nothing is seen
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop';
     const half = 190 * d.s, side = c.createLinearGradient(d.sx - half, 0, d.sx + half, 0), cool = mix(pal.skyTop, '#1c1238', 0.45);
     side.addColorStop(0, rgba(cool, 0.34)); side.addColorStop(0.45, rgba(cool, 0.06)); side.addColorStop(0.62, rgba(pal.light, 0)); side.addColorStop(1, rgba(pal.light, 0.24));
@@ -951,7 +1008,7 @@ export class StorySim {
     const mask = (dx: number, dy: number, color: string) => { r.setTransform(1, 0, 0, 1, 0, 0); r.globalCompositeOperation = 'source-over'; r.clearRect(x0 - 2, y0 - 2, w + 4, h + 4); r.drawImage(this.lay, x0, y0, w, h, x0, y0, w, h); if (dx || dy) { r.globalCompositeOperation = 'destination-out'; r.drawImage(this.lay, x0, y0, w, h, x0 + dx, y0 + dy, w, h); } r.globalCompositeOperation = 'source-in'; r.fillStyle = color; r.fillRect(x0, y0, w, h); r.globalCompositeOperation = 'source-over'; };
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     // the cast shadow, lying on the ground away from the sun
-    if (d.lift < 60 && !d.a.deck && !d.a.slot.path && d.alpha > 0.6 && !['sky', 'heaven', 'cosmos'].includes(scene) && d.sy < H + 100) {
+    if (d.lift < 60 && b0 !== 'in' && scene !== 'underwater' && !d.a.deck && !d.a.slot.path && d.alpha > 0.6 && !['sky', 'heaven', 'cosmos'].includes(scene) && d.sy < H + 100) {
       mask(0, 0, '#0c0618');
       ctx.save(); ctx.setTransform(1, 0, 0.42, -0.2, d.sx - 0.42 * d.sy, d.sy * 1.2 - 4 * d.s); ctx.globalAlpha = 0.26; ctx.drawImage(this.rim, x0, y0, w, h, x0, y0, w, h); ctx.restore();
     }
@@ -1050,10 +1107,11 @@ export class StorySim {
       const beast = ['horse', 'cow', 'deer'].includes(p.p), bob = dir && !beast ? Math.abs(Math.sin(t * (p.speed === 'run' ? 14 : 7))) * (p.speed === 'run' ? 22 : 8) : 0;
       if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150 - bob - (free?.y ?? 0) * 900); if (free) { ctx.rotate(free.rot); ctx.globalAlpha *= free.alpha; } ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
       else {
-        layer(ctx, cam, DIST / (L.z + DIST)); ctx.save(); ctx.translate(px, -bob - (free?.y ?? 0) * 900); if (free) { ctx.rotate(free.rot); ctx.globalAlpha *= free.alpha; }
+        layer(ctx, cam, DIST / ((free?.z ?? L.z) + DIST)); ctx.save(); ctx.translate(px, -bob - (free?.y ?? 0) * 900); if (free) { ctx.rotate(free.rot); ctx.globalAlpha *= free.alpha; }
         if (L.wraps) { const a = s.actors.find((q) => q.slot.c === L.wraps); if (a) drawCoils(ctx, t, rigHeight(a.d) * (p.size ?? 1), 'back'); ctx.restore(); continue; }
         // what stands on the ground throws a soft shadow on it
         if (!free || free.y < 0.05) { const w = propHeight(p.p) * 0.55 * sz; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w); g.addColorStop(0, 'rgba(10,6,16,0.42)'); g.addColorStop(1, 'rgba(10,6,16,0)'); ctx.save(); ctx.scale(1, 0.16); ctx.fillStyle = g; ctx.fillRect(-w, -w, w * 2, w * 2); ctx.restore(); }
+        if (free && p.path!.some((q) => q.into) && free.y < 0) { ctx.restore(); continue; }
         ctx.scale(sz * fl, sz);
         // only a moving chariot's wheels turn; a chariot with a rider is drawn in two parts around him (its front after him)
         if (p.p === 'chariot') drawChariot(ctx, pal, dir ? t * 2 : 0, L.rider ? 'back' : 'all', t, L.long);

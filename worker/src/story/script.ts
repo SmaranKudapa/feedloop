@@ -70,7 +70,7 @@ export interface HoldSlot { o: string; hand: 'right' | 'left' | 'both'; size: nu
  * each reached on a word. x is a position (-1.5..1.5, 1 = 500 units off centre), y how high off the ground (body heights),
  * rot a turn of the whole body (degrees, + = forward), size a new size, alpha 0..1. What a stop leaves out stays as it was.
  */
-export interface PathStop { on?: string; at?: number; x?: number; y?: number; rot?: number; size?: number; alpha?: number; ease?: 'smooth' | 'fast' | 'fall' | 'bounce' }
+export interface PathStop { on?: string; at?: number; x?: number; y?: number; rot?: number; size?: number; alpha?: number; into?: 'water'; ease?: 'smooth' | 'fast' | 'fall' | 'bounce' }
 export interface CastSlot { path?: PathStop[]; c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item }; armed?: boolean }
 export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean; flip?: boolean; move?: 'left' | 'right'; speed?: 'walk' | 'run'; riders?: string[]; wraps?: string; path?: PathStop[] }
 export type Card =
@@ -88,7 +88,7 @@ export interface Beat {
   scene: Scene; mood: Mood; cast: CastSlot[]; shot: Shot; focus?: string; with?: string;
   fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string };
   crowd?: CrowdSpec; // background crowd (armies, sages, devotees) behind the cast
-  water?: 'left' | 'right' | 'back'; // where the water is in a shore scene (geography: the shore on the other side)
+  water?: 'left' | 'right' | 'back' | 'in'; // where the water is in a shore scene (geography: the shore on the other side)
 }
 export interface Story { title: string; part?: string; captions: boolean; beats: Beat[] }
 
@@ -118,7 +118,7 @@ function cleanPath(v: any): PathStop[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const opt = (x: unknown, a: number, b: number) => (x === undefined || x === null || !Number.isFinite(Number(x)) ? undefined : Math.max(a, Math.min(b, Number(x))));
   const out = v.slice(0, 8).filter((q) => q && typeof q === 'object').map((q: any): PathStop => ({
-    on: q.on ? String(q.on).slice(0, 30) : undefined, at: opt(q.at, 0, 1), x: opt(q.x, -4, 4), y: opt(q.y, -1.5, 4), rot: opt(q.rot, -1080, 1080), size: opt(q.size, 0.1, 5), alpha: opt(q.alpha, 0, 1),
+    on: q.on ? String(q.on).slice(0, 30) : undefined, at: opt(q.at, 0, 1), x: opt(q.x, -4, 4), y: opt(q.y, -1.5, 4), rot: opt(q.rot, -1080, 1080), size: opt(q.size, 0.1, 5), alpha: opt(q.alpha, 0, 1), into: q.into === 'water' ? 'water' : undefined,
     ease: ['smooth', 'fast', 'fall', 'bounce'].includes(q.ease) ? q.ease : undefined,
   }));
   return out.length ? out : undefined;
@@ -127,7 +127,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
   const beatsIn: any[] = Array.isArray(raw?.beats) ? raw.beats.slice(0, opts.maxBeats ?? 24) : [];
   let scene: Scene = 'void', mood: Mood = oneOf(raw?.mood, MOODS, 'dawn'), cast: CastSlot[] = [], shot: Shot = 'wide';
   let crowd: CrowdSpec | undefined;
-  let water: 'left' | 'right' | 'back' | undefined;
+  let water: 'left' | 'right' | 'back' | 'in' | undefined;
   const beats: Beat[] = [];
   for (const b of beatsIn) {
     const say = str(b?.say, 320);
@@ -184,7 +184,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined } : undefined;
     const ck = (v: any): CrowdKind | undefined => (typeof v === 'string' && (CROWDS as any)[v] ? v as CrowdKind : undefined);
     if (newScene) { crowd = undefined; water = undefined; }
-    if (['left', 'right', 'back'].includes(b?.water)) water = b.water;
+    if (['left', 'right', 'back', 'in'].includes(b?.water)) water = b.water;
     if (b?.crowd !== undefined) {
       const c = b.crowd;
       crowd = typeof c === 'string' ? (c === 'none' ? undefined : ck(c) ? { all: ck(c) } : undefined)
@@ -223,7 +223,7 @@ export function storyKeys(s: Story) {
 }
 
 /** JSON schema the ideator fills in for custom.story (kept compact; the guide explains the vocabulary). */
-const PATH_PROPS = { on: { type: 'string', description: 'the word it arrives on (copied from "say")' }, x: { type: 'number', description: '-1.5..1.5 across the screen (0 = middle)' }, y: { type: 'number', description: 'height off the ground in body heights (negative = sinking below it)' }, rot: { type: 'number', description: 'whole-body turn in degrees, + = tipping forward (360 = a somersault)' }, size: { type: 'number' }, alpha: { type: 'number' }, ease: { type: 'string', enum: ['smooth', 'fast', 'fall', 'bounce'] } };
+const PATH_PROPS = { on: { type: 'string', description: 'the word it arrives on (copied from "say")' }, x: { type: 'number', description: '-1.5..1.5 across the screen (0 = middle)' }, y: { type: 'number', description: 'height off the ground in body heights (negative = sinking below it)' }, rot: { type: 'number', description: 'whole-body turn in degrees, + = tipping forward (360 = a somersault)' }, size: { type: 'number' }, alpha: { type: 'number' }, into: { type: 'string', enum: ['water'], description: 'they jump, dive or fall INTO the water on this word (river and ocean scenes): the engine finds open water, arcs them in and makes the splash. Give only on + into, no x or y' }, ease: { type: 'string', enum: ['smooth', 'fast', 'fall', 'bounce'] } };
 /** The plan schema for a story (built on demand: the active story library adds its keys to the enums). */
 export const storySchema = () => ({
   type: 'object',
@@ -257,7 +257,7 @@ export const storySchema = () => ({
           props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' }, flip: { type: 'boolean', description: 'mirror it (an animal facing the other way)' }, move: { type: 'string', enum: ['left', 'right'], description: 'it travels across the shot that way through the beat (a horse, a chariot, a bird, a boat)' }, speed: { type: 'string', enum: ['walk', 'run'] }, path: { type: 'array', description: 'free movement of the prop, like a cast path', items: { type: 'object', properties: PATH_PROPS } }, wraps: { type: 'string', description: 'serpent only: the character its coils are wound around' }, riders: { type: 'array', items: { type: 'string' }, description: 'who stands ON it: a serpent (on its bowed hoods), a lotus, a boulder, a mountain top: [character]. A chariot: who stands in it, the warrior first, then his charioteer if the story has one (e.g. ["arjun", "krishna"]); they are drawn standing inside it' } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
           event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
-          water: { type: 'string', enum: ['left', 'right', 'back'], description: 'shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
+          water: { type: 'string', enum: ['left', 'right', 'back', 'in'], description: 'in = the scene is IN the water (no bank): people wade in it, a serpent rises out of it. Otherwise, for shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
           crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; march makes it move (left, right, away, toward; up = they rise into the sky one by one: souls freed, gods ascending); path (an x position) lines it up in a column along a road or bridge running into the distance; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) }, march: { type: 'string', enum: ['left', 'right', 'away', 'toward', 'up'] }, path: { type: 'number' } } },
         },
         required: ['say'],
