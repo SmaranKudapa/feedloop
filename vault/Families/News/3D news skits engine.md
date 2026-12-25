@@ -16,6 +16,10 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - Nobody mimes: pulling, pushing, digging, typing, climbing and hammering are done to a named thing within reach. Whoever pulls gets a rope drawn from their hands. Any two things can be tied together.
 - Cartoon physics: in at most two shots per episode, each with the event that causes it (ground gone: coyote; landed: flatten; explosion: soot; knock: stars). The moves: coyote (hang in the air, look down, drop), zip, flatten, boing, wild_take, steam, stars, soot, plus an anvil, a bomb, dynamite and a trampoline. Each move brings its own sound.
 - A sound effect belongs to its scene and fades out before the next one.
+- Nothing floats: small things are held in one hand (left, right) and go wherever the arm goes, everything else stands on something. Pieces of a built thing that don't touch, and things that hang in the air, are measured in every shot, reported to the writer, and checked again in the finished video.
+- Writing order: pick the story, read up on why it happened, write 12 jokes for it, let a strict second reader pick and sharpen three, and only then write the episode.
+- The writer gets every sample joke in `worker/src/news/samples/` whole (script, plan, and why it works), plus one full episode. A new sample file is picked up by itself; it needs a `why_it_works`.
+- A joke tagged in a plan has to be really built (a questioning needs its answer in a shot of its own, a build-up needs three steps), and a plan has to say out loud why somebody did it ("why").
 - The reveal is drawn by the engine: a newspaper with the headline, one fact and the source, and the line always starts with "This is a true story."
 - After the reveal comes one "explain" shot (two at most) that shows and says how it really went, then the ending. A plan lists at least 3 true facts the narrator says out loud ("facts").
 - The channel's cow stands in the background or at a window by itself. If a plan forgets it in the ending, a short shot of it is added.
@@ -25,6 +29,6 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - Music runs through the whole video. It only stops for a cut-off, or for the pause after a line in a shot with music "none".
 - The reviewer gets the script shot by shot and compares it with the frames, and looks at the frames around every cut.
 - The scout's trend search is off for this family: stories come from the web search above, and nothing reads those trends.
-- Pace: at most two joke pauses (each under a second) plus a short beat on the last shot, about 6.5 s without narration in all, and at most 18 words on the newspaper. The plan check counts them and the finished video is measured.
+- Pace: at most two joke pauses (each under a second; the shot where the thing goes off is not a pause) plus a short beat on the last shot, about 6.5 s without narration in all, and at most 18 words on the newspaper. The plan check counts them and the finished video is measured.
 - Drawn in headless Chrome without a graphics card: about 9 seconds of work per second of video.
 - Try a plan without the database: `npm run news:sample -- src/news/samples/the-witness.json /tmp/out` (add `--sheet` for one picture per shot).

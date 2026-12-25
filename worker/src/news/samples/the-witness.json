@@ -1,4 +1,5 @@
 {
+ "why_it_works": "Everybody treats a pig exactly like a murder suspect. The question is serious, the only answer is one short look to the side, and then he does the smartest thing a guilty suspect could do. The word \"lawyer\" is taken literally: a goat in a tie lands next to him on that very word.",
  "cast": [
   {
    "id": "cop",
@@ -87,7 +88,17 @@
     }
    ],
    "acts": [],
-   "sounds": []
+   "sounds": [],
+   "shows": [
+    {
+     "word": "Police",
+     "id": "cop"
+    },
+    {
+     "word": "suspect",
+     "id": "pig"
+    }
+   ]
   },
   {
    "gag": "the_witness",
@@ -129,12 +140,22 @@
      ]
     }
    ],
-   "acts": []
+   "acts": [],
+   "shows": [
+    {
+     "word": "They",
+     "id": "cop"
+    },
+    {
+     "word": "him",
+     "id": "pig"
+    }
+   ]
   },
   {
    "gag": "the_witness",
    "music": "none",
-   "dur": 2.6,
+   "dur": 2.0,
    "cam": {
     "size": "close",
     "on": [
@@ -175,7 +196,7 @@
     },
     {
      "s": "oink",
-     "at": 2,
+     "at": 1.6,
      "v": 1
     }
    ]
@@ -230,7 +251,17 @@
      "v": 1
     }
    ],
-   "hold": 1.4
+   "hold": 0.9,
+   "shows": [
+    {
+     "word": "He",
+     "id": "pig"
+    },
+    {
+     "word": "lawyer",
+     "id": "law"
+    }
+   ]
   }
  ]
 }

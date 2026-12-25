@@ -1,4 +1,5 @@
 {
+ "why_it_works": "Every word is true and sounds like a body. We are sure we know what is in the blanket. Then the light goes on, and two tiny sentences make it the most boring thing in the world. \"He works there\" explains everything we saw.",
  "cast": [
   {
    "id": "man",
@@ -109,7 +110,17 @@
      "v": 0.8
     }
    ],
-   "hold": 0.3
+   "hold": 0.3,
+   "shows": [
+    {
+     "word": "man",
+     "id": "man"
+    },
+    {
+     "word": "something",
+     "id": "body"
+    }
+   ]
   },
   {
    "gag": "sus_then_normal",
@@ -174,7 +185,13 @@
      "v": 1
     }
    ],
-   "hold": 0.5
+   "hold": 0.35,
+   "shows": [
+    {
+     "word": "He",
+     "id": "man"
+    }
+   ]
   },
   {
    "gag": "sus_then_normal",
@@ -232,7 +249,17 @@
      "v": 1
     }
    ],
-   "hold": 1.1
+   "hold": 0.9,
+   "shows": [
+    {
+     "word": "mattress",
+     "id": "bed"
+    },
+    {
+     "word": "He",
+     "id": "worker"
+    }
+   ]
   }
  ]
 }

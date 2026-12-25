@@ -22,6 +22,7 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   news_framed: { min: 0.85, problem: 'Who a shot is about was not in the picture', rule: 'Every shot shows the people and things it is about', fix_in: 'plan' },
   news_clear: { min: 0.85, problem: 'Characters stood inside each other', rule: 'People and animals never overlap', fix_in: 'plan' },
   news_pace: { min: 0.68, problem: 'Too much of the video is silent', rule: 'At most two short pauses for a joke; the rest plays while the narrator talks', fix_in: 'plan' },
+  news_grounded: { min: 0.95, problem: 'Something hung in the air', rule: 'Everything stands on something, is held in a hand, or really flies', fix_in: 'plan' },
   news_shown: { min: 0.85, problem: 'The narrator named things that were not on screen', rule: 'Everything the narrator names is visible when it is named', fix_in: 'plan' },
   leader_on_screen: { min: 0.97, problem: 'The leading marble left the screen during the race', rule: 'Race camera must keep the leading marble between the hook and the leaderboard at all times' },
   balls_in_arena: { min: 0.99, problem: 'A ball escaped the String battle arena', rule: 'String battle physics must keep every ball inside the round arena' },

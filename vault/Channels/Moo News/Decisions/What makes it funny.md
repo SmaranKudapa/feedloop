@@ -18,8 +18,12 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - One thread through the whole episode: planted early, paid off at the cut, and again in the last line.
 - Old chase-cartoon physics (owner, Dec 25 2026): hanging in the air before the drop, being flattened, eyes popping out. Big, clear expressions and fluid movement.
 - Cartoon physics only when something in the story causes it, and rarely.
+- The lemon juice robber (second automatic video): good story, good pace.
 
 ## Did not work
+- The jokes in the lemon juice video (Dec 25 2026): weaker than the samples. Shots were tagged as jokes but only had a wave, a dance or a stare. The writer had never been given the samples, only their names.
+- Leaving out why: nobody said that lemon juice is invisible ink. A viewer needs the reason.
+- Lemons floating beside his face.
 - Too many pauses for a laugh: the video felt slow. Limit them and find jokes that play while the narrator talks.
 - Small local stories ("a cow finds a cave"). Pick wacky, seemingly impossible true stories, from any year.
 - The farmer pulling on air, and "another hole" with no hole on screen: show what is said.

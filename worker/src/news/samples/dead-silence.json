@@ -1,4 +1,5 @@
 {
+ "why_it_works": "A serious expert has come for one thing, and the cat only looks at her. She gives up and leaves. The second the door is shut the cat does it, so loud that the room shakes, and nobody will ever know.",
  "cast": [
   {
    "id": "judge",
@@ -61,12 +62,22 @@
      "to": "point"
     }
    ],
-   "hold": 0.3
+   "hold": 0.3,
+   "shows": [
+    {
+     "word": "judge",
+     "id": "judge"
+    },
+    {
+     "word": "meow",
+     "id": "cat"
+    }
+   ]
   },
   {
    "gag": "dead_silence",
    "music": "none",
-   "dur": 2.2,
+   "dur": 1.8,
    "cam": {
     "size": "close",
     "on": [
@@ -124,48 +135,6 @@
   },
   {
    "gag": "dead_silence",
-   "music": "none",
-   "dur": 1.5,
-   "cam": {
-    "size": "wide",
-    "on": [
-     "judge",
-     "cat"
-    ],
-    "move": "still",
-    "from": "front"
-   },
-   "cast": [
-    {
-     "id": "judge",
-     "at": [
-      -1.5,
-      0
-     ],
-     "turn": 20,
-     "face": "asleep",
-     "roll": -6
-    },
-    {
-     "id": "cat",
-     "at": [
-      1.4,
-      0.3
-     ],
-     "turn": -20
-    }
-   ],
-   "props": [],
-   "sounds": [
-    {
-     "s": "crickets",
-     "at": 0,
-     "v": 1.2
-    }
-   ]
-  },
-  {
-   "gag": "dead_silence",
    "say": "So the judge went *home.*",
    "music": "none",
    "cam": {
@@ -220,11 +189,17 @@
     },
     {
      "s": "click",
-     "at": "end+0.3",
+     "at": "home+0.35",
      "v": 1
     }
    ],
-   "hold": 0.7
+   "hold": 0.45,
+   "shows": [
+    {
+     "word": "judge",
+     "id": "judge"
+    }
+   ]
   },
   {
    "gag": "dead_silence",

@@ -1,4 +1,5 @@
 {
+ "why_it_works": "The narrator describes it as calm while we get one second of the truth: a flying sofa. Then the same calm picture again as if we had not seen it, and he goes on about medals while the lamp quietly falls over.",
  "cast": [
   {
    "id": "r0",
@@ -161,6 +162,12 @@
      "at": 2.1,
      "v": 1
     }
+   ],
+   "shows": [
+    {
+     "word": "people",
+     "id": "r0"
+    }
    ]
   },
   {
@@ -203,6 +210,12 @@
      "at": 0,
      "to": 0.12,
      "dur": 3
+    }
+   ],
+   "shows": [
+    {
+     "word": "It",
+     "id": "r3"
     }
    ]
   },
@@ -428,7 +441,13 @@
      "v": 1
     }
    ],
-   "hold": 1.2
+   "hold": 0.9,
+   "shows": [
+    {
+     "word": "medal",
+     "id": "r3"
+    }
+   ]
   }
  ]
 }
