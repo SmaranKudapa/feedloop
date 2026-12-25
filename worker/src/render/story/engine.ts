@@ -435,7 +435,7 @@ export class StorySim {
           for (const x2 of acts) if (x2.act === 'fall') x2.act = 'recoil';
         }
         if (walk && acts.some((x) => x.act === 'run')) walk = { ...walk, t1: walk.t0 + (walk.t1 - walk.t0) * 0.4, run: true } as typeof walk;
-        if (walk) this.events.push({ t: walk.t0 + 0.05, kind: 'whoosh', strength: (walk as { run?: boolean }).run ? 0.7 : 0.35 });
+        if ((walk as { run?: boolean } | null | undefined)?.run) this.events.push({ t: walk!.t0 + 0.05, kind: 'whoosh', strength: 0.7 }); // a run rushes; a walk is silent
         const sz = slot.size ?? 1;
         const size0 = mv === 'grow' ? 1 : mv === 'shrink' ? 1 : sz;
         const alpha = mv === 'fade_in' ? (t: number) => clamp((t - s.a) / 0.7) : mv === 'fade_out' ? (t: number) => 1 - clamp((t - (s.b - 1)) / 0.8) : (b.event?.kind === 'reveal' || b.event?.kind === 'light_column') && b.focus === slot.c ? (t: number) => clamp((t - s.a - (b.event?.kind === 'light_column' ? 0.55 : 0.15)) / 0.6) : () => 1;
@@ -579,9 +579,7 @@ export class StorySim {
     ev(0.05, 'bell', 0.8);
     ev(0.02, 'whoosh', 0.9); ev(0.35, 'boom', 0.55); // the opening punch-in
     for (const s of this.segs) {
-      const prev = this.segs[s.i - 1];
-      if (prev && (prev.beat.scene !== s.beat.scene || prev.beat.mood !== s.beat.mood)) ev(s.a + 0.05, 'bell', 0.45);
-      else if (prev && !s.glideIn) ev(s.a, 'whoosh', 0.18);
+      // no sound on a scene change: a bell or whoosh on every cut sounded like clicking (owner, Dec 25 2026). Only what happens in the story makes a sound.
       for (const a of s.actors) {
         for (const v of s.splashes ?? []) if (a.wet) { ev(v.t - 0.45, 'whoosh', 0.6); ev(v.t, 'boom', 0.8); ev(v.t + 0.05, 'whoosh', 0.9); }
         if (a.slot.move === 'fly_in' || a.slot.move === 'fly_across') ev(s.a + 0.1, 'whoosh', 0.7);
@@ -654,7 +652,6 @@ export class StorySim {
       if (s.actors.some((a) => (a !== target && a.plan.acts.some((x) => x.at > t - 0.5)) || (a.plan.walk && a.plan.walk.t1 > t))) continue;
       if (b.props.some((q) => q.path || q.move || q.on || q.wraps) || s.tracks.length) continue;
       s.cut = { t: t - 0.06, shot: b.shot === 'establish' && s.actors.length > 1 ? 'wide' : b.shot === 'medium' ? 'close' : 'medium', focus: target.slot.c };
-      this.events.push({ t: s.cut.t, kind: 'whoosh', strength: 0.12 });
     }
   }
   /** The widest lens that keeps a group inside [YT, YB] (feet or knees at YB) and inside the screen width. */
