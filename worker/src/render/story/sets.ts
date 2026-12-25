@@ -81,6 +81,8 @@ function tree(ctx: Ctx, p: Pal, z: number, kind: number, h: number, t: number, s
   }
   ctx.restore();
 }
+/** The tree prop: the same inked, shaded tree the forests are made of. */
+export const propTree = (ctx: Ctx, p: Pal, t: number) => tree(ctx, p, 300, 0, 1500, t, 5, mix(p.near, '#5a8a38', 0.65));
 function bush(ctx: Ctx, p: Pal, z: number, w: number, leaf: string, seed: number, flowers?: string) {
   ctx.strokeStyle = air(p, INK, z); ctx.lineWidth = inkW(z) * 0.8;
   const c = air(p, leaf, z);

@@ -43,16 +43,16 @@ export const MOODS: Record<Mood, string> = {
 };
 export interface Pal { skyTop: string; skyBot: string; far: string; mid: string; near: string; ground: string; light: string; accent: string; fog: string; sun: 'sun' | 'moon' | 'none'; sunY: number }
 export const PALETTES: Record<Mood, Pal> = {
-  dawn: { skyTop: '#33241f', skyBot: '#d8915a', far: '#7a5440', mid: '#4f3628', near: '#3a271d', ground: '#2b1d16', light: '#ffd9a0', accent: '#e8b84a', fog: '#e8b88a', sun: 'sun', sunY: -520 },
-  day: { skyTop: '#4f7fb8', skyBot: '#f1dcb0', far: '#8ca3a8', mid: '#5f7a5c', near: '#4a5e40', ground: '#6f5d3e', light: '#fff4d6', accent: '#e8b84a', fog: '#f4ead2', sun: 'sun', sunY: -1100 },
-  dusk: { skyTop: '#241c3c', skyBot: '#e2784a', far: '#5c3a52', mid: '#3c2639', near: '#2a1a2c', ground: '#1e141e', light: '#ffb070', accent: '#f0a24a', fog: '#e88a6a', sun: 'sun', sunY: -300 },
-  night: { skyTop: '#070b1e', skyBot: '#27365f', far: '#1c2648', mid: '#141b36', near: '#0f1428', ground: '#0b0f20', light: '#b8c8ff', accent: '#d8c27a', fog: '#4a5a8a', sun: 'moon', sunY: -1150 },
-  divine: { skyTop: '#4a2f10', skyBot: '#ffd98a', far: '#c0924e', mid: '#946232', near: '#6e4422', ground: '#3d2713', light: '#fff0c0', accent: '#ffe08a', fog: '#ffe2a8', sun: 'sun', sunY: -1000 },
-  mystery: { skyTop: '#121214', skyBot: '#8a8784', far: '#55534f', mid: '#353433', near: '#252424', ground: '#161616', light: '#efe6cc', accent: '#d9b25a', fog: '#b8b4ac', sun: 'none', sunY: -900 },
-  war: { skyTop: '#240d0c', skyBot: '#c4532c', far: '#5e2c22', mid: '#3e1c16', near: '#2c140f', ground: '#1f0f0b', light: '#ffb080', accent: '#f0a04a', fog: '#c87a5a', sun: 'sun', sunY: -380 },
-  cosmic: { skyTop: '#07041a', skyBot: '#3c1c5e', far: '#2c1850', mid: '#1c0f34', near: '#140a26', ground: '#0e0820', light: '#e2ccff', accent: '#ffd98a', fog: '#7a5ab8', sun: 'none', sunY: -900 },
-  storm: { skyTop: '#0f131a', skyBot: '#4c5564', far: '#2e3540', mid: '#20262f', near: '#171b22', ground: '#101318', light: '#c8d8ff', accent: '#d8c27a', fog: '#6a7484', sun: 'none', sunY: -900 },
-  fire: { skyTop: '#140505', skyBot: '#f2642a', far: '#4a1a10', mid: '#2e100a', near: '#200b07', ground: '#160806', light: '#ffb060', accent: '#ffc04a', fog: '#c84a2a', sun: 'none', sunY: -900 },
+  dawn: { skyTop: '#5b4a78', skyBot: '#ffb97c', far: '#a8766a', mid: '#7a5444', near: '#5c4030', ground: '#8a6244', light: '#ffe2ac', accent: '#f0be4c', fog: '#ffd2a4', sun: 'sun', sunY: -520 },
+  day: { skyTop: '#3a86d4', skyBot: '#d8eef6', far: '#86a9b8', mid: '#5f8f58', near: '#4c7440', ground: '#a48a58', light: '#fff6d6', accent: '#f0be4c', fog: '#e4f0ec', sun: 'sun', sunY: -1100 },
+  dusk: { skyTop: '#3c2c72', skyBot: '#ff8e58', far: '#7e4a70', mid: '#573450', near: '#40263e', ground: '#74485a', light: '#ffc07c', accent: '#f8ac4c', fog: '#ffa07a', sun: 'sun', sunY: -300 },
+  night: { skyTop: '#0c1440', skyBot: '#3e5a9c', far: '#2e4078', mid: '#22305e', near: '#1a254a', ground: '#34487c', light: '#c4d6ff', accent: '#e8cc7a', fog: '#6880bc', sun: 'moon', sunY: -1150 },
+  divine: { skyTop: '#c4702c', skyBot: '#ffe6a4', far: '#d8a45c', mid: '#b07c40', near: '#8a5a2e', ground: '#b88a50', light: '#fff2c4', accent: '#ffdc74', fog: '#ffe8b4', sun: 'sun', sunY: -1000 },
+  mystery: { skyTop: '#1c2030', skyBot: '#8f93a4', far: '#5e6274', mid: '#40434f', near: '#2f313c', ground: '#4c4e5c', light: '#f2e8cc', accent: '#e2ba5c', fog: '#b4b8c4', sun: 'none', sunY: -900 },
+  war: { skyTop: '#4a1a24', skyBot: '#f0743c', far: '#84402e', mid: '#5e2c22', near: '#44201a', ground: '#7c4430', light: '#ffc08a', accent: '#f8ac54', fog: '#e8946a', sun: 'sun', sunY: -380 },
+  cosmic: { skyTop: '#0c0730', skyBot: '#5c2c94', far: '#40246c', mid: '#2c1850', near: '#20103e', ground: '#38246a', light: '#e8d4ff', accent: '#ffd98a', fog: '#8f6cd4', sun: 'none', sunY: -900 },
+  storm: { skyTop: '#1a2440', skyBot: '#6c80a0', far: '#465670', mid: '#344258', near: '#283448', ground: '#465670', light: '#d4e2ff', accent: '#e4cc7a', fog: '#8496b0', sun: 'none', sunY: -900 },
+  fire: { skyTop: '#2c0c14', skyBot: '#ff7434', far: '#74281a', mid: '#4c1a12', near: '#38120e', ground: '#6c301c', light: '#ffc070', accent: '#ffc850', fog: '#ec6438', sun: 'none', sunY: -900 },
 };
 
 import { DIST, type Cam } from './stage.js';
@@ -84,7 +84,7 @@ function sky(ctx: Ctx, p: Pal, cam: Cam, floor: string | null) {
   if (!floor || cam.horizon > H) return;
   // the ground plane from the horizon down: hazy near the horizon (aerial perspective), darker close to us
   const gg = ctx.createLinearGradient(0, cam.horizon, 0, H);
-  gg.addColorStop(0, mix(floor, p.skyBot, 0.45)); gg.addColorStop(0.35, floor); gg.addColorStop(1, shade(floor, -0.42));
+  gg.addColorStop(0, mix(floor, p.skyBot, 0.45)); gg.addColorStop(0.35, floor); gg.addColorStop(1, shade(floor, -0.3));
   ctx.fillStyle = gg; ctx.fillRect(0, Math.max(0, cam.horizon), W, H);
 }
 function celestial(ctx: Ctx, p: Pal, cam: Cam, t: number, x = 260) {
@@ -321,10 +321,10 @@ export function drawFront(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: numbe
   screen(ctx);
   // low fog band and a soft vignette: the reference channels' "paper theatre" depth
   const g = ctx.createLinearGradient(0, H * 0.55, 0, H);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, rgba(shade(p.ground, -0.5), 0.35)); g.addColorStop(1, rgba(shade(p.ground, -0.6), 0.9));
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, rgba(shade(p.ground, -0.5), 0.35)); g.addColorStop(1, rgba(shade(p.ground, -0.6), 0.72));
   ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
   const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, H * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.4)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 

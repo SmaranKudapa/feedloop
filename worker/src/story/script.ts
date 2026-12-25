@@ -53,7 +53,7 @@ export const PROPS: Record<Prop, string> = {
   mountain: 'a mountain with glowing herbs (Dronagiri; Govardhan) - put it ON a character in pose carry to lift it', shivling: 'a Shiva linga', chariot: 'a war chariot', tree: 'a big tree',
   yagna: 'a sacred fire altar', diyas: 'a row of oil lamps', sun: 'a huge sun in the sky', moon: 'a big moon', planets: 'the nine planets (navagraha) as glowing orbs', kundli: 'a birth chart diagram',
   bridge: 'a bridge of floating stones (Ram Setu)', deer: 'the golden deer', ring: 'Ram\'s ring, glowing', sandals: 'Ram\'s sandals (paduka)', big_bow: 'Shiva\'s great bow',
-  lotus: 'a giant lotus (a god stands or sits on it)', cow: 'a cow', horse: 'a white horse', serpent: 'a giant many-hooded serpent (Sheshnag, Kaliya)', kalash: 'a golden pot (amrit)',
+  lotus: 'a giant lotus (riders [god]: the god stands or sits on it)', cow: 'a cow', horse: 'a white horse', serpent: 'a giant many-hooded serpent (Sheshnag, Kaliya): riders [character] = they stand or dance on its bowed hoods; wraps: character = its coils are wound around them', kalash: 'a golden pot (amrit)',
   boulder: 'a huge rock', book: 'an open sacred book', throne: 'a golden throne',
 };
 export type Pos = 'far_left' | 'left' | 'left_center' | 'center' | 'right_center' | 'right' | 'far_right';
@@ -65,8 +65,14 @@ export const PLACES: Place[] = ['left', 'right', 'up', 'down', 'sea', 'far', 'gr
 export interface ActSlot { do: Action; on?: string; to?: string; obj?: string }
 /** Something a character holds at the start of the beat: an item or a prop, in one hand or both. */
 export interface HoldSlot { o: string; hand: 'right' | 'left' | 'both'; size: number }
-export interface CastSlot { c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item }; armed?: boolean }
-export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean; flip?: boolean; move?: 'left' | 'right'; speed?: 'walk' | 'run'; riders?: string[] }
+/**
+ * Free movement (owner, Dec 24 2026: "whatever happens in the story, it can be visually reciprocated"): the stops of a path,
+ * each reached on a word. x is a position (-1.5..1.5, 1 = 500 units off centre), y how high off the ground (body heights),
+ * rot a turn of the whole body (degrees, + = forward), size a new size, alpha 0..1. What a stop leaves out stays as it was.
+ */
+export interface PathStop { on?: string; at?: number; x?: number; y?: number; rot?: number; size?: number; alpha?: number; ease?: 'smooth' | 'fast' | 'fall' | 'bounce' }
+export interface CastSlot { path?: PathStop[]; c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item }; armed?: boolean }
+export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean; flip?: boolean; move?: 'left' | 'right'; speed?: 'walk' | 'run'; riders?: string[]; wraps?: string; path?: PathStop[] }
 export type Card =
   | { kind: 'rank'; n: number; label: string }
   | { kind: 'cite'; text: string }
@@ -108,6 +114,15 @@ export function resolveKey(name: string, roster: CharDesign[]): string | null {
 /** An object a character can hold or use: any item or prop the engine (or the story library) can draw. */
 const objKey = (v: unknown): string | undefined => typeof v === 'string' && ((ITEMS as string[]).includes(v) || v in PROPS) && v !== 'none' ? v : undefined;
 
+function cleanPath(v: any): PathStop[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const opt = (x: unknown, a: number, b: number) => (x === undefined || x === null || !Number.isFinite(Number(x)) ? undefined : Math.max(a, Math.min(b, Number(x))));
+  const out = v.slice(0, 8).filter((q) => q && typeof q === 'object').map((q: any): PathStop => ({
+    on: q.on ? String(q.on).slice(0, 30) : undefined, at: opt(q.at, 0, 1), x: opt(q.x, -4, 4), y: opt(q.y, -1.5, 4), rot: opt(q.rot, -1080, 1080), size: opt(q.size, 0.1, 5), alpha: opt(q.alpha, 0, 1),
+    ease: ['smooth', 'fast', 'fall', 'bounce'].includes(q.ease) ? q.ease : undefined,
+  }));
+  return out.length ? out : undefined;
+}
 export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?: number } = {}): Story {
   const beatsIn: any[] = Array.isArray(raw?.beats) ? raw.beats.slice(0, opts.maxBeats ?? 24) : [];
   let scene: Scene = 'void', mood: Mood = oneOf(raw?.mood, MOODS, 'dawn'), cast: CastSlot[] = [], shot: Shot = 'wide';
@@ -139,7 +154,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
           pose: oneOf<Stance>(s?.pose === 'sit' ? 'meditate' : s?.pose, STANCES, 'stand'), expr: oneOf(s?.expr, EXPRS, 'neutral'),
           size: num(s?.size, 0.25, 3.2, 1), move: s?.move && (MOVES as any)[s.move] ? s.move : undefined, speaking: !!s?.speaking,
           glow: num(s?.glow, 0, 1, 0), hold: s?.hold && typeof s.hold === 'object' ? { r: s.hold.r, l: s.hold.l } : undefined, holds: holds.length ? holds : undefined,
-          ...(s?.armed === true ? { armed: true } : {}),
+          ...(s?.armed === true ? { armed: true } : {}), ...(cleanPath(s?.path) ? { path: cleanPath(s.path) } : {}),
         };
       }).filter((x: CastSlot | null): x is CastSlot => !!x);
       // auto-spread a cast that left out positions
@@ -150,7 +165,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
       }
     } else {
       // same cast, but one-off moves don't repeat
-      cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false }));
+      cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false, path: undefined }));
     }
     const rawShot = b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot;
     shot = typeof rawShot === 'string' && rawShot in CLEAN_SHOT ? CLEAN_SHOT[rawShot as Shot] : newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot;
@@ -162,6 +177,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
     const props: PropSlot[] = (Array.isArray(b?.props) ? b.props : []).slice(0, 3).map((p: any) => ({
       p: oneOf(p?.p ?? p?.prop, PROPS, 'boulder'), at: typeof p?.at === 'number' ? num(p.at, -1, 1, 0) : oneOf<Pos>(p?.at, POS_X, 'center'),
       size: num(p?.size, 0.3, 3, 1), on: p?.on ? resolveKey(String(p.on), roster) ?? undefined : undefined, high: !!p?.high, flip: !!p?.flip, move: p?.move === 'left' || p?.move === 'right' ? p.move : undefined, speed: p?.speed === 'run' ? 'run' : p?.move ? 'walk' : undefined,
+      ...(p?.wraps && resolveKey(String(p.wraps), roster) ? { wraps: resolveKey(String(p.wraps), roster)! } : {}), ...(cleanPath(p?.path) ? { path: cleanPath(p.path) } : {}),
       ...(Array.isArray(p?.riders) ? { riders: p.riders.map((r: unknown) => resolveKey(String(r), roster)).filter((r: string | null | undefined): r is string => !!r).slice(0, 2) } : {}),
     }));
     const text = card(b?.text);
@@ -207,6 +223,7 @@ export function storyKeys(s: Story) {
 }
 
 /** JSON schema the ideator fills in for custom.story (kept compact; the guide explains the vocabulary). */
+const PATH_PROPS = { on: { type: 'string', description: 'the word it arrives on (copied from "say")' }, x: { type: 'number', description: '-1.5..1.5 across the screen (0 = middle)' }, y: { type: 'number', description: 'height off the ground in body heights (negative = sinking below it)' }, rot: { type: 'number', description: 'whole-body turn in degrees, + = tipping forward (360 = a somersault)' }, size: { type: 'number' }, alpha: { type: 'number' }, ease: { type: 'string', enum: ['smooth', 'fast', 'fall', 'bounce'] } };
 /** The plan schema for a story (built on demand: the active story library adds its keys to the enums). */
 export const storySchema = () => ({
   type: 'object',
@@ -231,12 +248,13 @@ export const storySchema = () => ({
             act: { type: 'array', description: '0-3 timed actions, each landing on a word of this beat\'s narration', items: { type: 'object', properties: { do: { type: 'string', enum: Object.keys(ACTIONS) }, on: { type: 'string', description: 'the word it lands on (copied from "say")' }, to: { type: 'string', description: 'a character key, or a place: left, right, up, down, sea, far, ground' }, obj: { type: 'string', description: 'the object it uses (an item or prop key): what it grabs, throws, gives, eats, lifts or drops' } }, required: ['do'] } },
             holds: { type: 'array', description: 'objects held at the start of the beat besides the character\'s own weapons (max 3)', items: { type: 'object', properties: { o: { type: 'string', description: 'item or prop key' }, hand: { type: 'string', enum: ['right', 'left', 'both'] }, size: { type: 'number' } }, required: ['o'] } },
             size: { type: 'number', description: '1 = normal; 1.5-3 giants and true forms; 0.3-0.6 tiny' }, move: { type: 'string', enum: Object.keys(MOVES) }, speaking: { type: 'boolean', description: 'true when the narration quotes this character (lips move)' },
+            path: { type: 'array', description: 'FREE MOVEMENT when no act or move shows it: up to 8 stops, each reached on a word: climbing, circling, being thrown, sinking, tumbling, being dragged, rising out of water...', items: { type: 'object', properties: PATH_PROPS } },
             armed: { type: 'boolean', description: 'true = holds their own signature weapon or object (bow, mace, flute, trident) in this beat. Only when the scene calls for it: a battle, the object is used or named, or it defines the moment. Default false: hands free' },
           }, required: ['c'] } },
           shot: { type: 'string', enum: Object.keys(SHOTS) },
           focus: { type: 'string', description: 'character key the camera frames' }, with: { type: 'string', description: 'the second character for a two shot' },
           fx: { type: 'array', items: { type: 'string', enum: Object.keys(FXS) } },
-          props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' }, flip: { type: 'boolean', description: 'mirror it (an animal facing the other way)' }, move: { type: 'string', enum: ['left', 'right'], description: 'it travels across the shot that way through the beat (a horse, a chariot, a bird, a boat)' }, speed: { type: 'string', enum: ['walk', 'run'] }, riders: { type: 'array', items: { type: 'string' }, description: 'a chariot: who stands in it, the warrior first, then his charioteer if the story has one (e.g. ["arjun", "krishna"]); they are drawn standing inside it' } }, required: ['p'] } },
+          props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' }, flip: { type: 'boolean', description: 'mirror it (an animal facing the other way)' }, move: { type: 'string', enum: ['left', 'right'], description: 'it travels across the shot that way through the beat (a horse, a chariot, a bird, a boat)' }, speed: { type: 'string', enum: ['walk', 'run'] }, path: { type: 'array', description: 'free movement of the prop, like a cast path', items: { type: 'object', properties: PATH_PROPS } }, wraps: { type: 'string', description: 'serpent only: the character its coils are wound around' }, riders: { type: 'array', items: { type: 'string' }, description: 'who stands ON it: a serpent (on its bowed hoods), a lotus, a boulder, a mountain top: [character]. A chariot: who stands in it, the warrior first, then his charioteer if the story has one (e.g. ["arjun", "krishna"]); they are drawn standing inside it' } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
           event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
           water: { type: 'string', enum: ['left', 'right', 'back'], description: 'shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
@@ -255,7 +273,7 @@ export function storyVocabulary() {
   return `STORY VOCABULARY (custom.story; the engine draws only these):
 - scene: ${list(SCENES)}
 - mood (colour of the scene): ${list(MOODS)}
-- pose (held): ${STANCES.join(', ')} (bow_draw aims a bow, carry lifts a prop held "on" the character, meditate sits cross-legged on the ground, kneel kneels with folded hands, fly flies horizontally, mourn hides the face, lie lies on the ground)
+- pose (held): ${STANCES.join(', ')} (bow_draw aims a bow, carry lifts a prop held "on" the character, meditate sits cross-legged on the ground, kneel kneels with folded hands, fly flies horizontally, mourn hides the face, lie lies on the ground, dance dances with stamping feet and raised arms)
 - act (timed, lands on a word): ${list(ACTIONS)}
 - face: a character key, left, right or camera (characters turn to whoever they talk to by default)
 - OBJECTS: any item or prop can be held (cast "holds": [{o, hand: right|left|both, size}]) and used by acts with "obj": grab (from the ground, the sky, a prop in the scene, or someone), throw (to a character or a place: left, right, up, down, sea, far, ground), give (to a character, who then holds it), eat (into the mouth), lift (over the head, both hands), drop. A character can hold several things (one per hand, or one big thing in both hands). If the narration says someone carries, throws, gives or eats something, SHOW it with holds and acts.
@@ -274,6 +292,7 @@ STAGING (owner, Dec 14 2026: the videos must be CLEAN and easy to follow; the en
 - ONLY WHAT REALLY HAPPENED: every position, vehicle, object and action on screen must match the source text. Before planning a beat, ask "where was each person really, and what were they holding?": Krishna drives Arjun's chariot in the war, so he is IN it (props riders ["arjun","krishna"]), never standing on the ground beside it; a character who was not there is not in the shot; nobody does something the story does not say. When unsure, show less.
 - SIGNATURE OBJECTS (bows, maces, flutes, tridents) are held only in scenes that call for them: a battle, the moment the object is used or named, or an image the object defines (Krishna playing the flute). Set cast "armed": true there. Everywhere else hands are free (a court, a conversation, a prayer, a journey). Keep it the same through a scene: nobody's weapon appears and vanishes mid-scene.
 - Positions mean something. Each character keeps ITS side of the screen for the whole video: heroes and their allies on one side (usually left), the opponent and his side on the other. Allies stand TOGETHER: if A and B fight C, B stands beside A, never between A and C; in a group conversation the listeners stand together facing the speaker. Use "face" (and act "to") to say who faces off with or talks to whom: the engine groups the sides from it and keeps them for the whole scene. Two people talking face each other from opposite sides. Nobody walks in from the enemy's side: a character enters from the side it stands on.
+- FREE MOVEMENT: cast and props can have a "path" [{on, x, y, rot, size, alpha, ease}], each stop reached on a word. Use it for every event the acts and moves don't cover. x: 0 is the middle, 1 near the edge, 2 out of the picture; y: 0 the ground, 1 one body height up, negative below ground or water; rot 360 = a full somersault. A first stop without "on" is where it starts.
 - The opening beat shows the most striking image of the story (an arrow already flying, a god towering, a palace burning) in a clean shot, then the story goes back to tell how it came to this.
 - Act only when the narration gives a reason: a point on "you", a fist on "never", a gasp on "dead", a bow on "bowed". At most 3 acts per character per beat (each one tied to a word). No acting just to fill time: a character who isn't doing anything in the narration simply stands, breathes and looks at whoever is talking.
 - Cut between a few clean shots: establish a new place, then wide, two, medium, close. Close and medium shots show one person.

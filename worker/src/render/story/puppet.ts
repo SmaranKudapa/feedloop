@@ -229,11 +229,11 @@ export function tail(ctx: Ctx, g: G, fur: string, t: number) {
   ctx.restore();
 }
 
-export function backHair(ctx: Ctx, g: G, d: CharDesign, t: number) {
+export function backHair(ctx: Ctx, g: G, d: CharDesign, t: number, trail = 0) {
   const st = d.hair?.style ?? 'long', c = d.hair?.color ?? '#17120e';
   if (st === 'bald' || st === 'tuft' || st === 'short') return;
   ctx.fillStyle = c;
-  const w = g.faceW, y = g.headY, sw = Math.sin(t * 1.1) * 4;
+  const w = g.faceW, y = g.headY, sw = Math.sin(t * 1.3) * 7 + trail * 62; // long hair swings behind the body
   if (st === 'long' || st === 'braid' || st === 'jata' || st === 'wild') {
     const end = st === 'long' && g.female ? g.waistY + 20 : st === 'braid' ? g.shY + 60 : g.shY + 110;
     const wide = st === 'wild' ? 1.5 : 1.12;

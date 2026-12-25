@@ -181,13 +181,22 @@ export function drawShapes(ctx: Ctx, shapes: Shape[], tones: Tones, t: number, t
     switch (s.t) {
       case 'rect': { if (s.rot) { ctx.translate(x + (s.w ?? 0) / 2, y + (s.h ?? 0) / 2); ctx.rotate(s.rot); ctx.rect(-(s.w ?? 0) / 2, -(s.h ?? 0) / 2, s.w ?? 0, s.h ?? 0); } else ctx.rect(x, y, s.w ?? 0, s.h ?? 0); break; }
       case 'ellipse': ctx.ellipse(x, y, s.rx ?? 50, s.ry ?? 50, s.rot ?? 0, 0, TAU); break;
-      case 'poly': case 'line': { const p = s.pts!; ctx.moveTo(p[0][0], p[0][1]); for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0], p[k][1]); if (s.t === 'poly' && !s.open) ctx.closePath(); break; }
+      case 'poly': case 'line': { const p = s.pts!; ctx.moveTo(p[0][0], p[0][1]);
+        if (s.t === 'line' && p.length > 2) for (let k = 0; k < p.length - 1; k++) { const a = p[Math.max(0, k - 1)], b = p[k], c = p[k + 1], d = p[Math.min(p.length - 1, k + 2)]; ctx.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]); }
+        else for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0], p[k][1]); if (s.t === 'poly' && !s.open) ctx.closePath(); break; }
       case 'glow': { ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, x, y, s.r ?? 100, tint(paint(ctx, s.fill, tones, [0, 0, 1, 1], tint) as string ?? '#ffd77a'), 0.6); ctx.restore(); return; }
       case 'flame': { flame(ctx, x, y, (s.r ?? 60) / 60, t + i); ctx.restore(); return; }
     }
     const xs = (s.pts ?? [[x, y], [x + (s.w ?? s.rx ?? 0), y + (s.h ?? s.ry ?? 0)]]).map((p) => p[0]), ys = (s.pts ?? [[x, y], [x + (s.w ?? 0), y + (s.h ?? 0)]]).map((p) => p[1]);
     const fill = s.t === 'line' ? null : paint(ctx, s.fill, tones, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], tint);
     if (fill) { ctx.fillStyle = fill as any; ctx.fill(); }
+    // a thick line with a colour in "fill" is that colour with an ink edge (it used to come out solid black: the planner's
+    // fill was ignored and the default ink colour drawn instead)
+    if (s.t === 'line' && s.fill && s.fill !== 'none' && (!s.line || s.line === '#24151c')) {
+      const w = s.width || 10, cap = paint(ctx, s.fill, tones, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], tint);
+      if (w >= 12) { ctx.strokeStyle = tint('#24151c'); ctx.lineWidth = w + 9; ctx.stroke(); }
+      ctx.strokeStyle = cap as any; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); return;
+    }
     if (stroke) { ctx.strokeStyle = stroke as any; ctx.lineWidth = s.t === 'line' ? (s.width || 10) : strokeW; ctx.stroke(); }
     ctx.restore();
   });

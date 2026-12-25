@@ -12,8 +12,8 @@ import { geom } from './puppet.js';
  * Timing follows the measured grammar of good animated shorts: an action lands 0-3 frames before its word,
  * holds, then settles; a strike has a held wind-up and a one-frame hit; blinks come every 0.6-2.6 s.
  */
-export type Stance = 'stand' | 'hips' | 'namaste' | 'bless' | 'point' | 'raise' | 'fight' | 'bow_draw' | 'cross' | 'meditate' | 'kneel' | 'fly' | 'carry' | 'explain' | 'hold_up' | 'mourn' | 'think' | 'chest' | 'arms_out' | 'lie';
-export const STANCES: Stance[] = ['stand', 'hips', 'namaste', 'bless', 'point', 'raise', 'fight', 'bow_draw', 'cross', 'meditate', 'kneel', 'fly', 'carry', 'explain', 'hold_up', 'mourn', 'think', 'chest', 'arms_out', 'lie'];
+export type Stance = 'stand' | 'hips' | 'namaste' | 'bless' | 'point' | 'raise' | 'fight' | 'bow_draw' | 'cross' | 'meditate' | 'kneel' | 'fly' | 'carry' | 'explain' | 'hold_up' | 'mourn' | 'think' | 'chest' | 'arms_out' | 'lie' | 'dance';
+export const STANCES: Stance[] = ['stand', 'hips', 'namaste', 'bless', 'point', 'raise', 'fight', 'bow_draw', 'cross', 'meditate', 'kneel', 'fly', 'carry', 'explain', 'hold_up', 'mourn', 'think', 'chest', 'arms_out', 'lie', 'dance'];
 export type Action = 'step' | 'step_on' | 'regrow' | 'grab' | 'give' | 'eat' | 'lift' | 'drop' | 'throw2' | 'catch' | 'leap' | 'dive' | 'run' | 'point' | 'gesture' | 'count' | 'bless' | 'fist' | 'reach' | 'offer' | 'nod' | 'shake_head' | 'turn_away' | 'turn_to' | 'bow' | 'namaste' | 'gasp' | 'laugh' | 'cry' | 'roar' | 'strike' | 'shoot' | 'throw' | 'block' | 'raise_weapon' | 'look_up' | 'look_down' | 'kneel_down' | 'stand_up' | 'jump' | 'fall' | 'recoil' | 'hand_on_heart' | 'think' | 'wave' | 'tremble' | 'clap';
 export const ACTIONS: Record<Exclude<Action, 'throw2'>, string> = {
   point: 'points at someone (to) or ahead', gesture: 'an open-palm explaining gesture', count: 'counts 1, 2, 3 on the fingers', bless: 'raises the palm in blessing (light flows to "to")',
@@ -57,6 +57,7 @@ export function stance(s: Stance): Partial2 {
     case 'think': return { near: T('chin', 'fist'), far: T('belly', 'grip', -10), head: { tilt: 0.08 } };
     case 'chest': return { near: T('heart', 'flat'), far: RELAX_F };
     case 'arms_out': return { near: A(1.2, 0.35, 'open'), far: A(1.15, 0.3, 'open') };
+    case 'dance': return { near: A(2.2, 0.6, 'mudra'), far: A(0.9, 1.1, 'palm') };
     case 'lie': return { lie: 1, near: A(0.3, 0.2), far: A(0.2, 0.3), expr: 'closed' };
     default: { const lp = LIB.poses.get(s); return lp ? fromLib(lp) : { near: RELAX_N, far: RELAX_F }; }
   }
@@ -179,8 +180,62 @@ function blinkAt(t: number, seed: number, swaps: number[]) {
   return 0;
 }
 
-/** The character's full rig at time t. x = its world x right now (after walking); returns the rig and the x. */
+/**
+ * The character's full rig at time t, with WEIGHT (owner, Dec 24 2026: "everything is very stiff"). The poses and keyframes
+ * (rigAt) say where each joint should be; every joint then follows its target like a damped spring, each at its own
+ * speed: the body leads, the upper arm follows, the forearm and wrist drag behind and swing a little past before they
+ * settle, the head comes last. So every act, pose change and stop gets overlap and follow-through without its own
+ * keyframes. Pure in t (the last 0.6 s are replayed), so any frame can be drawn on its own.
+ */
 export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mouthEnv: (t: number) => number, swaps: number[] = []): { rig: Rig; x: number } {
+  const at = (tt: number) => rigAt(d, p, tt, x0, mouthEnv, swaps).rig;
+  const { rig: r, x } = rigAt(d, p, t, x0, mouthEnv, swaps);
+  const N = 18, DT = 1 / 30, LEAD = 0.045; // the targets are read a frame ahead, so hits still land on their word
+  const past: Rig[] = [];
+  for (let i = N; i >= 0; i--) past.push(at(t - i * DT + LEAD));
+  // after a turn (or sitting down) near and far mean other arms: the spring starts again from there
+  let from = 0;
+  for (let i = 1; i <= N; i++) if (Math.sign(past[i].yaw || 1) !== Math.sign(past[i - 1].yaw || 1) || past[i].seat !== past[i - 1].seat) from = i;
+  const spring = (get: (q: Rig) => number, w: number, z: number, start = 0) => {
+    let y = get(past[start]), v = 0;
+    for (let i = start + 1; i <= N; i++) {
+      const a = get(past[i - 1]), b = get(past[i]);
+      for (let k = 1; k <= 4; k++) { const tg = a + (b - a) * (k / 4), h = DT / 4; v += (w * w * (tg - y) - 2 * z * w * v) * h; y += v * h; }
+    }
+    return { y, v };
+  };
+  for (const k of ['near', 'far'] as const) {
+    const cur = r[k];
+    if (cur.up || (r.nock ?? 0) > 0.05) continue; // a drawn bow is held still
+    const a0 = spring((q) => q[k].a, 26, 0.62, from), e0 = spring((q) => q[k].e, 19, 0.55, from), w0 = spring((q) => q[k].w ?? 0, 15, 0.5, from);
+    r[k] = { ...cur, a: a0.y, e: e0.y, w: w0.y + clamp(-a0.v * 0.035, -0.35, 0.35) }; // the hand drags behind the arm
+  }
+  if (r.upper) { // the raised pair of a four-armed god floats a little instead of being frozen
+    const s1 = Math.sin(t * 1.1 + p.phase * 5) * 0.06, s2 = Math.sin(t * 1.1 + p.phase * 5 + 1.2) * 0.06;
+    r.upper = [{ ...r.upper[0], a: r.upper[0].a + s1 }, { ...r.upper[1], a: r.upper[1].a + s2 }];
+  }
+  const lean = spring((q) => q.lean, 17, 0.55, from), chest = spring((q) => q.chest, 15, 0.55);
+  r.lean = lean.y; r.chest = chest.y;
+  r.crouch = Math.max(0, spring((q) => q.crouch, 20, 0.6, from).y);
+  r.head = { tilt: spring((q) => q.head.tilt, 12, 0.6).y - clamp(lean.v * 0.03, -0.12, 0.12), nod: spring((q) => q.head.nod, 13, 0.55).y + clamp(chest.v * 0.05, -0.2, 0.2), turn: spring((q) => q.head.turn, 11, 0.7).y };
+  // turning round: the body comes through a front view (and dips) instead of snapping to the other side
+  let turnAt = Infinity;
+  for (let k = -5; k <= 5; k++) if (Math.sign(at(t + k * DT).yaw || 1) !== Math.sign(at(t + (k + 1) * DT).yaw || 1)) turnAt = Math.min(turnAt, Math.abs(k + 0.5) * DT);
+  if (turnAt < 0.17) { const k = smooth(turnAt / 0.17); r.yaw *= 0.06 + 0.94 * k; r.crouch += (1 - k) * 0.12; r.blink = Math.max(r.blink, k < 0.4 ? 1 : 0); }
+  // getting down on a knee and up again goes through a deep bend
+  if (r.seat !== 'sit') for (let k = 1; k <= 6; k++) {
+    if (r.seat === 'stand' && at(t + k * DT).seat === 'kneel') { r.crouch = Math.max(r.crouch, 1.25 * (1 - (k - 1) / 6)); break; }
+    if (r.seat === 'stand' && at(t - k * DT).seat === 'kneel') { r.crouch = Math.max(r.crouch, 1.25 * (1 - (k - 1) / 6)); break; }
+  }
+  // what trails behind the body: scarf ends, long hair (they lag the walk, the lean and the turn)
+  const speedOf = (tt: number) => p.walk && tt > p.walk.t0 && tt < p.walk.t1 ? (p.walk.to - p.walk.from) / Math.max(0.1, p.walk.t1 - p.walk.t0) : 0;
+  let wy = 0, wv = 0;
+  for (let i = N; i >= 0; i--) { const tg = -clamp(speedOf(t - i * DT) / 700, -1.2, 1.2); for (let k = 0; k < 4; k++) { wv += (81 * (tg - wy) - 2 * 0.3 * 9 * wv) * DT / 4; wy += wv * DT / 4; } }
+  r.trail = clamp(wy - lean.v * Math.sign(r.yaw || 1) * 0.22, -1.6, 1.6);
+  bodyLimits(d, r);
+  return { rig: r, x };
+}
+function rigAt(d: CharDesign, p: ActorPlan, t: number, x0: number, mouthEnv: (t: number) => number, swaps: number[] = []): { rig: Rig; x: number } {
   const r = restRig(t);
   // walking: a step every ~0.36 s, bob, the body leans into the walk, arms swing, feet planted
   let x = x0, walking = false, dir = 1;
@@ -235,25 +290,49 @@ export function actorRig(d: CharDesign, p: ActorPlan, t: number, x0: number, mou
   // at the waist, so even a big thing (a chariot wheel) never covers the face (owner, Dec 14 2026)
   if (p.bothHold && !(r.near.a > 2.2 && r.far.a > 2.2)) apply(r, res({ near: T('front_low', 'grip', -70, 0), far: T('front_low', 'grip', 0, 0) }), 1);
   if (walking) {
-    const run = !!p.walk!.run;
-    const ph = (t - p.walk!.t0) / (run ? 0.18 : 0.36) * Math.PI;
-    const step = Math.sin(ph);
-    r.feet.near = [step * (run ? 110 : 60), Math.max(0, Math.cos(ph)) * (run ? 70 : 28)];
-    r.feet.far = [-step * (run ? 110 : 60), Math.max(0, -Math.cos(ph)) * (run ? 70 : 28)];
-    r.bob = Math.abs(Math.cos(ph)) * (run ? 40 : 22);
-    r.lean = run ? 0.22 : 0.05;
+    // a real walk: the foot on the ground stays where it was put while the body travels over it, the other one swings
+    // through; stride and rhythm come from how fast the character really moves, so feet never slide
+    const run = !!p.walk!.run, W0 = p.walk!, v = Math.abs(W0.to - W0.from) / Math.max(0.1, W0.t1 - W0.t0) / (d.height ?? 1);
+    const legs = geom(d.build ?? 'regular').H / 900, half = clamp(v * (run ? 0.13 : 0.2), 34, run ? 210 : 135) * legs;
+    const cycle = (4 * half) / Math.max(60, v), u0 = (t - W0.t0) / cycle;
+    const amp = smooth(clamp((t - W0.t0) / 0.18)) * smooth(clamp((W0.t1 - t) / 0.18));
+    const foot = (ph: number): [number, number] => {
+      const q = ph - Math.floor(ph);
+      if (q < 0.5) return [half * (1 - 4 * q) * amp, 0];
+      const k = (q - 0.5) * 2; return [half * (-1 + 2 * smooth(k)) * amp, Math.sin(k * Math.PI) * (run ? 95 : 42) * legs * amp];
+    };
+    r.feet.near = foot(u0); r.feet.far = foot(u0 + 0.5);
+    const sw = Math.cos(u0 * 2 * Math.PI) * amp, dip = Math.abs(Math.cos(u0 * 2 * Math.PI));
+    r.crouch = Math.max(r.crouch, (run ? 0.2 : 0.06) + dip * (run ? 0.18 : 0.13)); // lowest when the legs are apart
+    if (run) r.bob = (1 - dip) * 34;
+    r.lean = run ? 0.24 : 0.07; r.chest += (run ? 0.1 : 0.03) + sw * 0.03; r.hipX = sw * 7;
+    r.head.nod += dip * 0.12; r.head.tilt -= sw * 0.03;
     // carrying something in both hands, the arms keep holding it while walking or running (no swing: it would float)
-    if (run && !p.bothHold) { r.near = A(0.2 - step * 0.9, 1.5, 'fist'); r.far = A(0.2 + step * 0.9, 1.5, 'fist'); }
-    else if (p.stance === 'stand' && !p.bothHold) { r.near = A(0.12 - step * 0.32, 0.3, 'relaxed'); r.far = A(0.1 + step * 0.32, 0.3, 'relaxed'); }
+    if (run && !p.bothHold) { r.near = A(0.15 - sw * 1.0, 1.55, 'fist'); r.far = A(0.15 + sw * 1.0, 1.55, 'fist'); }
+    else if (p.stance === 'stand' && !p.bothHold) { r.near = A(0.1 - sw * 0.52, 0.32 + Math.max(0, -sw) * 0.35, 'relaxed'); r.far = A(0.1 + sw * 0.52, 0.32 + Math.max(0, sw) * 0.35, 'relaxed'); }
   }
   if (p.fly) { apply(r, stance('fly'), 1); r.bob = 260 + Math.sin(t * 2) * 18; r.feet.near = [-30, 10]; r.feet.far = [-60, 30]; }
   if (p.float) r.bob = Math.max(r.bob, 110 + Math.sin(t * 1.6) * 16);
   // idle life: breathing, weight shifts, small head moves (nobody is ever frozen)
   const ph2 = t + p.phase * 7;
-  if (!walking && !p.fly) {
-    r.lean += Math.sin(ph2 * 0.55) * 0.018; r.head.turn += Math.sin(ph2 * 0.37) * 0.08 + Math.sin(ph2 * 1.13) * 0.02; r.head.tilt += Math.sin(ph2 * 0.29) * 0.035;
-    r.head.nod += Math.sin(ph2 * 0.71) * 0.04;
-    r.near.a += Math.sin(ph2 * 0.9) * 0.025; r.far.a += Math.sin(ph2 * 0.8 + 1) * 0.025;
+  if (p.stance === 'dance' && !walking && !p.fly) {
+    // dancing (Krishna on Kaliya's hoods, Nataraja, a festival): stamp, lift the knee, sway; the arms trade places
+    const bpm = 1.55, ph = t * bpm * Math.PI, s1 = Math.sin(ph), up = Math.max(0, s1), dn = Math.max(0, -s1), stamp = Math.abs(Math.cos(ph)) ** 6, L = geom(d.build ?? 'regular').H / 900;
+    r.feet.near = [up * 95 * L, up * 165 * L]; r.feet.far = [dn * 80 * L, dn * 150 * L];
+    r.crouch = 0.16 + stamp * 0.26; r.hipX = -s1 * 24 * L; r.lean = s1 * 0.09; r.chest = -s1 * 0.05;
+    r.near = A(1.75 + s1 * 0.95, 0.85 - s1 * 0.5, 'mudra', 0.4); r.far = A(1.7 - s1 * 0.95, 0.85 + s1 * 0.5, 'palm', -0.4);
+    r.head.tilt = -s1 * 0.13; r.head.turn = s1 * 0.18; r.expr = p.expr === 'neutral' ? 'smile' : p.expr;
+  } else if (!walking && !p.fly) {
+    // the weight rests on one leg and slowly moves to the other: hips one way, shoulders the other
+    const wt = Math.tanh(Math.sin(ph2 * 0.62) * 2.2), br = Math.sin(ph2 * 1.75);
+    if (r.seat === 'stand') { r.hipX = wt * 15; r.lean -= wt * 0.022 * Math.sign(r.yaw || 1); r.crouch += 0.02 + Math.abs(wt) * 0.02; r.feet.near[0] -= 9; r.feet.far[0] += 9; }
+    r.chest += br * 0.012;
+    r.head.turn += Math.sin(ph2 * 0.37) * 0.1 + Math.sin(ph2 * 1.13) * 0.03; r.head.tilt += Math.sin(ph2 * 0.29) * 0.04 + wt * 0.02;
+    r.head.nod += Math.sin(ph2 * 0.71) * 0.06 + br * 0.025;
+    r.near.a += Math.sin(ph2 * 0.9) * 0.045 + br * 0.015; r.far.a += Math.sin(ph2 * 0.8 + 1) * 0.045 + br * 0.015;
+    r.near.e += Math.sin(ph2 * 0.9 - 0.8) * 0.05; r.far.e += Math.sin(ph2 * 0.8 + 0.2) * 0.05;
+    // someone speaking moves with the voice: the head marks the stresses and the chest lifts
+    if (p.speaking) { let m = 0; for (let i = 0; i < 5; i++) m += mouthEnv(t - i / 30) / 5; r.head.nod -= m * 0.35; r.chest += m * 0.05; r.head.turn += Math.sin(ph2 * 2.3) * m * 0.12; r.brow = Math.max(r.brow, m * 0.5); }
   }
   // actions: blend each one in around its hit and out after its end
   let yawK = 1;
