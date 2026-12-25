@@ -1,0 +1,339 @@
+{
+ "mode": "devref",
+ "names": 85.22727272727273,
+ "english": 98.625,
+ "indian": 22,
+ "n": 24,
+ "res": [
+  {
+   "i": 0,
+   "t": 0,
+   "heard": "hanumanfluouvɚdiouʃəntulankatufaindsita",
+   "names": {
+    "hanuman": 86,
+    "lanka": 80,
+    "sita": 100
+   },
+   "whisper": " hanuman flew over the ocean to lanka to find sita.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.5
+  },
+  {
+   "i": 0,
+   "t": 1,
+   "heard": "hanumanfluouvɚdiouʃəntulənkətufaindsitə",
+   "names": {
+    "hanuman": 86,
+    "lanka": 80,
+    "sita": 75
+   },
+   "whisper": " hanuman flew over the ocean to lanka to find sita.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.53
+  },
+  {
+   "i": 1,
+   "t": 0,
+   "heard": "ravənhædtenhedzændramhædounlivənærouleft",
+   "names": {
+    "ravan": 100,
+    "ram": 100
+   },
+   "whisper": " ravana had 10 hits and rama had only one arrow left.",
+   "english": 78,
+   "accent": "us",
+   "p": 0.44
+  },
+  {
+   "i": 1,
+   "t": 1,
+   "heard": "javənhædtenhedzændramhædounlivənærouleft",
+   "names": {
+    "ravan": 80,
+    "ram": 100
+   },
+   "whisper": " ravan had 10 heads and ram had only one arrow left.",
+   "english": 89,
+   "accent": "indian",
+   "p": 0.64
+  },
+  {
+   "i": 2,
+   "t": 0,
+   "heard": "ləkʃmənfelændvibiʃənnudəkjur",
+   "names": {
+    "lakshman": 100,
+    "vibhishan": 88
+   },
+   "whisper": " lakshmana fell and vibhishan knew the cure.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.58
+  },
+  {
+   "i": 2,
+   "t": 1,
+   "heard": "lakʃmanfelændvibiʃanudəkjur",
+   "names": {
+    "lakshman": 71,
+    "vibhishan": 75
+   },
+   "whisper": " lakshmana fell and vibhishan knew the cure.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.57
+  },
+  {
+   "i": 3,
+   "t": 0,
+   "heard": "ʃivaheldgəngainhizhebikozbəgirthædæsthimtu",
+   "names": {
+    "shiva": 100,
+    "ganga": 100,
+    "bhagirath": 78
+   },
+   "whisper": " shiva held ganga in his hair because bhagirath had asked him to.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.58
+  },
+  {
+   "i": 3,
+   "t": 1,
+   "heard": "ʃuvaheldgəngainhizherbikozbəgirədhædæskthimtu",
+   "names": {
+    "shiva": 75,
+    "ganga": 100,
+    "bhagirath": 78
+   },
+   "whisper": " shiva held ganga in his hair because bhagirath had asked him to.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.63
+  },
+  {
+   "i": 4,
+   "t": 0,
+   "heard": "kriʃnatoldarjundəgitaondəfildəvkurukʃetra",
+   "names": {
+    "krishna": 100,
+    "arjun": 60,
+    "gita": 100,
+    "kurukshetra": 100
+   },
+   "whisper": " kṛṣṇa told arjuna, the gita on the field of kuruksetra.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.52
+  },
+  {
+   "i": 4,
+   "t": 1,
+   "heard": "kriʃnatouldarjundəgitaondəfildəvkurukɕetra",
+   "names": {
+    "krishna": 100,
+    "arjun": 60,
+    "gita": 100,
+    "kurukshetra": 90
+   },
+   "whisper": " kṛṣṇa told arjuna the gita on the field of kuruksetra.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.53
+  },
+  {
+   "i": 5,
+   "t": 0,
+   "heard": "dridrastravəzblaindsousanjeatouldhimevritin",
+   "names": {
+    "dhritarashtra": 76,
+    "sanjaya": 43
+   },
+   "whisper": " dhrithrastra was blind, so sanjaya told him everything.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.55
+  },
+  {
+   "i": 5,
+   "t": 1,
+   "heard": "dirtraʃtrauvəzblaindsousanjatouldhimevritin",
+   "names": {
+    "dhritarashtra": 86,
+    "sanjaya": 43
+   },
+   "whisper": " dhrtarastra was blind, so sanjaya told him everything.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.59
+  },
+  {
+   "i": 6,
+   "t": 0,
+   "heard": "məhadeivsmaildætparvətiændlitəlgəniʃ",
+   "names": {
+    "mahadev": 77,
+    "parvati": 100,
+    "ganesh": 80
+   },
+   "whisper": " mahadev smiled at parvati and little ganesh.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.53
+  },
+  {
+   "i": 6,
+   "t": 1,
+   "heard": "məhədeivsmaildætparvətiændliəlgəneiʃ",
+   "names": {
+    "mahadev": 62,
+    "parvati": 100,
+    "ganesh": 80
+   },
+   "whisper": " mahadev smiled at parvati and little ganesh.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.59
+  },
+  {
+   "i": 7,
+   "t": 0,
+   "heard": "judiʃtirbimænddropədivakttuɜddəmauntinz",
+   "names": {
+    "yudhishthir": 89,
+    "bhim": 75,
+    "draupadi": 83
+   },
+   "whisper": " yudhishthira, bhim and draupadi walked toward the mountains.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.62
+  },
+  {
+   "i": 7,
+   "t": 1,
+   "heard": "judiʃtirbhimænddropdivokttuvɜddəmauntinz",
+   "names": {
+    "yudhishthir": 89,
+    "bhim": 100,
+    "draupadi": 100
+   },
+   "whisper": " yudhishthira, bhim and draupadi walked toward the mountains.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.39
+  },
+  {
+   "i": 8,
+   "t": 0,
+   "heard": "ʃobriveirᵻdhɚhoullaifforrʃiram",
+   "names": {
+    "shabari": 80,
+    "shri": 67,
+    "ram": 100
+   },
+   "whisper": " shabri waited her whole life for sriram.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.21
+  },
+  {
+   "i": 8,
+   "t": 1,
+   "heard": "ʃəbriveirᵻdhɜhoulaifforʃiram",
+   "names": {
+    "shabari": 100,
+    "shri": 67,
+    "ram": 100
+   },
+   "whisper": " shabri waited her whole life for sriram.",
+   "english": 100,
+   "accent": "us",
+   "p": 0.25
+  },
+  {
+   "i": 9,
+   "t": 0,
+   "heard": "dərmaizvotkərnageivəpfohizfrenddurjodən",
+   "names": {
+    "dharma": 91,
+    "karna": 100,
+    "duryodhan": 94
+   },
+   "whisper": " dharma is what, karna gave up for his friend duryodhana.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.45
+  },
+  {
+   "i": 9,
+   "t": 1,
+   "heard": "darmaizvotkanageivapfohizfrenddurjodən",
+   "names": {
+    "dharma": 73,
+    "karna": 60,
+    "duryodhan": 94
+   },
+   "whisper": " dharma is what karna gave up for his friend duryodhana.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.57
+  },
+  {
+   "i": 10,
+   "t": 0,
+   "heard": "kaliəhædpoizənddəjəmunəsoukriʃnajamptin",
+   "names": {
+    "kaliya": 80,
+    "yamuna": 83,
+    "krishna": 100
+   },
+   "whisper": " kalya had poisoned the yamuna, so krishna jumped in.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.62
+  },
+  {
+   "i": 10,
+   "t": 1,
+   "heard": "kaliəhædpoizənddəjamunəsougriʃnajamptin",
+   "names": {
+    "kaliya": 80,
+    "yamuna": 67,
+    "krishna": 83
+   },
+   "whisper": " kalya had poisoned the yamuna, so krishna jumped in.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.57
+  },
+  {
+   "i": 11,
+   "t": 0,
+   "heard": "dəkinvəzhirənjəkəʃipuændprəhladvəzhizsən",
+   "names": {
+    "hiranyakashipu": 92,
+    "prahlad": 100
+   },
+   "whisper": " the king was hiranyakasipu and prehelad was his son.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.61
+  },
+  {
+   "i": 11,
+   "t": 1,
+   "heard": "dəkinvəzhirəndjəkəʃipuændbrəhladvəzhizsən",
+   "names": {
+    "hiranyakashipu": 83,
+    "prahlad": 86
+   },
+   "whisper": " the king was hiranyakasipu and prahlad was his son.",
+   "english": 100,
+   "accent": "indian",
+   "p": 0.52
+  }
+ ]
+}
