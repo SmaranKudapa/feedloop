@@ -286,7 +286,7 @@ function render3d(t) {
 }
 function caption(t) {
   for (const l of P.lines) {
-    if (t < l.t0 || t > l.t1 + (l.cut ? 0 : 0.1)) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue; const { w, t: s, big } = l.words[n], a = cl((t - s) / 0.1), z = a < 0.6 ? mix(0.72, 1.08, a / 0.6) : mix(1.08, 1, (a - 0.6) / 0.4);
+    if (t < l.t0 || t > l.t1) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue; const { w, t: s, big } = l.words[n], a = cl((t - s) / 0.1), z = a < 0.6 ? mix(0.72, 1.08, a / 0.6) : mix(1.08, 1, (a - 0.6) / 0.4);
     g2.save(); g2.translate(W / 2, 1400); g2.font = (big ? 138 : 92) + 'px Cap'; const fit = Math.min(1, 960 / g2.measureText(w).width); g2.scale(z * fit, z * fit); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = big ? 28 : 22; g2.strokeStyle = '#12101c'; g2.strokeText(w, 0, 5); g2.fillStyle = big ? '#ffe14a' : '#fff'; g2.fillText(w, 0, 0); g2.restore();
   }
 }

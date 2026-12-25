@@ -204,7 +204,9 @@ FAMILIES.clips = {
 /** Moo News (render/news/, news/store.ts). */
 export const NEWS_CRAFT = `HOW AN EPISODE IS WRITTEN
 - Plain talk. Every line is a full, simple sentence a stranger gets on the first listen, in the order things happened. Say what something is before joking about it. Never "no this, no that" lists, riddles, puns or slang explained.
-- Every joke follows from what we just saw. Something exaggerated is fine when it is the next step of what is already happening (he holds it in, SO he swells up, SO the others move their desks away). Something random is not a joke. Test: could a viewer say WHY it is funny in one sentence?
+- Every joke follows from what we just saw. Sounds (a moo, a bang) come at least 0.3 s after the last word ("end+0.35"), never on top of it, unless the line is cut off by them. Something exaggerated is fine when it is the next step of what is already happening (he holds it in, SO he swells up, SO the others move their desks away). Random is not funny here: never add a person, animal or object that has no reason to be in this story, and never make "why is he here?" the joke. Every joke is about something the real story contains. Test: could a viewer say WHY it is funny in one sentence?
+- The news itself is the best material. The narrator really tells it: what happened, where, how, and the details people would repeat to a friend (list them in "facts"). Jokes sit on top of those facts and never replace them. If a shot has neither a fact nor a joke that needs it, cut it.
+- Write for the ear. One idea per sentence, 5 to 14 words, with a full stop between two ideas; the voice pauses at every full stop and comma. A turn ("It was a mattress." "He works there.") gets two sentences or two shots, never one run-on.
 - Deadpan. The narrator never knows it is funny. The picture does the joke and the words stay calm, or the other way round; never both.
 - The laugh is in the timing: stop the music (music "none"), let a face or an empty picture hang for a second, one small sound, then go on. Then no hold at all on the next one, so nobody can guess the rhythm.
 - Bring something back. The best ending is a person or thing from the middle, somewhere it should not be.
@@ -214,7 +216,6 @@ MIDDLE JOKES (use at least two different kinds per episode; tag their shots with
 - quiet_exit: something gets worse while everybody calmly keeps their distance. Eerie music, small scraping sounds one by one, the person at the centre notices nothing. The cow leaves last.
 - cut_off: the narrator says it is fine and is chopped in the middle of the word (cut: true) by the thing going wrong, with full force, at once. A second of quiet before the line makes it hit harder.
 - sus_then_normal: told like a crime (dark room, tense music, heartbeat, looking over a shoulder), then the light goes on and it is the most normal thing in the world, said in four or five words.
-- and_steve: a sensible list, then one person who has no reason to be there, shown standing still. Nobody explains him. He pays off later.
 - narrator_corrected: the narrator says something nice about someone, who looks at us and shakes their head. The narrator corrects himself in steps.
 - smash_cut: "It was calm and very organized", cut to total chaos for a second and a half, cut back as if nothing happened.
 - the_witness: a serious interview or questioning with someone who can't or won't answer. Hold the stare far too long.
@@ -230,14 +231,14 @@ FAMILIES.news = {
   ideator: `${NEWS_CRAFT}
 
 WHAT THE ENGINE DOES BY ITSELF
-- It speaks every "say" in the channel's narrator voice and writes it on screen one word at a time (starred words big and yellow). It draws the newspaper in the reveal shot from headline, fact and source, and starts that line with "This is a true story.", so write only what comes after it.
+- It speaks every "say" in the channel's narrator voice and writes it on screen one word at a time (starred words big and yellow). It draws the newspaper in the reveal shot from headline, fact and source, and starts that line with "This is a true story.", so write only what comes after it: where and when. The explain shots after it show and say how it really happened.
 - The channel's cow (id "moo") stands in the background of every shot, or looks in through a window. It has to be in the ending as well: put "moo" in the cast of an ending shot.
 - The camera always frames whoever is in cam.on; captions sit in the lower third, so nothing important goes there.`,
   review: () => ({
     lastFrame: 'the last joke, with the cow in the picture (no end card)',
-    sense: 'a viewer who knows nothing understands what is going on in every shot, each joke follows from what was just shown, the newspaper and the reveal line say what the story was about, and the ending refers back to something seen before. Whether the exaggerated part before the newspaper could really happen does not matter',
+    sense: 'a viewer who knows nothing understands what is going on in every shot, each joke follows from what was just shown, the newspaper and the reveal line say what the story was about, and the ending refers back to something seen before, a stranger could retell what really happened afterwards, and nobody and nothing appears that has no reason to be in this story. Whether the exaggerated part before the newspaper could really happen does not matter',
     notRandom: 'Characters swelling, sinking into the ground, being launched or dropping in, a camera shake on a bang, smoke, papers and confetti are planned moments. A shot of nobody moving is a pause for the joke.',
-    text: 'one word of the narration at a time in the lower third (a chopped word ends in "-"), the newspaper in the reveal shot, black cards with a few words, and words on signs, screens, shirts and boxes that belong to the scene',
+    text: 'one word of the narration at a time in the lower third (a word the narrator is cut off in is shown whole with a "-" and stays up to a second into the next shot, on purpose), the newspaper in the reveal shot, black cards with a few words, and words on signs, screens, shirts and boxes that belong to the scene',
     extra: 'By design: simple blocky people with big round eyes, blocky animals, thick simple shapes; a black and white cow with a red tie standing in the background or at a window in most shots (the channel\'s running joke), which may walk away. Props that belong to a scene appear when the scene starts. The caption ends with a "Source: ..." line on purpose. The staging, camera, jokes and lines all come from the plan, so mark their problems fix_in "plan"; only a broken drawing is "engine".',
   }),
 };

@@ -12,10 +12,10 @@ export interface Cam { size?: string; on?: string | string[] | number[]; from?: 
 export interface Fx { kind: string; at?: At; on?: string; pos?: number[]; size?: number }
 export interface Sound { s: string; at?: At; v?: number }
 export interface Shot {
-  part: 'story' | 'reveal' | 'ending'; gag?: string; say?: string; speed?: number; wait?: number; hold?: number; dur?: number; cut?: boolean; card?: string;
+  part: 'story' | 'reveal' | 'explain' | 'ending'; gag?: string; say?: string; speed?: number; wait?: number; hold?: number; dur?: number; cut?: boolean; card?: string;
   set?: string; mood?: string; cam?: Cam; cast?: Placed[]; props?: Placed[]; acts?: Act[]; fx?: Fx[]; sounds?: Sound[]; music?: string; witness?: { show?: boolean; leaves?: At | null };
 }
-export interface NewsPlan { headline: string; fact: string; source: string; url?: string; cast: Actor[]; props?: Prop[]; shots: Shot[] }
+export interface NewsPlan { headline: string; fact: string; source: string; url?: string; facts?: string[]; say_as?: { word: string; like: string }[]; cast: Actor[]; props?: Prop[]; shots: Shot[] }
 
 export const VOCAB = {
   kinds: ['person', 'cow', 'calf', 'cat', 'dog', 'pig', 'goat', 'horse', 'raccoon', 'bear'],
@@ -33,10 +33,12 @@ export const VOCAB = {
   music: ['beat', 'eerie', 'tense', 'soft', 'none'],
 };
 /** The kinds of middle jokes this channel has (see families.ts for what each one is). */
-export const GAGS = ['quiet_exit', 'cut_off', 'sus_then_normal', 'and_steve', 'narrator_corrected', 'smash_cut', 'the_witness', 'dead_silence', 'background_guy', 'wrong_priority', 'time_card', 'build_up'];
+export const GAGS = ['quiet_exit', 'cut_off', 'sus_then_normal', 'narrator_corrected', 'smash_cut', 'the_witness', 'dead_silence', 'background_guy', 'wrong_priority', 'time_card', 'build_up'];
 /** Every news reveal starts with these words (owner, Dec 25 2026). */
 export const REVEAL_LINE = 'This is a true story.';
 export const MOO = 'moo';
+/** Seconds a cut-off word stays on screen after the voice is gone. */
+export const CUT_WORD_STAYS = 1;
 
 const DUR: Record<string, number> = { slide: 0.5, fly: 0.8, turn: 0.35, grow: 0.5, puff: 0.6, look: 0.35, shake: 0.8, jump: 0.55, bounce: 1.2, spin: 0.7, fall: 0.5, tip: 0.45, launch: 9, drop: 0.55, sink: 1.2, wave: 1.4, nod: 0.9, no: 1 };
 const num = (v: unknown, lo: number, hi: number, d: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
@@ -69,7 +71,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
     const on = Array.isArray(s?.cam?.on) && typeof s.cam.on[0] === 'number' ? s.cam.on.slice(0, 3).map((x: unknown) => num(x, -12, 12, 0)) : (Array.isArray(s?.cam?.on) ? s.cam.on : [s?.cam?.on]).filter((x: any) => ids.has(x));
     const say = text(s?.say, 220);
     shots.push({
-      part: one(s?.part, ['story', 'reveal', 'ending'], 'story'), gag: GAGS.includes(s?.gag) ? s.gag : undefined, say: say || undefined, speed: num(s?.speed, 0.85, 1.25, 1.08), wait: num(s?.wait, 0, 4, 0), hold: num(s?.hold, 0, 4, s?.cut ? 0 : 0.22), dur: num(s?.dur, 0.3, 6, 1.4), cut: !!s?.cut && !!say, card: s?.card ? text(s.card, 60) : undefined, set, mood, music,
+      part: one(s?.part, ['story', 'reveal', 'explain', 'ending'], 'story'), gag: GAGS.includes(s?.gag) ? s.gag : undefined, say: say || undefined, speed: num(s?.speed, 0.8, 1.05, 0.95), wait: num(s?.wait, 0, 4, 0), hold: s?.cut ? 0 : num(s?.hold, 0.3, 4, 0.4), dur: num(s?.dur, 0.3, 6, 1.4), cut: !!s?.cut && !!say, card: s?.card ? text(s.card, 60) : undefined, set, mood, music,
       cam: { size: one(s?.cam?.size, VOCAB.sizes, 'medium'), on, from: one(s?.cam?.from, VOCAB.from, 'front'), move: one(s?.cam?.move, VOCAB.moves, 'push'), follow: !!s?.cam?.follow },
       cast: place(s?.cast, isCast, n), props: place(s?.props, isProp, n),
       acts: (Array.isArray(s?.acts) ? s.acts : []).filter((a: any) => ids.has(a?.who) && VOCAB.acts.includes(a?.do)).slice(0, 40), fx: (Array.isArray(s?.fx) ? s.fx : []).filter((f: any) => VOCAB.fx.includes(f?.kind)).slice(0, 5), sounds: (Array.isArray(s?.sounds) ? s.sounds : []).filter((x: any) => VOCAB.sounds.includes(x?.s)).slice(0, 14),
@@ -79,22 +81,26 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   // ---- the shape every episode has: story with two middle jokes, one true-story reveal, a short funny ending with the cow
   const rev = shots.findIndex((s) => s.part === 'reveal');
   if (rev < 0) problems.push('there is no reveal shot'); else {
-    shots.forEach((s, i) => { if (i !== rev && s.part === 'reveal') s.part = i < rev ? 'story' : 'ending'; if (i > rev) s.part = 'ending'; else if (i < rev) s.part = 'story'; });
+    shots.forEach((s, i) => { if (i < rev) s.part = 'story'; else if (i > rev) s.part = s.part === 'explain' && i <= rev + 2 && ['reveal', 'explain'].includes(shots[i - 1].part) ? 'explain' : 'ending'; });
     const r = shots[rev]; let rest = spoken(r.say).replace(/^(and |but )?this is (a |actually a )?(true|real)( story)?[.,!]?\s*/i, ''); rest = rest ? rest[0].toUpperCase() + rest.slice(1) : ''; r.say = `This is a *true* *story.* ${rest}`.trim(); r.cut = false; if (!rest) problems.push('the reveal says nothing after "This is a true story."');
-    if (rev === shots.length - 1) problems.push('nothing happens after the reveal: every episode needs a short funny ending');
-    const end = shots.slice(rev + 1), words = end.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (words > 26) problems.push(`the ending is ${words} words; keep it to 22 or fewer`); if (end.length && !end.some((s) => s.say)) problems.push('the ending has no spoken joke');
+    const end = shots.slice(rev + 1).filter((s) => s.part === 'ending'), told = shots.filter((s) => s.part === 'explain'); if (!end.length) problems.push('nothing happens after the reveal: every episode needs a short funny ending');
+    if (!told.some((s) => s.say)) problems.push('there is no "explain" shot after the reveal: say how it really happened or the most interesting real detail, in one or two plain sentences');
+    const words = end.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (words > 26) problems.push(`the ending is ${words} words; keep it to 22 or fewer`); if (end.length && !end.some((s) => s.say)) problems.push('the ending has no spoken joke');
   }
   const gags = [...new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag))]; if (gags.length < 2) problems.push(`only ${gags.length} kind(s) of middle joke are marked with "gag"; an episode needs 2 different ones before the reveal`);
-  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > 120) problems.push(`${total} spoken words is too long; aim for 70 to 105`);
+  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > 135) problems.push(`${total} spoken words is too long; aim for 85 to 120`);
+  const facts = (Array.isArray(raw?.facts) ? raw.facts : []).map((f: unknown) => text(f, 160)).filter(Boolean).slice(0, 8); if (facts.length < 3) problems.push('list in "facts" at least 3 true, interesting things the narrator tells the viewer out loud');
+  const say_as = (Array.isArray(raw?.say_as) ? raw.say_as : []).map((x: any) => ({ word: text(x?.word, 30), like: text(x?.like, 40) })).filter((x: { word: string; like: string }) => x.word && x.like).slice(0, 12);
   shots.forEach((s, i) => { if (/\bno \w+[.,] no \w+/i.test(spoken(s.say))) problems.push(`shot ${i + 1}: never use the "no this, no that" phrasing`); if (!s.cast && !s.card && i === 0) problems.push('shot 1 has no cast'); });
   // the cow is in every ending: when the plan forgot it, it stares at the viewer for a moment at the very end
-  if (rev >= 0 && !shots.slice(rev + 1).some((s) => s.cast?.some((c) => c.id === MOO && !c.hidden))) shots.push({ part: 'ending', dur: 1.3, wait: 0, hold: 0, speed: 1, set, mood, music: 'none', cam: { size: 'close', on: [MOO], from: 'front', move: 'push' }, cast: [{ id: MOO, at: [0, 0] }], props: [], acts: [], fx: [], sounds: [{ s: 'moo', at: 0.25 }], witness: { show: false, leaves: null } });
-  return { plan: { headline: text(raw?.headline, 80), fact: text(raw?.fact, 90), source: text(raw?.source, 60), url: raw?.url ? text(raw.url, 400) : undefined, cast, props, shots }, problems };
+  if (rev >= 0 && !shots.slice(rev + 1).some((s) => s.part === 'ending' && s.cast?.some((c) => c.id === MOO && !c.hidden))) shots.push({ part: 'ending', dur: 1.3, wait: 0, hold: 0, speed: 1, set, mood, music: 'none', cam: { size: 'close', on: [MOO], from: 'front', move: 'push' }, cast: [{ id: MOO, at: [0, 0] }], props: [], acts: [], fx: [], sounds: [{ s: 'moo', at: 0.25 }], witness: { show: false, leaves: null } });
+  return { plan: { headline: text(raw?.headline, 80), fact: text(raw?.fact, 90), source: text(raw?.source, 60), url: raw?.url ? text(raw.url, 400) : undefined, facts, say_as, cast, props, shots }, problems };
 }
 
-export interface LineVoice { dur: number; words: [string, number, number][] }
+/** `cutAt`: where a cut-off line is chopped, late enough in its last word that the word is still recognisable. */
+export interface LineVoice { dur: number; cutAt?: number | null; words: [string, number, number][] }
 /** Rough timing without the voice, for previews. */
-export const guessVoice = (say: string, speed = 1.08): LineVoice => { let t = 0; const words = spoken(say).split(/\s+/).filter(Boolean).map((w) => { const d = (0.14 + w.length * 0.045 + (/[.,!?]$/.test(w) ? 0.18 : 0)) / speed; const r: [string, number, number] = [w, t, t + d]; t += d; return r; }); return { dur: t, words }; };
+export const guessVoice = (say: string, speed = 0.95): LineVoice => { let t = 0; const words = spoken(say).split(/\s+/).filter(Boolean).map((w) => { const d = (0.11 + w.length * 0.034 + (/[.!?]$/.test(w) ? 0.42 : /,$/.test(w) ? 0.2 : 0)) / speed; const r: [string, number, number] = [w, t, t + d]; t += d; return r; }); return { dur: t, words }; };
 const bare = (w: string) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
 export interface Resolved { cast: Actor[]; props: Prop[]; reveal: { headline: string; fact: string; source: string }; shots: any[]; lines: any[]; duration: number; sounds: { s: string; t: number; v: number }[]; music: { kind: string; t0: number; t1: number }[]; voice: { line: number; t: number; until?: number }[] }
@@ -105,10 +111,12 @@ export function timeline(plan: NewsPlan, voices: (LineVoice | null)[]): Resolved
   plan.shots.forEach((s, i) => {
     const v = voices[i], t0 = t, say0 = t0 + (i === 0 ? 0.08 : 0.05) + (s.wait ?? 0); let end = say0;
     if (v && s.say) {
-      const lw = v.words.at(-1)!; const spokenDur = s.cut ? lw[1] + (lw[2] - lw[1]) * 0.55 : v.dur; end = say0 + spokenDur;
+      const lw = v.words.at(-1)!; const spokenDur = s.cut ? v.cutAt ?? lw[1] + (lw[2] - lw[1]) * 0.8 : v.dur; end = say0 + spokenDur;
       const big = new Set([...s.say.matchAll(/\*([^*]+)\*/g)].flatMap((m) => m[1].split(/\s+/).map(bare)));
-      lines.push({ t0: say0, t1: end, cut: !!s.cut, words: v.words.map(([w, a], k) => ({ w: s.cut && k === v.words.length - 1 ? bare(w).slice(0, Math.max(2, Math.ceil(bare(w).length * 0.6))) + '-' : w.toLowerCase().replace(/[.,!?;:"]+$/g, '').replace(/^"/, ''), t: say0 + a, big: big.has(bare(w)) })) });
-      voice.push({ line: i, t: say0, until: s.cut ? spokenDur : undefined }); t = end + (s.cut ? 0 : s.hold ?? 0.22);
+      const before = lines.at(-1); if (before && before.t1 > say0) before.t1 = say0;
+      // a chopped word stays on screen, whole with a dash, for a second of what interrupts it (owner, Dec 25 2026)
+      lines.push({ t0: say0, t1: s.cut ? end + CUT_WORD_STAYS : end, cut: !!s.cut, words: v.words.map(([w, a], k) => ({ w: s.cut && k === v.words.length - 1 ? bare(w) + '-' : w.toLowerCase().replace(/[.,!?;:"]+$/g, '').replace(/^"/, ''), t: say0 + a, big: big.has(bare(w)) })) });
+      voice.push({ line: i, t: say0, until: s.cut ? spokenDur : undefined }); t = end + (s.cut ? 0 : s.hold ?? 0.4);
     } else t = t0 + (s.wait ?? 0) + (s.dur ?? 1.4);
     const when = (a: At | undefined, d = 0) => { if (a === undefined || a === null) return t0 + d; if (typeof a === 'number' || /^\d*\.?\d+$/.test(String(a))) return t0 + Number(a); if (a === 'end') return end; const [w, plus] = String(a).split('+'); const hit = v?.words.find((x) => bare(x[0]) === bare(w)); return (hit ? say0 + hit[1] : t0 + d) + (Number(plus) || 0); };
     const cast = (s.cast ?? Object.values(last)).map((c) => ({ ...c })), props = (s.props ?? (s.cast ? [] : lastProps)).map((c) => ({ ...c }));
