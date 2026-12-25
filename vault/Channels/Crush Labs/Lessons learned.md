@@ -2,20 +2,20 @@
 type: "lessons"
 channel: "Crusher Labs"
 niche: "2D crusher simulations"
-updated: "2026-12-21"
+updated: "2026-12-25"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Crusher Labs)
 
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
+## Floating cog
+- In Floating cog, titles and hooks must ask about the balls filling or bursting the ring, or the final crush count, and never claim the cog will fill the ring. _(caught 2×)_
+  - e.g. The title "How many crushes until the cog fills the ring?" promises a payoff the video never shows. The cog is still only about a quarter of the ring's width at 560 crushed, the format caps it at half the ring, and what actually fills the ring and triggers the explosion is the balls. A viewer waitin
+
 ## Team crush
 - Only post a Team crush run where the lead changes at least once and the trailing team stays within reach until late; re-roll the seed if one team runs away early. _(caught 1×)_
   - e.g. The race is one-sided. Android is ahead from the second frame (2 vs 1), then 26 vs 7, 109 vs 29, 430 vs 123 and finally 2,414 vs 681. There is never a lead change, even though lead changes are the point of this format, so the winner is obvious in the first third.
-
-## Floating cog
-- In Floating cog, titles and hooks must ask about the balls filling or bursting the ring, or the final crush count, and never claim the cog will fill the ring. _(caught 1×)_
-  - e.g. The title "How many crushes until the cog fills the ring?" promises a payoff the video never shows. The cog is still only about a quarter of the ring's width at 560 crushed, the format caps it at half the ring, and what actually fills the ring and triggers the explosion is the balls. A viewer waitin
 
 ## Hook trap
 - In hero videos, only use a run where the hero survives well into the video (at least about half of it, through several box closes with a crowd around it). _(caught 1×)_
