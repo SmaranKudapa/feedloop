@@ -10,14 +10,14 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Only pick a fight where each enemy who is killed is clearly visible, large in the cropped frame, when shot; skip long-range and through-wall kills. _(caught 5×)_
+- Only pick a fight where each enemy who is killed is clearly visible, large in the cropped frame, when shot; skip long-range and through-wall kills. _(caught 6×)_
   - e.g. The opponents can hardly be seen at any point. In the first fight (frames 5-6) the target is a tiny shape inside the scope, in 'Out in the open?!' (frame 10) the enemy is a small distant figure, and at the second kill (frame 11) the view is just a red container wall with no visible enemy (the game c
+- Pick a moment where every counted kill shows the victim large in the cropped frame at the instant of the hit. _(caught 4×)_
+  - e.g. Two of the three kills can't be seen properly. At 'GOT ONE!' (frame 4, 0:10) the flash shows sky and buildings with no victim, and afterwards only a tiny pink body lies far off. At 'ANOTHER one down!' (0:07) the victim is again a speck in the distance. A viewer sees a name pop up, not a kill.
+- Choose a close fight where opponents are large on screen and something visibly turns, such as low health, two attackers at once or a comeback. _(caught 4×)_
+  - e.g. The fight has no readable turn: there is no clear near-death, outnumbering or comeback, only a faint red tint. Apart from the red-haired player in the middle, the other enemies are distant, which goes against the owner's rule to pick close fights.
 - Time each caption to the frames it describes: a player count or 'close' goes on screen only while the picture shows exactly that. _(caught 3×)_
   - e.g. The middle captions are out of step with the picture. 'One gets really close' (4:45) plays over players at mid-distance, two of them visible. 'Now two players ahead' (4:44) then plays over a single player filling the screen up close. A viewer reads 'two' and sees one.
-- Pick a moment where every counted kill shows the victim large in the cropped frame at the instant of the hit. _(caught 3×)_
-  - e.g. Two of the three kills can't be seen properly. At 'GOT ONE!' (frame 4, 0:10) the flash shows sky and buildings with no victim, and afterwards only a tiny pink body lies far off. At 'ANOTHER one down!' (0:07) the victim is again a speck in the distance. A viewer sees a name pop up, not a kill.
-- Choose a close fight where opponents are large on screen and something visibly turns, such as low health, two attackers at once or a comeback. _(caught 3×)_
-  - e.g. The fight has no readable turn: there is no clear near-death, outnumbering or comeback, only a faint red tint. Apart from the red-haired player in the middle, the other enemies are distant, which goes against the owner's rule to pick close fights.
 - Time each caption to the frames it describes: a count goes on screen only while the picture shows exactly that many. _(caught 2×)_
   - e.g. Frame 6 says "Now there are two" while the picture shows only one enemy (the player in the black jacket) and the slots show one kill. A viewer can't tell two of what, and may read it as two kills before the second has happened.
 
