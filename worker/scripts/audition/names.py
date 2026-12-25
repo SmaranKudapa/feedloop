@@ -11,7 +11,7 @@ def table(n):
     return dict(re.findall(r"(\w+): '([^']*)'", re.sub(r'//.*', '', b)))
 NAMES, SAY = table('NAMES'), table('SAY')
 NAMES.update(kaliya='कालिया', yashoda='यशोदा', sanjaya='संजय', vyasa='व्यास', himalayas=None); NAMES.pop('himalayas')
-CONS = re.compile(r'[क-हक़-य़]$')
+CONS = re.compile('[\u0915-\u0939\u093c]$')
 def dev(k):
     d = NAMES.get(k)
     return d + 'ा' if d and k.endswith('a') and CONS.search(d) else d
