@@ -1,6 +1,6 @@
 /**
  * Reviewer: watches every rendered video before it can be queued.
- * Looks at a 12-frame (24 for stories) contact sheet plus the plan (hook, competitors, data, winner, caption) and
+ * Looks at a 12-frame (24 for stories and news skits) contact sheet plus the plan (hook, competitors, data, winner, caption) and
  * checks it makes sense, the important action is visible, the channel's own rules are followed, the text is
  * readable, and every lesson learned so far is respected (rules come from worker/src/instructions.ts). Bad videos become
  * "iterations" and get fixed; problems become new lessons so they aren't repeated.
@@ -18,7 +18,10 @@ import type { QaFact } from '../render/render.js';
 import { clipOf } from '../render/clip.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
-export const QA_MIN: Record<string, { min: number; problem: string; rule: string }> = {
+export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
+  news_framed: { min: 0.85, problem: 'Who a shot is about was not in the picture', rule: 'Every shot shows the people and things it is about', fix_in: 'plan' },
+  news_clear: { min: 0.85, problem: 'Characters stood inside each other', rule: 'People and animals never overlap', fix_in: 'plan' },
+  news_shown: { min: 0.85, problem: 'The narrator named things that were not on screen', rule: 'Everything the narrator names is visible when it is named', fix_in: 'plan' },
   leader_on_screen: { min: 0.97, problem: 'The leading marble left the screen during the race', rule: 'Race camera must keep the leading marble between the hook and the leaderboard at all times' },
   balls_in_arena: { min: 0.99, problem: 'A ball escaped the String battle arena', rule: 'String battle physics must keep every ball inside the round arena' },
   crush_contained: { min: 0.99, problem: 'Balls got outside the Crush Labs arena before it burst', rule: 'Crusher physics must keep every ball inside the ring until the explosion' },
@@ -137,7 +140,7 @@ THIS VIDEO
 - ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
 - Result the engine reported: ${a.winner ?? 'n/a'}
 ${(a.qa ?? []).length ? `- Measured by the engine on every frame (exact, trust these over what you think you see): ${(a.qa ?? []).map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}` : ''}
-- Title: "${a.title}"  Caption: "${a.caption}"
+- Title: "${a.title}"  Caption: "${a.caption}"${r.script ? `\n- SCRIPT, shot by shot (the frames are evenly spread over ${Math.round(a.duration)}s, so several belong to one shot):\n${r.script}` : ''}
 
 CHECK EVERYTHING
 1. It makes sense: ${r.sense}.${leaderboard ? ' On the final leaderboard, place 1 is the winner and each value matches the competitor data above.' : ''}
@@ -161,16 +164,16 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const isStory = getFormat(spec.template)?.family === STORY_FAMILY;
-  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory || getFormat(spec.template)?.family === NEWS_FAMILY ? 24 : 12);
-  const cuts = isStory ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = getFormat(spec.template)?.family === NEWS_FAMILY;
+  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory || isNews ? 24 : 12);
+  const cuts = isStory || isNews ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
   if (cutImg) images.push(cutImg);
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
     reviewPrompt(channel, { ...args, lessons, allows, strictness, cuts: cutImg ? cuts : [] }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
-    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(getFormat(spec.template)?.family === STORY_FAMILY ? { model: config.storyModel } : {}) },
+    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(isStory || isNews ? { model: config.storyModel } : {}) },
   );
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');
@@ -180,7 +183,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   for (const q of args.qa ?? []) {
     const lim = QA_MIN[q.key];
     if (lim && q.value < lim.min) {
-      const issue: Issue = { problem: `${lim.problem} (${Math.round(q.value * 100)}% of the time it was fine; needs ${Math.round(lim.min * 100)}%)`, severity: 'blocker', rule: lim.rule, applies_to: 'this_format', fix_in: 'engine' };
+      const issue: Issue = { problem: `${lim.problem} (${Math.round(q.value * 100)}% of the time it was fine; needs ${Math.round(lim.min * 100)}%)${q.note ? `: ${q.note}` : ''}`, severity: 'blocker', rule: lim.rule, applies_to: 'this_format', fix_in: lim.fix_in ?? 'engine' };
       issues.push(issue); blockers.push(issue); hard.push(issue);
     }
   }

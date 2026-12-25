@@ -35,6 +35,7 @@ export interface FamilyReview {
   notRandom?: string; // things that look like events but are the engine working as designed
   text: string; // what text this engine draws on screen (the channel's rules decide how much is wanted)
   extra?: string; // anything else the reviewer must treat as by design
+  script?: string; // what is said and planned to be seen, shot by shot, for videos told in words
 }
 export interface Family {
   id: string;
@@ -204,15 +205,18 @@ FAMILIES.clips = {
 /** Moo News (render/news/, news/store.ts). */
 export const NEWS_CRAFT = `HOW AN EPISODE IS WRITTEN
 - Plain talk. Every line is a full, simple sentence a stranger gets on the first listen, in the order things happened. Say what something is before joking about it. Never "no this, no that" lists, riddles, puns or slang explained.
-- Every joke follows from what we just saw. Sounds (a moo, a bang) come at least 0.3 s after the last word ("end+0.35"), never on top of it, unless the line is cut off by them. Something exaggerated is fine when it is the next step of what is already happening (he holds it in, SO he swells up, SO the others move their desks away). Random is not funny here: never add a person, animal or object that has no reason to be in this story, and never make "why is he here?" the joke. Every joke is about something the real story contains. Test: could a viewer say WHY it is funny in one sentence?
-- The news itself is the best material. The narrator really tells it: what happened, where, how, and the details people would repeat to a friend (list them in "facts"). Jokes sit on top of those facts and never replace them. If a shot has neither a fact nor a joke that needs it, cut it.
+- Every joke follows from what we just saw. Something exaggerated is fine when it is the next step of what is already happening (he holds it in, SO he swells up, SO the others move their desks away). Random is not funny here: never add a person, animal or object that has no reason to be in this story, and never make "why is he here?" the joke. Test: could a viewer say WHY it is funny in one sentence?
+- The news itself is the best material. The narrator really tells it: what happened, where, how, and the details people would repeat to a friend (list them in "facts"). Every shot carries the story forward or lands a joke; if it does neither, cut it.
+- Show what you say. Everything a line names (a second hole, a rope, a crowd, a sign) is in the picture when it is named, where the line says it is and doing what the line says, and "shows" lists it. "At the bottom was another hole" needs that hole on screen. One line that needs two pictures becomes two shots. If something can't be shown, don't say it.
+- Every movement has a reason and an object. Whoever pulls, pushes, digs, types, hammers or climbs does it TO something in the shot, within reach, facing it (name it in "on"; a pull gets a rope by itself). Whoever walks goes somewhere. What moves in one shot is where it ended up in the next.
 - Write for the ear and keep it moving. One idea per sentence, 4 to 14 words, normal talking speed; the only pauses are at a full stop and where a joke lands (hold). A turn ("It was a mattress." "He works there.") gets two sentences or two shots, never one run-on.
 - Deadpan. The narrator never knows it is funny. The picture does the joke and the words stay calm, or the other way round; never both.
-- The laugh is in the timing: stop the music (music "none") the moment the line ends, let a face or an empty picture hang for a second, one small sound, then go on. Then no hold at all on the next one, so nobody can guess the rhythm.
-- Set up, wait, pay off, all with the same person or thing: plant it early in one short line, forget it, let it come back at the worst moment, and end on it. An episode with one such thread is funnier than one with five separate jokes. Never add a joke that only fills a shot, such as furniture appearing out of nowhere.
-- Act it out. Everybody in the picture has a feeling you can name, and it changes when something happens: give each speaking or reacting person a face, a pose or gesture, and a reaction (gasp, double_take, an emote) timed on the word that causes it. People walk, run, sneak in and pick things up instead of appearing in place. In a deadpan hold, one small move is enough. Never move everybody at once when only one of them matters.
-- Cartoon physics, like the old chase cartoons: gravity waits until they notice, hits make them flat, fear pops the eyes, a bang leaves them black and blinking, and they are fine in the next shot. Nobody is ever hurt. Use it at the two or three moments that matter: the calm voice says something normal, the body does the impossible. The laugh is in the wait before it (hang in the air, look down, look at us, drop) and in the straight face after. Give a cartoon move the time it needs (dur of the shot, or hold).
-- Bring something back. The best ending is a person or thing from the middle, somewhere it should not be.
+- The laugh is in the timing: stop the music (music "none") the moment the line ends, let a face or an empty picture hang for a second, one small sound at least 0.3 s after the last word ("end+0.35"), then go on. Then no hold at all on the next one, so nobody can guess the rhythm. Small sounds of what we see (steps, a ladder put down) may play under the words; loud ones never do, except the one that cuts the narrator off.
+- Set up, wait, pay off, all with the same person or thing: plant it early in one short line, forget it, let it come back at the worst moment, and end on it, somewhere it should not be. One such thread carries the episode; the other middle jokes stay small and never get in its way.
+- Act it out. Everybody in the picture has a feeling you can name, and it changes when something happens, on the word that causes it. The normal reaction is a face, a pose, a gesture (gasp, double_take) or a look. People walk, run, sneak in and pick things up instead of appearing in place. In a deadpan hold, one small move is enough. Never move everybody at once when only one of them matters.
+- Cartoon physics, like the old chase cartoons, is the spice: at most two shots per episode, at the moments when something physical really happens in the story, and the rest is played straight. The move has to fit the event, and its "why" names that event:
+  the ground is gone under someone: coyote · something heavy landed on them, or they landed: flatten, then maybe stars · an explosion: soot · boiling anger held in: steam · the one sight nobody could believe: wild_take (once) · leaving in a panic: zip · something springy got hit: boing.
+  No such event, no cartoon move: surprise is a gasp, a walk is a walk. The laugh is in the wait before it (hang in the air, look down, look at us, drop) and the straight face after. Nobody is ever hurt, and they are fine in the next shot.
 - Clean. It may SOUND suspicious and turn out innocent; never sexual, cruel, gory or about a real private person. Characters have first names or jobs, never the names in the article.
 
 MIDDLE JOKES (use at least two different kinds per episode; tag their shots with "gag"; the example names show the size of idea, invent your own)
@@ -223,10 +227,20 @@ MIDDLE JOKES (use at least two different kinds per episode; tag their shots with
 - smash_cut: "It was calm and very organized", cut to total chaos for a second and a half, cut back as if nothing happened.
 - the_witness: a serious interview or questioning with someone who can't or won't answer. Hold the stare far too long.
 - dead_silence: everyone waits for the big moment and nothing happens; it happens the second nobody is there for it.
-- background_guy: the narrator talks about the main thing while the camera slowly finds someone at the back doing something much stranger.
+- background_guy: the narrator talks about the main thing while the camera slowly finds someone from the story at the back doing something much stranger with the same problem.
 - called_it: someone who belongs in the story calmly says it won't happen to them ("The farmer said he was not going down there."), stare, crickets, move on. Later it happens to exactly them, and the last line of the video finds them living with it ("The farmer lives in the cave now.").
 - time_card: a black card with a few words that skips the part we expected to see.
-- build_up: the same action three times, each one bigger, and the fourth is tiny.`;
+- build_up: the same action three times, each one bigger, and the fourth is tiny.
+- own_idea: a new kind you invent. It has to pass the "why is it funny" test above.`;
+
+/** The script the reviewer compares with the frames: the line of every shot and what the plan says is on screen with it. */
+function newsScript(p: any): string {
+  if (!Array.isArray(p?.shots)) return ''; const kind = new Map<string, string>([...(p.cast ?? []), ...(p.props ?? [])].map((x: any) => [x.id, x.parts ? 'built' : x.kind]));
+  let cast: any[] = [], props: any[] = [];
+  return p.shots.map((s: any, i: number) => { if (s.props) props = s.props; else if (s.cast) props = []; if (s.cast) cast = s.cast; const toons = (s.acts ?? []).filter((a: any) => TOON_MOVES.includes(a.do) && a.why).map((a: any) => `${a.who} ${a.do} (because ${a.why})`);
+    return s.card ? `${i + 1}. [black card] "${s.card}"` : `${i + 1}. [${s.part}, ${s.set}] ${s.say ? `"${String(s.say).replace(/\*/g, '')}"${s.cut ? ' (cut off on purpose)' : ''}` : '(no line)'}${s.part === 'reveal' ? ' | newspaper' : ` | on screen: ${[...cast, ...props].map((c) => `${c.id} (${kind.get(c.id) ?? '?'})`).join(', ') || 'nobody'}`}${toons.length ? ` | cartoon move: ${toons.join('; ')}` : ''}`; }).join('\n');
+}
+const TOON_MOVES = ['coyote', 'zip', 'flatten', 'boing', 'wild_take', 'steam', 'stars', 'soot'];
 
 FAMILIES.news = {
   id: 'news', label: '3D news skits', vaultGroup: 'News',
@@ -234,15 +248,17 @@ FAMILIES.news = {
   ideator: `${NEWS_CRAFT}
 
 WHAT THE ENGINE DOES BY ITSELF
-- It speaks every "say" in the channel's narrator voice and writes it on screen one word at a time (starred words big and yellow). It draws the newspaper in the reveal shot from headline, fact and source, and starts that line with "This is a true story.", so write only what comes after it: where and when. The explain shots after it show and say how it really happened.
-- The channel's cow (id "moo") stands in the background of every shot, or looks in through a window. It has to be in the ending as well: put "moo" in the cast of an ending shot.
-- The camera always frames whoever is in cam.on; captions sit in the lower third, so nothing important goes there.`,
-  review: () => ({
+- It speaks every "say" in the channel's narrator voice and writes it on screen one word at a time (starred words big and yellow). It draws the newspaper in the reveal shot from headline, fact and source, and starts that line with "This is a true story.", so write only what comes after it: where and when. One explain shot after it (two at most) shows and says how it really went; like the newspaper and the reveal line, it is exactly true. The caption gets its "Source: ..." line by itself.
+- The channel's cow (id "moo") stands in the background of every shot, or looks in through a window. It has to be in the ending as well: put "moo" in that shot's own cast list.
+- The camera always frames whoever is in cam.on; captions sit in the lower third, so nothing important goes there.
+- It measures every shot: whether what a line names can be seen, whether people stand inside each other, and whether a cartoon move has its cause. A plan that fails goes back to you.`,
+  review: (spec) => ({
+    script: newsScript((spec.custom as any)?.news),
     lastFrame: 'the last joke, with the cow in the picture (no end card)',
-    sense: 'a viewer who knows nothing understands what is going on in every shot, each joke follows from what was just shown, the newspaper and the reveal line say what the story was about, and the ending refers back to something seen before, a stranger could retell what really happened afterwards, and nobody and nothing appears that has no reason to be in this story. Whether the exaggerated part before the newspaper could really happen does not matter',
-    notRandom: 'Characters swelling, squashing and stretching when they land, waving arms while they fall, sinking into the ground, being launched or dropping in, a camera shake on a bang, smoke, papers and confetti are planned moments. So is cartoon physics: hanging in the air before a fall, being flattened and springing back, eyes and jaw popping out, a stretched neck, spinning legs, steam from the ears, stars around a head, a body black with soot. A shot of nobody moving is a pause for the joke.',
+    sense: 'a viewer who knows nothing understands what is going on in every shot, each joke follows from what was just shown, the newspaper and the reveal line say what the story was about, and the ending refers back to something seen before, a stranger could retell what really happened afterwards, and nobody and nothing appears that has no reason to be in this story. Compare the SCRIPT under THIS VIDEO with the frames, shot by shot: what a line names is on screen and doing what the line says (a missing thing is a blocker), nobody pulls, pushes or works on thin air, and each cartoon move fits what just happened to that character. Whether the exaggerated part before the newspaper could really happen does not matter',
+    notRandom: 'Characters swelling, squashing and stretching when they land, waving arms while they fall, sinking into the ground, being launched or dropping in, a camera shake on a bang, smoke, papers and confetti are planned moments. So is cartoon physics, in at most two shots and only after an event that causes it: hanging in the air before a fall, being flattened and springing back, eyes and jaw popping out, a stretched neck, spinning legs, steam from the ears, stars around a head, a body black with soot. A shot of nobody moving is a pause for the joke.',
     text: 'one word of the narration at a time in the lower third (a word the narrator is cut off in is shown whole with a "-" and stays up to a second into the next shot, on purpose), the newspaper in the reveal shot, black cards with a few words, words on signs, screens, shirts and boxes that belong to the scene, and small comic marks above a head (!, ?, ..., a heart, zzz, a red anger mark)',
-    extra: 'By design: simple blocky people with big round eyes, with bending elbows and knees and faces that change a lot (huge eyes, red or blue tint, sweat, streams of tears), blocky animals, thick simple shapes; a black and white cow with a red tie standing in the background or at a window in most shots (the channel\'s running joke), which may walk away. Props that belong to a scene appear when the scene starts. The caption ends with a "Source: ..." line on purpose. The staging, camera, jokes and lines all come from the plan, so mark their problems fix_in "plan"; only a broken drawing is "engine".',
+    extra: 'By design: simple blocky people with big round eyes, with bending elbows and knees and faces that change a lot (huge eyes, red or blue tint, sweat, streams of tears), blocky animals, thick simple shapes; a black and white cow with a red tie standing in the background or at a window in most shots (the channel\'s running joke), which may walk away. Props that belong to a scene appear when the scene starts. The caption ends with a "Source: ..." line on purpose. Ropes are drawn from a pair of hands to what they pull. The staging, camera, jokes, props and lines all come from the plan, so mark their problems fix_in "plan"; only a broken drawing is "engine".',
   }),
 };
 

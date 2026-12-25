@@ -3,7 +3,8 @@ import { askJSON } from '../llm.js';
 import { config } from '../config.js';
 import { diagnose } from '../health.js';
 import { instructionsFor } from '../instructions.js';
-import { getFormat, REPAIR_KEY, type RepairState } from '../formats/index.js';
+import { getFormat, NEWS_FAMILY, REPAIR_KEY, type RepairState } from '../formats/index.js';
+import { channelFamily } from '../formats/lifecycle.js';
 import { CHANGELOG_KEY, type Changelog } from '../changelog.js';
 import { lessonsFor } from '../lessons.js';
 import { sameError } from './signals.js';
@@ -82,6 +83,7 @@ export async function workflowProblems(chans: Channel[]): Promise<Found[]> {
   for (const ch of chans) {
     const last = async (agent: string) => { const { data } = await db.from('agent_runs').select('finished_at').eq('agent', agent).eq('channel_id', ch.id).eq('status', 'succeeded').order('started_at', { ascending: false }).limit(1).maybeSingle(); return Date.parse((data as any)?.finished_at ?? ch_created(ch)); };
     for (const [agent, hours] of [['analyst', config.analyzeEveryHours], ['scout', config.scoutEveryHours], ['strategist', config.strategizeEveryHours]] as const) {
+      if (agent === 'scout' && channelFamily(ch) === NEWS_FAMILY) continue; // it finds its own stories (index.ts)
       const at = await last(agent), limit = Math.max(hours * 3, hours + 24) * 3600_000;
       if (now - at > limit && !(pausedLately && agent !== 'analyst')) out.push({ key: `idle:${agent}:${ch.id}`, title: `${AGENT[agent]} stopped on ${ch.name}`, channel_id: ch.id, text: `The ${AGENT[agent]} hasn’t finished a run on ${ch.name} for ${Math.round((now - at) / 3600_000)} hours (normally every ${hours}).`, detail: (await errorsSince(7)).filter((e) => e.agent === agent && e.channel_id === ch.id).slice(0, 5).map((e) => `${e.created_at}: ${e.message}`).join('\n') || 'No errors logged.' });
     }

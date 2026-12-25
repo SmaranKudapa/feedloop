@@ -61,7 +61,8 @@
      ],
      "turn": 80,
      "pose": "pull",
-     "face": "side_l"
+     "face": "side_l",
+     "on": "body"
     }
    ],
    "props": [

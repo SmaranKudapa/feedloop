@@ -14,13 +14,13 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - The pause and the small ring before the blast.
 - The narrator saying "All goo-" and being cut off by the blast.
 - The ending after the newspaper: the boy found four miles away, still "locked in", next to the cow.
-
 - The joke samples except Steve: suspicious then normal, narrator corrected, smash cut, the witness, dead silence.
-
 - One thread through the whole episode: planted early, paid off at the cut, and again in the last line.
 - Old chase-cartoon physics (owner, Dec 25 2026): hanging in the air before the drop, being flattened, eyes popping out. Big, clear expressions and fluid movement.
+- Cartoon physics only when something in the story causes it, and rarely.
 
 ## Did not work
+- The farmer pulling on air, and "another hole" with no hole on screen: show what is said.
 - A calf decorating the cave: it came from nowhere.
 - Slowing the whole voice down. Only fix the gaps that are wrong; the quick pace carries the jokes.
 - Many separate jokes and extra explaining instead of one thread with clear timing.

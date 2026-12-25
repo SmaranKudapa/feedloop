@@ -19,6 +19,7 @@ Every episode has at least two different ones before the newspaper. The writer's
 | background_guy | The camera finds someone stranger at the back | |
 | called_it | "The farmer said he was not going down there." He lives there now | episode-calf-cave |
 | time_card | "four hours later" | dead-silence |
+| own_idea | A new kind the writer invents | |
 | build_up | Three times bigger, then tiny | |
 
 Dropped: wrong_priority (a calf decorating a cave made no sense) and and_steve (a person nobody explains). Random humor hurts the video (owner, Dec 25 2026).
