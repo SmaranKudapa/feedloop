@@ -1,29 +1,17 @@
-# TEMPORARY (branch voice-audition only, never merged): the same lines in several free voices, to pick a narrator by ear
-name: voice-audition
+# TEMPORARY (branch voice-audition only, never merged): checks tonight's rendered video
+name: check-video
 on: { push: { branches: [voice-audition] } }
 permissions: { contents: write }
 jobs:
-  gen:
+  look:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { cand: [turbo, full, qwen_clone, qwen_deep, qwen_young, vox_clone, vox_deep, vox_young] } }
-    defaults: { run: { working-directory: worker } }
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
-      - run: pip install -q soundfile faster-whisper
-      - if: matrix.cand == 'turbo' || matrix.cand == 'full'
-        run: npm ci && pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
-      - if: startsWith(matrix.cand, 'qwen')
-        run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1
-      - if: startsWith(matrix.cand, 'vox')
-        run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm torchcodec==0.7.0
-      - run: python3 scripts/audition/say.py ${{ matrix.cand }} ../clips
       - run: |
-          cd .. && ffmpeg -v error -y -i clips/${{ matrix.cand }}.wav -c:a flac clips/${{ matrix.cand }}.flac && rm clips/*.wav
-          git config user.name "voice-audition" && git config user.email "voice-audition@users.noreply.github.com"
-          git add -f clips && git commit -qm "clip ${{ matrix.cand }} [skip]"
-          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 10 + 3)); done
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p look && cd look
+          curl -sfL -o v.mp4 "https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/13fcd81a-5c18-42c6-be8e-85e697301ab5/bf2f59f5-31d6-4a48-a00a-3295ab4242c0-my2anidg.mp4"
+          ffmpeg -v error -y -i v.mp4 -vf scale=720:-2 -c:v libx264 -crf 25 -preset fast -c:a copy tonight.mp4 && rm v.mp4
+          cd .. && git config user.name x && git config user.email x@users.noreply.github.com && git add -f look && git commit -qm "look [skip]" && git pull --rebase -q && git push -q
