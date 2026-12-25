@@ -3,7 +3,7 @@ import { db, type Channel } from './db.js';
 import { familyFor } from './families.js';
 import type { FormatDef } from './formats/index.js';
 import { seasonFormat } from './math/season.js';
-import { channelDir, putNote } from './vault.js';
+import { channelDir, putNoteNow } from './vault.js';
 
 /**
  * THE ONE PLACE every agent's instructions are assembled (owner, Dec 8 2026: Feedloop is a dashboard and
@@ -108,7 +108,7 @@ export async function syncInstructionsNote(channel: Channel) {
   const body = `${ins.house.map((r) => `- ${r}`).join('\n') || '- (none set)'}${(Object.keys(ins.agents) as AgentKey[]).map((k) => `\n\n## ${AGENT_LABEL[k]}\n${ins.agents[k]}`).join('')}`;
   const hash = createHash('sha1').update(body).digest('hex').slice(0, 12);
   if (ins.mirrored === hash) return;
-  const ok = await putNote(`${channelDir(channel)}/Channel instructions.md`,
+  const ok = await putNoteNow(`${channelDir(channel)}/Channel instructions.md`,
     `---\ntype: "channel-instructions"\nchannel: ${JSON.stringify(channel.name)}\nupdated: "${new Date().toISOString().slice(0, 10)}"\ntags: ["instructions"]\n---\n# Channel instructions (${channel.name})\n\nThe owner's rules for this channel. Every agent follows them first (the reviewer too). **Edit them on the dashboard** (channel → Settings → Channel instructions); this note is a copy and is overwritten.\n\n## House rules\n${body}\n`,
     `instructions: update ${channel.name}`);
   if (ok === false) return;

@@ -23,7 +23,7 @@ import { consolidate, recordLessons } from './lessons.js';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadVault, syncRefs } from './vault.js';
+import { flushNotes, loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
@@ -360,12 +360,15 @@ async function main() {
     let idle = 0;
     while (Date.now() < deadline && idle < 2) {
       try { idle = (await tick()) ? 0 : idle + 1; } catch (e) { console.error('tick failed:', e); idle++; }
+      await flushNotes(30 * 60_000); // a long run saves half-way, so a stop loses little
     }
+    await flushNotes(); // before the overseers' code fixes, which start from main
     await recover();
     await finishOverseers().catch((e) => console.error('overseer fix', e));
     await flushAlerts();
     await sendAlerts();
     await formatChanges();
+    await flushNotes();
     // GitHub Actions minutes are the free runner's budget: log what this run used
     const minutes = Math.ceil((Date.now() - started) / 60_000) + 1; // + ~1 min of setup (checkout, npm ci)
     await db.from('costs').insert({ kind: 'hosting', provider: 'github-actions', units: minutes, unit_label: 'minutes', usd: 0, meta: {} }).then(() => {}, () => {});
@@ -378,6 +381,7 @@ async function main() {
     } catch (e) {
       console.error('tick failed:', e);
     }
+    await flushNotes(30 * 60_000);
     await sendAlerts();
     await formatChanges();
     await morningDigest().catch((e) => console.error('morning summary failed', e));
