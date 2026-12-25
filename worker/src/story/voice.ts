@@ -150,6 +150,34 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   return { wav: join(dir, 'narration.wav'), total: r.total, beats: r.beats };
 }
 
+/**
+ * Finishes the narration the way a studio does (it used to go into the video exactly as the model made it: dry and
+ * uneven). Rumble and boxiness out, a little warmth and clarity in, sharp S sounds softened, loud and quiet words brought together, a
+ * short soft room around the voice, and the loudness YouTube plays at (-14 LUFS). Length is unchanged, so word times
+ * stay right. Any failure keeps the plain narration.
+ */
+export async function polishNarration(n: Narration): Promise<Narration> {
+  const out = n.wav.replace(/\.wav$/, '') + '-polished.wav', ir = n.wav.replace(/\.wav$/, '') + '-room.wav';
+  try {
+    await run('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:a=0.5:d=1.1:c=pink:s=7', '-f', 'lavfi', '-i', 'anoisesrc=r=48000:a=0.5:d=1.1:c=pink:s=11', '-filter_complex',
+      "[0:a][1:a]join=inputs=2:channel_layout=stereo,volume='exp(-6.2*t)':eval=frame:precision=float,highpass=f=220,lowpass=f=5200,adelay=18|24", '-c:a', 'pcm_f32le', ir], 60_000);
+    const dry = 'aresample=48000,highpass=f=70,equalizer=f=140:t=q:w=0.9:g=2,equalizer=f=330:t=q:w=1.1:g=-2.5,equalizer=f=3200:t=q:w=1:g=2,highshelf=f=8500:g=2.5,deesser=i=0.35:m=0.5:f=0.5,acompressor=threshold=-21dB:ratio=3:attack=12:release=160:makeup=4dB:knee=5,aformat=channel_layouts=stereo';
+    const clean = n.wav.replace(/\.wav$/, '') + '-clean.wav', wet = n.wav.replace(/\.wav$/, '') + '-wet.wav', sec = n.total.toFixed(3);
+    const level = async (args: string[], re: RegExp) => { const v = Number((await new Promise<string>((res, rej) => execFile('ffmpeg', ['-hide_banner', ...args, '-f', 'null', '-'], { timeout: 120_000, maxBuffer: 1 << 26 }, (e, _o, err) => (e ? rej(e) : res(String(err)))))).match(re)?.[1]); if (!Number.isFinite(v)) throw new Error('could not measure the narration'); return v; };
+    const rms = (f: string) => level(['-i', f, '-af', 'volumedetect'], /mean_volume: (-?[\d.]+) dB/);
+    await run('ffmpeg', ['-y', '-v', 'error', '-i', n.wav, '-af', dry, '-c:a', 'pcm_f32le', clean], 120_000);
+    await run('ffmpeg', ['-y', '-v', 'error', '-i', clean, '-i', ir, '-filter_complex', `[0:a]volume=0.25[q];[q][1:a]afir[w];[w]atrim=0:${sec}[o]`, '-map', '[o]', '-c:a', 'pcm_f32le', wet], 120_000);
+    // the room is set by measuring it: ffmpeg versions scale a reverb differently
+    const room = (await rms(clean)) + ROOM_DB - (await rms(wet));
+    const mix = `[1:a]volume=${room.toFixed(2)}dB[r];[0:a][r]amix=inputs=2:duration=first:normalize=0`;
+    const lufs = await level(['-i', clean, '-i', wet, '-filter_complex', `${mix},loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json[o]`, '-map', '[o]'], /"input_i"\s*:\s*"(-?[\d.]+)"/);
+    await run('ffmpeg', ['-y', '-v', 'error', '-i', clean, '-i', wet, '-filter_complex', `${mix},volume=${(-14 - lufs).toFixed(2)}dB,alimiter=limit=0.84:level=false:attack=4:release=60,atrim=0:${sec}[o]`, '-map', '[o]', '-c:a', 'pcm_s16le', out], 120_000);
+    return { ...n, wav: out };
+  } catch (e) { console.error('narration polish skipped:', e instanceof Error ? e.message : e); return n; }
+}
+/** How loud the room is under the voice, in dB. */
+const ROOM_DB = -19;
+
 /** Longest a Guru Tales video may run (owner, Dec 22 2026: under 60 s; the 60 s videos were the only ones YouTube showed in the feed). */
 export const MAX_STORY_SEC = 58;
 /** Most a too-long narration is sped up to fit MAX_STORY_SEC (beyond ~1.15x speech starts to sound rushed). */

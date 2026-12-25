@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import { sanitizeStory, type Story } from '../../story/script.js';
 import { setLibrary } from './library.js';
-import { DEFAULT_FEMALE_VOICE, fitNarration, narrate, type Tone } from '../../story/voice.js';
+import { DEFAULT_FEMALE_VOICE, fitNarration, narrate, polishNarration, type Tone } from '../../story/voice.js';
 import { encode, frameStream, simulate, type RenderResult } from '../render.js';
 import type { Sim } from '../sims.js';
 import type { SimSpec } from '../types.js';
@@ -33,7 +33,7 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   const tone = (b: Story['beats'][number]) => (b.speaker ? TONE[b.cast.find((c) => c.c === b.speaker)?.expr ?? ''] : undefined);
   const spoken = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined, tone: tone(b) })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed });
   // under 60 s (owner, Dec 22 2026): a long narration is sped up a little to fit
-  const narration = await fitNarration(spoken);
+  const fitted = await fitNarration(spoken), narration = { ...(await polishNarration(fitted)), speedup: fitted.speedup };
   if (narration.speedup > 1) console.log(`narration ${spoken.total.toFixed(1)}s sped up ${narration.speedup.toFixed(2)}x to ${narration.total.toFixed(1)}s`);
   // the beat timeline, for the reviewer (it reads it next to the video)
   writeFileSync(join(outDir, 'voice', 'timeline.json'), JSON.stringify({ total: narration.total, beats: narration.beats.map((b, i) => ({ start: b.start, dur: b.dur, say: story.beats[i].say })) }));
