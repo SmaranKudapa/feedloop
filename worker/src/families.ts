@@ -1,3 +1,4 @@
+import { humorText } from './render/news/humor.js';
 import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
 
@@ -223,19 +224,8 @@ export const NEWS_CRAFT = `HOW AN EPISODE IS WRITTEN
   No such event, no cartoon move: surprise is a gasp, a walk is a walk. The laugh is in the short wait before it (hang in the air, look down, look at us, drop: a second and a half in all) and the straight face after. Nobody is ever hurt, and they are fine in the next shot.
 - Clean. It may SOUND suspicious and turn out innocent; never sexual, cruel, gory or about a real private person. Characters have first names or jobs, never the names in the article.
 
-MIDDLE JOKES (use at least two different kinds per episode; tag their shots with "gag"; the example names show the size of idea, invent your own)
-- quiet_exit: something gets worse while everybody calmly keeps their distance, line after line. The person at the centre notices nothing. The cow leaves last.
-- cut_off: the narrator says it is fine and is chopped at the end of the word (cut: true) by the thing going wrong, with full force, at once.
-- sus_then_normal: told like a crime (dark room, tense music, heartbeat, looking over a shoulder), then the light goes on and it is the most normal thing in the world, said in four or five words.
-- narrator_corrected: the narrator says something nice about someone, who looks at us and shakes their head. The narrator gives in step by step, or just talks on.
-- smash_cut: "It was calm and very organized", cut to total chaos for a second, cut back as if nothing happened.
-- the_witness: a serious interview or questioning with someone who can't or won't answer, with one short stare as the answer.
-- dead_silence: everyone waits for the big moment and nothing happens; it happens the second nobody is there for it. One short silence, then a card or a cut.
-- background_guy: the narrator talks about the main thing while the camera slowly finds someone from the story at the back doing something much stranger with the same problem.
-- called_it: someone who belongs in the story calmly says it won't happen to them ("The farmer said he was not going down there."), one look at us, move on. Later it happens to exactly them, and the last line of the video finds them living with it ("The farmer lives in the cave now.").
-- time_card: a black card with a few words that skips the part we expected to see.
-- build_up: the same action three times, each one bigger, and the fourth is tiny.
-- own_idea: a new kind you invent. It has to pass the "why is it funny" test above.`;
+MIDDLE JOKES (use at least two different kinds per episode; tag their shots with "gag"). Before you use a kind, read how it is built, follow its beats in order, and check it against how it goes wrong. Pick the kind that fits what happens in the story, never the other way round.
+${humorText()}`;
 
 /** The script the reviewer compares with the frames: the line of every shot and what the plan says is on screen with it. */
 function newsScript(p: any): string {
@@ -245,7 +235,7 @@ function newsScript(p: any): string {
     return s.card ? `${i + 1}. [black card] "${s.card}"` : `${i + 1}. [${s.part}, ${s.set}] ${s.say ? `"${String(s.say).replace(/\*/g, '')}"${s.cut ? ' (cut off on purpose)' : ''}` : '(no line)'}${s.part === 'reveal' ? ' | newspaper' : ` | on screen: ${[...cast, ...props].map((c) => `${c.id} (${kind.get(c.id) ?? '?'})`).join(', ') || 'nobody'}`}${toons.length ? ` | cartoon move: ${toons.join('; ')}` : ''}`; }).join('\n');
 }
 /** What the writer meant: the reason the viewer has to hear, and the jokes as setup and turn. */
-const newsIntent = (p: any) => `${p?.why?.answer ? `\nThe reason a viewer must understand: ${p.why.answer} (said in: "${String(p.why.line).replace(/\*/g, '')}")` : ''}${p?.jokes?.length ? `\nThe middle jokes as meant: ${p.jokes.map((j: any) => `${j.kind}: ${j.setup} -> ${j.turn}`).join(' | ')}` : ''}`;
+const newsIntent = (p: any) => `${p?.why?.answer ? `\nThe reason a viewer must understand: ${p.why.answer} (said in: "${String(p.why.line).replace(/\*/g, '')}")` : ''}${p?.jokes?.length ? `\nThe middle jokes as meant: ${p.jokes.map((j: any) => `${j.kind}: ${j.setup} -> ${j.turn}`).join(' | ')}\nHow these kinds work (judge each joke in the video by this; name the beat that is missing or mistimed):\n${humorText([...new Set<string>(p.jokes.map((j: any) => j.kind))])}` : ''}`;
 const TOON_MOVES = ['coyote', 'zip', 'flatten', 'boing', 'wild_take', 'steam', 'stars', 'soot'];
 
 FAMILIES.news = {

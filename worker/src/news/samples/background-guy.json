@@ -1,0 +1,379 @@
+{
+ "why_it_works": "A whole crew searches the tree with total dedication, and we can see the cat behind them from the first second. The more serious they get, the bolder it gets, until it leaves in their truck. The narrator never notices either.",
+ "cast": [
+  {
+   "id": "f1",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "skin": "#a86b45"
+  },
+  {
+   "id": "f2",
+   "kind": "person",
+   "shirt": "#c9a227",
+   "pants": "#3a3420",
+   "hat": "helmet",
+   "skin": "#e8b48c",
+   "beard": true,
+   "hair": "#4a2a18"
+  },
+  {
+   "id": "cat",
+   "kind": "cat",
+   "color": "#e08a3c"
+  }
+ ],
+ "props": [
+  {
+   "id": "tree",
+   "kind": "tree"
+  },
+  {
+   "id": "truck",
+   "kind": "fire_truck"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "background_guy",
+   "say": "Firefighters came to save a *cat* from a tree.",
+   "set": "street",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "tree",
+     "f2",
+     "cat"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -2.9,
+      0.9
+     ],
+     "turn": 150,
+     "face": "look_up"
+    },
+    {
+     "id": "f2",
+     "at": [
+      0.7,
+      0.6
+     ],
+     "turn": -150,
+     "face": "look_up"
+    },
+    {
+     "id": "cat",
+     "at": [
+      4,
+      0.8
+     ],
+     "turn": -10,
+     "face": "deadpan"
+    }
+   ],
+   "props": [
+    {
+     "id": "tree",
+     "at": [
+      -1.1,
+      -1.6
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "pose",
+     "at": "save",
+     "to": "point"
+    },
+    {
+     "who": "cat",
+     "do": "go",
+     "at": 0.2,
+     "to": [
+      2.6,
+      1
+     ],
+     "dur": 1.2,
+     "end": -20
+    }
+   ],
+   "sounds": [
+    {
+     "s": "siren",
+     "at": 0,
+     "v": 0.6
+    }
+   ],
+   "shows": [
+    {
+     "word": "Firefighters",
+     "id": "f1"
+    },
+    {
+     "word": "cat",
+     "id": "cat"
+    },
+    {
+     "word": "tree",
+     "id": "tree"
+    }
+   ]
+  },
+  {
+   "gag": "background_guy",
+   "say": "They looked *everywhere.*",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "f1",
+     "cat",
+     "f2"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -1.9,
+      0.4
+     ],
+     "face": "worry"
+    },
+    {
+     "id": "f2",
+     "at": [
+      1.9,
+      0.4
+     ],
+     "face": "worry"
+    },
+    {
+     "id": "cat",
+     "at": [
+      0,
+      -0.6
+     ],
+     "face": "deadpan"
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "look_around",
+     "at": 0.1,
+     "dur": 1.7
+    },
+    {
+     "who": "f2",
+     "do": "look_around",
+     "at": 0.3,
+     "dur": 1.7
+    },
+    {
+     "who": "cat",
+     "do": "face",
+     "at": "everywhere",
+     "to": "side_l"
+    },
+    {
+     "who": "cat",
+     "do": "face",
+     "at": "everywhere+0.4",
+     "to": "side_r"
+    }
+   ],
+   "shows": [
+    {
+     "word": "They",
+     "id": "f1"
+    }
+   ]
+  },
+  {
+   "gag": "background_guy",
+   "say": "After three hours, they gave *up.*",
+   "mood": "sunset",
+   "music": "soft",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "truck",
+     "cat",
+     "f2"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      -2.4,
+      1.8
+     ],
+     "face": "sad",
+     "turn": 10
+    },
+    {
+     "id": "f2",
+     "at": [
+      2.2,
+      1.8
+     ],
+     "face": "cry",
+     "turn": -10
+    },
+    {
+     "id": "cat",
+     "at": [
+      -2,
+      -1.8
+     ],
+     "y": 2.5,
+     "turn": 10,
+     "face": "smirk"
+    }
+   ],
+   "props": [
+    {
+     "id": "truck",
+     "at": [
+      -1.4,
+      -1.8
+     ],
+     "turn": 90
+    }
+   ],
+   "acts": [
+    {
+     "who": "truck",
+     "do": "slide",
+     "at": 0.7,
+     "to": [
+      6.6,
+      -1.8
+     ],
+     "dur": 2.2
+    },
+    {
+     "who": "cat",
+     "do": "slide",
+     "at": 0.7,
+     "to": [
+      6,
+      -1.8
+     ],
+     "dur": 2.2
+    },
+    {
+     "who": "f1",
+     "do": "facepalm",
+     "at": "up"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "toot",
+     "at": "gave",
+     "v": 0.7
+    }
+   ],
+   "hold": 0.3,
+   "shows": [
+    {
+     "word": "they",
+     "id": "f1"
+    }
+   ]
+  },
+  {
+   "gag": "background_guy",
+   "say": "They had to *walk* home.",
+   "music": "none",
+   "mood": "sunset",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "f1",
+     "f2"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "f1",
+     "at": [
+      2.2,
+      0.9
+     ],
+     "face": "deadpan",
+     "turn": -80
+    },
+    {
+     "id": "f2",
+     "at": [
+      4.6,
+      0.9
+     ],
+     "face": "sad",
+     "turn": -80
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "go",
+     "at": 0,
+     "to": [
+      -2.4,
+      0.9
+     ],
+     "dur": 2.6,
+     "end": -80,
+     "style": "sad"
+    },
+    {
+     "who": "f2",
+     "do": "go",
+     "at": 0,
+     "to": [
+      0.2,
+      0.9
+     ],
+     "dur": 2.6,
+     "end": -80,
+     "style": "sad"
+    }
+   ],
+   "hold": 0.7,
+   "shows": [
+    {
+     "word": "They",
+     "id": "f1"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "meow",
+     "at": "walk",
+     "v": 0.5
+    }
+   ]
+  }
+ ]
+}
