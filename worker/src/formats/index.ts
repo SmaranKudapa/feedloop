@@ -14,6 +14,7 @@ import { STATS } from '../data/countries.js';
 import { renderStory } from '../render/story/render.js';
 import { renderClip } from '../render/clip.js';
 import { PICTURES } from '../render/creative.js';
+import { NEWS_VERSION, renderNews } from '../render/news/render.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
 
@@ -95,7 +96,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
 export const STORY_VERSION = 'story-20'; // story-20 (Dec 25 2026): no sound on scene changes; story-19 (Dec 24 2026): finished narration, quiet score under it, names in Hindi sounds; // story-18 (Dec 24 2026): sprung motion, planted walks, trailing cloth, free paths, riding and coils, redrawn creatures, lit characters, cuts inside long beats, new colours; // story-17 (Dec 22 2026): videos kept under 60 s, title only for the first ~2.5 s, the opening shot moves at once, smaller files
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
-const RENDER_VERSIONS: Record<string, string> = { story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
+const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ({ [STORY_FAMILY]: STORY_VERSION, [CRUSH_FAMILY]: CRUSH_VERSION }[getFormat(template)?.family ?? ''] ?? ENDING_VERSION);
 /** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
@@ -185,6 +186,12 @@ const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>)
   minCompetitors: 0, maxCompetitors: 0, ...d, tags: ['v1', 'clips'], kind: 'builtin', family: CLIP_FAMILY, render: (spec, dir, opts) => renderClip(spec, dir, opts),
 });
 
+/**
+ * Moo News (family 'news', engine render/news/, planning news/store.ts): real, strange news told as a 3D skit in a blocky
+ * town, revealed as true at the end. One format; what varies is the story and which middle jokes it uses.
+ */
+export const NEWS_FAMILY = 'news';
+
 export const FORMATS: FormatDef[] = [
   clip({
     id: 'clip_clutch', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.',
@@ -206,6 +213,12 @@ export const FORMATS: FormatDef[] = [
     guide: 'A scare, a scream or a surprise that the video stops dead on. Start in the calm before it and end the instant it hits (your end is the scare itself, not after it). Works best with a jump scare, a monster around the corner or a sudden death. The title is calm and gives nothing away.',
     design: 'Real gameplay with a quiet build-up that stops dead on the scare or scream. The abrupt end in the middle of it is the joke and is intended; there is nothing after it.',
   }),
+  {
+    id: 'moo_news', label: 'Moo News episode', pitch: 'A real news story that sounds made up, told as a skit, then revealed as true.', kind: 'builtin', family: NEWS_FAMILY, tags: ['v1', 'news'], locked: true, minCompetitors: 0, maxCompetitors: 0,
+    guide: 'One real story from this week. Open on the strangest true thing in it, in one plain sentence. Then what happened, step by step, with a joke in almost every shot and at least two different MIDDLE JOKES. Then the reveal: the newspaper, and "This is a true story." with where and when. Then one short shot (two at most) with how it really went. Then one short joke that calls back to something we saw, with the cow in it. 30 to 42 seconds, 75 to 110 spoken words.',
+    design: 'A skit about a real news story. The part before the newspaper exaggerates on purpose (people blown up like balloons, somebody launched into the sky, animals with jobs): never call it false or random. Everything on the newspaper, in the reveal line and in the one or two shots explaining it is true. The narrator being cut off in the middle of a word (the word stays on screen with a dash for a second), sudden silence, long stares, a hard jump to chaos and back, and black cards with a few words are the jokes. Acting and physics are those of an old chase cartoon on purpose (hanging in the air, flattened bodies, eyes on stalks). It always ends within about 18 seconds of the reveal, on a joke with the cow in the picture, without an end card.',
+    render: (spec, dir, opts) => renderNews(spec, dir, opts),
+  },
   sim({
     id: 'stat_arena', label: 'Data showdown', tags: ['v1', 'countries', 'data'], minCompetitors: 3, maxCompetitors: 30, countries: true,
     pitch: 'Countries sized by a real stat fight to stay on a shrinking platform.',

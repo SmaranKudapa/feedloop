@@ -1,0 +1,17 @@
+---
+type: channel-home
+channel: "Moo News"
+niche: "Strange real news as 3D comedy skits"
+tags: [channel]
+---
+# Moo News
+
+## About this channel
+Real news that sounds made up. A deadpan narrator tells a strange story from this week as a skit in a blocky 3D town, then a newspaper shows it is true, then one last joke. For teens and adults, not for kids. A black and white cow with a red tie is a witness somewhere in every video.
+
+What makes it different: the twist is that it really happened. Viewers stay to find out whether it is real, and look for the cow.
+
+- House rules: see [[Channel instructions]] (edited on the dashboard)
+
+**What the owner found funny:** [[What makes it funny]]
+**Research:** [[Middle jokes]]

@@ -1,0 +1,297 @@
+{
+ "cast": [
+  {
+   "id": "judge",
+   "kind": "person",
+   "shirt": "#2b2f4a",
+   "pants": "#22253a",
+   "wear": "suit",
+   "hold": "meter",
+   "skin": "#e8b48c",
+   "style": "bun",
+   "hair": "#9a9aa2",
+   "glasses": true
+  },
+  {
+   "id": "cat",
+   "kind": "cat"
+  }
+ ],
+ "props": [],
+ "shots": [
+  {
+   "gag": "dead_silence",
+   "say": "A judge came to measure the loudest *meow* in the world.",
+   "set": "living_room",
+   "mood": "cozy",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "judge",
+     "cat"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "judge",
+     "at": [
+      -1.5,
+      0
+     ],
+     "turn": 35,
+     "face": "happy"
+    },
+    {
+     "id": "cat",
+     "at": [
+      1.4,
+      0.3
+     ],
+     "turn": -20
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "judge",
+     "do": "pose",
+     "at": "meow",
+     "to": "point"
+    }
+   ],
+   "hold": 0.3
+  },
+  {
+   "gag": "dead_silence",
+   "music": "none",
+   "dur": 2.2,
+   "cam": {
+    "size": "close",
+    "on": [
+     "cat"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "cat",
+     "at": [
+      0,
+      0
+     ]
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "cat",
+     "do": "face",
+     "at": 1.1,
+     "to": "side_l"
+    },
+    {
+     "who": "cat",
+     "do": "face",
+     "at": 1.7,
+     "to": "deadpan"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "crickets",
+     "at": 0.1,
+     "v": 1.3
+    }
+   ]
+  },
+  {
+   "gag": "time_card",
+   "card": "four hours later",
+   "music": "none",
+   "dur": 1.0,
+   "sounds": [
+    {
+     "s": "click",
+     "at": 0,
+     "v": 1
+    }
+   ],
+   "cast": [],
+   "props": []
+  },
+  {
+   "gag": "dead_silence",
+   "music": "none",
+   "dur": 1.5,
+   "cam": {
+    "size": "wide",
+    "on": [
+     "judge",
+     "cat"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "judge",
+     "at": [
+      -1.5,
+      0
+     ],
+     "turn": 20,
+     "face": "asleep",
+     "roll": -6
+    },
+    {
+     "id": "cat",
+     "at": [
+      1.4,
+      0.3
+     ],
+     "turn": -20
+    }
+   ],
+   "props": [],
+   "sounds": [
+    {
+     "s": "crickets",
+     "at": 0,
+     "v": 1.2
+    }
+   ]
+  },
+  {
+   "gag": "dead_silence",
+   "say": "So the judge went *home.*",
+   "music": "none",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "cat"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "judge",
+     "at": [
+      -1.5,
+      0
+     ],
+     "turn": 20,
+     "face": "sad"
+    },
+    {
+     "id": "cat",
+     "at": [
+      0.6,
+      0.3
+     ]
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "judge",
+     "do": "go",
+     "at": 0.2,
+     "to": [
+      -7,
+      1
+     ],
+     "dur": 2.0
+    }
+   ],
+   "sounds": [
+    {
+     "s": "steps",
+     "at": 0.3,
+     "v": 1
+    },
+    {
+     "s": "steps",
+     "at": 1.2,
+     "v": 1
+    },
+    {
+     "s": "click",
+     "at": "end+0.3",
+     "v": 1
+    }
+   ],
+   "hold": 0.7
+  },
+  {
+   "gag": "dead_silence",
+   "music": "none",
+   "dur": 1.5,
+   "cam": {
+    "size": "extreme",
+    "on": [
+     "cat"
+    ],
+    "move": "shake",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "cat",
+     "at": [
+      0,
+      0
+     ],
+     "face": "shout"
+    }
+   ],
+   "props": [],
+   "fx": [
+    {
+     "kind": "boom",
+     "at": 0
+    },
+    {
+     "kind": "papers",
+     "at": 0.02,
+     "pos": [
+      0,
+      1,
+      -1
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "cat",
+     "do": "grow",
+     "at": 0,
+     "to": 1.25,
+     "dur": 0.1
+    },
+    {
+     "who": "cat",
+     "do": "shake",
+     "at": 0,
+     "to": 2,
+     "dur": 1.3
+    }
+   ],
+   "sounds": [
+    {
+     "s": "meow",
+     "at": 0,
+     "v": 2
+    },
+    {
+     "s": "meow",
+     "at": 0.08,
+     "v": 1.6
+    }
+   ]
+  }
+ ]
+}

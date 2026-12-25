@@ -1,0 +1,33 @@
+---
+type: decision
+channel: "Moo News"
+date: "2026-12-25"
+status: active
+tags: [decision]
+---
+# What makes it funny
+
+From the owner's notes on the first episode (the classroom gas station) and the joke samples, Dec 24 and 25 2026.
+
+## Worked
+- The class quietly moving its desks away while eerie music plays. Everything goes silent and people just leave.
+- The pause and the small ring before the blast.
+- The narrator saying "All goo-" and being cut off by the blast.
+- The ending after the newspaper: the boy found four miles away, still "locked in", next to the cow.
+
+- The joke samples except Steve: suspicious then normal, narrator corrected, smash cut, the witness, dead silence.
+
+- One thread through the whole episode: planted early, paid off at the cut, and again in the last line.
+- Old chase-cartoon physics (owner, Dec 25 2026): hanging in the air before the drop, being flattened, eyes popping out. Big, clear expressions and fluid movement.
+
+## Did not work
+- A calf decorating the cave: it came from nowhere.
+- Slowing the whole voice down. Only fix the gaps that are wrong; the quick pace carries the jokes.
+- Many separate jokes and extra explaining instead of one thread with clear timing.
+- "They also brought Steve": random, and it takes away from the story.
+- A cut-off word nobody could make out ("saf-"). The word now stays on screen as "safe-".
+- Sentences running into each other ("It was a mattress he works there").
+- Jokes without the news: a video has to explain what really happened.
+- A smaller kid orbiting him: funny idea, but it did not follow from anything. Absurd only works when it makes sense in the story.
+- "No pumps. No cars.": the viewer did not get it. Say it straight.
+- Ending on the sign: not a joke.

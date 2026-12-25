@@ -1,0 +1,237 @@
+{
+ "cast": [
+  {
+   "id": "man",
+   "kind": "person",
+   "shirt": "#23252e",
+   "pants": "#1b1c24",
+   "hair": "#1d1a22",
+   "style": "flat",
+   "skin": "#d9a27c"
+  },
+  {
+   "id": "worker",
+   "kind": "person",
+   "shirt": "#2f6fb0",
+   "pants": "#2b3350",
+   "hair": "#1d1a22",
+   "style": "flat",
+   "skin": "#d9a27c",
+   "wear": "badge"
+  }
+ ],
+ "props": [
+  {
+   "id": "body",
+   "kind": "bundle"
+  },
+  {
+   "id": "bed",
+   "kind": "mattress"
+  },
+  {
+   "id": "sign",
+   "kind": "sign",
+   "text": "MATTRESS SALE",
+   "color": "#ffd23f"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "sus_then_normal",
+   "say": "At two in the morning, a man *dragged* something *heavy* through the store.",
+   "set": "store",
+   "mood": "dim",
+   "music": "tense",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "man",
+     "body"
+    ],
+    "move": "slide",
+    "from": "left"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      1.6,
+      0
+     ],
+     "turn": 80,
+     "pose": "pull",
+     "face": "side_l"
+    }
+   ],
+   "props": [
+    {
+     "id": "body",
+     "at": [
+      -1.4,
+      0
+     ],
+     "turn": 90
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "slide",
+     "at": 0.1,
+     "to": [
+      2.9,
+      0
+     ],
+     "dur": 3.6
+    },
+    {
+     "who": "body",
+     "do": "slide",
+     "at": 0.1,
+     "to": [
+      -0.1,
+      0
+     ],
+     "dur": 3.6
+    }
+   ],
+   "sounds": [
+    {
+     "s": "heartbeat",
+     "at": 0.2,
+     "v": 0.8
+    },
+    {
+     "s": "heartbeat",
+     "at": 2,
+     "v": 0.8
+    }
+   ],
+   "hold": 0.3
+  },
+  {
+   "gag": "sus_then_normal",
+   "say": "It was wrapped in a *blanket.* He checked that nobody was *watching.*",
+   "set": "store",
+   "mood": "dim",
+   "music": "tense",
+   "cam": {
+    "size": "close",
+    "on": [
+     "man"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0.6,
+      0
+     ],
+     "face": "worry"
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "man",
+     "do": "look",
+     "at": "checked",
+     "to": -45
+    },
+    {
+     "who": "man",
+     "do": "face",
+     "at": "checked",
+     "to": "side_l"
+    },
+    {
+     "who": "man",
+     "do": "look",
+     "at": "nobody",
+     "to": 45
+    },
+    {
+     "who": "man",
+     "do": "face",
+     "at": "nobody",
+     "to": "side_r"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "heartbeat",
+     "at": 0.3,
+     "v": 1
+    },
+    {
+     "s": "riser",
+     "at": "nobody",
+     "v": 1
+    }
+   ],
+   "hold": 0.5
+  },
+  {
+   "gag": "sus_then_normal",
+   "say": "It was a *mattress.* He *works* there.",
+   "set": "store",
+   "mood": "day",
+   "music": "soft",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "worker",
+     "bed"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "worker",
+     "at": [
+      1.9,
+      -0.2
+     ],
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "bed",
+     "at": [
+      -1.3,
+      0
+     ],
+     "turn": 70
+    },
+    {
+     "id": "sign",
+     "at": [
+      -3,
+      -2.6
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "worker",
+     "do": "wave",
+     "at": "works"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": 0.05,
+     "v": 1
+    }
+   ],
+   "hold": 1.1
+  }
+ ]
+}

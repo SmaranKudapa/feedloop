@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { engineOf, getFormat, hasLeaderboard, STORY_FAMILY } from '../formats/index.js';
+import { engineOf, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
@@ -123,7 +123,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: ${fam.id === STORY_FAMILY ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
+Image 1: ${[STORY_FAMILY, NEWS_FAMILY].includes(fam.id) ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
@@ -162,7 +162,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
   const isStory = getFormat(spec.template)?.family === STORY_FAMILY;
-  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory ? 24 : 12);
+  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory || getFormat(spec.template)?.family === NEWS_FAMILY ? 24 : 12);
   const cuts = isStory ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
   if (cutImg) images.push(cutImg);

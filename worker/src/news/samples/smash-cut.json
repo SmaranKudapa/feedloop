@@ -1,0 +1,433 @@
+{
+ "cast": [
+  {
+   "id": "r0",
+   "kind": "person",
+   "shirt": "#e0483e",
+   "pants": "#22252e",
+   "style": "spiky",
+   "hat": null,
+   "text": "12",
+   "skin": "#e8b48c",
+   "hair": "#4a2a18"
+  },
+  {
+   "id": "r1",
+   "kind": "person",
+   "shirt": "#3aa17e",
+   "pants": "#22252e",
+   "style": "long",
+   "hat": "headband",
+   "text": "7",
+   "skin": "#a86b45",
+   "hair": "#22181a"
+  },
+  {
+   "id": "r2",
+   "kind": "person",
+   "shirt": "#f0b429",
+   "pants": "#22252e",
+   "style": "flat",
+   "hat": null,
+   "text": "88",
+   "skin": "#c98a5e",
+   "hair": "#1d1a22"
+  },
+  {
+   "id": "r3",
+   "kind": "person",
+   "shirt": "#3c78d8",
+   "pants": "#22252e",
+   "style": "long",
+   "hat": "headband",
+   "text": "31",
+   "skin": "#e8b48c",
+   "hair": "#b23a3a"
+  }
+ ],
+ "props": [
+  {
+   "id": "sofa",
+   "kind": "sofa"
+  },
+  {
+   "id": "lamp",
+   "kind": "lamp"
+  },
+  {
+   "id": "shelf",
+   "kind": "shelf"
+  },
+  {
+   "id": "sh2",
+   "kind": "shelf",
+   "color": "#8a5632"
+  },
+  {
+   "id": "mst",
+   "kind": "medal_stand"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "smash_cut",
+   "say": "A hundred and twenty people ran a *marathon* inside a furniture store.",
+   "set": "store",
+   "mood": "day",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "r0",
+     "r1",
+     "r2"
+    ],
+    "move": "slide",
+    "from": "right",
+    "follow": true
+   },
+   "cast": [
+    {
+     "id": "r0",
+     "at": [
+      -4,
+      0
+     ],
+     "face": "happy"
+    },
+    {
+     "id": "r1",
+     "at": [
+      -6,
+      -1.2
+     ],
+     "face": "happy"
+    },
+    {
+     "id": "r2",
+     "at": [
+      -5.6,
+      1.4
+     ],
+     "face": "calm"
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "r0",
+     "do": "go",
+     "at": 0.05,
+     "to": [
+      2.6,
+      0
+     ],
+     "dur": 3.8
+    },
+    {
+     "who": "r1",
+     "do": "go",
+     "at": 0.05,
+     "to": [
+      0.6,
+      -1.2
+     ],
+     "dur": 3.8
+    },
+    {
+     "who": "r2",
+     "do": "go",
+     "at": 0.05,
+     "to": [
+      1,
+      1.4
+     ],
+     "dur": 3.8
+    }
+   ],
+   "sounds": [
+    {
+     "s": "steps",
+     "at": 0.1,
+     "v": 1
+    },
+    {
+     "s": "steps",
+     "at": 1.1,
+     "v": 1
+    },
+    {
+     "s": "steps",
+     "at": 2.1,
+     "v": 1
+    }
+   ]
+  },
+  {
+   "gag": "smash_cut",
+   "say": "It was *calm* and very *organized.*",
+   "cut": true,
+   "mood": "cozy",
+   "music": "soft",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "r3"
+    ],
+    "move": "push",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "r3",
+     "at": [
+      0,
+      0
+     ],
+     "face": "calm"
+    }
+   ],
+   "props": [
+    {
+     "id": "lamp",
+     "at": [
+      2,
+      -1.6
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "r3",
+     "do": "bounce",
+     "at": 0,
+     "to": 0.12,
+     "dur": 3
+    }
+   ]
+  },
+  {
+   "gag": "smash_cut",
+   "mood": "alarm",
+   "music": "none",
+   "dur": 1.9,
+   "cam": {
+    "size": "wide",
+    "on": [
+     "r0",
+     "r1",
+     "r2"
+    ],
+    "move": "shake",
+    "from": "low"
+   },
+   "cast": [
+    {
+     "id": "r0",
+     "at": [
+      -2.9,
+      0.5
+     ],
+     "face": "scared",
+     "pose": "panic",
+     "turn": 30
+    },
+    {
+     "id": "r1",
+     "at": [
+      0,
+      1.2
+     ],
+     "face": "scared",
+     "pose": "panic",
+     "turn": -20
+    },
+    {
+     "id": "r2",
+     "at": [
+      2.9,
+      0.3
+     ],
+     "face": "strain",
+     "pose": "panic",
+     "turn": -40
+    }
+   ],
+   "props": [
+    {
+     "id": "sofa",
+     "at": [
+      0,
+      -2.6
+     ]
+    },
+    {
+     "id": "shelf",
+     "at": [
+      -3.4,
+      -2.2
+     ]
+    },
+    {
+     "id": "sh2",
+     "at": [
+      3.4,
+      -2.6
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "shelf",
+     "do": "tip",
+     "at": 0.15,
+     "to": -70,
+     "dur": 0.7
+    },
+    {
+     "who": "sh2",
+     "do": "tip",
+     "at": 0.5,
+     "to": 75,
+     "dur": 0.6
+    },
+    {
+     "who": "sofa",
+     "do": "spin",
+     "at": 0,
+     "to": 360,
+     "dur": 1.4
+    },
+    {
+     "who": "sofa",
+     "do": "jump",
+     "at": 0,
+     "to": 2.2,
+     "dur": 1.2
+    },
+    {
+     "who": "r0",
+     "do": "bounce",
+     "at": 0,
+     "to": 0.5,
+     "dur": 2
+    },
+    {
+     "who": "r1",
+     "do": "bounce",
+     "at": 0.1,
+     "to": 0.6,
+     "dur": 2
+    },
+    {
+     "who": "r2",
+     "do": "bounce",
+     "at": 0.2,
+     "to": 0.5,
+     "dur": 2
+    }
+   ],
+   "fx": [
+    {
+     "kind": "boom",
+     "at": 0
+    },
+    {
+     "kind": "papers",
+     "at": 0.05,
+     "pos": [
+      0,
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "dust",
+     "at": 0.6,
+     "pos": [
+      -3,
+      0.6,
+      -1
+     ],
+     "size": 0.7
+    }
+   ],
+   "sounds": [
+    {
+     "s": "alarm",
+     "at": 0,
+     "v": 1
+    },
+    {
+     "s": "alarm",
+     "at": 1,
+     "v": 1
+    },
+    {
+     "s": "thud",
+     "at": 0.8,
+     "v": 1.4
+    },
+    {
+     "s": "thud",
+     "at": 1.1,
+     "v": 1.4
+    },
+    {
+     "s": "cheer",
+     "at": 0.1,
+     "v": 0.8
+    }
+   ]
+  },
+  {
+   "gag": "smash_cut",
+   "say": "Everyone got a *medal.*",
+   "mood": "cozy",
+   "music": "soft",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "r3"
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "r3",
+     "at": [
+      0,
+      0
+     ],
+     "face": "calm"
+    }
+   ],
+   "props": [
+    {
+     "id": "lamp",
+     "at": [
+      2,
+      -1.6
+     ],
+     "roll": 0
+    }
+   ],
+   "acts": [
+    {
+     "who": "lamp",
+     "do": "tip",
+     "at": "end",
+     "to": -88
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "end+0.4",
+     "v": 1
+    }
+   ],
+   "hold": 1.2
+  }
+ ]
+}

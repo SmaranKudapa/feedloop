@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "once": "tsx src/index.ts --once",
     "story:preview": "tsx src/render/story/preview.ts",
-    "story:poses": "tsx src/render/story/posesheet.ts"
+    "story:poses": "tsx src/render/story/posesheet.ts",
+    "news:sample": "tsx src/render/news/sample.ts"
   },
   "keywords": [],
   "author": "",
@@ -23,14 +24,16 @@
     "@anthropic-ai/sdk": "^1.17.0",
     "@napi-rs/canvas": "^1.2.1",
     "@supabase/supabase-js": "^2.120.0",
+    "esbuild": "^0.28.2",
     "flag-icons": "^7.6.0",
     "googleapis": "^191.0.0",
     "planck": "^1.4.2",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0",
     "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2",
-    "world-countries": "^5.1.0",
     "tsx": "^4.23.15",
-    "esbuild": "^0.28.2"
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
