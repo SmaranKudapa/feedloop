@@ -181,6 +181,11 @@ export interface PlanUsage {
 
 /** Narration voices for story channels. Keep in step with worker/src/story/voice.ts VOICES (and CLONED for the cloned ones). */
 export const STORY_VOICES: { id: string; label: string; cloned?: boolean; verse?: boolean }[] = [
+  { id: 'gentle', label: 'Gentle narrator (soft Indian storyteller, names in Hindi sounds)', cloned: true, verse: true },
+  { id: 'deep', label: 'Deep narrator (Indian storyteller, Qwen)', cloned: true },
+  { id: 'young', label: 'Young narrator (Indian storyteller, Qwen)', cloned: true },
+  { id: 'storyteller_vox', label: 'Storyteller on VoxCPM (your cloned voice, names in Hindi sounds)', cloned: true, verse: true },
+  { id: 'storyteller_qwen', label: 'Storyteller on Qwen (your cloned voice)', cloned: true },
   { id: 'storyteller_full', label: 'Storyteller (full model, your cloned voice)', cloned: true },
   { id: 'storyteller', label: 'Storyteller (Turbo, your cloned voice)', cloned: true },
   { id: 'storyteller_clean', label: 'Storyteller, clean reference (your cloned voice)', cloned: true },

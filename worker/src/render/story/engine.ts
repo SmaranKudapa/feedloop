@@ -575,8 +575,7 @@ export class StorySim {
   // ------------------------------------------------------------ sound
   private buildSound() {
     const ev = (t: number, kind: SoundEvent['kind'], strength = 0.6, extra: Partial<SoundEvent> = {}) => this.events.push({ t, kind, strength, ...extra });
-    // the tanpura drone is the background music; a channel can turn it off (style.video.music: false), sound effects stay
-    if (this.spec.brand?.music !== false) ev(0, 'drone', 1, { dur: this.total, midi: this.spec.sound.root });
+    // background music is mixed under the narration (story/score.ts, render.ts); here only sound effects
     ev(0.05, 'bell', 0.8);
     ev(0.02, 'whoosh', 0.9); ev(0.35, 'boom', 0.55); // the opening punch-in
     for (const s of this.segs) {

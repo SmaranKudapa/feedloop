@@ -55,8 +55,9 @@ export async function encode(spec: SimSpec, pre: Pre, frames: AsyncIterable<Buff
   const thumbPath = join(outDir, 'thumb.png');
   const args = ['-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-i', wav];
   if (opts.voicePath) {
+    // the limiter keeps a sound effect that lands on a word from crackling
     const delay = opts.voiceDelayMs ?? 250, vol = opts.voiceVolume ?? 1.6;
-    args.push('-i', opts.voicePath, '-filter_complex', `[2:a]adelay=${delay}|${delay},volume=${vol}[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]`, '-map', '0:v', '-map', '[a]');
+    args.push('-i', opts.voicePath, '-filter_complex', `[2:a]adelay=${delay}|${delay},volume=${vol}[v];[1:a][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.84:level=false:attack=3:release=80[a]`, '-map', '0:v', '-map', '[a]');
   }
   // the animated stories ask for the best encode (slower preset, lower CRF, tuned for flat-colour animation)
   args.push('-c:v', 'libx264', ...(opts.quality === 'high' ? ['-preset', 'slow', '-crf', '17', '-tune', 'animation', '-maxrate', '5M', '-bufsize', '10M'] : ['-preset', 'veryfast', '-crf', '20']), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', videoPath);
