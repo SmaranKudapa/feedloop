@@ -250,12 +250,12 @@
    ],
    "sounds": [
     {
-     "s": "moo",
-     "at": "end+0.3",
-     "v": 0.7
+     "s": "thud",
+     "at": "deeper+0.25",
+     "v": 0.8
     }
    ],
-   "hold": 0.7,
+   "hold": 0.35,
    "shows": [
     {
      "word": "farmer",
@@ -455,7 +455,7 @@
      "v": 1.4
     }
    ],
-   "hold": 1.35,
+   "hold": 0.75,
    "acts": [
     {
      "who": "owner",
@@ -478,9 +478,9 @@
     {
      "who": "owner",
      "do": "emote",
-     "at": "end+0.35",
+     "at": "down",
      "to": "...",
-     "dur": 0.9
+     "dur": 1.0
     }
    ],
    "shows": [
@@ -496,7 +496,7 @@
    "set": "cave",
    "mood": "eerie",
    "music": "eerie",
-   "hold": 0.3,
+   "hold": 0.15,
    "shows": [
     {
      "word": "hole",
@@ -586,7 +586,7 @@
    "set": "cave",
    "mood": "dim",
    "music": "eerie",
-   "hold": 0.7,
+   "hold": 0.25,
    "shows": [
     {
      "word": "calf",
@@ -667,7 +667,7 @@
     {
      "who": "calf",
      "do": "look",
-     "at": "end+0.3",
+     "at": "inside+0.25",
      "to": 0
     }
    ],
@@ -689,7 +689,7 @@
    "gag": "narrator_corrected",
    "say": "The rescuer was not *scared* at all.",
    "music": "none",
-   "hold": 0.25,
+   "hold": 0.3,
    "set": "cave",
    "mood": "eerie",
    "cam": {
@@ -698,76 +698,6 @@
      "f1"
     ],
     "move": "push",
-    "from": "front"
-   },
-   "cast": [
-    {
-     "id": "f1",
-     "at": [
-      0,
-      0
-     ],
-     "face": "nervous"
-    }
-   ],
-   "props": [
-    {
-     "id": "lad",
-     "at": [
-      1.7,
-      -1.2
-     ]
-    }
-   ],
-   "acts": [
-    {
-     "who": "f1",
-     "do": "shiver",
-     "at": 0.1,
-     "dur": 1.8
-    },
-    {
-     "who": "f1",
-     "do": "face",
-     "at": "scared",
-     "to": "scared"
-    }
-   ],
-   "shows": [
-    {
-     "word": "rescuer",
-     "id": "f1"
-    }
-   ]
-  },
-  {
-   "part": "story",
-   "gag": "narrator_corrected",
-   "dur": 1.5,
-   "music": "none",
-   "acts": [
-    {
-     "who": "f1",
-     "do": "no",
-     "at": 0.15,
-     "dur": 1.2
-    }
-   ],
-   "sounds": [
-    {
-     "s": "drip",
-     "at": 0.5,
-     "v": 1
-    }
-   ],
-   "set": "cave",
-   "mood": "eerie",
-   "cam": {
-    "size": "close",
-    "on": [
-     "f1"
-    ],
-    "move": "snap",
     "from": "front"
    },
    "cast": [
@@ -787,6 +717,20 @@
       1.7,
       -1.2
      ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "no",
+     "at": "not",
+     "dur": 1.0
+    }
+   ],
+   "shows": [
+    {
+     "word": "rescuer",
+     "id": "f1"
     }
    ]
   },
@@ -863,7 +807,7 @@
    "part": "story",
    "gag": "cut_off",
    "music": "none",
-   "dur": 3.6,
+   "dur": 2.45,
    "cam": {
     "size": "wide",
     "on": [
@@ -930,9 +874,9 @@
     {
      "who": "owner",
      "do": "coyote",
-     "at": 0.3,
+     "at": 0.2,
      "to": 5,
-     "dur": 2.3,
+     "dur": 1.75,
      "why": "the ground under him has just caved in"
     },
     {
@@ -964,43 +908,43 @@
     {
      "who": "f2",
      "do": "look",
-     "at": 0.9,
+     "at": 0.6,
      "to": 24
     },
     {
      "who": "f1",
      "do": "look",
-     "at": 0.9,
+     "at": 0.6,
      "to": -24
     },
     {
      "who": "f2",
      "do": "face",
-     "at": 0.9,
+     "at": 0.6,
      "to": "awe"
     },
     {
      "who": "f1",
      "do": "face",
-     "at": 0.9,
+     "at": 0.6,
      "to": "awe"
     },
     {
      "who": "f2",
      "do": "nod",
-     "at": 2.6,
-     "dur": 0.5
+     "at": 1.7,
+     "dur": 0.4
     },
     {
      "who": "f2",
      "do": "face",
-     "at": 3.0,
+     "at": 2.1,
      "to": "side_r"
     },
     {
      "who": "f1",
      "do": "face",
-     "at": 3.0,
+     "at": 2.1,
      "to": "side_l"
     }
    ],
@@ -1017,16 +961,10 @@
       0.6,
       0.3
      ],
-     "size": 0.32
+     "size": 0.22
     }
    ],
-   "sounds": [
-    {
-     "s": "wind",
-     "at": 3,
-     "v": 0.8
-    }
-   ]
+   "sounds": []
   },
   {
    "part": "reveal",
@@ -1193,7 +1131,7 @@
      "who": "owner",
      "do": "flatten",
      "at": 0.22,
-     "dur": 2.15,
+     "dur": 1.55,
      "why": "he just landed at the bottom of the hole"
     },
     {
@@ -1212,31 +1150,31 @@
     {
      "who": "moo",
      "do": "turn",
-     "at": "end+0.95",
+     "at": "end+0.3",
      "to": 0
     },
     {
      "who": "owner",
      "do": "face",
-     "at": "end+0.6",
+     "at": "end+0.1",
      "to": "deadpan"
     },
     {
      "who": "owner",
      "do": "shrug",
-     "at": "end+1.0",
-     "dur": 1.1
+     "at": "end+0.35",
+     "dur": 0.85
     }
    ],
    "sounds": [
     {
      "s": "moo",
-     "at": "end+1.35",
+     "at": "end+0.65",
      "v": 0.9
     }
    ],
-   "hold": 2.3,
-   "wait": 0.45,
+   "hold": 1.25,
+   "wait": 0.1,
    "shows": [
     {
      "word": "farmer",

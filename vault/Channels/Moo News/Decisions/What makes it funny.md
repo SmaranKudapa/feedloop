@@ -20,6 +20,8 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - Cartoon physics only when something in the story causes it, and rarely.
 
 ## Did not work
+- Too many pauses for a laugh: the video felt slow. Limit them and find jokes that play while the narrator talks.
+- Small local stories ("a cow finds a cave"). Pick wacky, seemingly impossible true stories, from any year.
 - The farmer pulling on air, and "another hole" with no hole on screen: show what is said.
 - A calf decorating the cave: it came from nowhere.
 - Slowing the whole voice down. Only fix the gaps that are wrong; the quick pace carries the jokes.

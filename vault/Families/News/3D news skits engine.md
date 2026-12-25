@@ -7,7 +7,7 @@ tags: [family, engine]
 
 Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `worker/src/news/store.ts`, family `news` in `worker/src/families.ts`). Facts about what it does, not taste: each channel's taste lives in its Channel instructions.
 
-- Stories: found by web search, at most 7 days old, read in the article itself, never used twice. Unused ones are kept, so one search feeds several videos.
+- Stories: true ones that sound impossible, from any year, found by web search and read on a reliable page, never used twice. Each gets a strict 0-10 score for how hard it is to believe; under 8 is dropped, and at most a quarter are about animals. Old stories show their year on the newspaper. Unused ones are kept, so one search feeds several videos.
 - A plan is a cast, props and 7 to 18 shots. Each shot has a line, a place, a mood, a camera, who stands where, and moves and sounds timed on words.
 - Places: field, cave, street, town square, store, classroom, police room, living room, office, stage, airport. People (hats, clothes, things in hand) and animals (cow, calf, cat, dog, pig, goat, horse, raccoon, bear). About 40 props; anything else is built from simple shapes.
 - Before rendering, every shot is drawn once. Overlaps and people outside the picture are measured, and the planner sees the pictures and fixes the plan.
@@ -25,5 +25,6 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - Music runs through the whole video. It only stops for a cut-off, or for the pause after a line in a shot with music "none".
 - The reviewer gets the script shot by shot and compares it with the frames, and looks at the frames around every cut.
 - The scout's trend search is off for this family: stories come from the web search above, and nothing reads those trends.
+- Pace: at most two joke pauses (each under a second) plus a short beat on the last shot, about 6.5 s without narration in all, and at most 18 words on the newspaper. The plan check counts them and the finished video is measured.
 - Drawn in headless Chrome without a graphics card: about 9 seconds of work per second of video.
 - Try a plan without the database: `npm run news:sample -- src/news/samples/the-witness.json /tmp/out` (add `--sheet` for one picture per shot).
