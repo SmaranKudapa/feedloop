@@ -187,7 +187,7 @@ const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>)
 });
 
 /**
- * Moo News (family 'news', engine render/news/, planning news/store.ts): real, strange news told as a 3D skit in a blocky
+ * Moo News (family 'news', engine render/news/, planning news/store.ts): true stories that sound impossible told as a 3D skit in a blocky
  * town, revealed as true at the end. One format; what varies is the story and which middle jokes it uses.
  */
 export const NEWS_FAMILY = 'news';
@@ -214,9 +214,9 @@ export const FORMATS: FormatDef[] = [
     design: 'Real gameplay with a quiet build-up that stops dead on the scare or scream. The abrupt end in the middle of it is the joke and is intended; there is nothing after it.',
   }),
   {
-    id: 'moo_news', label: 'Moo News episode', pitch: 'A real news story that sounds made up, told as a skit, then revealed as true.', kind: 'builtin', family: NEWS_FAMILY, tags: ['v1', 'news'], locked: true, minCompetitors: 0, maxCompetitors: 0,
-    guide: 'One real story from this week. Open on the strangest true thing in it, in one plain sentence. Then what happened, step by step, with a joke in almost every shot and at least two different MIDDLE JOKES. Then the reveal: the newspaper, and "This is a true story." with where and when. Then one short shot (two at most) with how it really went. Then one short joke that calls back to something we saw, with the cow in it. 30 to 42 seconds, 75 to 110 spoken words.',
-    design: 'A skit about a real news story. The part before the newspaper exaggerates on purpose (people blown up like balloons, somebody launched into the sky, animals with jobs): never call it false or random. Everything on the newspaper, in the reveal line and in the one or two shots explaining it is true. The narrator being cut off in the middle of a word (the word stays on screen with a dash for a second), sudden silence, long stares, a hard jump to chaos and back, and black cards with a few words are the jokes. Acting and physics are those of an old chase cartoon on purpose (hanging in the air, flattened bodies, eyes on stalks). It always ends within about 18 seconds of the reveal, on a joke with the cow in the picture, without an end card.',
+    id: 'moo_news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', kind: 'builtin', family: NEWS_FAMILY, tags: ['v1', 'news'], locked: true, minCompetitors: 0, maxCompetitors: 0,
+    guide: 'One true story that sounds impossible, from this week or from any year. Open on the strangest true thing in it, in one plain sentence. Then what happened, step by step, everything it names shown on screen, with one comic thread from start to end and at least two different MIDDLE JOKES. Then the reveal: the newspaper, and "This is a true story." with where and when. Then one short shot (two at most) with how it really went, exactly true. Then one short joke that calls back to something we saw, with the cow in it. 28 to 38 seconds, 75 to 110 spoken words, hardly any silence: the jokes happen while the narrator talks.',
+    design: 'A skit about a true story, recent or old. The part before the newspaper exaggerates on purpose (people blown up like balloons, somebody launched into the sky, animals with jobs): never call it false or random. Everything on the newspaper, in the reveal line and in the one or two shots explaining it is true. The narrator being cut off in the middle of a word (the word stays on screen with a dash for a second), one or two short silences or stares, a hard jump to chaos and back, and black cards with a few words are the jokes. Faces and gestures are big on purpose, and one or two moments use the physics of an old chase cartoon (hanging in the air, a flattened body, eyes on stalks) because of something that just happened. It always ends within about 18 seconds of the reveal, on a joke with the cow in the picture, without an end card.',
     render: (spec, dir, opts) => renderNews(spec, dir, opts),
   },
   sim({

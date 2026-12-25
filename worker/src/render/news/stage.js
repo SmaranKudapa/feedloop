@@ -141,6 +141,8 @@ const PROPS = {
   sign: (o) => G(cyl(0.07, 2.2, '#8a8f9c', 0, 1.1, 0), box(2.3, 1.3, 0.08, '#2b2d36', 0, 2.6, -0.03, 0.04), at(board(2.2, 1.2, o.text ?? 'SIGN', o.color ?? '#f7f4ec', o.color2 ?? '#1d1a18', 0.15), 0, 2.6, 0.03)), arrow_sign: (o) => { const a = plate(2.8, 1.3, (x, w, h) => { x.fillStyle = o.color ?? '#ffd23f'; x.beginPath(); const L = o.dir === 'left' ? -1 : 1, X = (v) => (L > 0 ? v : w - v); x.moveTo(X(10), h * 0.28); x.lineTo(X(w * 0.62), h * 0.28); x.lineTo(X(w * 0.62), 6); x.lineTo(X(w - 8), h / 2); x.lineTo(X(w * 0.62), h - 6); x.lineTo(X(w * 0.62), h * 0.72); x.lineTo(X(10), h * 0.72); x.closePath(); x.fill(); if (o.text) fitText(x, o.text, X(w * 0.36), h / 2, w * 0.5, h * 0.36, '#1d1a18'); }, 0.8); return G(cyl(0.07, 2, '#8a8f9c', 0, 1, 0), at(a, 0, 2.5, 0.06)); },
   lights_text: (o) => at(plate(5.6, 1.8, (x, w, h) => { x.shadowColor = o.color ?? '#ffd97a'; x.shadowBlur = 26; fitText(x, o.text ?? 'LIGHTS', w / 2, h / 2, w * 0.9, h * 0.85, o.color ?? '#ffe9b0', 260); }, 1.6, 1024), 0, 1.2, 0), screen: (o) => G(box(3.4, 2, 0.14, '#17181f', 0, 2.4, 0, 0.06), at(board(3.2, 1.8, o.text ?? '', o.color ?? '#123a5a', '#ffffff', 0.7), 0, 2.4, 0.08), cyl(0.1, 1.4, '#17181f', 0, 0.7, -0.05)),
   timer: (o) => G(box(2.2, 1.1, 0.2, '#17181f', 0, 3, 0, 0.08), at(board(2, 0.9, o.text ?? '0:00', '#17181f', '#ff5a3b', 1), 0, 3, 0.11), cyl(0.07, 2.5, '#17181f', 0, 1.25, 0)),
+  // the same hole seen from the room below: a rock ceiling with daylight coming through
+  ceiling_hole: () => { const g = G(box(13, 3.6, 5.4, '#33261d', 0, 6.7, 0, 0.3), cyl(1.35, 0.06, '#ffe9b0', 0, 4.88, 0, 1)); for (let i = 0; i < 12; i++) { const r = sh(new T.Mesh(new T.IcosahedronGeometry(0.34 + (i % 3) * 0.09, 0), M(i % 2 ? '#6b4f38' : '#4a3628'))); r.position.set(Math.sin(i * 0.524) * 1.5, 4.86, Math.cos(i * 0.524) * 1.5); g.add(r); } return g; },
   hole: () => { const g = G(cyl(1.9, 0.03, '#17120e', 0, 0.02, 0, 0, 1.9, 30)); for (let i = 0; i < 14; i++) { const r = sh(new T.Mesh(new T.IcosahedronGeometry(0.26 + (i % 3) * 0.08, 0), M(i % 2 ? '#7a5a3a' : '#6a4c30'))); r.position.set(Math.sin(i * 0.449) * 2, 0.1, Math.cos(i * 0.449) * 2); g.add(r); } return g; },
   bundle: (o) => G(box(1.3, 0.9, 3.2, o.color ?? '#5b6472', 0, 0.45, 0, 0.36), ...[-0.9, 0, 0.9].map((z) => box(1.36, 0.96, 0.12, '#c99a5b', 0, 0.45, z, 0.05))), mattress: () => G(box(2.6, 0.5, 4, '#fbf8ef', 0, 0.3, 0, 0.18), box(2.62, 0.12, 4.02, '#9fc3d8', 0, 0.3, 0, 0.05)), medal_stand: () => G(box(1.4, 1.4, 1.2, '#f0b429', 0, 0.7, 0, 0.05), box(1.4, 0.9, 1.2, '#c9ccd6', -1.4, 0.45, 0, 0.05), box(1.4, 0.6, 1.2, '#c98a4b', 1.4, 0.3, 0, 0.05)),
   bowl: () => cyl(0.35, 0.2, '#3c78a8', 0, 0.1, 0, 0, 0.45), bucket: () => cyl(0.35, 0.7, '#9aa0b0', 0, 0.35, 0, 0, 0.45), house: (o) => { const c = o.color ?? '#d9c3a0', g = G(box(5, 4.4, 4, c, 0, 2.2, 0, 0.08)); for (let i = 0; i < 4; i++) g.add(box(5.7 - i * 1.3, 0.6, 4.6, '#6b4a3a', 0, 4.7 + i * 0.58, 0, 0.08)); g.add(box(1.1, 2.1, 0.2, '#6b4028', 0, 1.05, 2.02, 0.05)); for (const s of [-1, 1]) g.add(box(1.24, 1.24, 0.14, '#f7ecd2', s * 1.55, 2.9, 2, 0.03), box(1, 1, 0.18, '#ffcf6b', s * 1.55, 2.9, 2.01, 0.02, 0.9)); return g; },
@@ -202,7 +204,7 @@ window.boot = async (plan, fontB64) => {
 };
 function buildPaper() {
   const r = P.reveal; if (!r) return;
-  const m = plate(3.5, 4.5, (x, w, h) => { x.fillStyle = '#f6efdd'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2a2622'; x.lineWidth = 5; x.strokeRect(24, 24, w - 48, h - 48); fitText(x, 'TRUE STORY', w / 2, 122, w - 130, 130, '#d63a30', 122); x.fillStyle = '#2a2622'; x.fillRect(50, 196, w - 100, 7); fitText(x, r.headline.toUpperCase(), w / 2, 430, w - 130, 410, '#1d1a18', 118); x.fillStyle = '#ffd21f'; x.beginPath(); x.roundRect(74, 676, w - 148, 214, 24); x.fill(); fitText(x, r.fact, w / 2, 783, w - 210, 180, '#1d1a18', 66); fitText(x, `reported by ${r.source}`, w / 2, 950, w - 150, 60, '#3d372f', 46); x.fillStyle = '#b9ae98'; for (let i = 0; i < 4; i++) x.fillRect(74, 1000 + i * 32, (w - 148) * (i === 3 ? 0.6 : 1), 12); }, 0, 900);
+  const m = plate(3.5, 4.5, (x, w, h) => { x.fillStyle = '#f6efdd'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2a2622'; x.lineWidth = 5; x.strokeRect(24, 24, w - 48, h - 48); fitText(x, 'TRUE STORY', w / 2, 122, w - 130, 130, '#d63a30', 122); x.fillStyle = '#2a2622'; x.fillRect(50, 196, w - 100, 7); fitText(x, r.headline.toUpperCase(), w / 2, 430, w - 130, 410, '#1d1a18', 118); x.fillStyle = '#ffd21f'; x.beginPath(); x.roundRect(74, 676, w - 148, 214, 24); x.fill(); fitText(x, r.fact, w / 2, 783, w - 210, 180, '#1d1a18', 66); fitText(x, (r.when ? `it happened in ${r.when} (${r.source})` : `reported by ${r.source}`), w / 2, 950, w - 150, 60, '#3d372f', 46); x.fillStyle = '#b9ae98'; for (let i = 0; i < 4; i++) x.fillRect(74, 1000 + i * 32, (w - 148) * (i === 3 ? 0.6 : 1), 12); }, 0, 900);
   m.material = new T.MeshBasicMaterial({ map: m.material.map, depthTest: false, transparent: true }); m.renderOrder = 50; const back = new T.Mesh(new T.PlaneGeometry(3.62, 4.62), new T.MeshBasicMaterial({ color: '#cbbf9f', depthTest: false, transparent: true })); back.renderOrder = 49; paper = G(back, m); paper.visible = false; cam.add(paper);
 }
 // ---- puts one actor where its state says (moves.js works out the state and every joint)
@@ -283,6 +285,16 @@ function held(shot, pl, t) {
   if (a.do === 'grab') { const k = ss((t - a.t - 0.18) / 0.25), h = hand(t); return { ...own, x: mix(own.x, h.x, k), y: mix(own.y, h.y, k), z: mix(own.z, h.z, k), turn: mix(own.turn, h.turn, k) }; }
   const g = hand(a.t + 0.12), u = t - a.t - 0.12, k = cl(u / a.dur), to = a.to; if (u < 0) return { ...own, ...hand(t) }; const v = u - a.dur; return { ...own, x: mix(g.x, to[0], k), z: mix(g.z, to[1], k), y: mix(g.y, 0, k * k) + 3.2 * k * (1 - k) + (v > 0 ? 0.3 * Math.exp(-v * 6) * Math.abs(Math.sin(v * 13)) : 0), spin: 360 * k, turn: g.turn };
 }
+/** Ropes: from the hands of whoever pulls to what they pull, and between any two things the plan ties together. */
+const ropes = [], handOf = (o) => { const p = V(0, 0, 0); for (const l of [o.j.aL.lo, o.j.aR.lo]) p.add(l.localToWorld(V(0, -0.5, 0.12))); return p.multiplyScalar(0.5); };
+function tie(shot, st) {
+  for (const r of ropes) r.visible = false; const want = []; for (const c of shot.cast) { const s = st[c.id]; if (!s?.vis || s.pose !== 'pull') continue; const on = shot.acts.filter((a) => a.who === c.id && a.do === 'pose' && a.t <= s.at).pop()?.on ?? c.on; if (on && st[on] && on !== c.id) want.push([c.id, on, true]); } for (const l of shot.links ?? []) if (st[l.from]?.vis && st[l.to]?.vis) want.push([l.from, l.to, false]);
+  want.forEach(([a, b, pull], i) => {
+    const A = thing(a), B = thing(b), end = (o, s, hand) => { o.updateMatrixWorld(true); if (hand && o.j?.aL?.lo) return handOf(o); if (o.animal) return V(s.x + Math.sin(s.turn * D) * 0.95 * o.base * s.scale, s.y + 2 * o.base * s.scale, s.z + Math.cos(s.turn * D) * 0.95 * o.base * s.scale); return V(s.x, s.y + o.H * s.scale * 0.5, s.z); };
+    const p = end(A, st[a], pull || !A.animal), q = end(B, st[b], false), d = p.distanceTo(q); if (pull && d < 0.9) return; const m = p.clone().lerp(q, 0.5); m.y -= pull ? 0.03 * d : Math.min(0.9, 0.16 * d); const g = new T.TubeGeometry(new T.QuadraticBezierCurve3(p, m, q), 14, 0.075, 7);
+    if (!ropes[i]) { ropes[i] = sh(new T.Mesh(g, M('#c99a5b'))); S.add(ropes[i]); } else { ropes[i].geometry.dispose(); ropes[i].geometry = g; } ropes[i].visible = true;
+  });
+}
 function render3d(t) {
   if (S) for (const k in actors) { const a = actors[k]; if (a.mark) a.mark.visible = false; for (const m of [...(a.puffs ?? []), ...(a.ring ?? [])]) m.visible = false; }
   const i = Math.max(0, P.shots.findLastIndex((s) => t >= s.t0)), shot = P.shots[i], st = {};
@@ -294,7 +306,7 @@ function render3d(t) {
   // the witness: in the window of a room, or standing far back outdoors; it leaves when the plan says so
   const cw = shot.witness; const gone = cw.leaves !== null && t > cw.leaves; const lk = cw.leaves === null ? 0 : cl((t - cw.leaves) / 0.9);
   if (g.cowPane) setPane(g, cw.show && lk < 1, gone ? -600 * ss(lk) : 0); else if (cw.show && g.cow && lk < 1) { const [x, z, r] = g.cow; dress(witness, { ...ZERO, x: x - (gone ? 14 * lk : 0), z, turn: gone ? -90 : (r * 180) / Math.PI, gait: gone ? ['walk', 14 * lk, 1] : null }, t, 3); }
-  effects(shot, t); shoot(shot, st, t);
+  for (const c of shot.cast) if (st[c.id]) st[c.id].at = t; tie(shot, st); effects(shot, t); shoot(shot, st, t);
   if (paper) { paper.visible = !!shot.paper; if (shot.paper) { const u = t - shot.t0, z = eo(u / 0.45), D = 6.2, hh = D * Math.tan((cam.fov * Math.PI) / 360); paper.position.set(0, hh * 0.13, -D); paper.scale.setScalar(((hh * 2 * (W / H) * 0.86) / 3.62) * mix(0.1, 1, z)); paper.rotation.set(mix(0.8, 0.03 * Math.sin(t * 1.8), z), mix(-6.28, -0.05 + 0.08 * Math.sin(t * 1.4), z), 0); } }
   R.render(S, cam); return { shot, st };
 }
@@ -312,9 +324,11 @@ window.frame = (t, q = 0.93) => {
 };
 /** Facts measured in the middle of each shot: is what it is about in the picture, and does anyone stand inside someone else? */
 window.measure = () => P.shots.map((s) => {
-  const t = (s.t0 + s.t1) / 2, { shot, st } = render3d(t); if (shot.card || shot.paper) return { framed: 1, clear: 1, hits: [] };
+  const t = (s.t0 + s.t1) / 2, { shot, st } = render3d(t); if (shot.card || shot.paper) return { framed: 1, clear: 1, hits: [], lost: [], named: 0 };
   const ids = (Array.isArray(shot.cam.on) ? shot.cam.on : [shot.cam.on]).filter((i) => st[i]?.vis && st[i].y < 9); const seen = ids.filter((id) => { const q = st[id], o = thing(id), p = V(q.x, q.y + o.H * q.scale * 0.7, q.z).project(cam); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1; });
   const who = shot.cast.map((c) => c.id).filter((i) => st[i]?.vis), hits = []; for (let a = 0; a < who.length; a++) for (let b = a + 1; b < who.length; b++) { const p = st[who[a]], q = st[who[b]], min = (actors[who[a]].R * p.scale + actors[who[b]].R * q.scale) * 0.72; if (Math.hypot(p.x - q.x, p.z - q.z) < min && Math.abs(p.y - q.y) < 2) hits.push(`${who[a]} and ${who[b]}`); }
-  return { framed: ids.length ? seen.length / ids.length : 1, clear: hits.length ? 0 : 1, hits };
+  // what the narrator names: in the picture on its word, or a moment later in the shot
+  const lost = (s.shows ?? []).filter((w) => ![w.t, (w.t + s.t1) / 2, s.t1 - 0.06].some((u) => { const { st: q } = render3d(u), a = q[w.id], o = a && thing(w.id); if (!a?.vis) return false; const top = a.y + o.H * a.scale * cl(a.sq ?? 1, 0.1, 1.5); if (top < 0.02) return false; const y = Math.abs(a.roll) > 150 ? a.y - o.H * a.scale * 0.8 : Math.max(0.05, a.y + o.H * a.scale * 0.55), p = V(a.x, y, a.z).project(cam); return Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98 && p.z < 1; })).map((w) => `"${w.word}" (${w.id})`);
+  return { framed: ids.length ? seen.length / ids.length : 1, clear: hits.length ? 0 : 1, hits, lost, named: (s.shows ?? []).length };
 });
 window.vocab = { sets: Object.keys(SETS), props: Object.keys(PROPS), faces: Object.keys(FACES), poses: Object.keys(POSES), gestures: GESTURE_NAMES, gaits: GAIT_NAMES, toons: TOONS, marks: Object.keys(MARKS), hats: Object.keys(HATS), items: Object.keys(ITEMS), moods: Object.keys(MOODS) };

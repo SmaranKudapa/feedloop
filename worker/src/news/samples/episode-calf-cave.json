@@ -49,6 +49,14 @@
   {
    "id": "truck",
    "kind": "fire_truck"
+  },
+  {
+   "id": "hole2",
+   "kind": "hole"
+  },
+  {
+   "id": "above",
+   "kind": "ceiling_hole"
   }
  ],
  "shots": [
@@ -134,6 +142,16 @@
      "at": "hole+0.75",
      "v": 1.3
     }
+   ],
+   "shows": [
+    {
+     "word": "calf",
+     "id": "calf"
+    },
+    {
+     "word": "hole",
+     "id": "hole"
+    }
    ]
   },
   {
@@ -142,28 +160,39 @@
    "cam": {
     "size": "medium",
     "on": [
-     "owner"
+     "owner",
+     "calf"
     ],
-    "move": "push",
-    "from": "left"
+    "move": "still",
+    "from": "front"
    },
    "cast": [
     {
      "id": "owner",
      "at": [
-      -2.6,
-      0.2
+      -2.4,
+      0.3
      ],
-     "turn": 70,
-     "face": "strain",
-     "pose": "pull"
+     "pose": "pull",
+     "on": "calf",
+     "face": "strain"
+    },
+    {
+     "id": "calf",
+     "at": [
+      1.5,
+      0
+     ],
+     "y": -1.0,
+     "turn": -85,
+     "face": "worry"
     }
    ],
    "props": [
     {
      "id": "hole",
      "at": [
-      0.6,
+      1.5,
       0
      ]
     }
@@ -173,42 +202,78 @@
      "who": "owner",
      "do": "shake",
      "at": "pull",
-     "to": 1,
-     "dur": 1.0
+     "to": 0.6,
+     "dur": 0.9
     },
     {
-     "who": "owner",
-     "do": "pose",
+     "who": "calf",
+     "do": "shake",
+     "at": "pull+0.2",
+     "to": 0.5,
+     "dur": 0.6
+    },
+    {
+     "who": "calf",
+     "do": "sink",
      "at": "deeper",
-     "to": "stand"
+     "to": 4,
+     "dur": 0.45
     },
     {
-     "who": "owner",
-     "do": "turn",
+     "who": "calf",
+     "do": "face",
      "at": "deeper",
-     "to": 25,
-     "dur": 0.2
+     "to": "shock"
     },
     {
      "who": "owner",
-     "do": "wild_take",
+     "do": "slide",
+     "at": "deeper+0.12",
+     "to": [
+      -1.5,
+      0.3
+     ],
+     "dur": 0.25
+    },
+    {
+     "who": "owner",
+     "do": "trip",
+     "at": "deeper+0.12",
+     "dur": 0.5
+    },
+    {
+     "who": "owner",
+     "do": "face",
      "at": "deeper+0.1",
-     "dur": 1.0
+     "to": "shock"
     }
    ],
    "sounds": [
     {
      "s": "thud",
-     "at": "deeper+0.2",
-     "v": 1.2
-    },
-    {
-     "s": "moo",
-     "at": "end",
-     "v": 0.7
+     "at": "deeper+0.25",
+     "v": 0.8
     }
    ],
-   "hold": 0.75
+   "hold": 0.35,
+   "shows": [
+    {
+     "word": "farmer",
+     "id": "owner"
+    },
+    {
+     "word": "pull",
+     "id": "owner"
+    },
+    {
+     "word": "it",
+     "id": "calf"
+    },
+    {
+     "word": "deeper",
+     "id": "hole"
+    }
+   ]
   },
   {
    "part": "story",
@@ -227,7 +292,7 @@
     {
      "id": "f1",
      "at": [
-      -4.6,
+      -3.9,
       0
      ],
      "face": "deadpan",
@@ -237,7 +302,7 @@
     {
      "id": "f2",
      "at": [
-      4.8,
+      4.2,
       0
      ],
      "face": "deadpan",
@@ -266,24 +331,26 @@
    "acts": [
     {
      "who": "f1",
-     "do": "zip",
+     "do": "go",
      "at": 0,
      "to": [
       -1.5,
       0
      ],
-     "dur": 0.3,
+     "dur": 0.8,
+     "style": "run",
      "end": 0
     },
     {
      "who": "f2",
-     "do": "zip",
-     "at": 0.12,
+     "do": "go",
+     "at": 0.1,
      "to": [
       2.1,
       0
      ],
-     "dur": 0.3,
+     "dur": 0.8,
+     "style": "run",
      "end": 0
     },
     {
@@ -291,13 +358,6 @@
      "do": "drop",
      "at": "ladder",
      "dur": 0.4
-    },
-    {
-     "who": "lad",
-     "do": "boing",
-     "at": "ladder+0.38",
-     "to": 0.7,
-     "dur": 0.8
     },
     {
      "who": "f1",
@@ -332,6 +392,20 @@
      "s": "pop",
      "at": "rope",
      "v": 1
+    }
+   ],
+   "shows": [
+    {
+     "word": "team",
+     "id": "f1"
+    },
+    {
+     "word": "ladder",
+     "id": "lad"
+    },
+    {
+     "word": "rope",
+     "id": "f2"
     }
    ]
   },
@@ -381,7 +455,7 @@
      "v": 1.4
     }
    ],
-   "hold": 1.35,
+   "hold": 0.75,
    "acts": [
     {
      "who": "owner",
@@ -404,52 +478,66 @@
     {
      "who": "owner",
      "do": "emote",
-     "at": "end+0.35",
+     "at": "down",
      "to": "...",
-     "dur": 0.9
+     "dur": 1.0
+    }
+   ],
+   "shows": [
+    {
+     "word": "farmer",
+     "id": "owner"
     }
    ]
   },
   {
    "part": "story",
-   "say": "At the bottom was another *hole,* and the calf was standing in a secret *room* inside it.",
+   "say": "At the bottom was another *hole.*",
    "set": "cave",
    "mood": "eerie",
    "music": "eerie",
+   "hold": 0.15,
+   "shows": [
+    {
+     "word": "hole",
+     "id": "hole2"
+    }
+   ],
    "cam": {
     "size": "wide",
     "on": [
      "f1",
-     "calf"
+     "hole2"
     ],
     "move": "push",
-    "from": "right"
+    "from": "high"
    },
    "cast": [
     {
      "id": "f1",
      "at": [
-      -4.4,
-      0.4
+      1.9,
+      -0.9
      ],
-     "turn": 80,
-     "face": "nervous"
-    },
-    {
-     "id": "calf",
-     "at": [
-      1.8,
-      0
-     ],
-     "turn": -30
+     "turn": -50,
+     "face": "nervous",
+     "pose": "sneak"
     }
    ],
    "props": [
     {
+     "id": "hole2",
+     "at": [
+      -0.9,
+      0.5
+     ],
+     "scale": 0.8
+    },
+    {
      "id": "lad",
      "at": [
-      -3.8,
-      -1.4
+      3.1,
+      -1.7
      ]
     }
    ],
@@ -459,48 +547,140 @@
      "do": "go",
      "at": 0,
      "to": [
-      -2.2,
-      0.4
+      1.35,
+      -0.4
      ],
-     "dur": 1.7,
+     "dur": 0.9,
      "style": "sneak",
-     "end": 55
+     "end": -65
     },
     {
      "who": "f1",
      "do": "face",
-     "at": "calf",
+     "at": "another",
      "to": "awe"
     },
     {
      "who": "f1",
-     "do": "emote",
-     "at": "calf",
-     "to": "!"
-    },
-    {
-     "who": "calf",
-     "do": "turn",
-     "at": "standing",
-     "to": -60
-    },
-    {
-     "who": "calf",
-     "do": "no",
-     "at": "secret",
-     "dur": 0.9
+     "do": "pose",
+     "at": "hole",
+     "to": "crouch"
     }
    ],
    "sounds": [
     {
      "s": "tiptoe",
-     "at": 0.1,
-     "v": 1
+     "at": 0,
+     "v": 0.9
     },
     {
      "s": "drip",
-     "at": "secret",
+     "at": "hole",
      "v": 1
+    }
+   ]
+  },
+  {
+   "part": "story",
+   "say": "And the calf was standing in a secret *room* inside it.",
+   "set": "cave",
+   "mood": "dim",
+   "music": "eerie",
+   "hold": 0.25,
+   "shows": [
+    {
+     "word": "calf",
+     "id": "calf"
+    },
+    {
+     "word": "room",
+     "id": "above"
+    },
+    {
+     "word": "inside",
+     "id": "above"
+    }
+   ],
+   "cam": {
+    "size": "wide",
+    "on": [
+     0,
+     2.5,
+     0
+    ],
+    "move": "still",
+    "from": "front"
+   },
+   "cast": [
+    {
+     "id": "calf",
+     "at": [
+      1.0,
+      0.7
+     ],
+     "turn": -20,
+     "face": "deadpan"
+    },
+    {
+     "id": "f1",
+     "at": [
+      -1.1,
+      0
+     ],
+     "y": 6.9,
+     "roll": 180,
+     "hidden": true,
+     "face": "awe"
+    }
+   ],
+   "props": [
+    {
+     "id": "above",
+     "at": [
+      -1.1,
+      0
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "show",
+     "at": "room"
+    },
+    {
+     "who": "f1",
+     "do": "slide",
+     "at": "room",
+     "to": [
+      -1.1,
+      0
+     ],
+     "dur": 0.1
+    },
+    {
+     "who": "calf",
+     "do": "look",
+     "at": "room+0.3",
+     "to": -35
+    },
+    {
+     "who": "calf",
+     "do": "look",
+     "at": "inside+0.25",
+     "to": 0
+    }
+   ],
+   "sounds": [
+    {
+     "s": "drip",
+     "at": "calf",
+     "v": 1
+    },
+    {
+     "s": "pop",
+     "at": "room",
+     "v": 0.9
     }
    ]
   },
@@ -509,7 +689,7 @@
    "gag": "narrator_corrected",
    "say": "The rescuer was not *scared* at all.",
    "music": "none",
-   "hold": 0.25,
+   "hold": 0.3,
    "set": "cave",
    "mood": "eerie",
    "cam": {
@@ -518,70 +698,6 @@
      "f1"
     ],
     "move": "push",
-    "from": "front"
-   },
-   "cast": [
-    {
-     "id": "f1",
-     "at": [
-      0,
-      0
-     ],
-     "face": "nervous"
-    }
-   ],
-   "props": [
-    {
-     "id": "lad",
-     "at": [
-      1.7,
-      -1.2
-     ]
-    }
-   ],
-   "acts": [
-    {
-     "who": "f1",
-     "do": "shiver",
-     "at": 0.1,
-     "dur": 1.8
-    },
-    {
-     "who": "f1",
-     "do": "face",
-     "at": "scared",
-     "to": "scared"
-    }
-   ]
-  },
-  {
-   "part": "story",
-   "gag": "narrator_corrected",
-   "dur": 1.5,
-   "music": "none",
-   "acts": [
-    {
-     "who": "f1",
-     "do": "no",
-     "at": 0.15,
-     "dur": 1.2
-    }
-   ],
-   "sounds": [
-    {
-     "s": "drip",
-     "at": 0.5,
-     "v": 1
-    }
-   ],
-   "set": "cave",
-   "mood": "eerie",
-   "cam": {
-    "size": "close",
-    "on": [
-     "f1"
-    ],
-    "move": "snap",
     "from": "front"
    },
    "cast": [
@@ -601,6 +717,20 @@
       1.7,
       -1.2
      ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "f1",
+     "do": "no",
+     "at": "not",
+     "dur": 1.0
+    }
+   ],
+   "shows": [
+    {
+     "word": "rescuer",
+     "id": "f1"
     }
    ]
   },
@@ -661,13 +791,23 @@
      "turn": 60
     }
    ],
-   "acts": []
+   "acts": [],
+   "shows": [
+    {
+     "word": "everyone",
+     "id": "f1"
+    },
+    {
+     "word": "ground",
+     "id": "owner"
+    }
+   ]
   },
   {
    "part": "story",
    "gag": "cut_off",
    "music": "none",
-   "dur": 3.6,
+   "dur": 2.45,
    "cam": {
     "size": "wide",
     "on": [
@@ -734,9 +874,10 @@
     {
      "who": "owner",
      "do": "coyote",
-     "at": 0.3,
+     "at": 0.2,
      "to": 5,
-     "dur": 2.3
+     "dur": 1.75,
+     "why": "the ground under him has just caved in"
     },
     {
      "who": "f2",
@@ -767,43 +908,43 @@
     {
      "who": "f2",
      "do": "look",
-     "at": 0.9,
+     "at": 0.6,
      "to": 24
     },
     {
      "who": "f1",
      "do": "look",
-     "at": 0.9,
+     "at": 0.6,
      "to": -24
     },
     {
      "who": "f2",
      "do": "face",
-     "at": 0.9,
+     "at": 0.6,
      "to": "awe"
     },
     {
      "who": "f1",
      "do": "face",
-     "at": 0.9,
+     "at": 0.6,
      "to": "awe"
     },
     {
      "who": "f2",
      "do": "nod",
-     "at": 2.6,
-     "dur": 0.5
+     "at": 1.7,
+     "dur": 0.4
     },
     {
      "who": "f2",
      "do": "face",
-     "at": 3.0,
+     "at": 2.1,
      "to": "side_r"
     },
     {
      "who": "f1",
      "do": "face",
-     "at": 3.0,
+     "at": 2.1,
      "to": "side_l"
     }
    ],
@@ -820,16 +961,10 @@
       0.6,
       0.3
      ],
-     "size": 0.32
+     "size": 0.22
     }
    ],
-   "sounds": [
-    {
-     "s": "wind",
-     "at": 3,
-     "v": 0.8
-    }
-   ]
+   "sounds": []
   },
   {
    "part": "reveal",
@@ -931,7 +1066,21 @@
      "v": 0.6
     }
    ],
-   "hold": 0.35
+   "hold": 0.35,
+   "shows": [
+    {
+     "word": "calf",
+     "id": "calf"
+    },
+    {
+     "word": "home",
+     "id": "moo"
+    },
+    {
+     "word": "mom",
+     "id": "moo"
+    }
+   ]
   },
   {
    "part": "ending",
@@ -982,7 +1131,8 @@
      "who": "owner",
      "do": "flatten",
      "at": 0.22,
-     "dur": 2.15
+     "dur": 1.55,
+     "why": "he just landed at the bottom of the hole"
     },
     {
      "who": "moo",
@@ -1000,37 +1150,47 @@
     {
      "who": "moo",
      "do": "turn",
-     "at": "end+0.95",
+     "at": "end+0.3",
      "to": 0
     },
     {
      "who": "owner",
      "do": "face",
-     "at": "end+0.6",
+     "at": "end+0.1",
      "to": "deadpan"
     },
     {
      "who": "owner",
      "do": "shrug",
-     "at": "end+1.0",
-     "dur": 1.1
+     "at": "end+0.35",
+     "dur": 0.85
     }
    ],
    "sounds": [
     {
      "s": "moo",
-     "at": "end+1.35",
+     "at": "end+0.65",
      "v": 0.9
     }
    ],
-   "hold": 2.3,
-   "wait": 0.45
+   "hold": 1.25,
+   "wait": 0.1,
+   "shows": [
+    {
+     "word": "farmer",
+     "id": "owner"
+    },
+    {
+     "word": "cave",
+     "id": "owner"
+    }
+   ]
   }
  ],
  "facts": [
   "The owner tried to pull the calf out and it only fell deeper",
   "A rescue team came with a ladder and a rope",
-  "At the bottom was another hole, with the calf in a small room inside it",
+  "At the bottom was another hole, with the calf in a small room inside it (shots 5 and 6)",
   "Behind it was a cave system nobody knew about",
   "The calf went back to its mother"
  ],
