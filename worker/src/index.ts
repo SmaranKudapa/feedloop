@@ -172,7 +172,7 @@ async function tick(): Promise<boolean> {
   const failing = new Set<string>();
   for (const ch of chans) if ((recentFails ?? []).filter((r: any) => r.channel_id === ch.id).length >= 3) {
     failing.add(ch.id);
-    void report(`breaker:${ch.id}`, 'Video quality', 'warn', `${ch.name}: 3+ videos failed review in the last 3 hours, so making new ones is paused for this hour to save your Claude plan.`, 'Open the Activity tab (Failures only) to see why. Usually a format needs fixing; it resumes automatically next hour.', ch.id);
+    void report(`breaker:${ch.id}`, 'Video quality', 'warn', `${ch.name}: 3+ videos failed review in the last 3 hours, so making new ones is paused for this hour to save your Claude plan.`, 'Open the Queue tab: each dropped video says why. Usually a format needs fixing; it resumes automatically next hour.', ch.id);
   } else void report(`breaker:${ch.id}`, 'Video quality', 'ok', `${ch.name}: videos are passing review.`, undefined, ch.id);
 
   // reviewer calibration: if it turns down almost everything, tell the owner how to loosen it
