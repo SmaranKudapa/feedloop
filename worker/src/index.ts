@@ -25,7 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadVault, syncRefs } from './vault.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
-import { duetOn } from './duet.js';
+import { duetOn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
 import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
@@ -113,8 +113,8 @@ async function tick(): Promise<boolean> {
 
   // Claude plan limit hit earlier? Skip every AI step until it resets (publishing still runs).
   const aiOk = async () => !(await pausedUntil());
-  // ...unless Claude Duet is standing in: then scouting, making and reviewing videos go on (duet.ts)
-  const canMake = async () => (await aiOk()) || duetOn();
+  // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
+  const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetOn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
     // Moo News finds its stories itself (news/store.ts); the scout's trend search costs money and nothing there would read it
     if (channelFamily(ch) !== NEWS_FAMILY && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);

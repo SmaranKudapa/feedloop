@@ -15,6 +15,8 @@ import { HealthPanel } from '@/components/health-panel';
 import { Icon } from '@/components/icons';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { ChannelSwitcher } from '@/components/nav';
+import { OperatorPill } from '@/components/operator';
+import { getOperator } from '@/lib/operator';
 
 /** Loaded once with the frame and again on every live refresh; Home and each channel's block draw straight from it. */
 async function loadOverview(): Promise<Overview> {
@@ -33,17 +35,18 @@ async function loadOverview(): Promise<Overview> {
 
 // Everything here is live data, so the static shell is just the frame; content streams in.
 async function TopbarLive() {
-  const [channels, worker, health, tz, plan, seers] = await Promise.all([listChannels(), workerStatus(), getHealth(), getTimezone(), getRunPlan(), overseerCount()]);
+  const [channels, worker, health, tz, plan, seers, op] = await Promise.all([listChannels(), workerStatus(), getHealth(), getTimezone(), getRunPlan(), overseerCount(), getOperator()]);
   const issues = health.checks.filter((c) => c.status !== 'ok');
   const [cls, text, title] = worker.demo ? ['', 'Demo', 'Sample data. Add your Supabase keys to connect your real channels (README, step 2).']
     : plan.running ? ['on pulse', 'Working', 'The agents are working now']
-    : plan.aiPausedUntil ? ['wait', `AI back ${clock(plan.aiPausedUntil, tz, true)}`, 'Your Claude plan limit was reached']
+    : plan.aiPausedUntil && op.who === 'nobody' ? ['wait', `AI back ${clock(plan.aiPausedUntil, tz, true)}`, 'Your Claude plan limit was reached']
     : worker.seenAt ? [worker.online ? 'on' : 'off', clock(plan.next!, tz), `Next run. Last one ${ago(worker.seenAt)} ago`]
     : ['off', 'Not started', 'The worker hasn’t started'];
   return (
     <>
       <ChannelSwitcher waiting={seers.needsYou} channels={channels.map((c) => ({ id: c.id, name: c.name, theme: themeOf(brandOf(c)), face: <ChannelAvatar brand={brandOf(c)} size={30} /> }))} />
       {issues.length > 0 && <Link href="/#health" className={`issues ${issues.some((c) => c.status === 'error') ? 'error' : 'warn'}`} aria-label={`${issues.length} issue${issues.length > 1 ? 's' : ''}`}><Icon name="alert" size={15} />{issues.length}</Link>}
+      <OperatorPill op={op} back={op.pausedUntil && clock(op.pausedUntil, tz, true)} last={op.last && `${op.last.who === 'duet' ? 'Duet' : 'Claude'}, ${ago(op.last.at)} ago`} />
       <span className={`worker ${/^(on|)$/.test(cls) ? 'calm' : ''}`} title={title}><span className={`dot ${cls}`} aria-hidden="true" /><span className="sr-only">{title}.</span><span className="worker-t">{text}</span></span>
     </>
   );

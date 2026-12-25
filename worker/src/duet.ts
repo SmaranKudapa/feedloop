@@ -2,13 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { db } from './db.js';
 
 /**
- * Claude Duet standing in while the Claude plan limit is reached (owner, Dec 25 2026).
+ * Who does the thinking for scouting, making and reviewing videos: Claude or Claude Duet (owner, Dec 25 2026).
+ * The owner's switch in the dashboard's top bar (worker_state `operator`.mode), read before every question:
+ *   auto    Claude; Duet stands in while the Claude plan limit is reached
+ *   claude  only Claude (at the limit, AI work waits for the reset)
+ *   duet    only Duet (when it's away, those steps wait for it)
+ * The dashboard says who it is right now from the same facts: dashboard/lib/operator.ts. Keep the two in step.
+ *
  * Duet can't be called from here, so it's a mailbox in worker_state:
- *   duet            { }                      Duet touches updated_at while it is on duty
+ *   duet            updated_at               Duet touches it while it is on duty
+ *   duet_missed     { at }                   Duet didn't answer: it isn't asked again during this run
+ *   operator_last   { who, agent, at }       who really answered last
  *   duet_job:<id>   { status: waiting|answered, prompt, schema, images, ..., answer }
  * The worker leaves one question, waits, checks the answer against the schema and carries on as usual. Duet
  * never touches posts, channels or code. With nobody on duty, or no good answer in time, the worker does
- * what it always did at the limit: the post goes back in line and AI work waits for the reset.
+ * what it always did at the limit: the post goes back in line and is tried again later.
  */
 const FRESH = 10 * 60_000;
 const WAIT = Number(process.env.DUET_WAIT_MS || 12 * 60_000), POLL = Number(process.env.DUET_POLL_MS || 5000);
@@ -16,8 +24,21 @@ const MAX_WRONG = 2;
 // a run may take 100 minutes in all (worker.yml) and the last video can need 40 of them after its final answer
 const LAST = Date.now() + Number(process.env.DUET_MAX_MS || 50 * 60_000);
 const KEY = 'duet_job:', BUCKET = 'videos';
-/** These wait for the reset: they write code or change how channels are run. */
-const NOT_FOR_DUET = ['inventor', 'strategist', 'overseer'];
+/** The rest always use Claude: they write code or change how channels are run. */
+const FOR_DUET = ['scout', 'ideator', 'reviewer'];
+
+export type Mode = 'auto' | 'claude' | 'duet';
+export async function operatorMode(): Promise<Mode> {
+  try {
+    const { data } = await db.from('worker_state').select('value').eq('key', 'operator').maybeSingle();
+    const m = (data as { value?: { mode?: string } } | null)?.value?.mode;
+    return m === 'claude' || m === 'duet' ? m : 'auto';
+  } catch { return 'auto'; }
+}
+const set = async (key: string, value: Record<string, unknown>) => {
+  try { await db.from('worker_state').upsert({ key, value, updated_at: new Date().toISOString() }); } catch { /* only for the dashboard */ }
+};
+export const answeredBy = (who: 'claude' | 'duet', agent?: string) => set('operator_last', { who, agent: agent ?? null, at: new Date().toISOString() });
 
 let gaveUp = false; // Duet didn't answer once: leave it alone for the rest of this run
 let swept = false;
@@ -32,7 +53,7 @@ export async function duetOn(): Promise<boolean> {
   } catch { return false; }
 }
 
-export const duetMay = (agent?: string) => !NOT_FOR_DUET.includes(agent ?? '');
+export const duetMay = (agent?: string) => FOR_DUET.includes(agent ?? '');
 
 /** Questions left behind by a run that was stopped. Only one worker runs at a time, so all of them are old. */
 async function sweep() {
@@ -76,13 +97,14 @@ export async function askDuet<T>(q: { prompt: string; schema: Record<string, unk
       let answer = v.answer;
       if (typeof answer === 'string') try { answer = JSON.parse(answer); } catch { /* reported below */ }
       const problem = mismatch(answer, q.schema);
-      if (!problem) return answer as T;
+      if (!problem) { await answeredBy('duet', q.agent); return answer as T; }
       console.log(`[duet] answer doesn't fit: ${problem}`);
       if (++wrong > MAX_WRONG) break;
       await put({ status: 'waiting', problem: `Your last answer didn't fit the schema: ${problem}` });
     }
   } catch (e) { console.error('[duet]', e instanceof Error ? e.message : e); } finally { await drop(key, files); }
   gaveUp = true;
+  await set('duet_missed', { at: new Date().toISOString() });
   return null;
 }
 
