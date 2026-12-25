@@ -9,7 +9,7 @@ tags: ["instructions"]
 The owner's rules for this channel. Every agent follows them first (the reviewer too). **Edit them on the dashboard** (channel → Settings → Channel instructions); this note is a copy and is overwritten.
 
 ## House rules
-- Every video is one real, recent, harmless news story that sounds made up. The story part may exaggerate with obvious nonsense; the newspaper and the reveal line are exactly true.
+- Every video is one real, harmless story that sounds made up or impossible, from any year. The story part may exaggerate with obvious nonsense; the newspaper and the reveal line are exactly true.
 - The reveal always starts with the same words: "This is a true story."
 - The whole video is funny, not only the end. The middle has at least two extra jokes of different kinds, for example a sudden silence where everyone quietly moves away, or the narrator being cut off by the thing going wrong ("All goo-"). Keep changing which kinds are used and invent new ones.
 - After the news is revealed there is always one short joke, never dragged out, and the cow is in it.
@@ -28,3 +28,6 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Cartoon physics like the old chase cartoons at the moments that matter: hanging in the air before a fall, being flattened and springing back, eyes and jaw popping out, legs spinning before a dash. Nobody gets hurt.
 - Movement is fluid and every feeling is big and easy to read, in the face and in the body.
 - A sound effect never runs on into the next scene.
+- Give context. Say in plain words why they did it or why they thought it would work (lemon juice is invisible ink, so he thought it would make him invisible), so somebody who never heard of it gets it and learns something.
+- The middle jokes are as good as the sample jokes (the pig who wants a lawyer, the mattress, the marathon in the furniture store): a real setup and a real turn, never only a funny face or a dance.
+- Nothing floats in the air unless it really flies. Things are held in a hand or stand on something.
