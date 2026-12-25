@@ -890,6 +890,7 @@ export class StorySim {
     const solo = SOLO.has(b.shot) && !!focusD;
     const order = now.filter((d) => !solo || d === focusD || this.clearOf(d, focusD!)).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
     const zf = focusD?.z ?? 0;
+    for (const d of order) this.groundShadow(ctx, s, d, t, cam); // all shadows first: they lie on the ground, never over somebody
     for (const d of order) {
       if (d.alpha <= 0.01) continue;
       const haze = clamp(d.z / 2400) * 0.55;
@@ -901,7 +902,7 @@ export class StorySim {
         this.speedLines(ctx, d, sp, t);
         for (const k of [3, 2, 1]) { const tt = t - k * 0.03, gx = this.posAt(d.a, tt); const q = project(cam, gx, 0, d.z); ctx.save(); this.drawActor(ctx, s, { ...d, x: gx, sx: q.x, lift: d.a.lift(tt), alpha: 0.12 + 0.1 * (3 - k) }, tt); ctx.restore(); }
       }
-      this.lit(ctx, s, d, t, pal, haze, blur, b.scene);
+      this.lit(ctx, s, d, t, pal, haze, blur);
     }
     this.drawChariotFronts(ctx, s, { ...cam, t });
     if (wading) this.waterFront(ctx, cam, t, pal, b.scene === 'river');
@@ -979,16 +980,61 @@ export class StorySim {
     ctx.restore();
   }
 
+  /**
+   * Where the light comes from in this beat, for shadows. The sun and moon are drawn behind the characters on the right, so
+   * shadows lie toward us and to the left: long at dawn and dusk, short by day. No sun (storm, mist), indoors and under
+   * water: only the soft dark patch where something touches the ground. In the water or in the sky: none at all.
+   */
+  private shade(s: Seg): { contact: number; cast: number; len: number; lean: number } {
+    const b = s.beat, pal = PALETTES[b.mood];
+    if (b.water === 'in' || ['sky', 'cosmos'].includes(b.scene)) return { contact: 0, cast: 0, len: 0, lean: 0 };
+    const indoors = ['palace', 'throne', 'temple', 'cave', 'underworld', 'underwater', 'void', 'heaven'].includes(b.scene) || ['interior', 'cave', 'sky'].includes(LIB.scenes.get(b.scene)?.kind ?? '');
+    if (indoors || pal.sun === 'none' || b.fx.includes('rain')) return { contact: 0.42, cast: 0, len: 0, lean: 0 };
+    const low = pal.sunY > -700; // the sun near the horizon
+    return { contact: 0.36, cast: pal.sun === 'moon' ? 0.2 : 0.32, len: low ? 0.3 : 0.17, lean: low ? 0.5 : 0.28 };
+  }
+  /** Lays what is in this.lay (standing at sx, sy on the ground) down on the ground as a soft shadow that starts at its feet. */
+  private castLayer(ctx: Ctx, box: [number, number, number, number], sx: number, sy: number, tall: number, L: { cast: number; len: number; lean: number }, k: number) {
+    const [x0, y0, w, h] = box; if (w < 4 || h < 4) return;
+    const r = this.rim.getContext('2d');
+    r.setTransform(1, 0, 0, 1, 0, 0); r.globalAlpha = 1; r.globalCompositeOperation = 'source-over'; r.clearRect(x0 - 2, y0 - 2, w + 4, h + 4); r.drawImage(this.lay, x0, y0, w, h, x0, y0, w, h);
+    r.globalCompositeOperation = 'source-in';
+    const g = r.createLinearGradient(0, sy, 0, sy - Math.max(40, tall)); g.addColorStop(0, 'rgba(14,6,24,1)'); g.addColorStop(1, 'rgba(14,6,24,0.35)'); // fainter the farther it falls
+    r.fillStyle = g; r.fillRect(x0, y0, w, h); r.globalCompositeOperation = 'source-over';
+    // a point y above the feet goes lean*y to the left and len*y toward us; the feet themselves don't move
+    ctx.save(); ctx.setTransform(1, 0, L.lean, -L.len, -L.lean * sy, sy * (1 + L.len)); ctx.globalAlpha = L.cast * k; ctx.filter = 'blur(2.5px)';
+    ctx.drawImage(this.rim, x0, y0, w, h, x0, y0, w, h); ctx.restore(); ctx.filter = 'none';
+  }
+  private patch(ctx: Ctx, sx: number, sy: number, half: number, alpha: number) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 0.17, sx, sy); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, half); g.addColorStop(0, `rgba(12,6,20,${alpha})`); g.addColorStop(0.55, `rgba(12,6,20,${alpha * 0.55})`); g.addColorStop(1, 'rgba(12,6,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(-half, -half, half * 2, half * 2); ctx.restore();
+  }
+  private groundShadow(ctx: Ctx, s: Seg, d: Drawn, t: number, cam: Cam) {
+    const L = this.shade(s); if (!L.contact || d.alpha < 0.05 || d.a.deck || d.sy > H + 300) return;
+    if (d.a.wet && d.z > 1200) return; // out over the water
+    const a = d.a, H1 = rigHeight(a.d), up = Math.max(0, d.lift) / Math.max(1, H1), k = d.alpha * clamp(1 - up / 1.6); // higher up = fainter
+    if (k <= 0.02) return;
+    const lying = a.plan.stance === 'lie' || a.plan.acts.some((x) => x.act === 'fall' && t > x.at + 0.3), wide = (a.plan.stance === 'meditate' ? 260 : 150) * (H1 / 900) * d.s * (1 + up);
+    if (!lying) this.patch(ctx, d.sx, d.sy, wide, L.contact * k);
+    if (!L.cast) return;
+    const reach = 880 * d.s, x0 = Math.max(0, Math.floor(d.sx - reach)), x1 = Math.min(W, Math.ceil(d.sx + reach)), y0 = Math.max(0, Math.floor(d.sy - (H1 * 1.5 + d.lift + 200) * d.s)), y1 = Math.min(H, Math.ceil(d.sy + 30 * d.s));
+    if (x1 - x0 < 4 || y1 - y0 < 4) return;
+    const c = this.lay.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4);
+    c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); this.drawActor(c, s, { ...d, alpha: 1 }, t); c.restore();
+    this.castLayer(ctx, [x0, y0, x1 - x0, y1 - y0], d.sx, d.sy, (H1 + d.lift) * d.s, L, k);
+    void cam;
+  }
+
   private rim = createCanvas(W, H);
   /**
    * An actor in the light of the scene (Dec 24 2026: flat cut-outs on a backdrop looked pasted on): the sun side is
    * warmer and brighter, the other side falls into the colour of the sky, a bright edge separates the body from the
-   * background, and it throws a soft shadow on the ground. Drawn once into a layer, only where the actor is.
+   * background. Drawn once into a layer, only where the actor is.
    */
-  private lit(ctx: Ctx, s: Seg, d: Drawn, t: number, pal: Pal, haze: number, blur: number, scene: string) {
+  private lit(ctx: Ctx, s: Seg, d: Drawn, t: number, pal: Pal, haze: number, blur: number) {
     // room for what they hold up: a lifted mountain is part of the actor's layer
     const held = Math.max(0, ...s.beat.props.filter((p) => p.on === d.a.slot.c).map((p) => propHeight(p.p) * (p.size ?? 1)));
-    const b0 = s.beat.water;
     const reach = Math.max(880, held * 0.75) * d.s, up = (rigHeight(d.a.d) * 1.75 + d.lift + 330 + held) * d.s;
     const x0 = Math.max(0, Math.floor(d.sx - reach)), x1 = Math.min(W, Math.ceil(d.sx + reach)), y0 = Math.max(0, Math.floor(d.sy - up)), y1 = Math.min(H, Math.ceil(d.sy + 140 * d.s));
     const w = x1 - x0, h = y1 - y0;
@@ -1007,11 +1053,6 @@ export class StorySim {
     const r = this.rim.getContext('2d'), edge = Math.max(2.5, Math.min(6, 6 * d.s));
     const mask = (dx: number, dy: number, color: string) => { r.setTransform(1, 0, 0, 1, 0, 0); r.globalCompositeOperation = 'source-over'; r.clearRect(x0 - 2, y0 - 2, w + 4, h + 4); r.drawImage(this.lay, x0, y0, w, h, x0, y0, w, h); if (dx || dy) { r.globalCompositeOperation = 'destination-out'; r.drawImage(this.lay, x0, y0, w, h, x0 + dx, y0 + dy, w, h); } r.globalCompositeOperation = 'source-in'; r.fillStyle = color; r.fillRect(x0, y0, w, h); r.globalCompositeOperation = 'source-over'; };
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // the cast shadow, lying on the ground away from the sun
-    if (d.lift < 60 && b0 !== 'in' && scene !== 'underwater' && !d.a.deck && !d.a.slot.path && d.alpha > 0.6 && !['sky', 'heaven', 'cosmos'].includes(scene) && d.sy < H + 100) {
-      mask(0, 0, '#0c0618');
-      ctx.save(); ctx.setTransform(1, 0, 0.42, -0.2, d.sx - 0.42 * d.sy, d.sy * 1.2 - 4 * d.s); ctx.globalAlpha = 0.26; ctx.drawImage(this.rim, x0, y0, w, h, x0, y0, w, h); ctx.restore();
-    }
     if (blur > 0.6) ctx.filter = `blur(${blur.toFixed(1)}px)`;
     ctx.drawImage(this.lay, x0, y0, w, h, x0, y0, w, h);
     ctx.filter = 'none';
@@ -1022,6 +1063,7 @@ export class StorySim {
   private hands = new Map<string, typeof HANDS>();
   private drawActor(ctx: Ctx, s: Seg, d: Drawn, t: number) {
     const rig = this.rigFor(s, d, t);
+    rig.noShadow = true; // groundShadow() draws it
     ctx.setTransform(d.s, 0, 0, d.s, d.sx, d.sy);
     const turn = d.a.rot?.(t) ?? 0; // a free turn of the whole body, about its middle
     if (turn) { const cy = -(rigHeight(d.a.d) * 0.5 + rig.bob); ctx.translate(0, cy); ctx.rotate(turn * (rig.yaw >= 0 ? 1 : -1)); ctx.translate(0, -cy); }
@@ -1107,16 +1149,27 @@ export class StorySim {
       const beast = ['horse', 'cow', 'deer'].includes(p.p), bob = dir && !beast ? Math.abs(Math.sin(t * (p.speed === 'run' ? 14 : 7))) * (p.speed === 'run' ? 22 : 8) : 0;
       if (p.high) { layer(ctx, cam, 0.3); ctx.save(); ctx.translate(px * 1.6, -1150 - bob - (free?.y ?? 0) * 900); if (free) { ctx.rotate(free.rot); ctx.globalAlpha *= free.alpha; } ctx.scale(sz * fl, sz); drawProp(ctx, p.p, pal, t * (dir ? 2 : 1)); ctx.restore(); }
       else {
-        layer(ctx, cam, DIST / ((free?.z ?? L.z) + DIST)); ctx.save(); ctx.translate(px, -bob - (free?.y ?? 0) * 900); if (free) { ctx.rotate(free.rot); ctx.globalAlpha *= free.alpha; }
-        if (L.wraps) { const a = s.actors.find((q) => q.slot.c === L.wraps); if (a) drawCoils(ctx, t, rigHeight(a.d) * (p.size ?? 1), 'back'); ctx.restore(); continue; }
-        // what stands on the ground throws a soft shadow on it
-        if (!free || free.y < 0.05) { const w = propHeight(p.p) * 0.55 * sz; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w); g.addColorStop(0, 'rgba(10,6,16,0.42)'); g.addColorStop(1, 'rgba(10,6,16,0)'); ctx.save(); ctx.scale(1, 0.16); ctx.fillStyle = g; ctx.fillRect(-w, -w, w * 2, w * 2); ctx.restore(); }
-        if (free && p.path!.some((q) => q.into) && free.y < 0) { ctx.restore(); continue; }
-        ctx.scale(sz * fl, sz);
-        // only a moving chariot's wheels turn; a chariot with a rider is drawn in two parts around him (its front after him)
-        if (p.p === 'chariot') drawChariot(ctx, pal, dir ? t * 2 : 0, L.rider ? 'back' : 'all', t, L.long);
-        else drawProp(ctx, p.p, pal, t * (dir && !beast ? 2 : 1), { gait, ridden: !!L.on, part: L.on ? 'back' : 'all' });
-        ctx.restore();
+        const depth = DIST / ((free?.z ?? L.z) + DIST), y = free?.y ?? 0;
+        if (free && p.path!.some((q) => q.into) && y < 0) continue; // under the surface
+        const paint = (c: Ctx, body: () => void) => { layer(c, cam, depth); c.save(); c.translate(px, -bob - y * 900); if (free) { c.rotate(free.rot); c.globalAlpha *= free.alpha; } body(); c.restore(); };
+        if (L.wraps) { const a = s.actors.find((q) => q.slot.c === L.wraps); if (a) paint(ctx, () => drawCoils(ctx, t, rigHeight(a.d) * (p.size ?? 1), 'back')); continue; }
+        const thing = (c: Ctx) => {
+          c.scale(sz * fl, sz);
+          // only a moving chariot's wheels turn; a chariot with a rider is drawn in two parts around him (its front after him)
+          if (p.p === 'chariot') drawChariot(c, pal, dir ? t * 2 : 0, L.rider ? 'back' : 'all', t, L.long);
+          else drawProp(c, p.p, pal, t * (dir && !beast ? 2 : 1), { gait, ridden: !!L.on, part: L.on ? 'back' : 'all' });
+        };
+        // its shadow: a dark patch where it stands, and its shape laid down away from the sun
+        const Q = this.shade(s), q = project(cam, px, 0, free?.z ?? L.z), k = clamp(1 - y / 1.6) * (free?.alpha ?? 1), flat = ['diyas', 'bridge', 'sandals', 'ring', 'sun', 'moon', 'planets', 'kundli', 'book', 'yagna'].includes(p.p);
+        if (Q.contact && k > 0.02 && !(free?.z && free.z > 1200) && !flat) {
+          this.patch(ctx, q.x, q.y, Math.min(560, propHeight(p.p) * 0.5) * sz * q.s, Q.contact * k);
+          if (Q.cast && q.y < H + 300) {
+            const c = this.lay.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W, H);
+            paint(c, () => thing(c));
+            this.castLayer(ctx, [0, 0, W, Math.min(H, Math.ceil(q.y + 30 * q.s))], q.x, q.y, propHeight(p.p) * sz * q.s, Q, k);
+          }
+        }
+        paint(ctx, () => thing(ctx));
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -45,6 +45,7 @@ export interface Rig {
   glow: number;
   lie?: number; // 0..1 lying down (the engine rotates the body to the ground)
   pitch?: number; // 0..1 body tipped forward to horizontal (flying)
+  noShadow?: boolean; // the story engine draws the shadow itself (on the ground, away from the sun)
   hipX?: number; // the hips shifted over one foot (weight), feet staying put
   trail?: number; // what trails behind the body: + = blown to screen right (scarf ends, long hair)
   hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number } }; // items or props in each hand, or one object in both hands
@@ -284,7 +285,7 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   ctx.save();
   ctx.scale(d.height ?? 1, d.height ?? 1);
   // ground contact shadow (stays on the ground when the body lifts)
-  if (r.seat !== 'sit') noInk(() => { const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, g.hemW * 1.9); sg.addColorStop(0, `rgba(0,0,0,${0.34 / (1 + Math.max(0, r.bob) / 200)})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, 0.16); ctx.beginPath(); ctx.arc(0, 0, g.hemW * 1.9, 0, TAU); ctx.fill(); ctx.restore(); });
+  if (r.seat !== 'sit' && !r.noShadow) noInk(() => { const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, g.hemW * 1.9); sg.addColorStop(0, `rgba(0,0,0,${0.34 / (1 + Math.max(0, r.bob) / 200)})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, 0.16); ctx.beginPath(); ctx.arc(0, 0, g.hemW * 1.9, 0, TAU); ctx.fill(); ctx.restore(); });
   // lying down: the body pivots about the feet onto the ground (head away from the facing side)
   const lie = r.lie ?? 0;
   if (lie > 0.01) { ctx.translate(f * g.H * 0.5 * lie, -30 * lie); ctx.rotate(-f * lie * Math.PI / 2 * 0.96); }

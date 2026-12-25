@@ -93,6 +93,7 @@ function figure(ctx: Ctx, kind0: CrowdKind, x: number, y: number, s: number, t: 
   ctx.translate(x, y);
   ctx.scale(s, s);
   const bounce = lc?.float ? 260 + Math.sin(t * 1.4) * 20 : kind === 'vanaras' ? Math.max(0, Math.sin(t * 5)) * 26 : kind === 'devas' ? 260 + Math.sin(t * 1.4) * 20 : Math.abs(Math.sin(t * 3)) * 6;
+  if (bounce < 100) { ctx.fillStyle = 'rgba(12,6,20,0.24)'; ctx.beginPath(); ctx.ellipse(-8, 2, 92, 15, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.translate(0, -bounce);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const H0 = kind === 'rakshasas' ? 760 : 640;
