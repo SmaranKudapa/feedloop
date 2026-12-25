@@ -21,6 +21,7 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - The lemon juice robber (second automatic video): good story, good pace.
 
 ## Did not work
+- Jokes that need a sharp eye (the test photo of the lamp, the cat behind the firefighters): funny, but you had to notice a small thing. The jar joke works because it is obvious at once. Say it plainly and zoom in on it.
 - The jokes in the lemon juice video (Dec 25 2026): weaker than the samples. Shots were tagged as jokes but only had a wave, a dance or a stare. The writer had never been given the samples, only their names.
 - Leaving out why: nobody said that lemon juice is invisible ink. A viewer needs the reason.
 - Lemons floating beside his face.

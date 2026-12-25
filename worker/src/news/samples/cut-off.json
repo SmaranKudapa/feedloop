@@ -1,0 +1,383 @@
+{
+ "why_it_works": "The shop promises it out loud, we see one tiny box being added to a shelf that is already full, and the word \"safe\" is chopped by the crash. Then the narrator reports the one thing that survived, as if that were the point.",
+ "cast": [
+  {
+   "id": "w",
+   "kind": "person",
+   "shirt": "#2f6fb0",
+   "pants": "#2b3350",
+   "hair": "#1d1a22",
+   "style": "flat",
+   "wear": "apron",
+   "skin": "#d9a27c",
+   "facial": "pencil"
+  },
+  {
+   "id": "g",
+   "kind": "person",
+   "shirt": "#f0b429",
+   "pants": "#22252e",
+   "hair": "#4a2a18",
+   "style": "long"
+  }
+ ],
+ "props": [
+  {
+   "id": "shelf",
+   "kind": "shelf"
+  },
+  {
+   "id": "s2",
+   "kind": "shelf",
+   "color": "#8a5632"
+  },
+  {
+   "id": "box",
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0.6,
+      0.5,
+      0.5
+     ],
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "color": "#e0483e"
+    },
+    {
+     "shape": "box",
+     "size": [
+      0.62,
+      0.1,
+      0.52
+     ],
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "color": "#ffffff"
+    }
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "gag": "cut_off",
+   "say": "The store said this shelf could hold *anything.*",
+   "set": "store",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "w",
+     "shelf",
+     "g"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "w",
+     "at": [
+      -2.5,
+      0.1
+     ],
+     "turn": 35,
+     "face": "proud"
+    },
+    {
+     "id": "g",
+     "at": [
+      2.5,
+      0.1
+     ],
+     "turn": -35,
+     "face": "suspicious"
+    }
+   ],
+   "props": [
+    {
+     "id": "shelf",
+     "at": [
+      0,
+      -1
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "w",
+     "do": "pose",
+     "at": "shelf",
+     "to": "point_r"
+    },
+    {
+     "who": "g",
+     "do": "pose",
+     "at": "anything",
+     "to": "think"
+    }
+   ],
+   "shows": [
+    {
+     "word": "store",
+     "id": "w"
+    },
+    {
+     "word": "shelf",
+     "id": "shelf"
+    }
+   ]
+  },
+  {
+   "gag": "cut_off",
+   "say": "One more box. It was completely *safe.*",
+   "cut": true,
+   "cam": {
+    "size": "medium",
+    "on": [
+     "w",
+     "box",
+     "shelf"
+    ],
+    "move": "push",
+    "zoom": [
+     {
+      "at": "box",
+      "on": [
+       "box"
+      ],
+      "size": "close"
+     },
+     {
+      "at": "completely",
+      "on": [
+       "shelf",
+       "w"
+      ],
+      "size": "medium"
+     }
+    ]
+   },
+   "cast": [
+    {
+     "id": "w",
+     "at": [
+      -1.7,
+      0.3
+     ],
+     "turn": 60,
+     "face": "calm"
+    }
+   ],
+   "props": [
+    {
+     "id": "shelf",
+     "at": [
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "box",
+     "at": [
+      -1,
+      0.9
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "w",
+     "do": "grab",
+     "at": 0,
+     "on": "box",
+     "to": "right"
+    },
+    {
+     "who": "w",
+     "do": "pose",
+     "at": "more",
+     "to": "reach"
+    },
+    {
+     "who": "shelf",
+     "do": "shake",
+     "at": "completely",
+     "to": 0.8,
+     "dur": 1.2
+    },
+    {
+     "who": "w",
+     "do": "face",
+     "at": "completely",
+     "to": "proud"
+    }
+   ],
+   "shows": [
+    {
+     "word": "box",
+     "id": "box"
+    },
+    {
+     "word": "It",
+     "id": "shelf"
+    }
+   ]
+  },
+  {
+   "gag": "cut_off",
+   "dur": 1.5,
+   "music": "none",
+   "mood": "alarm",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "shelf",
+     "w",
+     "g"
+    ],
+    "move": "shake"
+   },
+   "cast": [
+    {
+     "id": "w",
+     "at": [
+      -2.6,
+      0.6
+     ],
+     "face": "shock",
+     "pose": "hands_on_head"
+    },
+    {
+     "id": "g",
+     "at": [
+      2.9,
+      0.6
+     ],
+     "face": "shock",
+     "pose": "arms_up"
+    }
+   ],
+   "props": [
+    {
+     "id": "shelf",
+     "at": [
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "box",
+     "at": [
+      -0.2,
+      1.6
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "shelf",
+     "do": "tip",
+     "at": 0,
+     "to": 80,
+     "dur": 0.4
+    }
+   ],
+   "fx": [
+    {
+     "kind": "boom",
+     "at": 0.1,
+     "on": "shelf"
+    },
+    {
+     "kind": "dust",
+     "at": 0.2,
+     "on": "shelf",
+     "size": 0.9
+    },
+    {
+     "kind": "papers",
+     "at": 0.15,
+     "pos": [
+      0,
+      2,
+      0
+     ]
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": 0.05,
+     "v": 1.6
+    },
+    {
+     "s": "clang",
+     "at": 0.2,
+     "v": 1
+    }
+   ]
+  },
+  {
+   "gag": "cut_off",
+   "say": "The box is *fine.*",
+   "mood": "day",
+   "music": "soft",
+   "cam": {
+    "size": "close",
+    "on": [
+     "box"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "w",
+     "at": [
+      -2.6,
+      -0.6
+     ],
+     "turn": 30,
+     "face": "embarrassed"
+    }
+   ],
+   "props": [
+    {
+     "id": "box",
+     "at": [
+      0,
+      0.8
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "w",
+     "do": "nod",
+     "at": "fine"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": "fine",
+     "v": 1
+    }
+   ],
+   "hold": 0.8,
+   "shows": [
+    {
+     "word": "box",
+     "id": "box"
+    }
+   ]
+  }
+ ]
+}

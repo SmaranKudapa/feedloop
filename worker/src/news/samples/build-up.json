@@ -1,0 +1,395 @@
+{
+ "why_it_works": "Three lines with the same words and the same pose, each thing far bigger than the last. We are waiting for a house. What beats him is a jar, and a tiny old lady opens it with one hand.",
+ "cast": [
+  {
+   "id": "s",
+   "kind": "person",
+   "shirt": "#e0483e",
+   "pants": "#22252e",
+   "hair": "#1d1a22",
+   "style": "flat",
+   "skin": "#c98a5e",
+   "hat": "headband",
+   "facial": "beard"
+  },
+  {
+   "id": "old",
+   "kind": "person",
+   "shirt": "#9a7bb0",
+   "pants": "#4a4f59",
+   "hair": "#d8d8dc",
+   "style": "bun",
+   "glasses": true
+  }
+ ],
+ "props": [
+  {
+   "id": "chair",
+   "floats": "he is lifting it over his head",
+   "kind": "chair"
+  },
+  {
+   "id": "sofa",
+   "floats": "he is lifting it over his head",
+   "kind": "sofa"
+  },
+  {
+   "id": "car",
+   "floats": "he is lifting it over his head",
+   "kind": "car"
+  },
+  {
+   "id": "jar",
+   "parts": [
+    {
+     "shape": "cyl",
+     "size": [
+      0.4,
+      0.5,
+      0.4
+     ],
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "color": "#b8d96a"
+    },
+    {
+     "shape": "cyl",
+     "size": [
+      0.44,
+      0.12,
+      0.44
+     ],
+     "at": [
+      0,
+      0.54,
+      0
+     ],
+     "color": "#e0483e"
+    }
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "gag": "build_up",
+   "say": "This man can lift a *chair.*",
+   "set": "street",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "s",
+     "chair"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "s",
+     "at": [
+      0,
+      0
+     ],
+     "face": "proud",
+     "pose": "arms_up"
+    }
+   ],
+   "props": [
+    {
+     "id": "chair",
+     "at": [
+      0,
+      0.1
+     ],
+     "y": 2.98
+    }
+   ],
+   "acts": [
+    {
+     "who": "chair",
+     "do": "shake",
+     "at": "chair",
+     "to": 0.6,
+     "dur": 0.5
+    }
+   ],
+   "shows": [
+    {
+     "word": "man",
+     "id": "s"
+    },
+    {
+     "word": "chair",
+     "id": "chair"
+    }
+   ]
+  },
+  {
+   "gag": "build_up",
+   "say": "This man can lift a *sofa.*",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "s",
+     "sofa"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "s",
+     "at": [
+      0,
+      0
+     ],
+     "face": "proud",
+     "pose": "arms_up"
+    }
+   ],
+   "props": [
+    {
+     "id": "sofa",
+     "at": [
+      0,
+      0.1
+     ],
+     "y": 2.98
+    }
+   ],
+   "acts": [
+    {
+     "who": "sofa",
+     "do": "shake",
+     "at": "sofa",
+     "to": 0.6,
+     "dur": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "s": "thud",
+     "at": "sofa",
+     "v": 0.7
+    }
+   ],
+   "shows": [
+    {
+     "word": "man",
+     "id": "s"
+    },
+    {
+     "word": "sofa",
+     "id": "sofa"
+    }
+   ]
+  },
+  {
+   "gag": "build_up",
+   "say": "This man can lift a *car.*",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "s",
+     "car"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "s",
+     "at": [
+      0,
+      0
+     ],
+     "face": "shout",
+     "pose": "arms_up"
+    }
+   ],
+   "props": [
+    {
+     "id": "car",
+     "at": [
+      0,
+      0.1
+     ],
+     "y": 2.9,
+     "turn": 90,
+     "scale": 0.8
+    }
+   ],
+   "acts": [
+    {
+     "who": "car",
+     "do": "shake",
+     "at": "car",
+     "to": 0.6,
+     "dur": 0.5
+    }
+   ],
+   "sounds": [
+    {
+     "s": "cheer",
+     "at": "car",
+     "v": 0.8
+    }
+   ],
+   "hold": 0.45,
+   "shows": [
+    {
+     "word": "man",
+     "id": "s"
+    },
+    {
+     "word": "car",
+     "id": "car"
+    }
+   ]
+  },
+  {
+   "gag": "build_up",
+   "say": "This man can *not* open a jar.",
+   "music": "none",
+   "mood": "cozy",
+   "set": "living_room",
+   "cam": {
+    "size": "close",
+    "on": [
+     "s"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "s",
+     "at": [
+      0,
+      0
+     ],
+     "face": "strain"
+    }
+   ],
+   "props": [
+    {
+     "id": "jar",
+     "at": [
+      0.4,
+      0.7
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "s",
+     "do": "grab",
+     "at": 0,
+     "on": "jar",
+     "to": "right"
+    },
+    {
+     "who": "s",
+     "do": "shake",
+     "at": "not",
+     "to": 0.7,
+     "dur": 1.2
+    },
+    {
+     "who": "s",
+     "do": "face",
+     "at": "jar+0.3",
+     "to": "cry"
+    }
+   ],
+   "hold": 0.5,
+   "shows": [
+    {
+     "word": "man",
+     "id": "s"
+    },
+    {
+     "word": "jar",
+     "id": "jar"
+    }
+   ]
+  },
+  {
+   "gag": "build_up",
+   "say": "His *grandma* did it.",
+   "music": "soft",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "old",
+     "s"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "s",
+     "at": [
+      -1.4,
+      0
+     ],
+     "turn": 35,
+     "face": "embarrassed"
+    },
+    {
+     "id": "old",
+     "at": [
+      1.3,
+      0.2
+     ],
+     "turn": -10,
+     "scale": 0.72,
+     "face": "calm"
+    }
+   ],
+   "props": [
+    {
+     "id": "jar",
+     "at": [
+      1.6,
+      0.8
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "old",
+     "do": "grab",
+     "at": 0,
+     "on": "jar",
+     "to": "right"
+    },
+    {
+     "who": "old",
+     "do": "face",
+     "at": "did",
+     "to": "wink"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "pop",
+     "at": "did",
+     "v": 1
+    }
+   ],
+   "hold": 0.8,
+   "shows": [
+    {
+     "word": "grandma",
+     "id": "old"
+    },
+    {
+     "word": "His",
+     "id": "s"
+    }
+   ]
+  }
+ ]
+}

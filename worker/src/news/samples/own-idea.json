@@ -1,0 +1,602 @@
+{
+ "why_it_works": "The words alone already tell it: he took a photo of a lamp, he was not in it, so it worked. The camera makes sure of it with a zoom from the camera to the lamp and a photo that fills the screen. His proof is perfectly true and proves nothing, and he celebrates it.",
+ "cast": [
+  {
+   "id": "man",
+   "hair": "#5a3a22",
+   "kind": "person",
+   "skin": "#e0ab82",
+   "pants": "#2b2f3a",
+   "shirt": "#5a3f8c",
+   "style": "flat",
+   "glasses": false,
+   "facial": "mustache"
+  }
+ ],
+ "props": [
+  {
+   "id": "tripod",
+   "kind": "box",
+   "parts": [
+    {
+     "at": [
+      -0.3,
+      1.02,
+      0.1
+     ],
+     "rot": [
+      0,
+      0,
+      -14
+     ],
+     "glow": false,
+     "size": [
+      0.1,
+      2.1,
+      0.1
+     ],
+     "color": "#3a3a3a",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0.3,
+      1.02,
+      0.1
+     ],
+     "rot": [
+      0,
+      0,
+      14
+     ],
+     "glow": false,
+     "size": [
+      0.1,
+      2.1,
+      0.1
+     ],
+     "color": "#3a3a3a",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0,
+      1.02,
+      -0.25
+     ],
+     "rot": [
+      14,
+      0,
+      0
+     ],
+     "glow": false,
+     "size": [
+      0.1,
+      2.1,
+      0.1
+     ],
+     "color": "#3a3a3a",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0,
+      2.45,
+      0
+     ],
+     "glow": false,
+     "size": [
+      1.05,
+      0.8,
+      0.6
+     ],
+     "color": "#f2ede0",
+     "shape": "box"
+    },
+    {
+     "at": [
+      0,
+      2.42,
+      0.42
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "glow": false,
+     "size": [
+      0.5,
+      0.35,
+      0.5
+     ],
+     "color": "#1c1c1c",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0.3,
+      2.72,
+      0.32
+     ],
+     "glow": true,
+     "size": [
+      0.35,
+      0.2,
+      0.1
+     ],
+     "color": "#fff6c0",
+     "shape": "box"
+    }
+   ]
+  },
+  {
+   "id": "lamp",
+   "kind": "lamp"
+  },
+  {
+   "id": "photo",
+   "kind": "box",
+   "parts": [
+    {
+     "at": [
+      -0.6,
+      0.8,
+      -0.05
+     ],
+     "glow": false,
+     "size": [
+      0.12,
+      1.6,
+      0.12
+     ],
+     "color": "#8a5f38",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0.6,
+      0.8,
+      -0.05
+     ],
+     "glow": false,
+     "size": [
+      0.12,
+      1.6,
+      0.12
+     ],
+     "color": "#8a5f38",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0,
+      2.7,
+      0
+     ],
+     "glow": false,
+     "size": [
+      2.1,
+      2.4,
+      0.12
+     ],
+     "color": "#fbfaf5",
+     "shape": "box"
+    },
+    {
+     "at": [
+      0,
+      2.88,
+      0.08
+     ],
+     "glow": false,
+     "size": [
+      1.75,
+      1.65,
+      0.05
+     ],
+     "color": "#4a6a7a",
+     "shape": "box"
+    },
+    {
+     "at": [
+      0,
+      2.6,
+      0.13
+     ],
+     "glow": false,
+     "size": [
+      0.08,
+      1,
+      0.05
+     ],
+     "color": "#2a2a2a",
+     "shape": "cyl"
+    },
+    {
+     "at": [
+      0,
+      3.25,
+      0.14
+     ],
+     "glow": true,
+     "size": [
+      0.8,
+      0.5,
+      0.1
+     ],
+     "color": "#ffe08a",
+     "shape": "cone"
+    }
+   ]
+  },
+  {
+   "id": "lem1",
+   "parts": [
+    {
+     "shape": "ball",
+     "size": [
+      0.62,
+      0.5,
+      0.5
+     ],
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "color": "#ffdc1f"
+    },
+    {
+     "shape": "ball",
+     "size": [
+      0.16,
+      0.14,
+      0.14
+     ],
+     "at": [
+      0.31,
+      0.25,
+      0
+     ],
+     "color": "#f2c914"
+    },
+    {
+     "shape": "ball",
+     "size": [
+      0.16,
+      0.14,
+      0.14
+     ],
+     "at": [
+      -0.31,
+      0.25,
+      0
+     ],
+     "color": "#f2c914"
+    }
+   ]
+  },
+  {
+   "id": "lem2",
+   "parts": [
+    {
+     "shape": "ball",
+     "size": [
+      0.62,
+      0.5,
+      0.5
+     ],
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "color": "#ffdc1f"
+    },
+    {
+     "shape": "ball",
+     "size": [
+      0.16,
+      0.14,
+      0.14
+     ],
+     "at": [
+      0.31,
+      0.25,
+      0
+     ],
+     "color": "#f2c914"
+    },
+    {
+     "shape": "ball",
+     "size": [
+      0.16,
+      0.14,
+      0.14
+     ],
+     "at": [
+      -0.31,
+      0.25,
+      0
+     ],
+     "color": "#f2c914"
+    }
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "gag": "own_idea",
+   "say": "He put on lemon juice to be *invisible.*",
+   "set": "living_room",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "man"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0,
+      0.2
+     ],
+     "face": "proud"
+    }
+   ],
+   "props": [
+    {
+     "id": "lem1",
+     "at": [
+      0.3,
+      0.8
+     ]
+    },
+    {
+     "id": "lem2",
+     "at": [
+      -0.3,
+      0.8
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "grab",
+     "at": 0,
+     "on": "lem1",
+     "to": "right"
+    },
+    {
+     "who": "man",
+     "do": "grab",
+     "at": 0,
+     "on": "lem2",
+     "to": "left"
+    },
+    {
+     "who": "man",
+     "do": "rub_face",
+     "at": 0.1,
+     "dur": 1.9
+    }
+   ],
+   "shows": [
+    {
+     "word": "He",
+     "id": "man"
+    },
+    {
+     "word": "lemon",
+     "id": "lem1"
+    }
+   ]
+  },
+  {
+   "gag": "own_idea",
+   "part": "story",
+   "say": "Then he took a photo of a *lamp.*",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "lamp",
+     "tripod",
+     "man"
+    ],
+    "move": "still",
+    "zoom": [
+     {
+      "at": "photo",
+      "on": [
+       "tripod",
+       "lamp"
+      ],
+      "size": "medium"
+     },
+     {
+      "at": "lamp",
+      "on": [
+       "lamp"
+      ],
+      "size": "close"
+     }
+    ]
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      2.1,
+      0.1
+     ],
+     "turn": -10,
+     "face": "strain"
+    }
+   ],
+   "props": [
+    {
+     "id": "tripod",
+     "at": [
+      -0.5,
+      0.1
+     ],
+     "turn": -90
+    },
+    {
+     "id": "lamp",
+     "at": [
+      -2.7,
+      0.1
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "face",
+     "at": 0.2,
+     "to": "proud"
+    },
+    {
+     "who": "man",
+     "do": "pose",
+     "at": "took",
+     "to": "thumbs_up"
+    },
+    {
+     "who": "tripod",
+     "do": "boing",
+     "at": "photo",
+     "to": 0.2,
+     "dur": 0.4
+    }
+   ],
+   "sounds": [
+    {
+     "s": "click",
+     "at": "lamp",
+     "v": 1.2
+    }
+   ],
+   "shows": [
+    {
+     "word": "he",
+     "id": "man"
+    },
+    {
+     "word": "photo",
+     "id": "tripod"
+    },
+    {
+     "word": "lamp",
+     "id": "lamp"
+    }
+   ],
+   "set": "living_room",
+   "mood": "day",
+   "music": "beat",
+   "hold": 0.3
+  },
+  {
+   "gag": "own_idea",
+   "say": "He was not *in* it.",
+   "cam": {
+    "size": "close",
+    "on": [
+     "photo"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      -1.6,
+      0.4
+     ],
+     "turn": 45,
+     "face": "awe"
+    }
+   ],
+   "props": [
+    {
+     "id": "photo",
+     "at": [
+      1.3,
+      0
+     ],
+     "turn": -4
+    }
+   ],
+   "acts": [],
+   "shows": [
+    {
+     "word": "it",
+     "id": "photo"
+    }
+   ],
+   "hold": 0.25
+  },
+  {
+   "gag": "own_idea",
+   "say": "So it *worked.*",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "man",
+     "photo"
+    ],
+    "move": "snap"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      -1.3,
+      0.1
+     ],
+     "turn": 10,
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "photo",
+     "at": [
+      1.3,
+      0
+     ],
+     "turn": -8
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "cheer",
+     "at": "worked",
+     "dur": 1
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": "worked",
+     "v": 1
+    }
+   ],
+   "shows": [
+    {
+     "word": "it",
+     "id": "photo"
+    }
+   ],
+   "hold": 0.8
+  }
+ ]
+}

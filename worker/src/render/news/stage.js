@@ -68,6 +68,14 @@ const HATS = {
   headband: () => box(1.03, 0.16, 0.98, '#e8493f', 0, 0.78, 0, 0.05), chef: () => G(cyl(0.5, 0.4, '#ffffff', 0, 1.08, 0), ball(0.6, '#ffffff', 0, 1.42, 0)), santa: () => G(box(1.1, 0.22, 1.06, '#ffffff', 0, 0.88, 0, 0.1), cone(0.54, 0.9, '#c5282f', 0, 1.4, 0), ball(0.15, '#ffffff', 0, 1.9, 0)),
   crown: () => { const g = G(cyl(0.5, 0.24, '#f0b429', 0, 1.02, 0)); for (let i = 0; i < 5; i++) g.add(cone(0.12, 0.3, '#f0b429', Math.sin(i * 1.257) * 0.42, 1.26, Math.cos(i * 1.257) * 0.42)); return g; },
 };
+/** Mustaches and beards. They sit around the mouth, never on it, so every expression stays readable. */
+const lash = (c, w, h2, tilt, y, x = 0.17, z = 0.5) => [-1, 1].map((s) => { const b = box(w, h2, 0.12, c, s * x, y, z, Math.min(w, h2) * 0.45); b.rotation.z = -s * tilt; return b; });
+const tips = (c, x, y, r, z = 0.5) => [-1, 1].map((s) => { const m = sh(new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 16, Math.PI * 1.25), M(c))); m.position.set(s * x, y, z); m.rotation.set(0, s < 0 ? Math.PI : 0, -Math.PI / 2); return m; });
+const jawline = (c, drop) => [box(0.98, 0.2 + drop, 0.2, c, 0, 0.02 - drop / 2, 0.4, 0.09), ...[-1, 1].map((s) => box(0.14, 0.62, 0.5, c, s * 0.47, 0.24, 0.2, 0.06))];
+const FACIAL = {
+  mustache: (c) => G(...lash(c, 0.34, 0.13, 0.22, 0.345)), pencil: (c) => G(...lash(c, 0.24, 0.05, 0.16, 0.345, 0.13)), walrus: (c) => G(...lash(c, 0.36, 0.22, 0.32, 0.33, 0.16)), handlebar: (c) => G(...lash(c, 0.32, 0.12, 0.05, 0.35, 0.16), ...tips(c, 0.36, 0.42, 0.085)),
+  goatee: (c) => G(...lash(c, 0.24, 0.09, 0.2, 0.345, 0.12), box(0.3, 0.26, 0.16, c, 0, -0.03, 0.46, 0.07)), sideburns: (c) => G(...[-1, 1].map((s) => box(0.16, 0.6, 0.4, c, s * 0.46, 0.26, 0.28, 0.07))), beard: (c) => G(...jawline(c, 0.04), ...lash(c, 0.32, 0.11, 0.2, 0.345)), long_beard: (c) => G(...jawline(c, 0.1), box(0.72, 0.5, 0.2, c, 0, -0.3, 0.42, 0.1), box(0.42, 0.34, 0.18, c, 0, -0.62, 0.42, 0.09), ...lash(c, 0.34, 0.14, 0.3, 0.34)),
+};
 function person(o) {
   const shirt = o.shirt ?? '#3c78d8', pants = o.pants ?? '#2b3350', skin = o.skin ?? '#e8b48c', hair = o.hair ?? '#3a2418', p = G(), up = G(), body = G(), j = { up, body };
   // limbs bend: a group at the shoulder or hip, and one at the elbow or knee (L.lo)
@@ -82,7 +90,7 @@ function person(o) {
   j.jaw = G(box(0.56, 1, 0.3, '#5b1424', 0, -0.5, 0, 0.06), box(0.7, 0.2, 0.42, skin, 0, -1, 0, 0.07), box(0.34, 0.6, 0.1, '#e8606e', 0, -0.62, 0.15, 0.04), box(0.46, 0.09, 0.08, '#ffffff', 0, -0.05, 0.14, 0.02)); j.jaw.position.set(0, 0.24, 0.44); j.jaw.visible = false; h.add(j.jaw); j.neck = cyl(0.2, 1, skin); j.neck.visible = false; body.add(j.neck);
   const st = o.style ?? 'spiky';
   if (o.hat && HATS[o.hat]) { j.hat = G(HATS[o.hat]()); h.add(j.hat); if (st === 'long') h.add(box(1.08, 0.9, 0.28, hair, 0, 0.4, -0.42, 0.12)); else if (st !== 'bald') h.add(box(1.02, 0.36, 0.24, hair, 0, 0.56, -0.4, 0.1)); } else if (st === 'bun') { h.add(box(1.06, 0.4, 1, hair, 0, 0.84, -0.04, 0.18), ball(0.3, hair, 0, 1.14, -0.2)); } else if (st === 'long') h.add(box(1.1, 0.36, 1.04, hair, 0, 0.86, -0.03, 0.14), box(1.1, 1.1, 0.3, hair, 0, 0.45, -0.42, 0.12)); else if (st === 'flat') h.add(box(1.06, 0.32, 1.02, hair, 0, 0.88, 0, 0.12), box(1.04, 0.4, 0.26, hair, 0, 0.62, -0.4, 0.1)); else if (st === 'spiky') { h.add(box(1.08, 0.34, 1.04, hair, 0, 0.88, -0.03, 0.13), box(1.08, 0.5, 0.3, hair, 0, 0.62, -0.4, 0.12)); [[-0.32, 1.08, 0.2, 0.4], [0.02, 1.16, 0.16, 0], [0.34, 1.08, 0.12, -0.4]].forEach((q) => { const b = box(0.36, 0.36, 0.5, hair, q[0], q[1], q[2], 0.1); b.rotation.z = q[3]; h.add(b); }); }
-  if (o.beard) h.add(box(0.92, 0.22, 0.24, hair, 0, -0.01, 0.38, 0.1));
+  if (o.facial && FACIAL[o.facial]) h.add(FACIAL[o.facial](o.facial_color ?? hair));
   if (o.glasses) for (const s of [-1, 1]) { const r = new T.Mesh(new T.TorusGeometry(0.17, 0.03, 8, 20), M('#23232b')); r.position.set(s * 0.17, 0.52, 0.5); h.add(r); }
   if (o.wear === 'suit') body.add(box(0.34, 0.7, 0.05, '#f7f4ec', 0, 1.74, 0.27, 0.02), box(0.14, 0.6, 0.06, '#c5282f', 0, 1.7, 0.28, 0.02)); if (o.wear === 'vest') body.add(box(1.12, 0.14, 0.6, '#f5e663', 0, 1.35, 0, 0.03, 0.2), box(1.12, 0.14, 0.6, '#f5e663', 0, 1.75, 0, 0.03, 0.2)); if (o.wear === 'apron') body.add(box(0.8, 1.1, 0.06, '#f7f4ec', 0, 1.35, 0.28, 0.03)); if (o.wear === 'badge') body.add(box(0.2, 0.22, 0.05, '#f0b429', -0.28, 1.8, 0.28, 0.03));
   if (o.text) body.add(at(board(0.74, 0.5, o.text, '#ffffff', '#1d1a18'), 0, 1.6, 0.292));
@@ -256,12 +264,13 @@ function beast(o, s, t, n, v, f) {
 const l0 = (a) => a;
 const thing = (id) => actors[id] ?? props[id];
 /** Where the camera stands: far enough to fit everything it is about, whatever its size, with room for the caption below. */
-function shoot(shot, st, t) {
-  const c = shot.cam, k = cl((t - shot.t0) / (shot.t1 - shot.t0)), box3 = new T.Box3();
+function aim(c, shot, st, t) {
+  const k = cl((t - shot.t0) / (shot.t1 - shot.t0)), box3 = new T.Box3();
   const ids = (Array.isArray(c.on) ? c.on : [c.on]).filter((i) => typeof i === 'string' && st[i]);
   // a still camera frames where they start and where they end up, so nobody walks out of the picture
-  const spots = (id) => { if (c.follow) return [st[id]]; const from = st['@' + id], to = st['$' + id]; return (Math.abs(from.x) > 3.3 && Math.abs(to.x) < 3.3 && to.y < 3 ? [to] : [from, to]).map((s) => (s.y < -0.6 || s.y > 3 ? { ...s, y: 0 } : s)); }; // sinking into a hole or dropping in from above: the picture stays on the ground
-  for (const id of ids) for (const s of spots(id)) { const o = thing(id), h = o.H * s.scale * (['sit', 'lounge', 'crouch', 'kneel'].includes(s.pose) ? 0.93 : s.pose === 'lie' ? 0.35 : 1), r = Math.max(o.R * s.scale, 0.5 * s.puff * s.scale); const top = s.y + h + (s.puff > 1.2 ? (s.puff - 1) * 0.6 : 0); box3.expandByPoint(V(s.x - r, s.y + (c.size === 'close' ? h * 0.52 : c.size === 'extreme' ? h * 0.66 : 0), s.z)); box3.expandByPoint(V(s.x + r, top, s.z)); }
+  const spots = (id) => { if (c.live && st[id].inHand) return [{ ...st[id], y: st[id].y + thing(id).mid.y - thing(id).H / 2 }]; if (c.live) return [st[id]]; if (c.follow) return [st[id]]; const from = st['@' + id], to = st['$' + id]; return (Math.abs(from.x) > 3.3 && Math.abs(to.x) < 3.3 && to.y < 3 ? [to] : [from, to]).map((s) => (s.y < -0.6 || s.y > 3 ? { ...s, y: 0 } : s)); }; // sinking into a hole or dropping in from above: the picture stays on the ground
+  for (const id of ids) for (const s of spots(id)) { const o = thing(id), h = o.H * s.scale * (['sit', 'lounge', 'crouch', 'kneel'].includes(s.pose) ? 0.93 : s.pose === 'lie' ? 0.35 : 1), r = Math.max(o.R * s.scale, 0.5 * s.puff * s.scale); const top = s.y + h + (s.puff > 1.2 ? (s.puff - 1) * 0.6 : 0); box3.expandByPoint(V(s.x - r, s.y + (props[id] || (c.live && o.animal) ? 0 : c.size === 'close' ? h * 0.52 : c.size === 'extreme' ? h * 0.66 : 0), s.z)); box3.expandByPoint(V(s.x + r, top, s.z)); }
+  if (c.live) for (const id of ids) if (props[id]) { props[id].updateMatrixWorld(true); box3.union(new T.Box3().setFromObject(props[id])); }
   if (box3.isEmpty()) { const p = Array.isArray(c.on) && typeof c.on[0] === 'number' ? c.on : [0, 1.6, 0]; box3.expandByPoint(V(p[0] - 1.6, p[1] - 1.4, p[2])); box3.expandByPoint(V(p[0] + 1.6, p[1] + 1.4, p[2])); }
   const size = box3.getSize(V(0, 0, 0)), mid = box3.getCenter(V(0, 0, 0)), fov = c.size === 'wide' ? 52 : 46, tan = Math.tan((fov * Math.PI) / 360), pad = { wide: 1.42, medium: 1.3, close: 1.22, extreme: 1.05 }[c.size] ?? 1.3;
   let d = Math.max((size.y * pad) / (2 * tan * 0.62), (size.x * (c.size === 'wide' ? 1.12 : 1.12)) / (2 * tan * (W / H))) + size.z / 2 + 0.6; if (c.size === 'wide') d = Math.max(d, 7.5);
@@ -269,9 +278,15 @@ function shoot(shot, st, t) {
   const a = { front: [0.1, 0.12], left: [-0.62, 0.12], right: [0.62, 0.12], low: [0.12, -0.12], high: [0.1, 0.62], top: [0.02, 1.25], behind: [Math.PI - 0.3, 0.22] }[c.from] ?? [0.1, 0.12]; let [ya, pi] = a; if (c.move === 'slide') ya += mix(-0.22, 0.22, k);
   const y = mid.y - (2 * tan * d) * 0.055, pos = V(mid.x + Math.sin(ya) * Math.cos(pi) * d, Math.max(0.55, y + Math.sin(pi) * d), mid.z + Math.cos(ya) * Math.cos(pi) * d);
   const g = sets[shot.set]; if (g.indoor) { pos.x = cl(pos.x, -7.4, 7.4); pos.y = Math.min(pos.y, 8.9); }
-  cam.fov = fov; cam.up.set(0, 1, 0); if (c.move === 'shake') { pos.x += 0.09 * Math.sin(t * 47); pos.y += 0.07 * Math.sin(t * 39); }
+  return { pos, look: V(mid.x, y, mid.z), fov };
+}
+/** The shot's camera, and its zooms: on a word it punches in on the one thing that makes the joke, and stays there until the next one. */
+function shoot(shot, st, t) {
+  const c = shot.cam; let v = aim(c, shot, st, t);
+  for (const z of shot.zoom ?? []) { if (t < z.t) break; const w = aim({ size: z.size, on: z.on, from: z.from ?? c.from, live: true }, shot, st, t), k = eo((t - z.t) / 0.2); v = { pos: v.pos.clone().lerp(w.pos, k), look: v.look.clone().lerp(w.look, k), fov: mix(v.fov, w.fov, k) }; }
+  const { pos, look, fov } = v; cam.fov = fov; cam.up.set(0, 1, 0); if (c.move === 'shake') { pos.x += 0.09 * Math.sin(t * 47); pos.y += 0.07 * Math.sin(t * 39); }
   const boom = shot.fx.filter((f) => f.kind === 'boom' && t >= f.t).pop(); if (boom) { const q = 0.3 * Math.exp(-(t - boom.t) * 2.6); pos.x += q * Math.sin(t * 83); pos.y += q * Math.sin(t * 71); }
-  cam.position.copy(pos); cam.lookAt(mid.x, y, mid.z); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  cam.position.copy(pos); cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
 }
 function effects(shot, t) {
   puffs.forEach((p) => { p.visible = false; }); bits.forEach((b) => { b.visible = false; });
@@ -352,10 +367,20 @@ window.frame = (t, q = 0.93) => {
   if (shot.card) { g2.fillStyle = '#0d0e14'; g2.fillRect(0, 0, W, H); fitText(g2, shot.card, W / 2, H * 0.44, 860, 620, '#f7f4ec', 150); }
   caption(t); return o2.toDataURL('image/jpeg', q);
 };
+/** How plainly a phone viewer sees the one thing a joke depends on: the longest time in its shots that it is big, in the picture, above the caption and not covered. */
+function plain(clue) {
+  let best = 0; for (const i of clue.shots) { const s = P.shots[i]; let run = 0, last = null;
+    for (let t = s.t0 + 0.04; t < s.t1; t += 0.12) { const { st } = render3d(t), o = thing(clue.id), q = st[clue.id]; let ok = false;
+      if (o && q?.vis) { o.updateMatrixWorld(true); const b = new T.Box3(), m = []; o.traverse((x) => { if (x.isMesh && x.visible) { m.push(x); b.union(new T.Box3().setFromObject(x)); } }); let x0 = 1, x1 = -1, y0 = 1, y1 = -1; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const p = V(x, y, z).project(cam); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+        x0 = Math.max(-1, x0); x1 = Math.min(1, x1); y0 = Math.max(-0.4, y0); y1 = Math.min(1, y1); if ((x1 - x0) / 2 >= 0.24 && (y1 - y0) / 2 >= 0.08 || (y1 - y0) / 2 >= 0.24) { let hit = 0, all = 0; const ray = new T.Raycaster(), mine = new Set(m), solid = []; for (const k in actors) if (actors[k].visible) solid.push(actors[k]); for (const k in props) if (props[k].visible) solid.push(props[k]);
+          for (const u of [0.3, 0.5, 0.7]) for (const w of [0.3, 0.5, 0.7]) { ray.setFromCamera(new T.Vector2(mix(x0, x1, u), mix(y0, y1, w)), cam); const h = ray.intersectObjects(solid, true).find((e) => e.object.visible); if (!h) continue; all++; if (mine.has(h.object)) hit++; } ok = all > 0 && hit / all >= 0.6; } }
+      if (ok) { run += last === null ? 0 : t - last; last = t; best = Math.max(best, run); } else { run = 0; last = null; } } } return best;
+}
+window.obvious = () => (P.clues ?? []).map((c) => ({ ...c, secs: plain(c) }));
 /** Facts measured in the middle of each shot: is what it is about in the picture, and does anyone stand inside someone else? */
 window.measure = () => P.shots.map((s) => {
   const t = (s.t0 + s.t1) / 2, { shot, st } = render3d(t); if (shot.card || shot.paper) return { framed: 1, clear: 1, hits: [], lost: [], named: 0, air: [] };
-  const ids = (Array.isArray(shot.cam.on) ? shot.cam.on : [shot.cam.on]).filter((i) => st[i]?.vis && st[i].y < 9); const seen = ids.filter((id) => { const q = st[id], o = thing(id), p = V(q.x, q.y + o.H * q.scale * 0.7, q.z).project(cam); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1; });
+  const near = (shot.zoom ?? []).filter((z) => z.t <= t).pop()?.on ?? shot.cam.on, ids = (Array.isArray(near) ? near : [near]).filter((i) => st[i]?.vis && st[i].y < 9); const seen = ids.filter((id) => { const q = st[id], o = thing(id), p = V(q.x, q.y + o.H * q.scale * 0.7, q.z).project(cam); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1; });
   const who = shot.cast.map((c) => c.id).filter((i) => st[i]?.vis), hits = []; for (let a = 0; a < who.length; a++) for (let b = a + 1; b < who.length; b++) { const p = st[who[a]], q = st[who[b]], min = (actors[who[a]].R * p.scale + actors[who[b]].R * q.scale) * 0.72; if (Math.hypot(p.x - q.x, p.z - q.z) < min && Math.abs(p.y - q.y) < 2) hits.push(`${who[a]} and ${who[b]}`); }
   // what the narrator names: in the picture on its word, or a moment later in the shot
   const lost = (s.shows ?? []).filter((w) => ![w.t, (w.t + s.t1) / 2, s.t1 - 0.06].some((u) => { const { st: q } = render3d(u), a = q[w.id], o = a && thing(w.id); if (!a?.vis) return false; const top = a.y + o.H * a.scale * cl(a.sq ?? 1, 0.1, 1.5); if (top < 0.02) return false; const y = Math.abs(a.roll) > 150 ? a.y - o.H * a.scale * 0.8 : Math.max(0.05, a.y + o.H * a.scale * 0.55), p = V(a.x, y, a.z).project(cam); return Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98 && p.z < 1; })).map((w) => `"${w.word}" (${w.id})`);

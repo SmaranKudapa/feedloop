@@ -29,8 +29,8 @@
    "pants": "#3a4a6b",
    "hat": "cap",
    "skin": "#d9a27c",
-   "beard": true,
-   "hair": "#8a5a2c"
+   "hair": "#8a5a2c",
+   "facial": "walrus"
   },
   {
    "id": "calf",
@@ -1205,19 +1205,22 @@
    "kind": "called_it",
    "setup": "The farmer calmly says he is not going down there.",
    "turn": "He falls in on the word \"safe\", and at the end he lives in the cave.",
-   "why_funny": "The only one who refused is the one who ends up there for good."
+   "why_funny": "The only one who refused is the one who ends up there for good.",
+   "see": "owner"
   },
   {
    "kind": "narrator_corrected",
    "setup": "The narrator says the rescuer was not scared at all.",
    "turn": "The rescuer looks at us and shakes his head.",
-   "why_funny": "He would rather be honest than brave."
+   "why_funny": "He would rather be honest than brave.",
+   "see": "f1"
   },
   {
    "kind": "cut_off",
    "setup": "Everyone is told the ground is safe.",
    "turn": "The ground opens in the middle of the word.",
-   "why_funny": "The proof arrives before the sentence is over."
+   "why_funny": "The proof arrives before the sentence is over.",
+   "see": "owner"
   }
  ]
 }

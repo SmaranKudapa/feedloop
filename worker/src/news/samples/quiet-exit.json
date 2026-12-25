@@ -1,0 +1,467 @@
+{
+ "why_it_works": "Nobody says a word about the smell. They only move, politely, one after the other, and the narrator finds a kind phrase for it. The man at the desk is the only one who doesn't know, and his explanation is the nicest one possible.",
+ "cast": [
+  {
+   "id": "man",
+   "kind": "person",
+   "shirt": "#3c78d8",
+   "pants": "#22252e",
+   "hair": "#4a2a18",
+   "style": "flat",
+   "glasses": true
+  },
+  {
+   "id": "a",
+   "kind": "person",
+   "shirt": "#c9553a",
+   "pants": "#2b3350",
+   "skin": "#a86b45",
+   "hair": "#1d1a22",
+   "style": "bun"
+  },
+  {
+   "id": "b",
+   "kind": "person",
+   "shirt": "#3aa17e",
+   "pants": "#22252e",
+   "skin": "#e8b48c",
+   "hair": "#b5532a",
+   "style": "spiky"
+  },
+  {
+   "id": "c",
+   "kind": "person",
+   "shirt": "#8a8f98",
+   "pants": "#1b1c24",
+   "skin": "#c98a5e",
+   "hair": "#1d1a22",
+   "style": "long"
+  }
+ ],
+ "props": [
+  {
+   "id": "fish",
+   "parts": [
+    {
+     "shape": "cyl",
+     "size": [
+      1.1,
+      0.08,
+      0.9
+     ],
+     "at": [
+      0,
+      0.04,
+      0
+     ],
+     "color": "#ffffff"
+    },
+    {
+     "shape": "ball",
+     "size": [
+      0.8,
+      0.24,
+      0.36
+     ],
+     "at": [
+      -0.05,
+      0.18,
+      0
+     ],
+     "color": "#7f9bb0"
+    },
+    {
+     "shape": "cone",
+     "size": [
+      0.34,
+      0.32,
+      0.2
+     ],
+     "at": [
+      0.42,
+      0.18,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      90
+     ],
+     "color": "#6a8499"
+    }
+   ]
+  },
+  {
+   "id": "desk",
+   "kind": "desk"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "quiet_exit",
+   "say": "This man warmed up *fish* at his desk.",
+   "set": "office",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "man",
+     "a",
+     "b"
+    ],
+    "move": "push",
+    "zoom": [
+     {
+      "at": "fish",
+      "on": [
+       "fish"
+      ],
+      "size": "medium"
+     },
+     {
+      "at": "desk+0.35",
+      "on": [
+       "a",
+       "man",
+       "b"
+      ],
+      "size": "wide"
+     }
+    ]
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0,
+      -1.2
+     ],
+     "face": "happy"
+    },
+    {
+     "id": "a",
+     "at": [
+      -2.7,
+      -0.6
+     ],
+     "turn": 30,
+     "face": "calm"
+    },
+    {
+     "id": "b",
+     "at": [
+      2.7,
+      -0.6
+     ],
+     "turn": -30,
+     "face": "calm"
+    }
+   ],
+   "props": [
+    {
+     "id": "desk",
+     "at": [
+      0,
+      -0.3
+     ]
+    },
+    {
+     "id": "fish",
+     "at": [
+      0,
+      -0.2
+     ],
+     "y": 1.33
+    }
+   ],
+   "acts": [
+    {
+     "who": "a",
+     "do": "face",
+     "at": "fish",
+     "to": "disgusted"
+    },
+    {
+     "who": "b",
+     "do": "face",
+     "at": "fish+0.2",
+     "to": "disgusted"
+    }
+   ],
+   "fx": [
+    {
+     "kind": "gas",
+     "at": "fish",
+     "on": "fish",
+     "size": 0.35
+    }
+   ],
+   "sounds": [
+    {
+     "s": "ding",
+     "at": 0.1,
+     "v": 1
+    }
+   ],
+   "shows": [
+    {
+     "word": "man",
+     "id": "man"
+    },
+    {
+     "word": "fish",
+     "id": "fish"
+    },
+    {
+     "word": "desk",
+     "id": "desk"
+    }
+   ],
+   "hold": 0.45
+  },
+  {
+   "gag": "quiet_exit",
+   "say": "His team gave him some *space.*",
+   "mood": "dim",
+   "music": "eerie",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "man",
+     "a",
+     "b"
+    ],
+    "move": "still"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0,
+      -1.2
+     ],
+     "face": "love"
+    },
+    {
+     "id": "a",
+     "at": [
+      -2.5,
+      -0.6
+     ],
+     "turn": 30,
+     "face": "side_r"
+    },
+    {
+     "id": "b",
+     "at": [
+      2.5,
+      -0.6
+     ],
+     "turn": -30,
+     "face": "side_l"
+    },
+    {
+     "id": "c",
+     "at": [
+      -3.6,
+      -2.4
+     ],
+     "turn": 30,
+     "face": "nervous"
+    }
+   ],
+   "props": [
+    {
+     "id": "desk",
+     "at": [
+      0,
+      -0.3
+     ]
+    },
+    {
+     "id": "fish",
+     "at": [
+      0,
+      -0.2
+     ],
+     "y": 1.33
+    }
+   ],
+   "acts": [
+    {
+     "who": "a",
+     "do": "go",
+     "at": 0.1,
+     "to": [
+      -4.6,
+      -0.8
+     ],
+     "dur": 1.7,
+     "end": 60,
+     "style": "back"
+    },
+    {
+     "who": "b",
+     "do": "go",
+     "at": 0.6,
+     "to": [
+      4.6,
+      -0.8
+     ],
+     "dur": 1.7,
+     "end": -60,
+     "style": "back"
+    }
+   ],
+   "sounds": [
+    {
+     "s": "tiptoe",
+     "at": 0.2,
+     "v": 1
+    }
+   ],
+   "hold": 0.3,
+   "shows": [
+    {
+     "word": "team",
+     "id": "a"
+    },
+    {
+     "word": "him",
+     "id": "man"
+    }
+   ]
+  },
+  {
+   "gag": "quiet_exit",
+   "say": "Then they gave him the whole *building.*",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "man"
+    ],
+    "move": "pull"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0,
+      -1.2
+     ],
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "desk",
+     "at": [
+      0,
+      -0.3
+     ]
+    },
+    {
+     "id": "fish",
+     "at": [
+      0,
+      -0.2
+     ],
+     "y": 1.33
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "look_around",
+     "at": "whole",
+     "dur": 1.6
+    }
+   ],
+   "fx": [
+    {
+     "kind": "gas",
+     "at": 0,
+     "on": "fish",
+     "size": 0.32
+    }
+   ],
+   "sounds": [
+    {
+     "s": "click",
+     "at": "building",
+     "v": 1
+    }
+   ],
+   "hold": 0.5,
+   "witness": {
+    "leaves": "whole"
+   },
+   "shows": [
+    {
+     "word": "him",
+     "id": "man"
+    }
+   ],
+   "mood": "dim"
+  },
+  {
+   "gag": "quiet_exit",
+   "say": "He thinks he got a *promotion.*",
+   "mood": "cozy",
+   "music": "soft",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "man",
+     "desk"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
+      0,
+      -1.2
+     ],
+     "face": "proud"
+    }
+   ],
+   "props": [
+    {
+     "id": "desk",
+     "at": [
+      0,
+      -0.3
+     ]
+    },
+    {
+     "id": "fish",
+     "at": [
+      0,
+      -0.2
+     ],
+     "y": 1.33
+    }
+   ],
+   "acts": [
+    {
+     "who": "man",
+     "do": "nod",
+     "at": "promotion"
+    }
+   ],
+   "hold": 0.9,
+   "witness": {
+    "show": false
+   },
+   "shows": [
+    {
+     "word": "He",
+     "id": "man"
+    }
+   ]
+  }
+ ]
+}
