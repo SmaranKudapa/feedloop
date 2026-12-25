@@ -18,7 +18,7 @@ const TAU = Math.PI * 2;
 const INK = '#24151c';
 export const setView = { base: 1 };
 /** Shore geography for this frame: which side the water is on (-1 left, 1 right, 0 behind/none). Set by the engine. */
-export const setOpts = { waterSide: 0 };
+export const setOpts = { waterSide: 0, inWater: false };
 
 const rnd = (i: number, k = 0) => { const x = Math.sin(i * 127.1 + k * 311.7 + 0.5) * 43758.5453; return x - Math.floor(x); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -81,6 +81,8 @@ function tree(ctx: Ctx, p: Pal, z: number, kind: number, h: number, t: number, s
   }
   ctx.restore();
 }
+/** The tree prop: the same inked, shaded tree the forests are made of. */
+export const propTree = (ctx: Ctx, p: Pal, t: number) => tree(ctx, p, 300, 0, 1500, t, 5, mix(p.near, '#5a8a38', 0.65));
 function bush(ctx: Ctx, p: Pal, z: number, w: number, leaf: string, seed: number, flowers?: string) {
   ctx.strokeStyle = air(p, INK, z); ctx.lineWidth = inkW(z) * 0.8;
   const c = air(p, leaf, z);
@@ -304,7 +306,7 @@ function sea(ctx: Ctx, cam: Cam, p: Pal, t: number, zNear: number, river = false
   zNear = Math.max(zNear, (cam.z ?? 0) - DIST + 200);
   const yh = cam.horizon, yn = Math.min(H + 10, groundY(cam, zNear));
   if (yn <= yh) return;
-  const deep = mix(river ? '#2a6a7a' : '#1f4a7a', p.skyBot, 0.35), shallow = mix(deep, p.light, 0.25);
+  const deep = mix(river ? '#2a6a7a' : '#1f4a7a', p.skyBot, setOpts.inWater ? 0.16 : 0.28), shallow = mix(deep, p.light, 0.25);
   const g = ctx.createLinearGradient(0, yh, 0, yn); g.addColorStop(0, mix(p.skyBot, deep, 0.4)); g.addColorStop(1, shade(deep, -0.15));
   ctx.fillStyle = g; ctx.fillRect(0, yh, W, yn - yh);
   // wave lines in perspective, rolling toward us
@@ -451,7 +453,8 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
     }
     case 'ocean': {
       const ws = setOpts.waterSide;
-      if (ws) seaSide(ctx, cam, p, t, ws); else sea(ctx, cam, p, t, 1300);
+      if (ws) seaSide(ctx, cam, p, t, ws); else sea(ctx, cam, p, t, setOpts.inWater ? -1500 : 1300);
+      if (setOpts.inWater) break;
       for (let i = 0; i < 3; i++) if (put(ctx, cam, (i - 1) * 4000 + 1200, 9000, 2500)) { ctx.fillStyle = air(p, p.far, 9000); ctx.beginPath(); ctx.moveTo(-1500, 0); ctx.quadraticCurveTo(0, -500 - i * 100, 1500, 0); ctx.closePath(); ctx.fill(); }
       if (!ws) shore(ctx, cam, p, t, 1300);
       const land = (x: number) => !ws || Math.sign(x) !== ws;
@@ -494,7 +497,7 @@ export function drawSet(ctx: Ctx, scene: Scene, p: Pal, cam: Cam, t: number, moo
     case 'river': {
       for (let i = 0; i < 5; i++) if (put(ctx, cam, (i - 2) * 1500, 6500, 900)) shikhara(ctx, p, 6500, 0.55 + rnd(i, 1) * 0.3, t);
       for (let i = 0; i < 14; i++) if (put(ctx, cam, (i - 7) * 700, 6000, 700)) tree(ctx, p, 6000, (i * 3) % 3, 1500, t, i, '#3f6a32');
-      if (setOpts.waterSide) seaSide(ctx, cam, p, t, setOpts.waterSide, true); else { sea(ctx, cam, p, t, 1800, true); shore(ctx, cam, p, t * 0.4, 1800); }
+      if (setOpts.waterSide) seaSide(ctx, cam, p, t, setOpts.waterSide, true); else if (setOpts.inWater) { sea(ctx, cam, p, t, -1500, true); break; } else { sea(ctx, cam, p, t, 1800, true); shore(ctx, cam, p, t * 0.4, 1800); }
       if (put(ctx, cam, 1200, 3600, 700)) { ctx.fillStyle = air(p, '#6a4424', 3600); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.translate(0, Math.sin(t * 1.2) * 12); ctx.beginPath(); ctx.moveTo(-420, -40); ctx.quadraticCurveTo(0, 60, 420, -40); ctx.lineTo(360, -110); ctx.lineTo(-360, -110); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = air(p, '#e8dcc0', 3600); ctx.beginPath(); ctx.moveTo(0, -110); ctx.lineTo(0, -520); ctx.lineTo(260, -160); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       for (let k = 0; k < 7; k++) { const z = 1700 - k * 260; if (put(ctx, cam, -1500 - k * 40, z, 900)) { ctx.fillStyle = air(p, shade('#c8a87a', -k * 0.04), z); ctx.strokeStyle = air(p, INK, z); ctx.lineWidth = inkW(z) * 0.6; ctx.fillRect(-900, -k * 0 - 90, 1200, 90); ctx.strokeRect(-900, -90, 1200, 90); } }
       if (night) for (let i = 0; i < 18; i++) { const z = 2200 + (i * 400 + t * 120) % 4000; if (put(ctx, cam, (rnd(i, 2) - 0.5) * 3000 + t * 30 % 400, z, 60)) { ctx.fillStyle = '#b8642a'; ctx.beginPath(); ctx.ellipse(0, -6, 40, 14, 0, 0, TAU); ctx.fill(); flame(ctx, 0, -14, 0.8, t + i); } }

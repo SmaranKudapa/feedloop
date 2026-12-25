@@ -45,6 +45,9 @@ export interface Rig {
   glow: number;
   lie?: number; // 0..1 lying down (the engine rotates the body to the ground)
   pitch?: number; // 0..1 body tipped forward to horizontal (flying)
+  noShadow?: boolean; // the story engine draws the shadow itself (on the ground, away from the sun)
+  hipX?: number; // the hips shifted over one foot (weight), feet staying put
+  trail?: number; // what trails behind the body: + = blown to screen right (scarf ends, long hair)
   hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number } }; // items or props in each hand, or one object in both hands
   nock?: number; // 0..1 an arrow is drawn on the bow (string pulled back to the other hand)
   itemRot?: { near?: number; far?: number }; // extra turn of what each hand holds (radians, + toward the facing side)
@@ -282,15 +285,16 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   ctx.save();
   ctx.scale(d.height ?? 1, d.height ?? 1);
   // ground contact shadow (stays on the ground when the body lifts)
-  if (r.seat !== 'sit') noInk(() => { const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, g.hemW * 1.9); sg.addColorStop(0, `rgba(0,0,0,${0.34 / (1 + Math.max(0, r.bob) / 200)})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, 0.16); ctx.beginPath(); ctx.arc(0, 0, g.hemW * 1.9, 0, TAU); ctx.fill(); ctx.restore(); });
+  if (r.seat !== 'sit' && !r.noShadow) noInk(() => { const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, g.hemW * 1.9); sg.addColorStop(0, `rgba(0,0,0,${0.34 / (1 + Math.max(0, r.bob) / 200)})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, 0.16); ctx.beginPath(); ctx.arc(0, 0, g.hemW * 1.9, 0, TAU); ctx.fill(); ctx.restore(); });
   // lying down: the body pivots about the feet onto the ground (head away from the facing side)
   const lie = r.lie ?? 0;
   if (lie > 0.01) { ctx.translate(f * g.H * 0.5 * lie, -30 * lie); ctx.rotate(-f * lie * Math.PI / 2 * 0.96); }
   ctx.translate(0, -r.bob);
   // flying: the whole body tips forward about the hips until it is almost horizontal, head leading
   if (r.pitch) { const cy = g.H * -0.5; ctx.translate(0, cy); ctx.rotate(f * r.pitch * 1.42); ctx.translate(0, -cy); }
-  if (r.lean) { ctx.translate(0, -g.H * 0.3); ctx.rotate(r.lean * f); ctx.translate(0, g.H * 0.3); }
-  const breathe = 1 + Math.sin(r.t * 1.9) * 0.008;
+  if (r.lean) ctx.rotate(r.lean * f * 0.8); // about the feet, so they stay on the ground
+  if (r.hipX) ctx.translate(r.hipX, 0); // the feet take it back out (legs), so they stay planted
+  const breathe = 1 + Math.sin(r.t * 1.75) * 0.011;
   // seated / kneeling / crouching lower the upper body; the body frame is shared with the arm IK
   const { drop, sNear, sFar, headX } = frameOf(d, r);
   // the chest bend turns the whole upper body (arms, back hair, head) about the waist, so nothing comes apart
@@ -308,12 +312,12 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
 
   ctx.save(); ctx.scale(1, breathe); ctx.translate(0, drop - drop / breathe);
   // --- tail, hair mass, quiver, sash ends, the raised pair of arms (4-armed gods), the far arm
-  if (!d.head || d.head === 'human') { ctx.save(); chestT(ctx); headT(ctx); ctx.translate(headX - hf * hay * g.faceW * 0.12, drop); backHair(ctx, g, d, r.t); ctx.restore(); }
+  if (!d.head || d.head === 'human') { ctx.save(); chestT(ctx); headT(ctx); ctx.translate(headX - hf * hay * g.faceW * 0.12, drop); backHair(ctx, g, d, r.t, r.trail ?? 0); ctx.restore(); }
   ctx.save(); ctx.translate(0, drop);
   if (d.extras?.tail) { ctx.save(); ctx.scale(-f, 1); tail(ctx, g, d.fur ?? skin, r.t); ctx.restore(); }
   if (d.extras?.quiver) { ctx.save(); ctx.scale(-f, 1); quiver(ctx, g); ctx.restore(); }
   const sash = d.outfit.sash ?? '';
-  if (sash) sashBehind(ctx, g, sash, r.t, f, ay);
+  if (sash) sashBehind(ctx, g, sash, r.t, f, ay, r.trail ?? 0);
   ctx.restore();
   ctx.save(); chestT(ctx);
   if (d.extras?.arms === 4 && r.upper) {
@@ -394,18 +398,36 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
 }
 
 // ---------------------------------------------------------------- body
-function sashBehind(ctx: Ctx, g: G, c: string, t: number, f: number, ay: number) {
-  // the scarf ends hang well outside the arms so they never blend into them (owner, Dec 8)
-  ctx.fillStyle = shade(c, -0.12);
+function sashBehind(ctx: Ctx, g: G, c: string, t: number, f: number, ay: number, trail: number) {
+  // the scarf ends hang well outside the arms so they never blend into them (owner, Dec 8); each is a strip of cloth
+  // that ripples from the shoulder down and swings out behind when the body moves (Dec 24 2026: no more stiff boards)
+  const len = g.hipY + 215 - g.shY, N = 9;
   for (const s of [-1, 1]) {
-    const far = s === f, sw = Math.sin(t * 1.6 + s) * 10;
-    const x0 = s * (g.shW - 10) * (far ? 1 - 0.45 * ay : 1), out = s * (far ? 26 : 62);
-    ctx.beginPath();
-    ctx.moveTo(x0, g.shY + 8);
-    ctx.bezierCurveTo(x0 + out * 1.2, g.shY + 160, x0 + out * 1.3 + sw, g.waistY + 80, x0 + out + sw, g.hipY + 170);
-    ctx.lineTo(x0 + out * 0.55 + sw, g.hipY + 180);
-    ctx.bezierCurveTo(x0 + out * 0.7, g.waistY + 70, x0 + out * 0.5, g.shY + 150, x0 - s * 26, g.shY + 30);
-    ctx.closePath(); ctx.fill();
+    const far = s === f, x0 = s * (g.shW - 12) * (far ? 1 - 0.45 * ay : 1), out = s * (far ? 26 : 60);
+    const L: [number, number][] = [], R: [number, number][] = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, wave = Math.sin(t * 2.3 - u * 3.4 + s * 1.3) * 17 * u * u + Math.sin(t * 5.1 - u * 6 + s) * 5 * u * Math.min(1, Math.abs(trail) + 0.25);
+      const x = x0 + out * Math.sin(Math.min(1, u * 1.5) * Math.PI / 2) + wave + trail * 190 * u ** 1.6, y = g.shY + 10 + len * u * (1 - 0.2 * Math.min(1, Math.abs(trail)) * u);
+      const w = (13 + 19 * Math.sin(Math.min(1, u * 1.25) * Math.PI / 2)) * (0.86 + 0.14 * Math.cos(t * 2.3 - u * 5 + s));
+      L.push([x - w, y]); R.push([x + w, y + 4 * s]);
+    }
+    const strip = () => { ctx.beginPath(); smoothTo(ctx, L, true); smoothTo(ctx, [...R].reverse(), false); ctx.closePath(); };
+    const gr = ctx.createLinearGradient(0, g.shY, 0, g.shY + len); gr.addColorStop(0, shade(c, -0.3)); gr.addColorStop(0.45, shade(c, -0.08)); gr.addColorStop(1, shade(c, -0.2));
+    ctx.fillStyle = gr; strip(); ctx.fill();
+    noInk(() => {
+      ctx.save(); strip(); ctx.clip();
+      ctx.strokeStyle = rgba(shade(c, -0.5), 0.35); ctx.lineWidth = 4; ctx.beginPath(); smoothTo(ctx, L.map(([x, y], i) => [x * 0.62 + R[i][0] * 0.38, y]), true); ctx.stroke();
+      ctx.strokeStyle = rgba('#ffe9b0', 0.75); ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(L[N][0], L[N][1] - 12); ctx.lineTo(R[N][0], R[N][1] - 12); ctx.stroke(); // a gold hem
+      ctx.restore();
+    });
+  }
+}
+/** A smooth curve through points (start: moveTo the first, else lineTo it). */
+export function smoothTo(ctx: Ctx, p: [number, number][], start: boolean) {
+  if (start) ctx.moveTo(p[0][0], p[0][1]); else ctx.lineTo(p[0][0], p[0][1]);
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+    ctx.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
   }
 }
 
@@ -501,7 +523,7 @@ function legs(ctx: Ctx, g: G, d: CharDesign, r: Rig, f: number, ay: number, drop
     const base = which === 'near' ? -f * 40 * (1 - 0.35 * ay) : f * 40 * (1 - 0.6 * ay) + f * 16 * ay;
     const [dx, lift] = r.feet[which];
     if (kneel) return which === 'near' ? { x: -f * 70, y: -10 } : { x: f * 150, y: 0 };
-    return { x: base + f * dx, y: -lift };
+    return { x: base + f * dx - (r.hipX ?? 0), y: -lift };
   };
   const knee = (h: { x: number; y: number }, ft: { x: number; y: number }, which: 'near' | 'far') => {
     if (kneel && which === 'near') return { x: f * 40, y: -20 };
@@ -516,19 +538,36 @@ function legs(ctx: Ctx, g: G, d: CharDesign, r: Rig, f: number, ay: number, drop
   const skirt = len === 'saree' || len === 'robe';
   for (const which of order) {
     const h = hips[which], ft = foot(which), kn = knee(h, ft, which);
-    const T = g.legT * (which === 'far' ? 0.92 : 1);
-    // shin skin (visible below knee-length garments) and the foot
-    ctx.fillStyle = shade(skin, which === 'far' ? -0.12 : 0);
-    if (len === 'knee' || kneel) limb(ctx, kn.x, kn.y, T * 0.85, ft.x, ft.y - 18, T * 0.6);
-    ctx.fillStyle = shade(skin, which === 'far' ? -0.1 : -0.02);
-    ctx.beginPath(); ctx.ellipse(ft.x + f * 16, ft.y - 10, 34 * k, 14 * k, 0, 0, TAU); ctx.fill();
-    noInk(() => { ctx.fillStyle = gold; ctx.fillRect(ft.x - 14 * k, ft.y - 34 * k, 28 * k, 7 * k); });
+    const T = g.legT * (which === 'far' ? 0.92 : 1), dark = which === 'far' ? -0.14 : 0;
+    // a leg is one shape: every part is inked first, then filled, so no seam shows at the knee
+    const solid = (parts: Path2D[], fill: any) => {
+      ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = ink.width * 2; ctx.lineJoin = 'round';
+      if (!ink.suspend) for (const q of parts) ctx.stroke(q);
+      ctx.fillStyle = fill; for (const q of parts) ctx.fill(q);
+      ctx.restore();
+    };
+    // the foot: heel, arch and toes, pointing the way they face; toes drop while the foot is in the air
+    const lift = Math.max(0, -ft.y), tilt = f * Math.min(0.75, lift / 170) * 0.8;
+    ctx.save(); ctx.translate(ft.x, ft.y); ctx.rotate(tilt);
+    const long = k * (1 - 0.3 * (1 - ay));
+    ctx.fillStyle = shade(skin, which === 'far' ? -0.14 : -0.03);
+    ctx.beginPath(); ctx.moveTo(-f * 22 * long, -4 * k); ctx.quadraticCurveTo(-f * 26 * long, -30 * k, -f * 12 * long, -36 * k); ctx.lineTo(f * 16 * long, -36 * k);
+    ctx.quadraticCurveTo(f * 28 * long, -22 * k, f * 50 * long, -17 * k); ctx.quadraticCurveTo(f * 66 * long, -9 * k, f * 56 * long, 0); ctx.lineTo(-f * 14 * long, 0); ctx.quadraticCurveTo(-f * 22 * long, 0, -f * 22 * long, -4 * k); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (len === 'knee' || kneel) solid([limbPath(kn.x, kn.y, T * 0.95, ft.x, ft.y - 24 * k, T * 0.56), (() => { const q = new Path2D(); q.ellipse(kn.x + (ft.x - kn.x) * 0.3 - f * T * 0.16, kn.y + (ft.y - kn.y) * 0.3, T * 0.86, T * 1.5, Math.atan2(ft.y - kn.y, ft.x - kn.x) - Math.PI / 2, 0, TAU); return q; })()], shade(skin, which === 'far' ? -0.14 : 0));
+    noInk(() => { ctx.fillStyle = goldFill(ctx, ft.x - 16 * k, 0, ft.x + 16 * k, 0, gold); ctx.fillRect(ft.x - 15 * k, ft.y - 44 * k, 30 * k, 9 * k); });
     if (skirt) continue;
-    // the garment leg: a loose tube over thigh and (ankle length) shin
-    ctx.fillStyle = shade(c, which === 'far' ? -0.14 : 0);
-    limb(ctx, h.x, h.y - 20, T * 1.5, kn.x, kn.y, T * 1.25);
-    if (len !== 'knee' && !(kneel && which === 'near')) limb(ctx, kn.x, kn.y, T * 1.22, ft.x, ft.y - 30, T * 1.05);
-    if (kneel && which === 'near') limb(ctx, kn.x, kn.y, T * 1.15, ft.x, ft.y - 20, T * 0.95);
+    // the dhoti: full at the thigh, gathered at the calf
+    const gr = ctx.createLinearGradient(h.x - T * 1.6, 0, h.x + T * 1.6, 0); gr.addColorStop(f > 0 ? 0 : 1, shade(c, dark - 0.2)); gr.addColorStop(0.5, shade(c, dark)); gr.addColorStop(f > 0 ? 1 : 0, shade(c, dark + 0.1));
+    const parts = [limbPath(h.x, h.y - 20, T * 1.55, kn.x, kn.y, T * 1.36)];
+    if (len !== 'knee' && !(kneel && which === 'near')) parts.push(limbPath(kn.x, kn.y, T * 1.36, ft.x, ft.y - 52 * k, T * 0.82));
+    if (kneel && which === 'near') parts.push(limbPath(kn.x, kn.y, T * 1.2, ft.x, ft.y - 20, T * 0.9));
+    solid(parts, gr);
+    noInk(() => { // cloth folds that run with the leg
+      ctx.strokeStyle = rgba(shade(c, -0.5), 0.34); ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      for (const o of [-0.7, 0, 0.65]) { ctx.beginPath(); ctx.moveTo(h.x + o * T * 1.1, h.y + 60 * k); ctx.quadraticCurveTo(kn.x + o * T * 1.5, kn.y - 20, kn.x + (ft.x - kn.x) * 0.45 + o * T * 0.8, kn.y + (ft.y - kn.y) * 0.45); ctx.stroke(); }
+      if (len !== 'knee' && !kneel) { ctx.strokeStyle = d.outfit.border ?? gold; ctx.lineWidth = 8 * k; ctx.beginPath(); ctx.moveTo(ft.x - T * 0.8, ft.y - 56 * k); ctx.quadraticCurveTo(ft.x, ft.y - 46 * k, ft.x + T * 0.8, ft.y - 56 * k); ctx.stroke(); }
+    });
   }
   if (skirt) {
     const fn = foot('near'), ff = foot('far');
@@ -547,8 +586,8 @@ function legs(ctx: Ctx, g: G, d: CharDesign, r: Rig, f: number, ay: number, drop
     ctx.fillStyle = c;
     ctx.beginPath(); ctx.moveTo(-g.waistW - 6, g.waistY + drop); ctx.lineTo(g.waistW + 6, g.waistY + drop); ctx.lineTo(g.hipW + 8, hipY + 30); ctx.quadraticCurveTo(0, hipY + 70, -g.hipW - 8, hipY + 30); ctx.closePath(); ctx.fill();
     ctx.fillStyle = shade(c, -0.12);
-    const px = f * ay * 18;
-    ctx.beginPath(); ctx.moveTo(px - 14, g.waistY + drop + 10); ctx.lineTo(px + 14, g.waistY + drop + 10); ctx.lineTo(px + 18, hipY + 150 * k); ctx.quadraticCurveTo(px, hipY + 164 * k, px - 18, hipY + 150 * k); ctx.closePath(); ctx.fill();
+    const px = f * ay * 18, tr = -(r.trail ?? 0) * 26 + Math.sin(r.t * 1.9) * 3;
+    ctx.beginPath(); ctx.moveTo(px - 14, g.waistY + drop + 10); ctx.lineTo(px + 14, g.waistY + drop + 10); ctx.lineTo(px + 20 - tr, hipY + 175 * k); ctx.quadraticCurveTo(px - tr, hipY + 192 * k, px - 20 - tr, hipY + 175 * k); ctx.closePath(); ctx.fill();
     if (d.outfit.pattern === 'tiger') noInk(() => { ctx.strokeStyle = 'rgba(30,20,15,0.75)'; ctx.lineWidth = 7; for (let i = 0; i < 6; i++) { const x = -g.hipW + i * g.hipW * 0.4, y = hipY + 60 + (i % 3) * 60; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.quadraticCurveTo(x, y + 16, x + 14, y + 4); ctx.stroke(); } });
   }
   ctx.save(); ctx.translate(0, drop); belt(ctx, g, d, gold); ctx.restore();

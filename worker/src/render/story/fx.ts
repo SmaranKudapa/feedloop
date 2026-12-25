@@ -15,10 +15,12 @@ export function drawFx(ctx: Ctx, fx: Fx, t: number, a: number, pal: Pal, focusX 
   switch (fx) {
     case 'rays': {
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 7; i++) {
-        const x = W * 0.5 + (i - 3) * 150 + Math.sin(t * 0.3 + i) * 40, w = 60 + hash(i, 1) * 90;
-        const g = ctx.createLinearGradient(0, 0, 0, H * 0.8); g.addColorStop(0, rgba(pal.light, 0.16 * a)); g.addColorStop(1, rgba(pal.light, 0));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w * 0.3, -50); ctx.lineTo(x + w * 0.3, -50); ctx.lineTo(x + w * 2.2 + (i - 3) * 60, H * 0.8); ctx.lineTo(x - w * 0.8 + (i - 3) * 60, H * 0.8); ctx.closePath(); ctx.fill();
+      // broad, soft shafts leaning from the sun side (hard-edged stripes read as curtains)
+      ctx.transform(1, 0, -0.34, 1, 330, 0);
+      for (let i = 0; i < 6; i++) {
+        const x = W * 0.5 + (i - 2.2) * 230 + Math.sin(t * 0.25 + i * 1.7) * 50, w = 70 + hash(i, 1) * 130, k = 0.6 + 0.4 * Math.sin(t * 0.7 + i * 2.1);
+        const g = ctx.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, rgba(pal.light, 0)); g.addColorStop(0.5, rgba(pal.light, 0.13 * a * k)); g.addColorStop(1, rgba(pal.light, 0));
+        ctx.fillStyle = g; ctx.fillRect(x - w, -100, w * 2, H + 300);
       }
       break;
     }

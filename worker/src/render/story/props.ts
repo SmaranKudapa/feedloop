@@ -6,6 +6,9 @@ import { flame, glowCircle, goldFill } from './items.js';
 import { throne, PALETTES, type Pal } from './scenes.js';
 import { heldDraw } from './rig.js';
 import { LIB } from './library.js';
+import { drawBoulder, drawCow, drawDeer, drawHorse, drawLotus, drawMountain, drawSerpent, LOTUS_DECK, SERPENT_DECK, SERPENT_TOP } from './creatures.js';
+import { inked, ink } from './ink.js';
+import { propTree } from './sets.js';
 
 type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
@@ -58,19 +61,31 @@ export function drawChariot(ctx: Ctx, pal: Pal, spin: number, part: 'back' | 'fr
   ctx.restore();
 }
 
-/** Draws a prop with its base at (0,0) in world units (the caller translates/scales). */
-export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
-  if (drawLibProp(ctx, p, pal, t)) return; // an object from the story library
+/**
+ * Props someone can stand (or sit) on: how high their feet are. The rider stands ON the thing (Krishna on Kaliya's hoods,
+ * Lakshmi on her lotus); what must cover their feet is drawn after them (part 'front').
+ */
+export const DECKS: Partial<Record<Prop, number>> = { serpent: SERPENT_DECK, lotus: LOTUS_DECK, boulder: 325, mountain: 742 };
+/** Draws a prop with its base at (0,0) in world units (the caller translates/scales). gait: 0 standing, 1 walking, 2 running (animals). */
+export function drawProp(ctx0: Ctx, p: Prop, pal: Pal, t: number, o: { gait?: number; ridden?: boolean; part?: 'all' | 'back' | 'front' } = {}) {
+  if (drawLibProp(ctx0, p, pal, t)) return; // an object from the story library
+  // the smaller things get the same ink outline as the characters
+  const INKED = ['shivling', 'yagna', 'sandals', 'kalash', 'throne', 'bridge', 'diyas'];
+  const ctx = INKED.includes(p) ? inked(ctx0) : ctx0;
+  const w0 = ink.width; ink.width = 5;
+  try { propBody(ctx, p, pal, t, o); } finally { ink.width = w0; }
+}
+function propBody(ctx: Ctx, p: Prop, pal: Pal, t: number, o: { gait?: number; ridden?: boolean; part?: 'all' | 'back' | 'front' }) {
   ctx.save();
   switch (p) {
-    case 'mountain': {
-      ctx.fillStyle = mix(pal.mid, '#6a5a4a', 0.4);
-      ctx.beginPath(); ctx.moveTo(-320, 0); ctx.lineTo(-200, -260); ctx.lineTo(-90, -330); ctx.lineTo(10, -460); ctx.lineTo(140, -340); ctx.lineTo(250, -250); ctx.lineTo(330, 0); ctx.quadraticCurveTo(0, 60, -320, 0); ctx.fill();
-      ctx.fillStyle = rgba(pal.light, 0.15); ctx.beginPath(); ctx.moveTo(10, -460); ctx.lineTo(-90, -330); ctx.lineTo(-200, -260); ctx.lineTo(-60, -200); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#3f7a3f'; for (const [x, y] of [[-150, -230], [80, -300], [180, -200], [-40, -150]]) { ctx.beginPath(); ctx.arc(x, y, 34, 0, TAU); ctx.fill(); }
-      for (const [x, y] of [[-60, -280], [120, -230], [-180, -160]]) glowCircle(ctx, x, y, 50, '#b8ff9a', 0.6 + 0.2 * Math.sin(t * 3 + x));
-      break;
-    }
+    case 'mountain': drawMountain(ctx, pal, t); break;
+    case 'tree': propTree(ctx, pal, t); break;
+    case 'deer': drawDeer(ctx, t, o.gait ?? 0); break;
+    case 'cow': drawCow(ctx, t, o.gait ?? 0, pal.accent); break;
+    case 'horse': drawHorse(ctx, t, o.gait ?? 0, pal.accent); break;
+    case 'serpent': drawSerpent(ctx, t, o.ridden); break;
+    case 'boulder': drawBoulder(ctx, pal); break;
+    case 'lotus': drawLotus(ctx, t, o.part ?? 'all'); break;
     case 'shivling': {
       ctx.fillStyle = goldFill(ctx, -200, -40, 200, 40, '#6a6a72');
       ctx.beginPath(); ctx.ellipse(0, -40, 200, 46, 0, 0, TAU); ctx.fill(); ctx.fillRect(-200, -40, 200 * 2, 40);
@@ -83,12 +98,6 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
       break;
     }
     case 'chariot': drawChariot(ctx, pal, 0, 'all', t); break;
-    case 'tree': {
-      ctx.fillStyle = shade(pal.near, -0.1); ctx.fillRect(-36, -520, 72, 520);
-      ctx.fillStyle = mix(pal.mid, '#3f6a3a', 0.4);
-      for (const [x, y, r] of [[0, -700, 260], [-220, -560, 180], [220, -560, 180], [-120, -860, 170], [140, -840, 170]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
-      break;
-    }
     case 'yagna': {
       ctx.fillStyle = mix(pal.mid, '#8a5a3a', 0.5);
       ctx.beginPath(); ctx.moveTo(-180, 0); ctx.lineTo(-140, -110); ctx.lineTo(140, -110); ctx.lineTo(180, 0); ctx.closePath(); ctx.fill();
@@ -134,17 +143,6 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
       for (let i = -8; i <= 8; i++) { const bob = Math.sin(t * 1.5 + i) * 6; ctx.fillStyle = shade('#8a7a6a', (i % 3) * 0.05); ctx.beginPath(); ctx.ellipse(i * 130, 40 + bob, 80, 34, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(240,230,210,0.7)'; ctx.font = '600 26px NotoDeva'; ctx.textAlign = 'center'; ctx.fillText('राम', i * 130, 50 + bob); }
       break;
     }
-    case 'deer': {
-      const g = '#e8b84a'; ctx.fillStyle = goldFill(ctx, -150, -300, 150, 0, g);
-      ctx.beginPath(); ctx.ellipse(0, -230, 150, 70, 0, 0, TAU); ctx.fill();
-      for (const x of [-100, -60, 70, 110]) ctx.fillRect(x - 9, -200, 18, 200);
-      ctx.beginPath(); ctx.moveTo(110, -260); ctx.lineTo(170, -380); ctx.lineTo(200, -360); ctx.lineTo(150, -230); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(196, -390, 46, 28, -0.4, 0, TAU); ctx.fill();
-      ctx.strokeStyle = shade(g, -0.3); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(180, -414); ctx.lineTo(160, -480); ctx.lineTo(130, -500); ctx.moveTo(160, -480); ctx.lineTo(180, -520); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; for (const [x, y] of [[-60, -250], [0, -210], [50, -260], [-20, -270]]) { ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill(); }
-      glowCircle(ctx, 0, -250, 260, '#ffe08a', 0.3 + 0.1 * Math.sin(t * 4));
-      break;
-    }
     case 'ring': {
       ctx.translate(0, -380); glowCircle(ctx, 0, 0, 180, '#ffe08a', 0.6);
       ctx.strokeStyle = goldFill(ctx, -60, -60, 60, 60, '#e8b84a') as any; ctx.lineWidth = 22; ctx.beginPath(); ctx.ellipse(0, 0, 70, 56, 0, 0, TAU); ctx.stroke();
@@ -164,51 +162,12 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
       ctx.fillStyle = '#6b3f22'; ctx.fillRect(-660, -40, 1320, 40);
       break;
     }
-    case 'lotus': {
-      for (const [a, c] of [[-1.2, '#e888a8'], [1.2, '#e888a8'], [-0.7, '#f2a6b8'], [0.7, '#f2a6b8'], [-0.25, '#f7bfcc'], [0.25, '#f7bfcc']] as [number, string][]) {
-        ctx.save(); ctx.rotate(a); ctx.fillStyle = c;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-90, -40, -60, -200, 0, -250); ctx.bezierCurveTo(60, -200, 90, -40, 0, 0); ctx.fill(); ctx.restore();
-      }
-      ctx.fillStyle = '#3f7a3f'; ctx.beginPath(); ctx.ellipse(0, 20, 260, 40, 0, 0, TAU); ctx.fill();
-      break;
-    }
-    case 'cow': {
-      ctx.fillStyle = '#f2ece0'; ctx.beginPath(); ctx.ellipse(0, -230, 190, 90, 0, 0, TAU); ctx.fill();
-      for (const x of [-130, -90, 100, 140]) ctx.fillRect(x - 12, -180, 24, 180);
-      ctx.beginPath(); ctx.ellipse(210, -270, 60, 46, 0.3, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#c9b8a0'; ctx.beginPath(); ctx.ellipse(-40, -250, 50, 36, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#e8d8b8'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(196, -306); ctx.quadraticCurveTo(180, -360, 210, -370); ctx.moveTo(236, -300); ctx.quadraticCurveTo(250, -350, 280, -350); ctx.stroke();
-      ctx.fillStyle = '#e8b84a'; ctx.beginPath(); ctx.arc(200, -224, 12, 0, TAU); ctx.fill();
-      break;
-    }
-    case 'horse': {
-      ctx.fillStyle = '#f4f2ee'; ctx.beginPath(); ctx.ellipse(0, -330, 230, 100, 0, 0, TAU); ctx.fill();
-      for (const x of [-160, -110, 120, 170]) ctx.fillRect(x - 14, -270, 28, 270);
-      ctx.beginPath(); ctx.moveTo(150, -380); ctx.lineTo(260, -560); ctx.lineTo(320, -530); ctx.lineTo(220, -330); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(310, -560, 70, 40, -0.6, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#d8d2c8'; ctx.beginPath(); ctx.moveTo(170, -400); ctx.quadraticCurveTo(200, -520, 250, -590); ctx.lineTo(230, -560); ctx.quadraticCurveTo(190, -480, 150, -380); ctx.fill();
-      ctx.strokeStyle = '#d8d2c8'; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(-220, -340); ctx.quadraticCurveTo(-320, -280 + Math.sin(t * 2) * 10, -300, -160); ctx.stroke();
-      ctx.fillStyle = '#c8283c'; ctx.fillRect(-80, -440, 120, 40);
-      break;
-    }
-    case 'serpent': {
-      ctx.fillStyle = '#3f6a6a';
-      ctx.beginPath(); ctx.ellipse(0, -40, 360, 60, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, -110, 290, 50, 0, 0, TAU); ctx.fill();
-      ctx.fillRect(-60, -900, 120, 800);
-      for (let i = -3; i <= 3; i++) { const a = -Math.PI / 2 + i * 0.32; const x = Math.cos(a) * 380, y = -900 + Math.sin(a) * 220 + 260; ctx.fillStyle = '#3f6a6a'; ctx.beginPath(); ctx.ellipse(x, y, 70, 90, i * 0.25, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8b870'; ctx.beginPath(); ctx.ellipse(x, y + 10, 32, 46, i * 0.25, 0, TAU); ctx.fill(); ctx.fillStyle = '#f0e090'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * 20, y - 40, 7, 0, TAU); ctx.fill(); } }
-      break;
-    }
     case 'kalash': {
       ctx.translate(0, -60); glowCircle(ctx, 0, -90, 220, '#ffe08a', 0.45);
       ctx.fillStyle = goldFill(ctx, -100, -200, 100, 0, '#e8b84a');
       ctx.beginPath(); ctx.moveTo(-50, -200); ctx.quadraticCurveTo(-130, -120, -80, 0); ctx.lineTo(80, 0); ctx.quadraticCurveTo(130, -120, 50, -200); ctx.closePath(); ctx.fill();
       ctx.fillRect(-60, -230, 120, 30);
       ctx.fillStyle = '#3f7a3f'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(i * 24, -250, 14, 40, i * 0.4, 0, TAU); ctx.fill(); }
-      break;
-    }
-    case 'boulder': {
-      ctx.fillStyle = mix(pal.mid, '#7a6a5a', 0.4); ctx.beginPath(); ctx.moveTo(-260, 0); ctx.quadraticCurveTo(-280, -260, -60, -330); ctx.quadraticCurveTo(200, -360, 270, -120); ctx.lineTo(260, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = rgba(pal.light, 0.12); ctx.beginPath(); ctx.ellipse(-80, -250, 90, 40, -0.4, 0, TAU); ctx.fill();
       break;
     }
     case 'book': {
@@ -223,7 +182,7 @@ export function drawProp(ctx: Ctx, p: Prop, pal: Pal, t: number) {
 }
 
 /** Roughly how tall each built-in prop stands (to hold it by its middle). */
-const PROP_H: Record<string, number> = { mountain: 760, shivling: 260, chariot: 700, tree: 900, yagna: 200, diyas: 60, sun: 600, moon: 600, planets: 600, kundli: 200, bridge: 100, deer: 360, ring: 40, sandals: 30, big_bow: 520, lotus: 120, cow: 420, horse: 520, serpent: 200, kalash: 230, boulder: 300, book: 80, throne: 900 };
+const PROP_H: Record<string, number> = { mountain: 780, shivling: 260, chariot: 700, tree: 1500, yagna: 200, diyas: 60, sun: 600, moon: 600, planets: 600, kundli: 200, bridge: 100, deer: 760, ring: 40, sandals: 30, big_bow: 520, lotus: 330, cow: 610, horse: 780, serpent: 1080, kalash: 230, boulder: 340, book: 80, throne: 900 };
 export function propHeight(key: string) {
   const lp = LIB.props.get(key);
   if (lp) { let lo = 0; for (const sh of lp.shapes) { const ys = sh.pts ? sh.pts.map((q) => q[1]) : [sh.y ?? 0, (sh.y ?? 0) - (sh.ry ?? sh.r ?? 0)]; lo = Math.min(lo, ...ys); } return -lo; }
@@ -236,3 +195,5 @@ heldDraw.prop = (ctx, key, size, t) => {
   ctx.restore();
   return true;
 };
+
+void SERPENT_TOP;

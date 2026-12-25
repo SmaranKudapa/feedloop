@@ -158,7 +158,9 @@ export function cleanCharacter(x: any): CharDesign | null {
     aliases: Array.isArray(x.aliases) ? x.aliases.map((a: unknown) => str(a, 28)).filter(Boolean).slice(0, 8) : [],
     from: str(x.from, 30, 'Puranas'), about: str(x.about, 200, name),
     head: pick(x.head, ['human', 'vanara', 'bear', 'elephant', 'lion', 'bird', 'boar'] as const, 'human'),
-    build: pick(x.build, ['slim', 'regular', 'broad', 'female', 'child', 'old'] as const, 'regular'),
+    // a saree or blouse on a 'slim' or 'regular' build is a woman planned with the wrong body (Dec 24 2026: Kaliya's wife was
+    // drawn with a man's body and her line was read by the male narrator, because both follow the build)
+    build: ['slim', 'regular', undefined].includes(x.build) && (o.length === 'saree' || o.top === 'blouse' || /\b(wife|queen|mother|goddess|woman|princess|daughter|sister)\b/i.test(`${x.name} ${String(x.about ?? '').split(/[.,;(]/)[0]}`)) ? 'female' : pick(x.build, ['slim', 'regular', 'broad', 'female', 'child', 'old'] as const, 'regular'),
     height: Math.max(0.6, Math.min(2.2, Number(x.height) || 1)),
     skin: hex(x.skin, '#c99366'), fur: x.fur ? hex(x.fur, '#c48b3a') : undefined, muzzle: x.muzzle ? hex(x.muzzle, '#f2dab4') : undefined,
     face: {

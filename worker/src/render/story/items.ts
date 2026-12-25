@@ -246,7 +246,8 @@ export function drawItem(ctx: Ctx, item: Item, s: number, t: number, gold = GOLD
 }
 
 /** A flickering flame (diyas, sacred fire, torches). */
-export function flame(ctx: Ctx, x: number, y: number, s: number, t: number) {
+export function flame(ctx: Ctx, x: number, y: number, s: number, t: number) { noInk(() => flameBody(ctx, x, y, s, t)); } // fire is never outlined
+function flameBody(ctx: Ctx, x: number, y: number, s: number, t: number) {
   const f = 1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.06;
   ctx.save();
   ctx.translate(x, y); ctx.scale(s, s * f);

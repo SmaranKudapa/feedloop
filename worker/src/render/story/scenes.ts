@@ -13,7 +13,7 @@ type Ctx = SKRSContext2D;
 const TAU = Math.PI * 2;
 export const W = 1080, H = 1920;
 
-export type Scene = 'palace' | 'throne' | 'forest' | 'ashram' | 'lanka' | 'ocean' | 'battlefield' | 'kailash' | 'mountain' | 'temple' | 'river' | 'village' | 'cosmos' | 'heaven' | 'underworld' | 'sky' | 'cave' | 'void';
+export type Scene = 'palace' | 'throne' | 'forest' | 'ashram' | 'lanka' | 'ocean' | 'battlefield' | 'kailash' | 'mountain' | 'temple' | 'river' | 'village' | 'cosmos' | 'heaven' | 'underworld' | 'sky' | 'cave' | 'void' | 'underwater';
 export const SCENES: Record<Scene, string> = {
   palace: 'royal court interior: pillars, arches, hanging lamps (Ayodhya, Hastinapur, Lanka court)',
   throne: 'the palace with a golden throne in the middle (coronations, kings giving orders)',
@@ -32,6 +32,7 @@ export const SCENES: Record<Scene, string> = {
   underworld: 'a fiery cavern (Yamalok, Patala, hell)',
   sky: 'open sky among clouds (flying, the sun)',
   cave: 'a rocky cave mouth (meditation, hiding, Jambavan\'s cave)',
+  underwater: 'under the surface of a river, lake or sea: blue-green light from above, weeds, bubbles (Kaliya\'s lair, Matsya, the sea god\'s home)',
   void: 'a plain glowing backdrop (titles, explanations, rankings, diagrams)',
 };
 
@@ -43,16 +44,16 @@ export const MOODS: Record<Mood, string> = {
 };
 export interface Pal { skyTop: string; skyBot: string; far: string; mid: string; near: string; ground: string; light: string; accent: string; fog: string; sun: 'sun' | 'moon' | 'none'; sunY: number }
 export const PALETTES: Record<Mood, Pal> = {
-  dawn: { skyTop: '#33241f', skyBot: '#d8915a', far: '#7a5440', mid: '#4f3628', near: '#3a271d', ground: '#2b1d16', light: '#ffd9a0', accent: '#e8b84a', fog: '#e8b88a', sun: 'sun', sunY: -520 },
-  day: { skyTop: '#4f7fb8', skyBot: '#f1dcb0', far: '#8ca3a8', mid: '#5f7a5c', near: '#4a5e40', ground: '#6f5d3e', light: '#fff4d6', accent: '#e8b84a', fog: '#f4ead2', sun: 'sun', sunY: -1100 },
-  dusk: { skyTop: '#241c3c', skyBot: '#e2784a', far: '#5c3a52', mid: '#3c2639', near: '#2a1a2c', ground: '#1e141e', light: '#ffb070', accent: '#f0a24a', fog: '#e88a6a', sun: 'sun', sunY: -300 },
-  night: { skyTop: '#070b1e', skyBot: '#27365f', far: '#1c2648', mid: '#141b36', near: '#0f1428', ground: '#0b0f20', light: '#b8c8ff', accent: '#d8c27a', fog: '#4a5a8a', sun: 'moon', sunY: -1150 },
-  divine: { skyTop: '#4a2f10', skyBot: '#ffd98a', far: '#c0924e', mid: '#946232', near: '#6e4422', ground: '#3d2713', light: '#fff0c0', accent: '#ffe08a', fog: '#ffe2a8', sun: 'sun', sunY: -1000 },
-  mystery: { skyTop: '#121214', skyBot: '#8a8784', far: '#55534f', mid: '#353433', near: '#252424', ground: '#161616', light: '#efe6cc', accent: '#d9b25a', fog: '#b8b4ac', sun: 'none', sunY: -900 },
-  war: { skyTop: '#240d0c', skyBot: '#c4532c', far: '#5e2c22', mid: '#3e1c16', near: '#2c140f', ground: '#1f0f0b', light: '#ffb080', accent: '#f0a04a', fog: '#c87a5a', sun: 'sun', sunY: -380 },
-  cosmic: { skyTop: '#07041a', skyBot: '#3c1c5e', far: '#2c1850', mid: '#1c0f34', near: '#140a26', ground: '#0e0820', light: '#e2ccff', accent: '#ffd98a', fog: '#7a5ab8', sun: 'none', sunY: -900 },
-  storm: { skyTop: '#0f131a', skyBot: '#4c5564', far: '#2e3540', mid: '#20262f', near: '#171b22', ground: '#101318', light: '#c8d8ff', accent: '#d8c27a', fog: '#6a7484', sun: 'none', sunY: -900 },
-  fire: { skyTop: '#140505', skyBot: '#f2642a', far: '#4a1a10', mid: '#2e100a', near: '#200b07', ground: '#160806', light: '#ffb060', accent: '#ffc04a', fog: '#c84a2a', sun: 'none', sunY: -900 },
+  dawn: { skyTop: '#5b4a78', skyBot: '#ffb97c', far: '#a8766a', mid: '#7a5444', near: '#5c4030', ground: '#8a6244', light: '#ffe2ac', accent: '#f0be4c', fog: '#ffd2a4', sun: 'sun', sunY: -520 },
+  day: { skyTop: '#3a86d4', skyBot: '#d8eef6', far: '#86a9b8', mid: '#5f8f58', near: '#4c7440', ground: '#a48a58', light: '#fff6d6', accent: '#f0be4c', fog: '#e4f0ec', sun: 'sun', sunY: -1100 },
+  dusk: { skyTop: '#3c2c72', skyBot: '#ff8e58', far: '#7e4a70', mid: '#573450', near: '#40263e', ground: '#74485a', light: '#ffc07c', accent: '#f8ac4c', fog: '#ffa07a', sun: 'sun', sunY: -300 },
+  night: { skyTop: '#0c1440', skyBot: '#3e5a9c', far: '#2e4078', mid: '#22305e', near: '#1a254a', ground: '#34487c', light: '#c4d6ff', accent: '#e8cc7a', fog: '#6880bc', sun: 'moon', sunY: -1150 },
+  divine: { skyTop: '#c4702c', skyBot: '#ffe6a4', far: '#d8a45c', mid: '#b07c40', near: '#8a5a2e', ground: '#b88a50', light: '#fff2c4', accent: '#ffdc74', fog: '#ffe8b4', sun: 'sun', sunY: -1000 },
+  mystery: { skyTop: '#1c2030', skyBot: '#8f93a4', far: '#5e6274', mid: '#40434f', near: '#2f313c', ground: '#4c4e5c', light: '#f2e8cc', accent: '#e2ba5c', fog: '#b4b8c4', sun: 'none', sunY: -900 },
+  war: { skyTop: '#4a1a24', skyBot: '#f0743c', far: '#84402e', mid: '#5e2c22', near: '#44201a', ground: '#7c4430', light: '#ffc08a', accent: '#f8ac54', fog: '#e8946a', sun: 'sun', sunY: -380 },
+  cosmic: { skyTop: '#0c0730', skyBot: '#5c2c94', far: '#40246c', mid: '#2c1850', near: '#20103e', ground: '#38246a', light: '#e8d4ff', accent: '#ffd98a', fog: '#8f6cd4', sun: 'none', sunY: -900 },
+  storm: { skyTop: '#1a2440', skyBot: '#6c80a0', far: '#465670', mid: '#344258', near: '#283448', ground: '#465670', light: '#d4e2ff', accent: '#e4cc7a', fog: '#8496b0', sun: 'none', sunY: -900 },
+  fire: { skyTop: '#2c0c14', skyBot: '#ff7434', far: '#74281a', mid: '#4c1a12', near: '#38120e', ground: '#6c301c', light: '#ffc070', accent: '#ffc850', fog: '#ec6438', sun: 'none', sunY: -900 },
 };
 
 import { DIST, type Cam } from './stage.js';
@@ -84,7 +85,7 @@ function sky(ctx: Ctx, p: Pal, cam: Cam, floor: string | null) {
   if (!floor || cam.horizon > H) return;
   // the ground plane from the horizon down: hazy near the horizon (aerial perspective), darker close to us
   const gg = ctx.createLinearGradient(0, cam.horizon, 0, H);
-  gg.addColorStop(0, mix(floor, p.skyBot, 0.45)); gg.addColorStop(0.35, floor); gg.addColorStop(1, shade(floor, -0.42));
+  gg.addColorStop(0, mix(floor, p.skyBot, 0.45)); gg.addColorStop(0.35, floor); gg.addColorStop(1, shade(floor, -0.3));
   ctx.fillStyle = gg; ctx.fillRect(0, Math.max(0, cam.horizon), W, H);
 }
 function celestial(ctx: Ctx, p: Pal, cam: Cam, t: number, x = 260) {
@@ -213,7 +214,7 @@ const FLOOR: Partial<Record<Scene, (p: Pal) => string>> = {
   palace: (p) => p.ground, throne: (p) => p.ground, temple: (p) => p.ground, forest: (p) => mix(p.ground, '#3a4a2a', 0.25), ashram: (p) => mix(p.ground, '#3a4a2a', 0.2),
   lanka: (p) => mix(p.ground, '#c9a46a', 0.15), ocean: (p) => mix(p.ground, '#1f4a6a', 0.3), battlefield: (p) => mix(p.ground, '#7a5a3a', 0.3), kailash: (p) => mix(p.ground, '#dfe6f0', 0.45),
   mountain: (p) => shade(p.near, -0.1), river: (p) => mix(p.ground, '#b89a6a', 0.2), village: (p) => mix(p.ground, '#5a5a2a', 0.3), heaven: (p) => mix(p.light, '#ffffff', 0.5),
-  underworld: () => '#2a0c06', cave: (p) => mix(shade(p.ground, -0.05), '#4a3a30', 0.3), void: (p) => shade(p.ground, 0.05),
+  underworld: () => '#2a0c06', underwater: (p) => mix(p.ground, '#2f6a68', 0.7), cave: (p) => mix(shade(p.ground, -0.05), '#4a3a30', 0.3), void: (p) => shade(p.ground, 0.05),
 };
 /** Everything behind the characters. */
 export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
@@ -241,6 +242,23 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
       if (scene !== 'river') hills(ctx, cam, p.far, -40, 240, scene.length, 0.12, 320);
       drawSet(ctx, scene, p, cam, t, mood);
       break;
+    case 'underwater': {
+      screen(ctx);
+      const top = mix('#4fb8b4', p.skyBot, 0.18), deep = mix('#0d3f55', p.skyTop, 0.2), hz = Math.max(0, cam.horizon);
+      const g = ctx.createLinearGradient(0, 0, 0, hz + 60); g.addColorStop(0, top); g.addColorStop(1, deep); ctx.fillStyle = g; ctx.fillRect(0, 0, W, hz + 4);
+      const fl = ctx.createLinearGradient(0, hz, 0, H); fl.addColorStop(0, deep); fl.addColorStop(1, rgba(deep, 0)); ctx.fillStyle = fl; ctx.fillRect(0, hz, W, H - hz);
+      // the bright skin of the surface, seen from below, and the light that falls through it
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 4; k++) { ctx.strokeStyle = `rgba(220,255,245,${0.26 - k * 0.05})`; ctx.lineWidth = 10 - k * 2; ctx.beginPath(); for (let x = -20; x <= W + 20; x += 30) { const y = 34 + k * 34 + Math.sin(x * 0.013 + t * 1.3 + k * 2) * 13 + Math.sin(x * 0.031 - t * 0.9) * 6; if (x < 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
+      for (let i = 0; i < 6; i++) { const x = 90 + i * 190 + Math.sin(t * 0.4 + i * 1.9) * 60, w = 60 + (i % 3) * 34; const r = ctx.createLinearGradient(0, 0, 0, H * 0.8); r.addColorStop(0, `rgba(190,255,235,${0.17 + 0.06 * Math.sin(t * 0.8 + i)})`); r.addColorStop(1, 'rgba(190,255,235,0)'); ctx.fillStyle = r; ctx.beginPath(); ctx.moveTo(x - w * 0.5, 0); ctx.lineTo(x + w * 0.5, 0); ctx.lineTo(x + w * 1.5 - 160, H * 0.8); ctx.lineTo(x - w * 1.2 - 160, H * 0.8); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // river weed, swaying, and stones on the bed
+      layer(ctx, cam, 0.62); ctx.lineCap = 'round';
+      for (let i = 0; i < 34; i++) { const x = (i - 17) * 150 + (i * 53) % 70, h = 260 + (i * 97) % 420; ctx.strokeStyle = shade(mix('#1f6a4c', deep, 0.35), ((i % 4) - 1.5) * 0.08); ctx.lineWidth = 24; ctx.beginPath(); ctx.moveTo(x, 40); ctx.bezierCurveTo(x + Math.sin(t * 0.9 + i) * 40, -h * 0.35, x - Math.sin(t * 0.9 + i + 0.8) * 70, -h * 0.7, x + Math.sin(t * 0.9 + i + 1.6) * 90, -h); ctx.stroke(); }
+      layer(ctx, cam, 1);
+      for (let i = 0; i < 26; i++) { const x = (i - 13) * 170 + (i * 71) % 90, y = 30 + (i * 137) % 330; ctx.fillStyle = shade(mix(p.ground, '#3f7a74', 0.6), ((i % 3) - 1) * 0.1); ctx.beginPath(); ctx.ellipse(x, y, 46 + (i % 4) * 16, 16 + (i % 3) * 5, 0, 0, TAU); ctx.fill(); }
+      break;
+    }
     case 'lanka': case 'ocean': case 'sky':
       celestial(ctx, p, cam, t, scene === 'lanka' ? -300 : 220);
       if (scene !== 'sky') clouds(ctx, cam, p, t, -900, 0.3, 5, 0.12, 5);
@@ -317,14 +335,18 @@ export function drawBack(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number
 export function drawFront(ctx: Ctx, scene: Scene, mood: Mood, cam: Cam, t: number) {
   const p = PALETTES[mood] ?? PALETTES.dawn;
   setView.base = view.base;
-  drawParticles(ctx, scene, mood, cam, t, p);
+  if (scene !== 'underwater') drawParticles(ctx, scene, mood, cam, t, p);
   screen(ctx);
+  if (scene === 'underwater') { // everything is seen through water: a blue-green veil, and bubbles rising in front
+    ctx.fillStyle = 'rgba(30,120,130,0.2)'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 34; i++) { const sp = 90 + (i * 37) % 130, y = H - ((t * sp + i * 211) % (H + 120)), x = (i * 173) % W + Math.sin(t * 1.6 + i) * 18, r = 4 + (i * 7) % 13; ctx.strokeStyle = 'rgba(225,255,250,0.6)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.22, 0, TAU); ctx.fill(); }
+  }
   // low fog band and a soft vignette: the reference channels' "paper theatre" depth
   const g = ctx.createLinearGradient(0, H * 0.55, 0, H);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, rgba(shade(p.ground, -0.5), 0.35)); g.addColorStop(1, rgba(shade(p.ground, -0.6), 0.9));
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, rgba(shade(p.ground, -0.5), 0.35)); g.addColorStop(1, rgba(shade(p.ground, -0.6), 0.72));
   ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
   const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, H * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.4)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 

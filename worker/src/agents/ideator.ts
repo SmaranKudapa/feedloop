@@ -3,7 +3,8 @@ import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, STORY_FAMILY } from '../formats/index.js';
-import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
+import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
+import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math/store.js';
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
@@ -371,6 +372,8 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (channelFamily(channel) === MATH_FAMILY) idea.spec = await absorbNewBalls(channel, idea.spec, (m) => run.log(m));
     idea = await inWords(channel, idea, (m) => run.log(m));
     if (storyCh) { idea.spec = await absorbNewAssets(channel, idea.spec, post.id, (m) => run.log(m)); idea.spec = await absorbNewCharacters(channel, idea.spec, (m) => run.log(m)); }
+    // the script editor reads every story before it is rendered (story/editor.ts); new characters and assets are active by now
+    if (storyCh && (idea.spec as any)?.custom?.story) { const sp: any = idea.spec; idea.spec = { ...sp, custom: { ...sp.custom, story: await editStory(channel, sp.custom.story, idea.title, await loadCharacters(channel), target ?? getFormat(sp.template), post.id, (m) => run.log(m)) } }; }
     let spec = sanitize(idea.spec, Math.floor(Math.random() * 1e9), target?.id);
     if (wantsVariety(channel)) {
       spec = makeDistinct(spec, recent);
