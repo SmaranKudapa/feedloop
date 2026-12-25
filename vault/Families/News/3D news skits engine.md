@@ -16,6 +16,7 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - The channel's cow stands in the background or at a window by itself. If a plan forgets it in the ending, a short shot of it is added.
 - Voice: Kokoro `am_puck`, free, on the worker. A line can be chopped at the end of its last word; the whole word stays on screen with a dash for up to a second. All music and sounds are made in code, so nothing needs a licence.
 - Pronunciation: misaki and spaCy read each word in its sentence ("he lives here" / "nine lives"). Names or odd spellings can be respelled for the voice only ("say_as"). They live in their own Python (`~/news-venv`), made on first use.
-- Pauses are measured and topped up: at least 0.5 s after a sentence, 0.2 s after a comma. Lines faster than 4.6 syllables a second are spoken again, slower. Word times come from the model itself, so captions match the voice.
+- Pauses are measured and topped up: at least 0.36 s after a sentence. Everything else keeps the voice's own flow at speed 1.08; only a line faster than 7.2 syllables a second is spoken again, a little slower. Word times come from the model itself, so captions match the voice.
+- Music runs through the whole video. It only stops for a cut-off, or for the pause after a line in a shot with music "none".
 - Drawn in headless Chrome without a graphics card: about 9 seconds of work per second of video.
 - Try a plan without the database: `npm run news:sample -- src/news/samples/the-witness.json /tmp/out` (add `--sheet` for one picture per shot).

@@ -19,8 +19,8 @@ import numpy as np
 import soundfile as sf
 
 SR = 24000
-GAPS = {'.': 0.5, '!': 0.5, '?': 0.55, '…': 0.6, ':': 0.32, ';': 0.32, '—': 0.32, ',': 0.2}  # seconds of silence after each mark
-MAX_RATE = 4.6   # syllables a second, pauses not counted
+GAPS = {'.': 0.36, '!': 0.36, '?': 0.4, '…': 0.45, ':': 0.2, ';': 0.2, '—': 0.2}  # least silence after each mark, in seconds; commas and words keep the model's own flow
+MAX_RATE = 7.2   # syllables a second, pauses not counted
 VOWELS = set('AIOQWYaiuæɑɒɔəɛɜɪʊʌᵻᵊɐ')
 DURATIONS = '/encoder/Clip_output_0'  # how many frames each sound lasts, inside the Kokoro v1.0 export
 
@@ -124,11 +124,12 @@ def quiet_run(a, lo, hi):
 
 def line(k, g2p, voice, item):
     words = sounds_of(g2p, item['text'].strip(), {a.lower(): b for a, b in (item.get('sounds') or {}).items()})
-    speed = float(item.get('speed', 1.0))
+    speed = float(item.get('speed', 1.08))
     syll = sum(sum(c in VOWELS for c in p) for _, p, _ in words)
     for _ in range(3):
         a, where, s, spans, start = speak(k, voice, words, speed)
-        talk = sum(y - x for x, y in where) / SR
+        last = np.where(np.abs(a) > 0.01 * np.abs(a).max())[0][-1]
+        talk = sum(min(y, last) - x for x, y in where) / SR
         if syll < 3 or syll / max(0.1, talk) <= MAX_RATE:
             break
         speed = max(0.7, speed * MAX_RATE / (syll / talk) * 0.98)

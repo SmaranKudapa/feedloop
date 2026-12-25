@@ -17,7 +17,12 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 
 - The joke samples except Steve: suspicious then normal, narrator corrected, smash cut, the witness, dead silence.
 
+- One thread through the whole episode: planted early, paid off at the cut, and again in the last line.
+
 ## Did not work
+- A calf decorating the cave: it came from nowhere.
+- Slowing the whole voice down. Only fix the gaps that are wrong; the quick pace carries the jokes.
+- Many separate jokes and extra explaining instead of one thread with clear timing.
 - "They also brought Steve": random, and it takes away from the story.
 - A cut-off word nobody could make out ("saf-"). The word now stays on screen as "safe-".
 - Sentences running into each other ("It was a mattress he works there").

@@ -17,8 +17,8 @@ Every episode has at least two different ones before the newspaper. The writer's
 | the_witness | Six hours of questions, one oink | the-witness |
 | dead_silence | It only happens when nobody is there | dead-silence |
 | background_guy | The camera finds someone stranger at the back | |
-| wrong_priority | Decorating during an emergency | episode-calf-cave |
+| called_it | "The farmer said he was not going down there." He lives there now | episode-calf-cave |
 | time_card | "four hours later" | dead-silence |
 | build_up | Three times bigger, then tiny | |
 
-Dropped: and_steve (a person nobody explains). Random humor hurts the video (owner, Dec 25 2026).
+Dropped: wrong_priority (a calf decorating a cave made no sense) and and_steve (a person nobody explains). Random humor hurts the video (owner, Dec 25 2026).

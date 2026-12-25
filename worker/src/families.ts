@@ -206,9 +206,10 @@ export const NEWS_CRAFT = `HOW AN EPISODE IS WRITTEN
 - Plain talk. Every line is a full, simple sentence a stranger gets on the first listen, in the order things happened. Say what something is before joking about it. Never "no this, no that" lists, riddles, puns or slang explained.
 - Every joke follows from what we just saw. Sounds (a moo, a bang) come at least 0.3 s after the last word ("end+0.35"), never on top of it, unless the line is cut off by them. Something exaggerated is fine when it is the next step of what is already happening (he holds it in, SO he swells up, SO the others move their desks away). Random is not funny here: never add a person, animal or object that has no reason to be in this story, and never make "why is he here?" the joke. Every joke is about something the real story contains. Test: could a viewer say WHY it is funny in one sentence?
 - The news itself is the best material. The narrator really tells it: what happened, where, how, and the details people would repeat to a friend (list them in "facts"). Jokes sit on top of those facts and never replace them. If a shot has neither a fact nor a joke that needs it, cut it.
-- Write for the ear. One idea per sentence, 5 to 14 words, with a full stop between two ideas; the voice pauses at every full stop and comma. A turn ("It was a mattress." "He works there.") gets two sentences or two shots, never one run-on.
+- Write for the ear and keep it moving. One idea per sentence, 4 to 14 words, normal talking speed; the only pauses are at a full stop and where a joke lands (hold). A turn ("It was a mattress." "He works there.") gets two sentences or two shots, never one run-on.
 - Deadpan. The narrator never knows it is funny. The picture does the joke and the words stay calm, or the other way round; never both.
-- The laugh is in the timing: stop the music (music "none"), let a face or an empty picture hang for a second, one small sound, then go on. Then no hold at all on the next one, so nobody can guess the rhythm.
+- The laugh is in the timing: stop the music (music "none") the moment the line ends, let a face or an empty picture hang for a second, one small sound, then go on. Then no hold at all on the next one, so nobody can guess the rhythm.
+- Set up, wait, pay off, all with the same person or thing: plant it early in one short line, forget it, let it come back at the worst moment, and end on it. An episode with one such thread is funnier than one with five separate jokes. Never add a joke that only fills a shot, such as furniture appearing out of nowhere.
 - Bring something back. The best ending is a person or thing from the middle, somewhere it should not be.
 - Clean. It may SOUND suspicious and turn out innocent; never sexual, cruel, gory or about a real private person. Characters have first names or jobs, never the names in the article.
 
@@ -221,7 +222,7 @@ MIDDLE JOKES (use at least two different kinds per episode; tag their shots with
 - the_witness: a serious interview or questioning with someone who can't or won't answer. Hold the stare far too long.
 - dead_silence: everyone waits for the big moment and nothing happens; it happens the second nobody is there for it.
 - background_guy: the narrator talks about the main thing while the camera slowly finds someone at the back doing something much stranger.
-- wrong_priority: in the middle of an emergency someone is busy with something small and domestic.
+- called_it: someone who belongs in the story calmly says it won't happen to them ("The farmer said he was not going down there."), stare, crickets, move on. Later it happens to exactly them, and the last line of the video finds them living with it ("The farmer lives in the cave now.").
 - time_card: a black card with a few words that skips the part we expected to see.
 - build_up: the same action three times, each one bigger, and the fourth is tiny.`;
 
