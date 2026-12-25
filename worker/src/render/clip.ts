@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { cleanEdit, FPS, timeline, type Edit, type Say, type Timeline } from '../clips/edit.js';
 import { fetchFootage, probe, type Pay } from '../clips/footage.js';
 import { drawReaction, loadFaces } from '../clips/reactions.js';
-import { mix, RATE } from '../clips/sound.js';
+import { loadSounds, mix, RATE } from '../clips/sound.js';
 import type { RenderResult } from './render.js';
 import type { SimSpec } from './types.js';
 
@@ -188,6 +188,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   const a = spawnSync('ffmpeg', ['-loglevel', 'error', '-nostdin', ...cut, '-vn', '-af', `loudnorm=I=-18:TP=-2:LRA=11,aresample=${RATE}`, '-ac', '2', '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
   if (a.status !== 0) throw new Error(`ffmpeg could not read the clip's sound: ${String(a.stderr).slice(-800)}`);
   const game = new Float32Array(a.stdout.buffer.slice(a.stdout.byteOffset, a.stdout.byteOffset + (a.stdout.length & ~3)));
+  await loadSounds(tl.cues);
   const sound = mix(game, c.start, tl);
   writeFileSync(wav, Buffer.from(sound.buffer));
 

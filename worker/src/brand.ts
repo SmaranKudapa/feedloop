@@ -7,7 +7,7 @@ import type { Brand } from './render/types.js';
  * (style.brand = colours + mascot shown on the dashboard only, edited on Settings). Off unless set.
  * Changing a channel's video extras is a channel rule: keep its Channel instructions in step.
  */
-export interface VideoExtras { jingle?: boolean; music?: boolean; host?: { name?: string; primary?: string; secondary?: string } | null; accent?: string; reactions?: string } // reactions: the mascot face set its clips may use (clips/reactions.ts)
+export interface VideoExtras { jingle?: boolean; music?: boolean; host?: { name?: string; primary?: string; secondary?: string } | null; accent?: string; reactions?: string; captions?: number } // for clips: the mascot face set they may use (clips/reactions.ts), and the most captions one may have
 
 export function videoExtras(channel: Pick<Channel, 'style'>): VideoExtras {
   return ((channel.style as any)?.video ?? {}) as VideoExtras;

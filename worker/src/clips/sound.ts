@@ -1,14 +1,39 @@
 /**
  * The sound of an edited clip: the game's own sound following the cut (skips, freezes) with effects on top. Every effect
- * is made here from scratch, so there is no licence to worry about.
+ * is made here from scratch, except the vine boom: the owner wants the real one (Dec 24 2026), so it is fetched from
+ * Remotion's public sound library when a clip needs it. It has no clear licence, so it is not kept in this repo.
  */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Cue, Timeline } from './edit.js';
 import { FPS } from './edit.js';
 
 export const RATE = 48000;
 const TAU = Math.PI * 2;
 
+const VINE_URL = 'https://remotion.media/vine-boom.wav';
+let vine: Float32Array | null = null;
+/** Gets the real vine boom ready. Without it (site down) the clip still gets a home-made boom. */
+export async function loadSounds(cues: Cue[]) {
+  if (vine || !cues.some((c) => c.kind === 'vine')) return;
+  try {
+    const dir = join(process.env.WORK_DIR || '/tmp/feedloop', 'sounds'), file = join(dir, 'vine-boom.wav');
+    if (!existsSync(file)) {
+      const res = await fetch(VINE_URL, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      mkdirSync(dir, { recursive: true }); writeFileSync(`${file}.part`, Buffer.from(await res.arrayBuffer())); renameSync(`${file}.part`, file);
+    }
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], { maxBuffer: 64 * 1024 * 1024 });
+    const all = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length - (raw.length % 4)));
+    const first = all.findIndex((v) => Math.abs(v) > 0.02); // the file starts with a little silence; the hit has to land on its frame
+    if (first < 0) throw new Error('the file is silent');
+    vine = all.slice(first);
+  } catch (e) { console.warn(`Vine boom not available, using the home-made one: ${(e as Error).message}`); }
+}
+
 function effect(kind: Cue['kind'], step: number): Float32Array {
+  if (kind === 'vine' && vine) return vine;
   let seed = 7;
   const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed / 0x7fffffff) * 2 - 1; };
   const make = (sec: number, f: (x: number, i: number) => number) => Float32Array.from({ length: Math.round(sec * RATE) }, (_, i) => f(i / RATE, i));
