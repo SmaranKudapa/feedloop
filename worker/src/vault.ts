@@ -6,7 +6,7 @@ import { db, type Channel } from './db.js';
 /**
  * The Obsidian vault lives in the repo under vault/. The worker reads it through the
  * GitHub API (so it always sees your latest edits from Obsidian) and writes new notes
- * back as commits. Without GITHUB_TOKEN these functions quietly do nothing.
+ * back in one commit per run (flushNotes). Without GITHUB_TOKEN these functions quietly do nothing.
  */
 export const enabled = () => !!(config.github.token && config.github.repo);
 export const api = (path: string, init?: RequestInit) =>
@@ -90,7 +90,7 @@ async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]
   let created = 0;
   // a new channel (no home note yet): copy the template's notes into Channels/<channel>/,
   // keeping any note the scout or strategist already wrote there
-  const have = new Set(tree.map((t) => t.path));
+  const have = new Set([...tree.map((t) => t.path), ...[...waiting.keys()].map(repoPath)]);
   if (!have.has(`${root}/${dir}/${vaultFolder(ch)}.md`)) {
     for (const t of md.filter((t) => t.path.startsWith(`${root}/${TEMPLATE_DIR}/`))) {
       const text = await blobText(t.sha);
@@ -98,12 +98,15 @@ async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]
       const { path, content } = fromTemplate(t.path.slice(`${root}/${TEMPLATE_DIR}/`.length), text, ch);
       if (have.has(`${root}/${dir}/${path}`)) continue;
       if (await writeNote(`${dir}/${path}`, content, `vault: start ${dir} from the template`)) created++;
-      notes.push(parseNote(`${dir}/${path}`, content));
     }
   }
   // Shared/ is for every channel; Families/<group>/ only for channels whose engine family is in that group
   const group = familyOf((ch.style as any)?.format_family).vaultGroup;
+  // notes written in this run count too, though GitHub doesn't have them yet (waiting)
+  const mine = new Set([...waiting].filter(([p, n]) => p.startsWith(`${dir}/`) && !(n.isNew && tree.some((t) => t.path === repoPath(p)))).map(([p]) => repoPath(p)));
+  for (const p of mine) notes.push(parseNote(p.slice(root.length + 1), waiting.get(p.slice(root.length + 1))!.content));
   for (const t of md.filter((t) => t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/${dir}/`) || (group && t.path.startsWith(`${root}/Families/${group}/`)))) {
+    if (mine.has(t.path)) continue;
     const text = await blobText(t.sha);
     if (text !== undefined) notes.push(parseNote(t.path.slice(root.length + 1), text));
   }
@@ -156,16 +159,75 @@ export async function syncRefs(ch: Channel, notes: Note[]) {
   return rows.length;
 }
 
-/** Create a note (skips if it already exists). */
+/**
+ * Notes wait here and go to GitHub together, as one commit per run (flushNotes). Vercel counts every commit
+ * against the free plan's 100 deployments a day, even the ones it skips, so one commit per note used them up
+ * and blocked dashboard updates (Dec 25 2026).
+ */
+const waiting = new Map<string, { content: string; isNew: boolean; message: string; at: number }>();
+const repoPath = (relPath: string) => `${config.github.vaultDir}/${relPath}`;
+const urlOf = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
+/** Create a note (skips if it already exists). Saved with the run's other notes. */
 export async function writeNote(relPath: string, content: string, message: string) {
-  if (!enabled()) return false;
-  const path = `${config.github.vaultDir}/${relPath}`.split('/').map(encodeURIComponent).join('/');
-  const exists = await api(`/contents/${path}?ref=${config.github.branch}`);
+  if (!enabled() || waiting.has(relPath)) return false;
+  const exists = await api(`/contents/${urlOf(repoPath(relPath))}?ref=${config.github.branch}`);
   if (exists.ok) return false;
-  const res = await api(`/contents/${path}`, {
-    method: 'PUT',
-    body: JSON.stringify({ message, content: Buffer.from(content).toString('base64'), branch: config.github.branch }),
-  });
+  waiting.set(relPath, { content, isNew: true, message, at: Date.now() });
+  return true;
+}
+
+/** Create or overwrite a note (used for living documents like "Lessons learned"). Saved with the run's other notes. */
+export async function putNote(relPath: string, content: string, message: string) {
+  if (!enabled()) return false;
+  waiting.set(relPath, { content, isNew: false, message, at: waiting.get(relPath)?.at ?? Date.now() });
+  return true;
+}
+
+/** Save the waiting notes as one commit. `minAge`: only once the oldest has waited this long. Never throws; what couldn't be saved stays waiting. */
+export async function flushNotes(minAge = 0): Promise<void> {
+  const batch = [...waiting];
+  if (!batch.length || !enabled() || Date.now() - Math.min(...batch.map(([, n]) => n.at)) < minAge) return;
+  const call = async (path: string, init?: RequestInit) => {
+    const res = await api(path, init);
+    if (!res.ok) throw new Error(`GitHub ${res.status} for ${path.split('?')[0]}`);
+    return res.json() as Promise<any>;
+  };
+  const post = (path: string, body: unknown) => call(path, { method: 'POST', body: JSON.stringify(body) });
+  for (let tries = 1; ; tries++) {
+    try {
+      const head = (await call(`/git/ref/heads/${config.github.branch}`)).object.sha as string;
+      const base = (await call(`/git/commits/${head}`)).tree.sha as string;
+      const listed = await call(`/git/trees/${base}?recursive=1`);
+      const have = new Set((listed.tree as { path: string }[]).map((t) => t.path));
+      // a new note never replaces one that appeared meanwhile (you may have written it in Obsidian)
+      const save = batch.filter(([p, n]) => !(n.isNew && have.has(repoPath(p))));
+      if (save.length) {
+        const tree = await post('/git/trees', { base_tree: base, tree: save.map(([p, n]) => ({ path: repoPath(p), mode: '100644', type: 'blob', content: n.content })) });
+        if (tree.sha !== base) { // the same text again is no commit
+          const message = save.length === 1 ? save[0][1].message : `notes: ${save.length} from the agents\n\n${save.map(([, n]) => `- ${n.message}`).join('\n')}`;
+          const commit = await post('/git/commits', { message, tree: tree.sha, parents: [head] });
+          // not forced: if someone else saved to main meanwhile, GitHub refuses and we start again from theirs
+          await call(`/git/refs/heads/${config.github.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+          console.log(`saved ${save.length} note(s) to the vault in one commit`);
+        }
+      }
+      for (const [p, n] of batch) if (waiting.get(p) === n) waiting.delete(p);
+      return;
+    } catch (e) {
+      if (tries >= 4) { console.error(`could not save ${batch.length} note(s) to the vault:`, e instanceof Error ? e.message : e); return; }
+      await new Promise((r) => setTimeout(r, tries * 1500));
+    }
+  }
+}
+
+/** Create or overwrite a note right away, in a commit of its own. For channel instructions: the dashboard's Updates tab reads those commits (changelog.ts). */
+export async function putNoteNow(relPath: string, content: string, message: string) {
+  if (!enabled()) return false;
+  const path = urlOf(repoPath(relPath));
+  const cur = await api(`/contents/${path}?ref=${config.github.branch}`);
+  const sha = cur.ok ? (await cur.json()).sha : undefined;
+  const res = await api(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: Buffer.from(content).toString('base64'), branch: config.github.branch, ...(sha ? { sha } : {}) }) });
   return res.ok;
 }
 
@@ -182,14 +244,4 @@ export function referenceNote(r: { title: string; url: string; dir: string; nich
       : `${r.dir}/References/${safe(r.title || r.url)}.md`,
     content: `---\n${fmLines.join('\n')}\n---\n# ${r.title}\n\n- **Link:** ${r.url}\n${r.views ? `- **Views:** ${r.views.toLocaleString()}\n` : ''}${r.velocity ? `- **Views/hour:** ${Math.round(r.velocity).toLocaleString()}\n` : ''}${r.score ? `- **Viral potential:** ${r.score}/100\n` : ''}\n## Why it works / what to take from it\n${r.notes || (r.source === 'scout' ? 'Found by the scout. Add your take here; the ideator reads it.' : '')}\n`,
   };
-}
-
-/** Create or overwrite a note (used for living documents like "Lessons learned"). */
-export async function putNote(relPath: string, content: string, message: string) {
-  if (!enabled()) return false;
-  const path = `${config.github.vaultDir}/${relPath}`.split('/').map(encodeURIComponent).join('/');
-  const cur = await api(`/contents/${path}?ref=${config.github.branch}`);
-  const sha = cur.ok ? (await cur.json()).sha : undefined;
-  const res = await api(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: Buffer.from(content).toString('base64'), branch: config.github.branch, ...(sha ? { sha } : {}) }) });
-  return res.ok;
 }
