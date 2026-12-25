@@ -27,7 +27,7 @@ Sanskrit name with its own sounds. A character's own line keeps its built-in (Ko
 IndicF5 when the verse voice is this voice, else by the verse voice. Its packages clash with Chatterbox's, so the worker
 runs it from its own Python (voice.ts makes a separate virtualenv the first time an IndicF5 voice is used in a run).
 
-job.engine "voxcpm": VoxCPM2 (Apache 2.0, OpenBMB), 48 kHz, continuing job.ref with its transcript job.ref_text. It speaks English
+job.engine "voxcpm": VoxCPM2 (Apache 2.0, OpenBMB), 48 kHz, cloned from job.ref. It speaks English
 and Hindi, so names go in Devanagari (job.hindi) inside the English line. job.engine "qwen": Qwen3-TTS 1.7B (Apache 2.0), cloned
 from job.ref + job.ref_text; no Hindi, so names are respelled. Both run in their own Python (voice.ts).
 
@@ -158,12 +158,13 @@ class IndicF5:
 
 
 class Vox:
-    """VoxCPM2: the reference and its transcript keep the voice the same in every line."""
+    """VoxCPM2: the reference recording keeps the voice the same in every line. Its transcript is not used: with it, lines
+    took far longer and sounded the same (names test, Dec 24 2026: names 85/100 in Devanagari, 76 in English spelling)."""
     def __init__(self, ref, ref_text):
         from voxcpm import VoxCPM
         self.m = VoxCPM.from_pretrained('openbmb/VoxCPM2', load_denoiser=False, optimize=False, device='cpu')
         self.sr = self.m.tts_model.sample_rate
-        self.kw = dict(reference_wav_path=ref, prompt_wav_path=ref, prompt_text=ref_text, cfg_value=2.0, inference_timesteps=10)
+        self.kw = dict(reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10)
 
     def say(self, text):
         return resample(np.asarray(self.m.generate(text=text, **self.kw), dtype=np.float32).squeeze(), self.sr)
