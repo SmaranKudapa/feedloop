@@ -8,9 +8,9 @@
    "pants": "#22252e",
    "hair": "#1d1a22",
    "style": "flat",
-   "beard": true,
    "skin": "#c98a5e",
-   "hat": "headband"
+   "hat": "headband",
+   "facial": "beard"
   },
   {
    "id": "old",

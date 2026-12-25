@@ -33,7 +33,16 @@
      "cat"
     ],
     "move": "push",
-    "from": "front"
+    "from": "front",
+    "zoom": [
+     {
+      "at": "meow",
+      "on": [
+       "cat"
+      ],
+      "size": "close"
+     }
+    ]
    },
    "cast": [
     {
@@ -150,7 +159,7 @@
     {
      "id": "judge",
      "at": [
-      -1.5,
+      -1.25,
       0
      ],
      "turn": 20,
@@ -159,7 +168,7 @@
     {
      "id": "cat",
      "at": [
-      0.6,
+      0.7,
       0.3
      ]
     }
@@ -169,7 +178,7 @@
     {
      "who": "judge",
      "do": "go",
-     "at": 0.2,
+     "at": "went",
      "to": [
       -7,
       1
@@ -180,12 +189,12 @@
    "sounds": [
     {
      "s": "steps",
-     "at": 0.3,
+     "at": "went",
      "v": 1
     },
     {
      "s": "steps",
-     "at": 1.2,
+     "at": "went+0.6",
      "v": 1
     },
     {

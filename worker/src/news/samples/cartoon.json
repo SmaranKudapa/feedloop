@@ -1,0 +1,222 @@
+{
+ "why_it_works": "We are shown the hole and the sign first, big, so we know what is coming and he does not. He only falls once he has read it. The narrator treats the fall as reading time, and he comes out of it flat with a straight face.",
+ "cast": [
+  {
+   "id": "m",
+   "kind": "person",
+   "shirt": "#e08a3c",
+   "pants": "#22252e",
+   "hair": "#1d1a22",
+   "style": "spiky",
+   "skin": "#d9a27c",
+   "facial": "handlebar"
+  }
+ ],
+ "props": [
+  {
+   "id": "sign",
+   "kind": "sign",
+   "text": "BIG HOLE",
+   "color": "#ffd23f"
+  },
+  {
+   "id": "hole",
+   "kind": "hole"
+  },
+  {
+   "id": "ceil",
+   "kind": "ceiling_hole"
+  }
+ ],
+ "shots": [
+  {
+   "gag": "cartoon",
+   "say": "There was a very big *sign.*",
+   "set": "field",
+   "mood": "day",
+   "music": "beat",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "sign",
+     "hole"
+    ],
+    "move": "still",
+    "zoom": [
+     {
+      "at": "sign",
+      "on": [
+       "sign"
+      ],
+      "size": "close"
+     }
+    ]
+   },
+   "cast": [
+    {
+     "id": "m",
+     "at": [
+      -6,
+      0.4
+     ],
+     "turn": 90,
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "hole",
+     "at": [
+      0,
+      0.4
+     ]
+    },
+    {
+     "id": "sign",
+     "at": [
+      1.9,
+      -1.1
+     ]
+    }
+   ],
+   "acts": [],
+   "shows": [
+    {
+     "word": "sign",
+     "id": "sign"
+    }
+   ],
+   "hold": 0.25
+  },
+  {
+   "gag": "cartoon",
+   "say": "He read it in the *air.*",
+   "music": "none",
+   "cam": {
+    "size": "wide",
+    "on": [
+     "m",
+     "sign"
+    ],
+    "move": "still",
+    "zoom": [
+     {
+      "at": "read",
+      "on": [
+       "m",
+       "sign"
+      ],
+      "size": "medium"
+     }
+    ]
+   },
+   "cast": [
+    {
+     "id": "m",
+     "at": [
+      -3.4,
+      0.4
+     ],
+     "turn": 90,
+     "face": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "hole",
+     "at": [
+      0,
+      0.4
+     ]
+    },
+    {
+     "id": "sign",
+     "at": [
+      1.9,
+      -1.1
+     ]
+    }
+   ],
+   "acts": [
+    {
+     "who": "m",
+     "do": "go",
+     "at": 0,
+     "to": [
+      0,
+      0.4
+     ],
+     "dur": 0.75,
+     "end": 20,
+     "style": "strut"
+    },
+    {
+     "who": "m",
+     "do": "coyote",
+     "at": "read",
+     "dur": 1.7,
+     "to": 5,
+     "why": "he walked out over the hole and the ground is gone",
+     "on": "hole"
+    }
+   ],
+   "shows": [
+    {
+     "word": "He",
+     "id": "m"
+    },
+    {
+     "word": "it",
+     "id": "sign"
+    }
+   ],
+   "hold": 0.75
+  },
+  {
+   "gag": "cartoon",
+   "say": "He is *fine.*",
+   "set": "cave",
+   "mood": "day",
+   "music": "soft",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "m"
+    ],
+    "move": "push"
+   },
+   "cast": [
+    {
+     "id": "m",
+     "at": [
+      0,
+      0.2
+     ],
+     "face": "deadpan"
+    }
+   ],
+   "props": [],
+   "acts": [
+    {
+     "who": "m",
+     "do": "flatten",
+     "at": 0,
+     "dur": 0.85,
+     "why": "he just landed from the fall"
+    },
+    {
+     "who": "m",
+     "do": "brush_off",
+     "at": 0.95
+    }
+   ],
+   "shows": [
+    {
+     "word": "He",
+     "id": "m"
+    }
+   ],
+   "hold": 0.9
+  }
+ ]
+}

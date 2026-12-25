@@ -14,7 +14,7 @@ import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-7';
+export const NEWS_VERSION = 'news-8';
 export const NEWS_VOICE = 'am_puck';
 
 /** Chrome: on GitHub's runner it is already installed; CHROME_PATH points anywhere else. */
@@ -61,11 +61,14 @@ async function speak(plan: NewsPlan, dir: string): Promise<{ voices: (LineVoice 
 }
 const ff = (args: string[]) => new Promise<string>((res, rej) => execFile('ffmpeg', ['-hide_banner', '-y', ...args], { timeout: 10 * 60_000, maxBuffer: 1 << 26 }, (e, _o, err) => (e ? rej(new Error(String(err).slice(-800))) : res(String(err)))));
 
+/** Seconds the thing a joke depends on has to be plain to see (owner, Dec 25 2026: "more obvious"). */
+const SEEN = 0.6;
 /** What is wrong with the picture, shot by shot (measured, not guessed). */
-export async function measure(page: Page): Promise<{ framed: number; clear: number; shown: number; grounded: number; notes: string[] }> {
+export async function measure(page: Page): Promise<{ framed: number; clear: number; shown: number; grounded: number; obvious: number; notes: string[] }> {
   const m = (await page.evaluate(() => (window as any).measure())) as { framed: number; clear: number; hits: string[]; lost: string[]; named: number; air: string[] }[];
-  const notes = m.flatMap((x, i) => [...(x.framed < 1 ? [`shot ${i + 1}: who the camera is on is not in the picture`] : []), ...(x.hits.length ? [`shot ${i + 1}: ${x.hits.join(', ')} stand inside each other; move them apart`] : []), ...x.lost.map((l) => `shot ${i + 1}: the line says ${l}, but it can't be seen; get it into the picture (cam.on, place) or change the line`), ...x.air.map((l) => `shot ${i + 1}: ${l}. Stand it on something, build it in one piece, or let someone hold it (grab)`)]);
-  return { grounded: 1 - m.filter((x) => x.air.length).length / Math.max(1, m.length), framed: m.reduce((a, x) => a + x.framed, 0) / Math.max(1, m.length), clear: m.reduce((a, x) => a + x.clear, 0) / Math.max(1, m.length), shown: 1 - m.reduce((a, x) => a + x.lost.length, 0) / Math.max(1, m.reduce((a, x) => a + x.named, 0)), notes };
+  const jokes = (await page.evaluate(() => (window as any).obvious())) as { id: string; kind: string; shots: number[]; secs: number }[], hard = jokes.filter((j) => j.secs < SEEN);
+  const notes = [...hard.map((j) => `shot ${j.shots.map((i) => i + 1).join(', ')}: the joke "${j.kind}" depends on seeing "${j.id}", and it is big and uncovered for only ${j.secs.toFixed(1)} s. Zoom in on it (cam.zoom) on the word that matters, and keep it there for a second`), ...m.flatMap((x, i) => [...(x.framed < 1 ? [`shot ${i + 1}: who the camera is on is not in the picture`] : []), ...(x.hits.length ? [`shot ${i + 1}: ${x.hits.join(', ')} stand inside each other; move them apart`] : []), ...x.lost.map((l) => `shot ${i + 1}: the line says ${l}, but it can't be seen; get it into the picture (cam.on, place) or change the line`), ...x.air.map((l) => `shot ${i + 1}: ${l}. Stand it on something, build it in one piece, or let someone hold it (grab)`)])];
+  return { obvious: jokes.length ? 1 - hard.length / jokes.length : 1, grounded: 1 - m.filter((x) => x.air.length).length / Math.max(1, m.length), framed: m.reduce((a, x) => a + x.framed, 0) / Math.max(1, m.length), clear: m.reduce((a, x) => a + x.clear, 0) / Math.max(1, m.length), shown: 1 - m.reduce((a, x) => a + x.lost.length, 0) / Math.max(1, m.reduce((a, x) => a + x.named, 0)), notes };
 }
 /** One picture per shot (two for shots where things happen), with estimated timing: the planner looks at this before anything is rendered. */
 export async function preview(plan: NewsPlan, dir: string): Promise<{ sheets: string[]; notes: string[]; duration: number }> {
@@ -88,5 +91,5 @@ export async function renderNews(spec: SimSpec, outDir: string, opts: { onProgre
     const tj = join(outDir, 'thumb.jpg'); writeFileSync(tj, await frame(st.page, thumbT)); await ff(['-loglevel', 'error', '-i', tj, thumbPath]);
   } finally { await st.close(); }
   await ff(['-loglevel', 'error', '-i', silent, '-i', raw, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=9', '-ar', '48000', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-shortest', videoPath]);
-  return { videoPath, thumbPath, durationSec: r.duration, winner: null, qa: [{ key: 'news_framed', label: 'Who the shot is about is in the picture', value: qa.framed }, { key: 'news_clear', label: 'Nobody stands inside anybody else', value: qa.clear }, { key: 'news_pace', label: 'Part of the video with narration', value: spokenFor }, { key: 'news_shown', label: 'What the narrator names can be seen', value: qa.shown, note: qa.notes.join('; ') || undefined }, { key: 'news_grounded', label: 'Shots where nothing hangs in the air', value: qa.grounded, note: qa.notes.filter((x) => /air|float/.test(x)).join('; ') || undefined }] };
+  return { videoPath, thumbPath, durationSec: r.duration, winner: null, qa: [{ key: 'news_framed', label: 'Who the shot is about is in the picture', value: qa.framed }, { key: 'news_clear', label: 'Nobody stands inside anybody else', value: qa.clear }, { key: 'news_pace', label: 'Part of the video with narration', value: spokenFor }, { key: 'news_shown', label: 'What the narrator names can be seen', value: qa.shown, note: qa.notes.join('; ') || undefined }, { key: 'news_grounded', label: 'Shots where nothing hangs in the air', value: qa.grounded, note: qa.notes.filter((x) => /air|float/.test(x)).join('; ') || undefined }, { key: 'news_obvious', label: 'Jokes whose key thing is big and easy to see', value: qa.obvious, note: qa.notes.filter((x) => /depends on seeing/.test(x)).join('; ') || undefined }] };
 }

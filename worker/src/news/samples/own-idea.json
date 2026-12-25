@@ -1,16 +1,16 @@
 {
- "why_it_works": "We see where the camera points before he does. So his proof (\"He was not in it\") is perfectly true and proves the opposite, and he celebrates it.",
+ "why_it_works": "The words alone already tell it: he took a photo of a lamp, he was not in it, so it worked. The camera makes sure of it with a zoom from the camera to the lamp and a photo that fills the screen. His proof is perfectly true and proves nothing, and he celebrates it.",
  "cast": [
   {
    "id": "man",
    "hair": "#5a3a22",
    "kind": "person",
    "skin": "#e0ab82",
-   "beard": false,
    "pants": "#2b2f3a",
    "shirt": "#5a3f8c",
    "style": "flat",
-   "glasses": false
+   "glasses": false,
+   "facial": "mustache"
   }
  ],
  "props": [
@@ -401,7 +401,7 @@
   {
    "gag": "own_idea",
    "part": "story",
-   "say": "He tested it with a *photo.*",
+   "say": "Then he took a photo of a *lamp.*",
    "cam": {
     "size": "wide",
     "on": [
@@ -409,7 +409,24 @@
      "tripod",
      "man"
     ],
-    "move": "still"
+    "move": "still",
+    "zoom": [
+     {
+      "at": "photo",
+      "on": [
+       "tripod",
+       "lamp"
+      ],
+      "size": "medium"
+     },
+     {
+      "at": "lamp",
+      "on": [
+       "lamp"
+      ],
+      "size": "close"
+     }
+    ]
    },
    "cast": [
     {
@@ -443,19 +460,19 @@
     {
      "who": "man",
      "do": "face",
-     "at": "tested",
+     "at": 0.2,
      "to": "proud"
     },
     {
      "who": "man",
      "do": "pose",
-     "at": "photo",
+     "at": "took",
      "to": "thumbs_up"
     },
     {
      "who": "tripod",
      "do": "boing",
-     "at": "photo+0.1",
+     "at": "photo",
      "to": 0.2,
      "dur": 0.4
     }
@@ -463,32 +480,35 @@
    "sounds": [
     {
      "s": "click",
-     "at": "photo+0.1",
-     "v": 1
+     "at": "lamp",
+     "v": 1.2
     }
    ],
    "shows": [
     {
-     "word": "He",
+     "word": "he",
      "id": "man"
     },
     {
      "word": "photo",
      "id": "tripod"
+    },
+    {
+     "word": "lamp",
+     "id": "lamp"
     }
    ],
    "set": "living_room",
    "mood": "day",
-   "music": "beat"
+   "music": "beat",
+   "hold": 0.3
   },
   {
    "gag": "own_idea",
-   "part": "story",
-   "say": "He was not *in* it. So it *worked.*",
+   "say": "He was not *in* it.",
    "cam": {
-    "size": "medium",
+    "size": "close",
     "on": [
-     "man",
      "photo"
     ],
     "move": "push"
@@ -497,12 +517,52 @@
     {
      "id": "man",
      "at": [
+      -1.6,
+      0.4
+     ],
+     "turn": 45,
+     "face": "awe"
+    }
+   ],
+   "props": [
+    {
+     "id": "photo",
+     "at": [
+      1.3,
+      0
+     ],
+     "turn": -4
+    }
+   ],
+   "acts": [],
+   "shows": [
+    {
+     "word": "it",
+     "id": "photo"
+    }
+   ],
+   "hold": 0.25
+  },
+  {
+   "gag": "own_idea",
+   "say": "So it *worked.*",
+   "cam": {
+    "size": "medium",
+    "on": [
+     "man",
+     "photo"
+    ],
+    "move": "snap"
+   },
+   "cast": [
+    {
+     "id": "man",
+     "at": [
       -1.3,
       0.1
      ],
-     "turn": 45,
-     "face": "suspicious",
-     "pose": "think"
+     "turn": 10,
+     "face": "happy"
     }
    ],
    "props": [
@@ -518,40 +578,25 @@
    "acts": [
     {
      "who": "man",
-     "do": "face",
-     "at": "not",
-     "to": "awe"
-    },
-    {
-     "who": "man",
-     "do": "pose",
-     "at": "So",
-     "to": "stand"
-    },
-    {
-     "who": "man",
-     "do": "turn",
-     "at": "So",
-     "to": 0
-    },
-    {
-     "who": "man",
      "do": "cheer",
      "at": "worked",
-     "dur": 0.9
+     "dur": 1
     }
    ],
-   "hold": 0.8,
-   "shows": [
+   "sounds": [
     {
-     "word": "He",
-     "id": "man"
-    },
+     "s": "ding",
+     "at": "worked",
+     "v": 1
+    }
+   ],
+   "shows": [
     {
      "word": "it",
      "id": "photo"
     }
-   ]
+   ],
+   "hold": 0.8
   }
  ]
 }

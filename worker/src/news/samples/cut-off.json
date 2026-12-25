@@ -9,7 +9,8 @@
    "hair": "#1d1a22",
    "style": "flat",
    "wear": "apron",
-   "skin": "#d9a27c"
+   "skin": "#d9a27c",
+   "facial": "pencil"
   },
   {
    "id": "g",
@@ -145,7 +146,24 @@
      "box",
      "shelf"
     ],
-    "move": "push"
+    "move": "push",
+    "zoom": [
+     {
+      "at": "box",
+      "on": [
+       "box"
+      ],
+      "size": "close"
+     },
+     {
+      "at": "completely",
+      "on": [
+       "shelf",
+       "w"
+      ],
+      "size": "medium"
+     }
+    ]
    },
    "cast": [
     {

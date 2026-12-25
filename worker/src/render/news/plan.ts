@@ -8,7 +8,9 @@ export interface Prop { id: string; kind?: string; text?: string; color?: string
 export interface Part { shape: string; size: number[]; at: number[]; rot?: number[]; color: string; color2?: string; text?: string; glow?: boolean }
 export interface Placed { id: string; at: [number, number]; y?: number; turn?: number; scale?: number; puff?: number; pose?: string; face?: string; look?: number; hidden?: boolean; roll?: number; on?: string }
 export interface Act { who: string; do: string; at?: At; dur?: number; to?: any; end?: number; on?: string; style?: string; stay?: boolean; why?: string; keys?: Record<string, unknown>[] }
-export interface Cam { size?: string; on?: string | string[] | number[]; from?: string; move?: string; follow?: boolean }
+/** During a shot, on a word, the camera punches in on something (at most 2 per shot). */
+export interface Zoom { at?: At; on: string[]; size?: string; from?: string }
+export interface Cam { size?: string; on?: string | string[] | number[]; from?: string; move?: string; follow?: boolean; zoom?: Zoom[] }
 export interface Fx { kind: string; at?: At; on?: string; pos?: number[]; size?: number }
 export interface Sound { s: string; at?: At; v?: number }
 export interface Shot {
@@ -18,7 +20,7 @@ export interface Shot {
 /** What a viewer has to know for the story to make sense, and the line that tells them (owner, Dec 25 2026: "give context, like the invisible ink"). */
 export interface Why { question: string; answer: string; line: string }
 /** A middle joke as it is meant: what we expect, what happens instead. */
-export interface Joke { kind: string; setup: string; turn: string; why_funny: string }
+export interface Joke { kind: string; setup: string; turn: string; why_funny: string; see?: string }
 export interface NewsPlan { headline: string; fact: string; source: string; when?: string; url?: string; facts?: string[]; why?: Why; jokes?: Joke[]; say_as?: { word: string; like: string }[]; cast: Actor[]; props?: Prop[]; shots: Shot[] }
 
 export const VOCAB = {
@@ -28,6 +30,7 @@ export const VOCAB = {
   faces: ['deadpan', 'happy', 'worry', 'scared', 'awe', 'smirk', 'angry', 'sad', 'calm', 'relief', 'side_l', 'side_r', 'look_up', 'strain', 'asleep', 'shout', 'laugh', 'cry', 'shock', 'suspicious', 'confused', 'nervous', 'disgusted', 'proud', 'bored', 'embarrassed', 'wink', 'dizzy', 'love'],
   poses: ['stand', 'sit', 'lie', 'kneel', 'arms_up', 'panic', 'point_l', 'point_r', 'point', 'hold', 'mic', 'think', 'crossed', 'pull', 'push', 'thumbs_up', 'hips', 'shrug', 'facepalm', 'hands_on_head', 'cover_mouth', 'cover_eyes', 'crouch', 'lean_back', 'slump', 'salute', 'flex', 'pray', 'reach', 'surrender', 'lounge', 'sneak', 'type', 'drive'],
   hats: ['helmet', 'police', 'hardhat', 'cap', 'headband', 'chef', 'santa', 'crown'], wear: ['suit', 'vest', 'apron', 'badge'], hair: ['spiky', 'flat', 'long', 'bun', 'bald'],
+  facial: ['mustache', 'pencil', 'handlebar', 'walrus', 'goatee', 'sideburns', 'beard', 'long_beard'],
   items: ['mic', 'clipboard', 'phone', 'flashlight', 'coffee', 'medal', 'meter', 'rope', 'box', 'screw', 'donut', 'trophy', 'paper', 'lemon'],
   props: ['desk', 'table', 'chair', 'bed', 'sofa', 'shelf', 'lamp', 'hanging_lamp', 'car', 'police_car', 'fire_truck', 'ladder', 'rope_coil', 'box', 'crate', 'cone', 'rock', 'bush', 'tree', 'plant', 'christmas_tree', 'sign', 'arrow_sign', 'lights_text', 'screen', 'timer', 'hole', 'bundle', 'mattress', 'medal_stand', 'bowl', 'bucket', 'house', 'reindeer', 'trophy', 'rug', 'stairs', 'fence', 'anvil', 'bomb', 'dynamite', 'trampoline', 'ceiling_hole'],
   acts: ['go', 'slide', 'fly', 'turn', 'grow', 'puff', 'look', 'shake', 'jump', 'bounce', 'spin', 'fall', 'tip', 'launch', 'drop', 'sink', 'show', 'hide', 'face', 'pose', 'nod', 'no', 'emote', 'grab', 'toss', 'move', 'coyote', 'zip', 'flatten', 'boing', 'wild_take', 'steam', 'stars', 'soot'],
@@ -40,7 +43,7 @@ export const VOCAB = {
   music: ['beat', 'eerie', 'tense', 'soft', 'none'],
 };
 /** The kinds of middle jokes this channel has (see families.ts for what each one is). */
-export const GAGS = ['quiet_exit', 'cut_off', 'sus_then_normal', 'narrator_corrected', 'smash_cut', 'the_witness', 'dead_silence', 'background_guy', 'called_it', 'time_card', 'build_up', 'own_idea'];
+export const GAGS = ['quiet_exit', 'cut_off', 'sus_then_normal', 'narrator_corrected', 'smash_cut', 'the_witness', 'dead_silence', 'background_guy', 'called_it', 'time_card', 'build_up', 'cartoon', 'own_idea'];
 /** Things a body can only do TO something: that something has to be in the shot, within reach (or on a rope, for pull). */
 export const NEEDS_THING = ['pull', 'push', 'type', 'drive', 'dig', 'climb', 'hammer', 'punch', 'kick'];
 /** Shots with cartoon physics in one episode, at most. More than that and it stops being a surprise (owner, Dec 25 2026). */
@@ -56,6 +59,7 @@ const BUILT: Record<string, (run: Shot[], next?: Shot) => string | null> = {
   the_witness: (r) => (r.length >= 2 ? null : 'the serious question, and then the answer in a shot of its own'),
   dead_silence: (r, n) => (r.length + (n ? 1 : 0) >= 3 ? null : 'the wait for something big, the nothing, and the thing that happens once nobody is looking'),
   build_up: (r) => (r.length >= 3 ? null : 'at least three steps, each bigger than the last'), quiet_exit: (r) => (r.length >= 2 ? null : 'at least two shots in which it gets worse and everybody moves further away'),
+  cartoon: (r) => (r.some((s) => s.acts?.some((a) => VOCAB.toons.includes(a.do))) ? null : 'a cartoon physics move (coyote, flatten, zip, wild_take, steam, stars, soot) caused by what just happened'),
   time_card: (r) => (r.some((s) => s.card) ? null : 'a black card'),
 };
 /** Middle jokes that live from a silence: one of them per episode is plenty. */
@@ -123,7 +127,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   const cast: Actor[] = [{ id: MOO, kind: 'cow', tie: true }];
   for (const c of (Array.isArray(raw?.cast) ? raw.cast : []).slice(0, 12)) {
     const id = text(c?.id, 24); if (!id || ids.has(id)) continue; ids.add(id);
-    cast.push({ id, kind: one(c.kind, VOCAB.kinds, 'person'), ...Object.fromEntries(['shirt', 'pants', 'skin', 'hair', 'color', 'color2'].map((k) => [k, hex(c[k])]).filter(([, v]) => v)), style: VOCAB.hair.includes(c.style) ? c.style : undefined, hat: VOCAB.hats.includes(c.hat) ? c.hat : undefined, wear: VOCAB.wear.includes(c.wear) ? c.wear : undefined, hold: VOCAB.items.includes(c.hold) ? c.hold : undefined, glasses: !!c.glasses, beard: !!c.beard, text: c.text ? text(c.text, 14) : undefined });
+    cast.push({ id, kind: one(c.kind, VOCAB.kinds, 'person'), ...Object.fromEntries(['shirt', 'pants', 'skin', 'hair', 'color', 'color2'].map((k) => [k, hex(c[k])]).filter(([, v]) => v)), style: VOCAB.hair.includes(c.style) ? c.style : undefined, hat: VOCAB.hats.includes(c.hat) ? c.hat : undefined, wear: VOCAB.wear.includes(c.wear) ? c.wear : undefined, hold: VOCAB.items.includes(c.hold) ? c.hold : undefined, glasses: !!c.glasses, facial: VOCAB.facial.includes(c.facial) ? c.facial : c.beard ? 'beard' : undefined, facial_color: hex(c.facial_color), text: c.text ? text(c.text, 14) : undefined });
   }
   const props: Prop[] = [];
   for (const p of (Array.isArray(raw?.props) ? raw.props : []).slice(0, 24)) {
@@ -142,7 +146,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
     const say = text(s?.say, 220);
     shots.push({
       part: one(s?.part, ['story', 'reveal', 'explain', 'ending'], 'story'), gag: GAGS.includes(s?.gag) ? s.gag : undefined, say: say || undefined, speed: num(s?.speed, 0.9, 1.2, 1.08), wait: num(s?.wait, 0, PACE.wait, 0), hold: s?.cut ? 0 : num(s?.hold, 0, PACE.lastHold, 0.22), dur: num(s?.dur, 0.3, PACE.silentShot, 1.4), cut: !!s?.cut && !!say, card: s?.card ? text(s.card, 60) : undefined, set, mood, music,
-      cam: { size: one(s?.cam?.size, VOCAB.sizes, 'medium'), on, from: one(s?.cam?.from, VOCAB.from, 'front'), move: one(s?.cam?.move, VOCAB.moves, 'push'), follow: !!s?.cam?.follow },
+      cam: { size: one(s?.cam?.size, VOCAB.sizes, 'medium'), on, from: one(s?.cam?.from, VOCAB.from, 'front'), move: one(s?.cam?.move, VOCAB.moves, 'push'), follow: !!s?.cam?.follow, zoom: (Array.isArray(s?.cam?.zoom) ? s.cam.zoom : []).map((z: any) => ({ at: z?.at, on: (Array.isArray(z?.on) ? z.on : [z?.on]).filter((x: any) => ids.has(x)), size: one(z?.size, VOCAB.sizes, 'close'), from: VOCAB.from.includes(z?.from) ? z.from : undefined })).filter((z: Zoom) => z.on.length).slice(0, 2) },
       cast: place(s?.cast, isCast, n), props: place(s?.props, isProp, n),
       acts: (Array.isArray(s?.acts) ? s.acts : []).filter((a: any) => ids.has(a?.who) && (VOCAB.acts.includes(a?.do) || VOCAB.gestures.includes(a?.do))).slice(0, 48), fx: (Array.isArray(s?.fx) ? s.fx : []).filter((f: any) => VOCAB.fx.includes(f?.kind)).slice(0, 5), sounds: (Array.isArray(s?.sounds) ? s.sounds : []).filter((x: any) => VOCAB.sounds.includes(x?.s)).slice(0, 14),
       shows: (Array.isArray(s?.shows) ? s.shows : []).map((x: any) => ({ word: text(x?.word, 40), id: text(x?.id, 24) })).filter((x: { word: string; id: string }) => x.word && x.id).slice(0, 10), links: (Array.isArray(s?.links) ? s.links : []).filter((x: any) => ids.has(x?.from) && ids.has(x?.to) && x.from !== x.to).map((x: any) => ({ from: x.from, to: x.to })).slice(0, 4),
@@ -161,7 +165,8 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   problems.push(...sense(cast, props, shots));
   // ---- jokes that are really built, and the reason behind the story said out loud
   for (const g of new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag!))) { const idx = shots.map((s, i) => (s.gag === g && s.part === 'story' ? i : -1)).filter((i) => i >= 0), miss = BUILT[g]?.(idx.map((i) => shots[i]), shots[idx.at(-1)! + 1]); if (miss) problems.push(`shot ${idx.map((i) => i + 1).join(', ')}: tagged "${g}" but the joke isn't built. It needs ${miss}. Build it like its sample, or use another joke`); }
-  const jokes = (Array.isArray(raw?.jokes) ? raw.jokes : []).map((j: any) => ({ kind: one(j?.kind, GAGS, 'own_idea'), setup: text(j?.setup, 200), turn: text(j?.turn, 200), why_funny: text(j?.why_funny, 200) })).filter((j: Joke) => j.setup && j.turn).slice(0, 6); if (jokes.length < 2) problems.push('list in "jokes" at least 2 middle jokes: the setup, the turn, and why it is funny');
+  const jokes = (Array.isArray(raw?.jokes) ? raw.jokes : []).map((j: any) => ({ kind: one(j?.kind, GAGS, 'own_idea'), setup: text(j?.setup, 200), turn: text(j?.turn, 200), why_funny: text(j?.why_funny, 200), see: ids.has(j?.see) ? String(j.see) : undefined })).filter((j: Joke) => j.setup && j.turn).slice(0, 6); if (jokes.length < 2) problems.push('list in "jokes" at least 2 middle jokes: the setup, the turn, and why it is funny');
+  for (const j of jokes) { const at = shots.filter((s) => s.gag === j.kind && s.part === 'story'); if (!at.length) problems.push(`the joke "${j.kind}" is listed, but no shot before the reveal is tagged with it`); else if (!j.see) problems.push(`joke "${j.kind}": fill in "see": the id of the one thing a viewer has to notice to laugh`); }
   const plain = (x: string) => spoken(x).toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(), why = raw?.why ? { question: text(raw.why.question, 160), answer: text(raw.why.answer, 240), line: text(raw.why.line, 220) } : undefined;
   if (!why?.answer || !why.line) problems.push('fill in "why": the question every viewer asks about this story (why did they do it, how could that work), its true answer, and the line of the script that says it');
   else if (!shots.some((s) => s.say && (plain(s.say).includes(plain(why.line)) || plain(why.line).includes(plain(s.say))))) problems.push(`nobody says why: "${why.line}" is not in any line. The viewer has to hear the reason (${why.answer})`);
@@ -188,7 +193,7 @@ export interface LineVoice { dur: number; cutAt?: number | null; words: [string,
 export const guessVoice = (say: string, speed = 1.08): LineVoice => { let t = 0; const words = spoken(say).split(/\s+/).filter(Boolean).map((w) => { const d = (0.11 + w.length * 0.034 + (/[.!?]$/.test(w) ? 0.32 : /,$/.test(w) ? 0.08 : 0)) / speed; const r: [string, number, number] = [w, t, t + d]; t += d; return r; }); return { dur: t, words }; };
 const bare = (w: string) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
-export interface Resolved { cast: Actor[]; props: Prop[]; reveal: { headline: string; fact: string; source: string; when?: string }; shots: any[]; lines: any[]; duration: number; sounds: { s: string; t: number; v: number; until: number }[]; music: { kind: string; t0: number; t1: number }[]; voice: { line: number; t: number; until?: number }[] }
+export interface Resolved { clues: { id: string; kind: string; shots: number[] }[]; cast: Actor[]; props: Prop[]; reveal: { headline: string; fact: string; source: string; when?: string }; shots: any[]; lines: any[]; duration: number; sounds: { s: string; t: number; v: number; until: number }[]; music: { kind: string; t0: number; t1: number }[]; voice: { line: number; t: number; until?: number }[] }
 /** Puts the plan on the clock. `voices[i]` is the narration of shot i. */
 export function timeline(plan: NewsPlan, voices: (LineVoice | null)[]): Resolved {
   let t = 0; const shots: any[] = [], lines: any[] = [], sounds: Resolved['sounds'] = [], music: Resolved['music'] = [], voice: Resolved['voice'] = [];
@@ -224,8 +229,10 @@ export function timeline(plan: NewsPlan, voices: (LineVoice | null)[]): Resolved
     // whoever works on something faces it
     for (const c of cast) { const o = c.on && pos[c.on]; if (o && NEEDS_THING.includes(c.pose ?? '')) c.turn = (Math.atan2(o.at[0] - c.at[0], o.at[1] - c.at[1]) * 180) / Math.PI; }
     const shows = s.part === 'reveal' || s.card ? [] : (s.shows ?? []).map((x) => ({ ...x, t: Math.min(t - 0.05, when(x.word.split(/\s+/)[0]) + 0.2) }));
-    shots.push({ shows, links: s.links ?? [], t0, t1: t, part: s.part, set: s.set, mood: s.mood, cam: s.cam?.on?.length ? s.cam : { ...s.cam, on: cast.filter((c) => !c.hidden).map((c) => c.id) }, cast, props, acts, fx, card: s.card, paper: s.part === 'reveal', witness: { show: s.witness?.show !== false && !cast.some((c) => c.id === MOO), leaves } });
+    const zoom = (s.cam?.zoom ?? []).map((z) => ({ t: when(z.at), on: z.on, size: z.size, from: z.from })).sort((a, b) => a.t - b.t);
+    shots.push({ zoom, shows, links: s.links ?? [], t0, t1: t, part: s.part, set: s.set, mood: s.mood, cam: s.cam?.on?.length ? s.cam : { ...s.cam, on: cast.filter((c) => !c.hidden).map((c) => c.id) }, cast, props, acts, fx, card: s.card, paper: s.part === 'reveal', witness: { show: s.witness?.show !== false && !cast.some((c) => c.id === MOO), leaves } });
     last = Object.fromEntries(cast.map((c) => [c.id, pos[c.id]])); lastProps = props.map((p) => pos[p.id]);
   });
-  return { cast: plan.cast, props: plan.props ?? [], reveal: { headline: plan.headline, fact: plan.fact, source: plan.source, when: plan.when }, shots, lines, duration: t, sounds, music, voice };
+  const clues = (plan.jokes ?? []).filter((j) => j.see).map((j) => ({ id: j.see!, kind: j.kind, shots: plan.shots.map((s, i) => (s.gag === j.kind && s.part === 'story' ? i : -1)).filter((i) => i >= 0) })).filter((c) => c.shots.length);
+  return { clues, cast: plan.cast, props: plan.props ?? [], reveal: { headline: plan.headline, fact: plan.fact, source: plan.source, when: plan.when }, shots, lines, duration: t, sounds, music, voice };
 }

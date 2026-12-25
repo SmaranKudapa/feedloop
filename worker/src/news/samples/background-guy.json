@@ -1,5 +1,5 @@
 {
- "why_it_works": "A whole crew searches the tree with total dedication, and we can see the cat behind them from the first second. The more serious they get, the bolder it gets, until it leaves in their truck. The narrator never notices either.",
+ "why_it_works": "We see the cat behind them long before they do, and the narrator admits it in one dry word (\"Almost everywhere\") while the camera zooms in on it, so nobody can miss it. Then it does the boldest thing possible, and the professionals walk home.",
  "cast": [
   {
    "id": "f1",
@@ -7,7 +7,8 @@
    "shirt": "#c9a227",
    "pants": "#3a3420",
    "hat": "helmet",
-   "skin": "#a86b45"
+   "skin": "#a86b45",
+   "facial": "walrus"
   },
   {
    "id": "f2",
@@ -16,8 +17,8 @@
    "pants": "#3a3420",
    "hat": "helmet",
    "skin": "#e8b48c",
-   "beard": true,
-   "hair": "#4a2a18"
+   "hair": "#4a2a18",
+   "facial": "beard"
   },
   {
    "id": "cat",
@@ -133,7 +134,7 @@
   },
   {
    "gag": "background_guy",
-   "say": "They looked *everywhere.*",
+   "say": "They looked *everywhere.* *Almost* everywhere.",
    "cam": {
     "size": "medium",
     "on": [
@@ -141,7 +142,16 @@
      "cat",
      "f2"
     ],
-    "move": "still"
+    "move": "still",
+    "zoom": [
+     {
+      "at": "almost",
+      "on": [
+       "cat"
+      ],
+      "size": "close"
+     }
+    ]
    },
    "cast": [
     {
@@ -175,24 +185,24 @@
      "who": "f1",
      "do": "look_around",
      "at": 0.1,
-     "dur": 1.7
+     "dur": 2
     },
     {
      "who": "f2",
      "do": "look_around",
      "at": 0.3,
-     "dur": 1.7
+     "dur": 2
     },
     {
      "who": "cat",
      "do": "face",
-     "at": "everywhere",
+     "at": "almost+0.35",
      "to": "side_l"
     },
     {
      "who": "cat",
      "do": "face",
-     "at": "everywhere+0.4",
+     "at": "almost+0.7",
      "to": "side_r"
     }
    ],
@@ -200,51 +210,72 @@
     {
      "word": "They",
      "id": "f1"
+    },
+    {
+     "word": "Almost",
+     "id": "cat"
     }
-   ]
+   ],
+   "hold": 0.35
   },
   {
    "gag": "background_guy",
-   "say": "After three hours, they gave *up.*",
-   "mood": "sunset",
+   "say": "Then the *cat* took their *truck.*",
+   "mood": "day",
    "music": "soft",
    "cam": {
     "size": "wide",
     "on": [
      "f1",
-     "truck",
-     "cat",
-     "f2"
+     "f2",
+     "truck"
     ],
-    "move": "still"
+    "move": "still",
+    "zoom": [
+     {
+      "at": "cat",
+      "on": [
+       "cat"
+      ],
+      "size": "close"
+     },
+     {
+      "at": "truck+0.35",
+      "on": [
+       "f1",
+       "f2"
+      ],
+      "size": "medium"
+     }
+    ]
    },
    "cast": [
     {
      "id": "f1",
      "at": [
-      -2.4,
-      1.8
+      -3.3,
+      1.9
      ],
-     "face": "sad",
+     "face": "worry",
      "turn": 10
     },
     {
      "id": "f2",
      "at": [
-      2.2,
-      1.8
+      -1,
+      2
      ],
-     "face": "cry",
-     "turn": -10
+     "face": "worry",
+     "turn": 10
     },
     {
      "id": "cat",
      "at": [
-      -2,
-      -1.8
+      1.4,
+      -1.4
      ],
      "y": 2.5,
-     "turn": 10,
+     "turn": 20,
      "face": "smirk"
     }
    ],
@@ -252,8 +283,8 @@
     {
      "id": "truck",
      "at": [
-      -1.4,
-      -1.8
+      1.2,
+      -1.4
      ],
      "turn": 90
     }
@@ -262,41 +293,57 @@
     {
      "who": "truck",
      "do": "slide",
-     "at": 0.7,
+     "at": "took",
      "to": [
-      6.6,
-      -1.8
+      7,
+      -1.4
      ],
-     "dur": 2.2
+     "dur": 1.8
     },
     {
      "who": "cat",
      "do": "slide",
-     "at": 0.7,
+     "at": "took",
      "to": [
-      6,
-      -1.8
+      7.4,
+      -1.4
      ],
-     "dur": 2.2
+     "dur": 1.8
     },
     {
      "who": "f1",
-     "do": "facepalm",
-     "at": "up"
+     "do": "face",
+     "at": "truck",
+     "to": "shock"
+    },
+    {
+     "who": "f2",
+     "do": "face",
+     "at": "truck",
+     "to": "shock"
     }
    ],
    "sounds": [
     {
      "s": "toot",
-     "at": "gave",
-     "v": 0.7
+     "at": "took",
+     "v": 0.8
+    },
+    {
+     "s": "meow",
+     "at": "cat",
+     "v": 0.8
     }
    ],
-   "hold": 0.3,
+   "hold": 0.6,
    "shows": [
     {
-     "word": "they",
-     "id": "f1"
+     "word": "cat",
+     "id": "cat"
+    },
+    {
+     "word": "truck",
+     "id": "truck"
     }
    ]
   },

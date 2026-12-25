@@ -21,6 +21,9 @@ Turns a written plan into a 3D skit (`worker/src/render/news/`, planning in `wor
 - The writer gets every sample joke in `worker/src/news/samples/` whole (script, plan, and why it works), plus one full episode. A new sample file is picked up by itself; it needs a `why_it_works`, and `approved: true` once the owner likes it.
 - Every kind of joke is explained in `worker/src/render/news/humor.ts`: what it is, its beats, timing, why it is funny, how it goes wrong, and what it is good for. The writer reads all of them; the reviewer reads the ones a video uses and judges by the same text.
 - A joke tagged in a plan has to be really built (a questioning needs its answer in a shot of its own, a build-up needs three steps), and a plan has to say out loud why somebody did it ("why").
+- Jokes are obvious at once: a shot can punch in on a word ("zoom" in its camera, at most two per shot). Each joke in a plan names the one thing a viewer has to notice ("see"), and the drawing is measured: it has to be big, uncovered and above the caption for 0.6 s, or the plan goes back.
+- Kinds of jokes include the black "four hours later" card (time_card) and cartoon physics (cartoon), each explained and with its own sample.
+- Faces: 8 kinds of facial hair (mustache, pencil, handlebar, walrus, goatee, sideburns, beard, long beard).
 - The reveal is drawn by the engine: a newspaper with the headline, one fact and the source, and the line always starts with "This is a true story."
 - After the reveal comes one "explain" shot (two at most) that shows and says how it really went, then the ending. A plan lists at least 3 true facts the narrator says out loud ("facts").
 - The channel's cow stands in the background or at a window by itself. If a plan forgets it in the ending, a short shot of it is added.

@@ -43,9 +43,9 @@ export const HUMOR: Record<string, Humor> = {
     funny: 'It could do it all along, and we are the only ones who will ever know.', fails: 'The payoff is small, or somebody is still there to see it.', fits: 'records, experiments, demonstrations, talented animals, machines that "always work"' },
   background_guy: {
     what: 'The narrator and everybody in front talk about one thing while the thing they are looking for, or something much bigger, is in plain sight behind them.',
-    beats: '1 a serious search or a proud claim in the foreground. 2 behind them, small but clear, the answer appears and does something calm. 3 the narrator goes on about how hard it is, and it does something bolder. 4 it leaves, or gets away with it. Nobody ever turns round, or one does, too late.',
-    timing: 'It plays while the narrator talks, without a pause. Keep the camera still and wide enough, put the background person in the light and in a gap between the people in front, and let them move while the others stand still.',
-    funny: 'We see it and the experts do not, and the more serious they are the better.', fails: 'It is too small, dark or covered to notice on a phone; the narrator points it out; it has nothing to do with the story.', fits: 'searches, guards, inspectors, rescue crews, security, anybody whose job is to notice' },
+    beats: '1 a serious search or a proud claim in the foreground. 2 behind them, small but clear, the answer appears and does something calm. 3 zoom in on it, so nobody can miss it; the narrator may admit it in two dry words ("Almost everywhere."). 4 it does something bolder, leaves, or gets away with it, again big in the picture. Nobody ever turns round, or one does, too late.',
+    timing: 'It plays while the narrator talks, without a pause. Start wide enough to see both, then punch in on the background for a second. Put the background person in the light and in a gap between the people in front, and let them move while the others stand still.',
+    funny: 'We see it and the experts do not, and the more serious they are the better.', fails: 'It is too small, dark or covered to notice on a phone; we only see it if we already know where to look; it has nothing to do with the story.', fits: 'searches, guards, inspectors, rescue crews, security, anybody whose job is to notice' },
   called_it: {
     what: 'One person sensibly says that this will not happen to them. It does, and it stays that way.',
     beats: '1 while something goes wrong for somebody else, they say one plain line ("The farmer said he was not going down there"). 2 one look at us, and the story moves on. Forget it for a while. 3 at the worst moment it happens to exactly them. 4 the last line of the video finds them living with it ("The farmer lives in the cave now").',
@@ -53,7 +53,7 @@ export const HUMOR: Record<string, Humor> = {
     funny: 'The only reasonable person gets the worst of it, and has simply accepted it.', fails: 'It pays off straight away, or the person was never seen before.', fits: 'holes, water, animals, machines, promises, anybody who refuses to help' },
   time_card: {
     what: 'A black card skips the part everybody expected to see, and the next picture tells us how it went.',
-    beats: '1 a confident plan or the start of something hard. 2 the card, two to four words ("four hours later"). 3 the result, standing still, worse or stranger than we could have guessed. Nobody explains the way there.',
+    beats: '1 a confident plan or the start of something hard. 2 the card, two to four words ("four hours later"). 3 the result, big and alone in the picture, standing still, worse or stranger than we could have guessed. Nobody explains the way there.',
     timing: 'The card stays about one second, with one click and no music. The picture after it has to be understood at once.',
     funny: 'What we imagine happened in between is better than anything we could show.', fails: 'The picture after the card is what we expected, or the card carries the joke in words.', fits: 'negotiations, repairs, waiting, "this will only take a minute"' },
   build_up: {
@@ -61,9 +61,15 @@ export const HUMOR: Record<string, Humor> = {
     beats: '1 small. 2 bigger. 3 absurdly big, all with the same wording and the same picture. 4 the pattern breaks: something tiny that he can not do, or that scares him more than all of it.',
     timing: 'Short lines in the same rhythm, a little faster each time. A small gap only before the fourth.',
     funny: 'We are waiting for something even bigger, and he is beaten by a jar.', fails: 'Only two steps; the steps are not clearly bigger; the last one is just another big one.', fits: 'records, thefts, collections, somebody getting away with more and more' },
+  cartoon: {
+    what: 'Something physical goes wrong, and the body obeys the laws of an old chase cartoon instead of real ones.',
+    beats: '1 we clearly see the danger before they do (the hole, the heavy thing above, the lit fuse): zoom in on it. 2 they walk into it with total confidence. 3 the wait: they hang in the air, look down, look at us. 4 it happens at full force. 5 they are flat, black or dizzy with a completely straight face, and the narrator reports it like a small delay.',
+    timing: 'The wait before it lasts about a second, the hit is instant, the straight face after it another half second. The narrator keeps talking calmly over the aftermath.',
+    funny: 'They only fall once they have noticed, and it bothers them far less than it should.',
+    fails: 'Nothing in the story caused it; it is used for mere surprise; the danger was not shown first; it is the third one in the episode.', fits: 'falls, holes, heavy things, explosions, doors, ladders, balloons, chases, anger that has been held in' },
   own_idea: {
     what: 'A kind of your own that comes out of this story and none of the others covers.',
-    beats: '1 make us sure of something with a picture. 2 break it with a picture or two to five words. 3 move on. Example: he tests with a photo whether he is invisible; the camera points at a lamp; the photo shows a lamp; "He was not in it. So it worked."',
+    beats: '1 make us sure of something with a picture. 2 break it with a picture or two to five words. 3 move on. Example: he tests with a photo whether he is invisible; the camera points at a lamp, and we zoom in on it; "He took a photo of a lamp. He was not in it. So it worked."',
     timing: 'The turn comes as late as possible, on the last word or the last thing we see.', funny: 'Somebody takes completely wrong proof completely seriously.',
     fails: 'You can not say in one sentence what we expected and what we got; it is only a funny face, a dance or an odd object.', fits: 'the strangest true detail of the story, when it deserves more than a line' },
 };
