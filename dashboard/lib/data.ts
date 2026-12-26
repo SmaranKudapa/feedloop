@@ -7,7 +7,7 @@ import { FORMATS } from './formats';
 import { ago } from './format';
 import { restartOf, type Restart, type RestartTrack } from './restart';
 import { weightOf, type PlanCalibration } from './plan';
-import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Footage, Payout, Ref } from './types';
+import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost, Iteration, Lesson, PlanUsage, RunWithEvents, SystemCheck, FormatInfo, Metric, OverseerCase, OverseerState, Platform, PlatformAccount, Post, Publication, Footage, Payout, PaySite, Ref, WaitingPayout } from './types';
 
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
@@ -117,22 +117,26 @@ export async function getFootage(channelId: string): Promise<Footage[]> {
 }
 
 /** Paid clips: what is posted for which campaign, plus the ones still waiting to post. */
-export async function getPayouts(channelId: string): Promise<{ rows: Payout[]; waiting: { id: string; title: string | null; campaign: string }[] }> {
+export async function getPayouts(channelId: string): Promise<{ rows: Payout[]; waiting: WaitingPayout[] }> {
   await connection();
   if (isDemo) return { rows: [], waiting: [] };
   const [rows, posts] = await Promise.all([
     allRows<Payout>((a, b) => db().from('payouts').select('*').eq('channel_id', channelId).order('posted_at', { ascending: false }).order('id').range(a, b)),
-    db().from('posts').select('id,title,spec').eq('channel_id', channelId).in('status', ['scheduled', 'awaiting_approval', 'publishing']).order('scheduled_for').then(must) as Promise<{ id: string; title: string | null; spec: unknown }[]>,
+    db().from('posts').select('id,title,spec,scheduled_for').eq('channel_id', channelId).in('status', ['scheduled', 'awaiting_approval', 'publishing']).order('scheduled_for').then(must) as Promise<{ id: string; title: string | null; spec: unknown; scheduled_for: string | null }[]>,
   ]);
   const views = new Map<string, number>(), ids = [...new Set(rows.map((r) => r.post_id).filter(Boolean))] as string[];
   for (let i = 0; i < ids.length; i += 100) {
     const pubs = must(await db().from('publications').select('post_id,platform,views').in('post_id', ids.slice(i, i + 100))) as { post_id: string; platform: string; views: number }[];
     for (const p of pubs) views.set(`${p.post_id}:${p.platform}`, Number(p.views ?? 0));
   }
-  const campaignOf = (spec: unknown) => (spec as { custom?: { clip?: { pay?: { campaign: string } } } } | null)?.custom?.clip?.pay?.campaign;
+  const payOf = (spec: unknown) => (spec as { custom?: { clip?: { pay?: { campaign: string; url: string; site: PaySite } } } } | null)?.custom?.clip?.pay;
   return {
     rows: rows.map((r) => ({ ...r, received: Number(r.received), views: views.get(`${r.post_id}:${r.platform}`) ?? null })),
-    waiting: posts.flatMap((p) => { const campaign = campaignOf(p.spec); return campaign ? [{ id: p.id, title: p.title, campaign }] : []; }),
+    waiting: posts.flatMap((p) => {
+      const pay = payOf(p.spec), at = p.scheduled_for;
+      // Content Rewards takes a clip for 30 minutes after it goes up (keep in step with submitBy in worker/src/clips/payouts.ts)
+      return pay ? [{ id: p.id, title: p.title, campaign: pay.campaign, campaign_url: pay.url, at, due: at && pay.site === 'content-rewards' ? new Date(new Date(at).getTime() + 30 * 60_000).toISOString() : null }] : [];
+    }),
   };
 }
 

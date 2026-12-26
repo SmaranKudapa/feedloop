@@ -36,7 +36,7 @@ export default async function References({ params }: { params: Promise<{ id: str
   const trending = refs.filter((r) => r.source === 'agent' && !r.pinned);
   return (
     <div className="stack">
-      {payouts && (payouts.rows.length > 0 || payouts.waiting.length > 0) && <PayoutPanel {...payouts} tz={channel!.timezone} />}
+      {payouts && (payouts.rows.length > 0 || payouts.waiting.length > 0) && <PayoutPanel {...payouts} />}
       {footage && <FootagePanel channelId={id} rows={footage} />}
       <Fold title="Add a reference" icon="plus" open={!pinned.length && !footage}><AddRef channelId={id} /></Fold>
       {pinned.length > 0 && <section className="panel" aria-labelledby="pin-h">

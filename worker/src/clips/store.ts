@@ -56,7 +56,7 @@ export async function footageLeft(channel: Channel): Promise<{ left: number; uns
 const LOW_DAYS = 3; // warn while there is still time to add more
 /** What System health (and so Telegram) says about a clip channel's footage: fine, running low, or out. */
 export function footageHealth(name: string, f: { left: number; unsearched: number }, perDay: number): { status: 'ok' | 'warn' | 'error'; message: string; fix?: string } {
-  const fix = 'Open the channel → References and add recordings you may use, or ask Claude to pull more from the campaign.';
+  const fix = 'Open the channel → References and add recordings you may use. The footage agent (a scheduled task in Claude) also adds some every day while your PC is on.';
   if (!f.left) return { status: 'error', message: `${name} is out of clips, so it has stopped making videos.`, fix };
   const days = f.left / Math.max(1, perDay);
   if (days > LOW_DAYS) return { status: 'ok', message: `${name} has enough footage.` };
