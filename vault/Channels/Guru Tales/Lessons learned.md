@@ -10,22 +10,33 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
+- When the narration says someone is struck, show the hit and the victim's fall or collapse in that same beat, and keep them visibly wounded in the shots that follow. _(caught 5×)_
+  - e.g. Beat 5 (about 21-27s): the narration says "Ram's arrow hit Vali", but in the frames just before the cut at 27.3s Vali still stands upright with his mace raised. In the following close-up (27-30s) he has no arrow or wound and gestures freely with both arms. The central event of the story does not vis
 - Keep the full narration, including the 'Day N of ...' opening line, to 35-50 seconds by trimming side explanations and merging beats. _(caught 5×)_
   - e.g. The narration runs nearly the whole 58s: the last cut is at 52.7s and the final sampled frame still captions 'wrote'. The channel rule is 35-50 s of narration.
-- When the narration says someone is struck, show the hit and the victim's fall or collapse in that same beat, and keep them visibly wounded in the shots that follow. _(caught 3×)_
-  - e.g. Beat 5 (about 21-27s): the narration says "Ram's arrow hit Vali", but in the frames just before the cut at 27.3s Vali still stands upright with his mace raised. In the following close-up (27-30s) he has no arrow or wound and gestures freely with both arms. The central event of the story does not vis
-- See lesson 1. _(caught 1×)_
-  - e.g. The video is 58 s long and the narration fills nearly all of it, with captions still running in the last sampled frame. That is well over the 35-50 s the channel asks for. The aside 'Storytellers added this part much later' and the long closing explanation cause much of the overrun.
+- When an archer shoots someone, keep the line between archer and target empty and put the archer's ally on the archer's side or out of the shot, so it is obvious who was hit. _(caught 3×)_
+  - e.g. Beat 5 (about 21-27s): Sugriv stands in the middle, directly between Ram's drawn bow and Vali. In the sampled frame on 'Ram's arrow hit', Sugriv is the one crouching while Vali still stands, so it reads as if Ram shot his own ally. This is the event the title promises.
+- Lesson 5: keep the line between archer and target empty, with the ally on the archer's side or out of the shot. _(caught 2×)_
+  - e.g. In beat 5 (about 19-23s, 'Then the arrow hit') and beat 8 (about 33-36s, 'So Ram let the arrow go'), Sugriv lies flat on the ground in the line between Ram and Vali while the arrow passes over him. Once Vali falls there are two bodies on the ground, so a first-time viewer may think Ram's ally was sh
+- Lesson 2: after the hit, keep the victim down or propped up and visibly wounded, with the arrow in the chest, in every later shot. _(caught 2×)_
+  - e.g. At the 23.5s cut Vali goes from lying flat, struck by the arrow, to standing upright in the close-up for "I wasn't fighting you. Why did you hide?". No arrow or wound is visible, and he still has his mace. In beats 10-11 and the final frame he kneels with a clean chest and alert face, so the arrow s
 - Lesson 1: keep the full narration to 35-50 seconds by trimming side explanations and merging beats. _(caught 1×)_
   - e.g. The last beat only starts at 53.5s and its line runs to roughly 56s of the 58s video, so the narration is well over the owner's 35-50 s limit. The cave is also told twice (beats 4 and 7), which slows the middle before Ram's answer.
-- When an archer shoots someone, keep the line between archer and target empty and put the archer's ally on the archer's side or out of the shot, so it is obvious who was hit. _(caught 1×)_
-  - e.g. Beat 5 (about 21-27s): Sugriv stands in the middle, directly between Ram's drawn bow and Vali. In the sampled frame on 'Ram's arrow hit', Sugriv is the one crouching while Vali still stands, so it reads as if Ram shot his own ally. This is the event the title promises.
+- See lesson 1. _(caught 1×)_
+  - e.g. The video is 58 s long and the narration fills nearly all of it, with captions still running in the last sampled frame. That is well over the 35-50 s the channel asks for. The aside 'Storytellers added this part much later' and the long closing explanation cause much of the overrun.
+- Lesson 3: keep the line between archer and target empty, with the ally on the archer's side or out of the shot. _(caught 1×)_
+  - e.g. Beat 5 ("Then the arrow hit", about 19-23s): Sugriv stands directly between Ram and Vali. The arrow streak crosses Sugriv's body as he crouches, so it looks as if Ram shoots his own ally before Vali falls.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Mahabharata series] Seated characters' scarves hang down like two stiff legs under the cushion, so they look like they sit on a stool. _(seen 1×)_
 - [Mahabharata series] In the think pose a held object stays at the hip while the empty hand goes to the face, so a character cannot be shown gripping an object at the mouth. _(seen 1×)_
 - [Mahabharata series] Offering while holding two objects crosses the arms and pushes the second object to the picture's edge. _(seen 1×)_
 - [Mahabharata series] During the "think" act, the other arm drops from the hold_up pose, so the raised tusk swings down behind the captions on "broke" (beat 9) instead of staying up. _(seen 1×)_
+- [Two sides, one story] Beat 1: a tree prop planned at far_left beside Ram is drawn on the right, behind Vali. _(seen 1×)_
+- [Two sides, one story] Vali is drawn holding a mace in scenes where the plan does not arm him, even while kneeling with folded hands. _(seen 1×)_
+- [Two sides, one story] Two-shots that follow a wide scene (beats 6 and 9) open with both characters cut off at the frame edges while they move to their new places. _(seen 1×)_
+- [Two sides, one story] Vali's mace is drawn in his hand in beats 3, 6, 7 and 9 although the plan does not set him as armed; in beat 6 it covers his pointing hand. _(seen 1×)_
+- [Two sides, one story] The vanaras' tails (Vali, Sugriv, Ruma) are thin, stiff, pale curves that look like bows on their backs; they should be thicker, furry and joined at the hip. _(seen 1×)_
 - [Mahabharata series] Ganesh's face keeps both tusks unchanged after he breaks one off (beats 9-11); there is no broken-tusk version of the character. _(seen 1×)_
 - [Mahabharata series] In beats 10 and 11 the arm holding tusk_pen is drawn almost transparent, so the pen looks like it floats; possibly the glow from beat 9 carrying over. _(seen 1×)_
 - [Mahabharata series] An object grabbed with the grab act (tusk_pen, beats 1 and 9) is already in the hand before the word it should land on. _(seen 1×)_
@@ -75,3 +86,17 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Two sides, one story] Beat 5: the planned two-shot of Vali and Sugriv is drawn as a distant wide shot of all three, apparently because Ram and the arrow must fit in, so the figures are small on a phone. _(seen 1×)_
 - [Two sides, one story] Beat 5: Vali and Sugriv are spaced about a body's width or more apart even during a strike, so the blow never visibly connects. _(seen 1×)_
 - [Two sides, one story] Beat 5: Vali is drawn with a mace and a bow, and Sugriv with a bow, though the plan does not arm either of them. _(seen 1×)_
+- [Two sides, one story] Vali's mace is drawn in every scene, even when he is not armed (beats 3, 6, 7, 9, 10, 11). It should leave his hand once he falls, and 'armed: false' should hide it. _(seen 1×)_
+- [Two sides, one story] A character hit by an arrow shows no arrow or wound afterwards, so Vali does not look mortally wounded in the scenes that follow. _(seen 1×)_
+- [Two sides, one story] Tree props are always drawn behind people, so nobody can be shown partly hidden behind a trunk. _(seen 1×)_
+- [Two sides, one story] Props are always drawn behind people, so Ram can only stand beside or in front of the tree, never partly hidden behind its trunk. _(seen 1×)_
+- [Two sides, one story] Vali's mace stays in his hand even when he is not armed, including after he is shot, and no arrow stays in his chest. _(seen 1×)_
+- [Two sides, one story] Vali's mace is drawn in his hand in scenes where the plan does not mark him armed (beats 3, 6, 7, 10, 11). _(seen 1×)_
+- [Two sides, one story] After an arrow hits, nothing stays in the body: no lodged arrow or wound can be shown in later scenes. _(seen 1×)_
+- [Two sides, one story] Beat 9 opens with Ram's bow still drawn and an arrow nocked across his lowered arms, left over from the previous shot. _(seen 1×)_
+- [Two sides, one story] Vali is drawn with his mace and bow in beats 6, 9, 10 and 11 although the plan does not arm him there; the weapons seem to carry over from other beats of the same scene. _(seen 1×)_
+- [Two sides, one story] An arrow that hits leaves no arrow or wound on the body, so a struck character looks unhurt in later beats. _(seen 1×)_
+- [Two sides, one story] Vali's mace is still drawn in beats 6 and 9-11 although those plans do not arm him. It seems to carry over from an earlier fight pose in the same setting, and an explicit armed: false does not appear in the saved plan. _(seen 1×)_
+- [Two sides, one story] With the mace in one hand, Vali's kneeling namaste shows only one hand at the chest, so 'folded his hands' does not read. _(seen 1×)_
+- [Two sides, one story] Vali holds his mace in beats 4 and 5 although the plan does not arm him and gives him no fight pose. _(seen 1×)_
+- [Two sides, one story] In beat 8 the arrow is still nocked and the bow fully drawn on "go", after the shoot act on "let"; the bow_draw pose seems to re-nock it. _(seen 1×)_
