@@ -6,7 +6,7 @@ jobs:
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm==2.0.3 torchcodec==0.7.0 soundfile && sudo apt-get install -y -qq ffmpeg >/dev/null || true
-      - run: mkdir -p worker/assets/voices && cp m/worker/assets/voices/gentle.wav worker/assets/voices/ && for d in float32 bfloat16; do N=${{ matrix.n }} timeout 600 python speed/bench.py $d 2>&1 | tail -3; done; rm -rf m
+      - run: mkdir -p worker/assets/voices && cp m/worker/assets/voices/gentle.wav worker/assets/voices/ && for d in t2 t4; do N=${{ matrix.n }} timeout 600 python speed/bench.py $d 2>&1 | tail -3; done; rm -rf m
       - run: |
           git config user.name x && git config user.email x@users.noreply.github.com && git add -f speed/*.json && git commit -qm "speed [skip]"
           for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 8 + 3)); done
