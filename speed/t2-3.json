@@ -1,0 +1,1 @@
+{"want": "t2", "dtype": "torch.bfloat16", "cpu": "Intel(R) Xeon(R) 6975P-C", "bf16": true, "threads": 2, "load": 38, "clips": [[2.72, 27.5, 0.9751448035240173], [2.56, 32.5, 0.973490297794342]], "gb": 11.9}
