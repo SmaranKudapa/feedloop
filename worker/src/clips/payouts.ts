@@ -38,9 +38,9 @@ export async function trackPayouts(channel: Channel, postId?: string): Promise<b
     if (!rows.length) return false;
     const added = must(await db.from('payouts').upsert(rows, { onConflict: 'post_id,platform', ignoreDuplicates: true }).select('*')) as (typeof rows);
     for (const r of added) {
-      const by = r.submit_by && new Date(r.submit_by).toLocaleTimeString('en-US', { timeZone: channel.timezone, hour: 'numeric', minute: '2-digit' });
-      const late = r.submit_by && new Date(r.submit_by).getTime() < Date.now();
-      told = await notify(`💵 SUBMIT THIS CLIP: ${r.campaign}\n\nWhat happened: "${r.title ?? 'A paid clip'}" is live on ${r.platform}.\n\nWhat to do: hand it in on ${SITES[r.site]}${late ? `. Its time limit was ${by}, so check if it is still accepted` : by ? ` before ${by}` : ''}, then mark it submitted in Feedloop (${channel.name}, References).\n\nClip: ${r.clip_url ?? '(no link)'}\nCampaign: ${r.campaign_url}`, 'paid') || told;
+      // minutes, not a clock time: the channel's time zone is often not the one the owner is in
+      const left = r.submit_by ? Math.floor((new Date(r.submit_by).getTime() - Date.now()) / 60_000) : null, late = left != null && left <= 0;
+      told = await notify(`💵 SUBMIT THIS CLIP: ${r.campaign}\n\nWhat happened: "${r.title ?? 'A paid clip'}" is live on ${r.platform}.\n\nWhat to do: hand it in on ${SITES[r.site]}${late ? '. Its 30 minutes are over, so check if it is still accepted' : left != null ? ` in the next ${left} minutes` : ''}, then mark it submitted in Feedloop (${channel.name}, References).\n\nClip: ${r.clip_url ?? '(no link)'}\nCampaign: ${r.campaign_url}`, 'paid') || told;
     }
     void report(`payouts:${channel.id}`, 'Payouts', 'ok', `${channel.name}: paid clips are being tracked.`, undefined, channel.id);
   } catch (e) {

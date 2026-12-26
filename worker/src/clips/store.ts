@@ -37,11 +37,12 @@ export function unused(moments: Moment[], used: { start: number; end: number }[]
   return moments.filter((m) => !m.skip && used.every((u) => Math.min(m.end, u.end) - Math.max(m.start, u.start) < (m.end - m.start) / 3));
 }
 /** Every stretch this channel's videos already took (rejected tries too, so a bad moment never comes back). */
-async function usedWindows(channel: Channel, postId: string): Promise<{ windows: Window[]; last: string | null; titles: string[] }> {
+async function usedWindows(channel: Channel, postId: string): Promise<{ windows: Window[]; last: string | null; recent: string[]; titles: string[] }> {
   const posts = must(await db.from('posts').select('id,title,spec').eq('channel_id', channel.id).neq('id', postId).not('spec->custom->clip', 'is', null).order('created_at', { ascending: false }).limit(500)) as { id: string; title: string | null; spec: SimSpec }[];
   const { data: tries } = await db.from('post_iterations').select('spec,posts!inner(channel_id)').eq('posts.channel_id', channel.id).order('created_at', { ascending: false }).limit(300);
   const windows = [...posts, ...((tries ?? []) as unknown as { spec: SimSpec }[])].map((r) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c).map(({ footage, start, end }) => ({ footage, start, end }));
-  return { windows, last: posts.length ? clipOf(posts[0].spec)?.footage ?? null : null, titles: posts.slice(0, 20).map((p) => p.title ?? '').filter(Boolean) };
+  const recent = posts.slice(0, 20).flatMap((p) => clipOf(p.spec)?.footage ?? []);
+  return { windows, recent, last: recent[0] ?? null, titles: posts.slice(0, 20).map((p) => p.title ?? '').filter(Boolean) };
 }
 
 /** How many clips can still be made: unused moments, plus one for every recording that wasn't searched yet (it may hold more). */
@@ -56,7 +57,7 @@ export async function footageLeft(channel: Channel): Promise<{ left: number; uns
 const LOW_DAYS = 3; // warn while there is still time to add more
 /** What System health (and so Telegram) says about a clip channel's footage: fine, running low, or out. */
 export function footageHealth(name: string, f: { left: number; unsearched: number }, perDay: number): { status: 'ok' | 'warn' | 'error'; message: string; fix?: string } {
-  const fix = 'Open the channel → References and add recordings you may use, or ask Claude to pull more from the campaign.';
+  const fix = 'Open the channel → References and add recordings you may use. The footage agent (a scheduled task in Claude) also adds some every day while your PC is on.';
   if (!f.left) return { status: 'error', message: `${name} is out of clips, so it has stopped making videos.`, fix };
   const days = f.left / Math.max(1, perDay);
   if (days > LOW_DAYS) return { status: 'ok', message: `${name} has enough footage.` };
@@ -198,7 +199,7 @@ export function toIdea(c: Choice, clip: ClipPlan): { idea: Idea; spec: SimSpec }
 
 /** The next clip for this slot. `redo` = the reviewer turned the last try down. */
 export async function planClip(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
-  const [{ windows, last, titles }, live, vault, lessons] = await Promise.all([usedWindows(channel, post.id), liveFormats(channel), loadVault(channel).catch(() => []), lessonsFor(channel)]);
+  const [{ windows, last, recent, titles }, live, vault, lessons] = await Promise.all([usedWindows(channel, post.id), liveFormats(channel), loadVault(channel).catch(() => []), lessonsFor(channel)]);
   if (!live.length) throw new Error(`${channel.name} has no clip formats in rotation`);
   const before = redo && clipOf(redo.spec);
   const { data: own } = await db.from('post_iterations').select('spec').eq('post_id', post.id);
@@ -208,11 +209,11 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && !same(c));
   const taken = [...windows.filter((w) => !same(w)), ...mine];
   const rows = must(await db.from('footage').select('*').eq('channel_id', channel.id).in('status', ['new', 'ready']).order('created_at')) as Footage[];
-  // the recording being redone first, then another game than the last video's (or at least another recording), so the
-  // channel isn't one game or creator in a row
-  const { data: prev } = last ? await db.from('footage').select('game').eq('id', last).maybeSingle() : { data: null };
-  const again = (f: Footage) => !!prev?.game && f.game === prev.game;
-  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || Number(again(a)) - Number(again(b)) || Number(a.id === last) - Number(b.id === last));
+  // the recording being redone first, then the game that hasn't been on for the longest, so games and campaigns take turns
+  const { data: seen } = recent.length ? await db.from('footage').select('id,game').in('id', [...new Set(recent)]) : { data: [] };
+  const gameOf = new Map((seen ?? []).map((f) => [f.id as string, f.game as string | null]));
+  const since = (f: Footage) => { const n = recent.findIndex((id) => f.game != null && gameOf.get(id) === f.game); return n < 0 ? 99 : n; };
+  const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || since(b) - since(a) || (a.game ?? '').localeCompare(b.game ?? '') || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
   /** Shows Claude some moments; the one it picks comes back planned and edited. */
   const look = async (looks: Look[]): Promise<{ idea: Idea; spec: SimSpec } | null> => {

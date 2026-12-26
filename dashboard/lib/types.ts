@@ -147,6 +147,8 @@ export interface Payout {
   id: string; post_id: string | null; platform: Platform; title: string | null; clip_url: string | null; site: PaySite; campaign: string; campaign_url: string;
   rate: number | null; cap: number | null; posted_at: string; submit_by: string | null; status: PayoutStatus; received: number; views: number | null;
 }
+/** A paid clip that is made but not posted yet. due = the last moment to hand it in if it goes up on time; null = no time limit. */
+export interface WaitingPayout { id: string; title: string | null; campaign: string; campaign_url: string; at: string | null; due: string | null }
 /** What a clip should bring in before fees, from its views. null = the rate isn't known. */
 export function payoutEstimate(p: Pick<Payout, 'rate' | 'cap' | 'views' | 'site'>): number | null {
   if (p.rate == null || p.views == null) return null;

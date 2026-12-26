@@ -677,6 +677,24 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .growers .kb i { background: var(--line); }
 
 /* ---------- references, accounts, settings ---------- */
+.submit { display: grid; gap: var(--s4); margin-bottom: var(--s4); }
+.dues, .submit-line { list-style: none; margin: 0; padding: 0; }
+.dues { display: grid; gap: var(--s3); }
+.due { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px 14px; align-items: center; padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--hold-dim); }
+.due.error { background: var(--spark-dim); }
+.due h3 { font: 600 14.5px/1.4 var(--f-text); letter-spacing: 0; overflow-wrap: anywhere; }
+.due h3 a { text-decoration: none; }
+.due .row { grid-column: 1 / -1; }
+.due .ring-in { display: grid; place-items: center; }
+.due .ring-in svg { position: static; transform: none; }
+.due b small { font-size: 0.65em; margin-left: 1px; }
+.submit-day { font: 650 13px/1.4 var(--f-text); letter-spacing: 0; color: var(--faint); margin-bottom: var(--s2); }
+.submit-line li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 22px; padding: 0 0 14px; position: relative; }
+.submit-line li::before { content: ''; position: absolute; left: 82px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--hold); }
+.submit-line li:not(:last-child)::after { content: ''; position: absolute; left: 85px; top: 17px; bottom: -4px; width: 1px; background: var(--rule); }
+.submit-line time { text-align: right; font-size: 13.5px; color: var(--chalk); }
+.submit-line b { display: block; font: 600 14.5px/1.35 var(--f-text); overflow-wrap: anywhere; }
+.submit-line span { font-size: 13.5px; }
 .refs { list-style: none; margin: 0; padding: 0; }
 .ref { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); }
 .ref:first-child { border-top: 0; }
