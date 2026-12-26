@@ -50,6 +50,7 @@ export interface Rig {
   trail?: number; // what trails behind the body: + = blown to screen right (scarf ends, long hair)
   hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number; twins?: boolean } }; // items or props in each hand, or one object in both hands
   nock?: number; // 0..1 an arrow is drawn on the bow (string pulled back to the other hand)
+  arrows?: boolean[]; // arrows lodged in the chest: true = it came from the side they face, false = from behind
   itemRot?: { near?: number; far?: number }; // extra turn of what each hand holds (radians, + toward the facing side)
   /** a head cut off and growing back (many-headed demons): cut 0..1 = the severed head flying off, regrow 0..1 = the new head growing */
   sever?: { cut: number; regrow: number };
@@ -326,6 +327,7 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
     arm(ctx, g, d, { x: sFar.x * 0.85, y: sFar.y + 10 }, r.upper[1], f, hold.uf, true, r.t);
   }
   arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'));
+  r.arrows?.forEach((front, i) => { if (!front) lodgedArrow(ctx, g, f, ay, drop, false, i); });
   ctx.restore();
   const pN = armFK(g, sNear, r.near, f, r.t, false), pF = armFK(g, sFar, r.far, f, r.t, true);
 
@@ -364,6 +366,7 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   // --- the far forearm and hand come IN FRONT of the body when the hand crosses over it (a hand on the chest, a two-handed
   // grip, a reach across): only the upper arm stays behind. Clipped at the elbow so the shoulder joint stays hidden.
   ctx.save(); chestT(ctx);
+  r.arrows?.forEach((front, i) => { if (front) lodgedArrow(ctx, g, f, ay, drop, true, i); });
   {
     if (farInFront(g, frameOf(d, r), r, pF, !!hold.both)) {
       arm(ctx, g, d, sFar, r.far, f, hold.far, true, r.t, r.itemRot?.far, !!(r.nock && hold.far === 'bow'), true);
@@ -396,6 +399,21 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   ctx.restore();
   ctx.restore();
   ctx.restore();
+}
+
+/** An arrow lodged in the chest: the shaft and its feathers stand out toward where it came from. No blood. Part of the upper body, so it follows every pose. */
+function lodgedArrow(ctx: Ctx, g: G, f: number, ay: number, drop: number, front: boolean, i: number) {
+  const k = g.H / 900, dir = front ? f : -f, up = [0.2, 0.06, 0.34][i % 3], L = (front ? 200 : 230) * k;
+  noInk(() => {
+    ctx.save(); ctx.translate(front ? f * ay * g.shW * 0.14 : -f * g.shW * 0.45, g.shY + drop + [74, 128, 40][i % 3] * k); ctx.rotate(dir > 0 ? -up : Math.PI + up);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const feathers = () => { ctx.beginPath(); for (const q of [-1, 1]) { ctx.moveTo(L - 52 * k, 0); ctx.lineTo(L - 36 * k, q * 16 * k); ctx.lineTo(L + 6 * k, q * 16 * k); ctx.lineTo(L - 8 * k, 0); ctx.closePath(); } };
+    ctx.strokeStyle = INK; ctx.lineWidth = 14 * k; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); ctx.stroke();
+    ctx.lineWidth = 7 * k; feathers(); ctx.stroke();
+    ctx.fillStyle = '#e8e0d0'; feathers(); ctx.fill();
+    ctx.strokeStyle = '#9a6a3a'; ctx.lineWidth = 8 * k; ctx.beginPath(); ctx.moveTo(2 * k, 0); ctx.lineTo(L, 0); ctx.stroke();
+    ctx.restore();
+  });
 }
 
 // ---------------------------------------------------------------- body

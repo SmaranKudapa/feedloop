@@ -4,7 +4,7 @@ import { CLEAN_SHOT, POS_X, PLACES, type Beat, type CastSlot, type PathStop, typ
 import type { Competitor, SimSpec, SoundEvent } from '../types.js';
 import { mix, rgba, shade } from './color.js';
 import { actorRig, actHit, type Action, type ActorPlan, type Stance } from './acting.js';
-import { bolt, drawFx, fireRow } from './fx.js';
+import { bolt, drawFx, fireRow, lightStream } from './fx.js';
 import { drawItem, glowCircle } from './items.js';
 import { caption, drawCard, partChip, phrases, title } from './overlay.js';
 import { checkPose } from './posecheck.js';
@@ -17,7 +17,7 @@ import { isBaby, LIB } from './library.js';
 import { DEPTH, DIST, frame, glide, H, mixCam, project, pushed, W, type Cam } from './stage.js';
 import { registerStoryFonts } from './fonts.js';
 import { drawCrowd } from './crowd.js';
-import { buildTracks, drawObject, impactFlash, phaseAt, splash, type Pt, type Track } from './objects.js';
+import { buildTracks, drawObject, impactFlash, isArrow, phaseAt, splash, type Pt, type Track } from './objects.js';
 import { HANDS } from './rig.js';
 import { propHeight } from './props.js';
 
@@ -41,7 +41,7 @@ const FPS = 30;
 const CHARIOT_DECK = 300;
 const BACK_ROW = 650; // the second row of a bigger group (DEPTH.mid) // height of a chariot's floor (world units at size 1)
 export interface Timed { start: number; dur: number; words: [string, number, number][] }
-interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number }; propLay: PropLay[]; splashes?: { t: number; x: number; z: number }[]; cut?: { t: number; shot: Shot; focus?: string } }
+interface Seg { a: number; b: number; beat: Beat; timed: Timed; i: number; actors: Actor[]; evT: number; projDur: number; glideIn: boolean; tracks: Track[]; proj?: { from: string; to: string; t0: number; dur: number }; propLay: PropLay[]; splashes?: { t: number; x: number; z: number }[]; cut?: { t: number; shot: Shot; focus?: string }; lunges?: { a: Actor; tg: Actor; t0: number; t1: number; back: number }[] }
 /** Where a beat prop really stands: x, depth z (0 = the cast's row), and the character riding in it (a chariot). */
 interface PropLay { x: number; z: number; on?: string; wraps?: string; rider?: string; face?: number; size?: number; long?: boolean }
 interface Actor {
@@ -50,6 +50,7 @@ interface Actor {
   airborne: (t: number) => boolean; enterT: number; flyFrom?: number; flyTo?: number; stepTo?: number;
   zAt?: (t: number) => number; wet?: boolean; // jumping into the water: how far out, and hidden below the surface
   rot?: (t: number) => number; sizeK?: (t: number) => number; // free movement (cast path)
+  arrows?: { t0: number; front: boolean }[]; // arrows lodged in the body, from when, and whether they came from the side they face
   deck?: number; // standing in a chariot: the height of its floor
 }
 interface Drawn { a: Actor; x: number; z: number; size: number; lift: number; alpha: number; sx: number; sy: number; s: number; f: number }
@@ -59,6 +60,8 @@ const ease = (x: number) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 const easeOut = (x: number) => 1 - (1 - clamp(x)) ** 3;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const norm = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+/** Did the plan itself put this character on the left or right (not the middle, not an automatic spread)? */
+const sided = (c: CastSlot) => !c.spread && Math.abs(typeof c.at === 'number' ? c.at * 500 : POS_X[c.at ?? 'center']) > 40;
 const RAISED: Stance[] = ['raise', 'hold_up', 'carry', 'fly', 'fight'];
 const TIGHT = new Set(['medium', 'close', 'extreme', 'two', 'track']);
 const SOLO = new Set(['close', 'extreme', 'medium', 'low', 'reveal', 'track']);
@@ -95,6 +98,7 @@ export class StorySim {
     this.sceneRoles();
     this.plan();
     this.planCuts();
+    this.lodge();
     this.thumbT = this.pickThumb();
     this.buildSound();
     this.qa = this.measure();
@@ -111,8 +115,9 @@ export class StorySim {
   showing(beat: number): string[] {
     const seen = new Set<string>();
     for (const s of this.segs.filter((x) => x.i === beat)) for (const k of [0.1, 0.35, 0.6, 0.95]) {
-      const tt = s.a + (s.b - s.a) * k, eff = this.eff(s, tt);
+      const tt = s.a + (s.b - s.a) * k, eff = this.eff(s, tt), two = this.pairOf(s, eff);
       for (const d of this.placed(s, this.camAt(s.i, tt), tt)) {
+        if (two && !two.has(d.a)) continue;
         if (SOLO.has(eff.shot) && d.a.slot.c !== eff.focus && s.actors.length > 1) continue;
         const face = d.sy + (rigFaceY(d.a.d) - d.lift) * d.s;
         if (d.alpha > 0.3 && d.sx > 0 && d.sx < W && face > 0 && face < 1700) seen.add(d.a.slot.c);
@@ -137,18 +142,19 @@ export class StorySim {
     return runs;
   }
   /**
-   * Who matters in each scene, and who holds their own weapons (owner, Dec 15 2026):
-   * - a character's signature objects (bow, mace, flute) are in hand only in a scene that calls for them: a battle,
-   *   a beat that uses them (strike, shoot, block, a drawn bow, an arrow or discus they send) or the planner's
-   *   "armed"; everywhere else the hands are free. Decided per scene so nothing appears and vanishes mid-scene.
+   * Who matters in each scene (owner, Dec 15 2026), and who holds their own weapons in each beat (Dec 26 2026):
+   * - a character's signature objects (bow, mace, flute) are in hand only in a beat whose plan arms them: "armed", a bow
+   *   drawn or shot, a weapon raised or thrown, an arrow, discus or lightning they send. A strike, a block, a fighting
+   *   stance or a battlefield alone is bare-handed, and nothing carries over from other beats.
    *   Upper hands of many-armed gods keep their emblems (that is the form, not something carried).
    * - the people who matter (speak, are spoken to, act, are the focus, send or take an event) stand in front.
    */
   private matters = new Map<number, Set<string>>();
   private sceneRoles() {
-    const WEAPON_ACTS = new Set(['strike', 'shoot', 'block', 'raise_weapon']);
+    const armed = (c: CastSlot, b: Beat) => !!c.armed || !!c.hold || c.pose === 'bow_draw' || !!c.act?.some((q) => q.do === 'shoot' || q.do === 'raise_weapon' || (q.do === 'throw' && !q.obj))
+      || (b.event?.from === c.c && ['arrow', 'chakra', 'lightning'].includes(b.event.kind));
     for (const run of this.scenes()) {
-      const armed = new Set<string>(), key = new Set<string>();
+      const key = new Set<string>();
       for (const s of run) {
         const b = s.beat;
         if (b.focus) key.add(b.focus);
@@ -158,21 +164,18 @@ export class StorySim {
         if (b.event?.to) key.add(b.event.to);
         for (const c of b.cast) {
           if (c.speaking || c.act?.length || c.holds?.length || c.move || c.c === b.speaker || (c.face && b.cast.some((o) => o.c === c.face))) { key.add(c.c); if (c.face) key.add(c.face); }
-          const uses = c.armed || !!c.hold || ['fight', 'bow_draw'].includes(c.pose ?? '') || c.act?.some((q) => WEAPON_ACTS.has(q.do) || (q.do === 'throw' && !q.obj))
-            || (b.event?.from === c.c && ['arrow', 'chakra', 'clash', 'lightning'].includes(b.event.kind)) || b.scene === 'battlefield';
-          if (uses) armed.add(c.c);
         }
       }
       for (const s of run) {
         this.matters.set(s.i, key);
-        s.beat.cast = s.beat.cast.map((c) => armed.has(c.c) || c.hold ? c : { ...c, hold: { r: 'none' as never, l: 'none' as never } });
+        s.beat.cast = s.beat.cast.map((c) => armed(c, s.beat) ? c : { ...c, hold: { r: 'none' as never, l: 'none' as never } });
       }
     }
   }
   private x0(s: CastSlot) { return typeof s.at === 'number' ? s.at * 500 : POS_X[s.at ?? 'center']; }
   /**
-   * Screen direction (the 180° rule): once a character has a side of the screen, it keeps it. A beat that puts the
-   * story's characters on the wrong sides is mirrored as a whole, so Ram never ends up on Ravan's side.
+   * Screen direction (the 180° rule): once a character has a side of the screen, it keeps it. A beat whose plan gives no
+   * sides and that would put the characters on the wrong ones is mirrored as a whole. Planned sides and paths are never turned.
    */
   private sideOf = new Map<string, number>();
   private camps = new Map<number, Map<string, number>>();
@@ -182,7 +185,9 @@ export class StorySim {
       const placed = s.beat.cast.map((c) => ({ c: c.c, x: this.x0(c) })).filter((q) => Math.abs(q.x) > 40);
       let agree = 0, clash = 0;
       for (const q of placed) { const sd = sides.get(q.c); if (sd) { if (Math.sign(q.x) === sd) agree++; else clash++; } }
-      const m = clash > agree;
+      // sides the plan gives itself always stay (Dec 26 2026): only a beat whose places were spread out automatically is turned round
+      const given = s.beat.cast.some((c) => sided(c) || c.path?.some((q) => q.x !== undefined));
+      const m = !given && clash > agree;
       mir.push(m);
       for (const q of placed) if (!sides.has(q.c)) sides.set(q.c, Math.sign(q.x) * (m ? -1 : 1));
     }
@@ -218,7 +223,8 @@ export class StorySim {
       const sz = Math.max(0.6, c.size ?? 1), d = this.roster.get(c.c)!;
       // room for what sticks out: many heads, an arm held out (a drawn bow, a point), and a ranged fight's distance
       const heads = (d.extras?.heads ?? 1) > 1 ? 1.7 : 1, reach = ['bow_draw', 'point', 'fight', 'arms_out', 'explain'].includes(c.pose ?? '') || c.act?.some((q) => ['shoot', 'point', 'reach', 'strike', 'throw', 'raise_weapon'].includes(q.do)) ? 220 : 0;
-      const ranged = ['arrow', 'chakra'].includes(s.beat.event?.kind ?? '') && (s.beat.event?.from === c.c || s.beat.event?.to === c.c) ? 380 : 0;
+      const both = !['two', 'medium', 'close'].includes(s.beat.shot) || s.beat.cast.length === 2; // a shot that leaves the archer out doesn't push the others apart
+      const ranged = both && ['arrow', 'chakra'].includes(s.beat.event?.kind ?? '') && (s.beat.event?.from === c.c || s.beat.event?.to === c.c) ? 380 : 0;
       const crew = [...crews.values()].includes(c.c) ? 520 * sz : 0;
       row.push({ c, x: x0, k, w: ((c.pose === 'lie' || c.act?.some((q) => q.do === 'fall') ? Math.min(820, 470 / Math.max(0.6, rigHeight(d) / 900) + 130) : 470 * heads) * sz + 110) * Math.max(0.62, Math.min(1.1, rigHeight(d) / 900)) + reach + ranged + crew });
     });
@@ -229,6 +235,9 @@ export class StorySim {
     const prevSeg = this.segs[s.i - 1], memo = prevSeg && prevSeg.beat.scene === s.beat.scene ? this.camps.get(prevSeg.i) : undefined;
     const camp = new Map<string, number>([...(memo ?? new Map<string, number>())].filter(([k, v]) => v !== 0 && s.beat.cast.some((c) => c.c === k)));
     this.camps.set(s.i, camp);
+    // a side the plan gives wins over the earlier beats and over the grouping below
+    const fixed = new Set(row.filter((r) => sided(r.c)).map((r) => r.c.c));
+    for (const r of row) if (fixed.has(r.c.c)) camp.set(r.c.c, Math.sign(r.x));
     const target = (c: CastSlot) => {
       const t = new Set<string>();
       if (c.face && this.roster.has(c.face)) t.add(c.face);
@@ -246,10 +255,10 @@ export class StorySim {
       const col = new Map<string, number>([[k0, 1]]), queue = [k0];
       let ok = true;
       while (queue.length) { const u = queue.shift()!; for (const v of adj.get(u)!) { if (!col.has(v)) { col.set(v, -col.get(u)!); queue.push(v); } else if (col.get(v) === col.get(u)) ok = false; } }
-      if (!ok) { for (const k of col.keys()) camp.set(k, 0); continue; } // a three-way tangle: keep the planned order
+      if (!ok) { for (const k of col.keys()) if (!fixed.has(k)) camp.set(k, 0); continue; } // a three-way tangle: keep the planned order
       const vote = [...col].reduce((m, [k, c]) => { const r = row.find((q) => q.c.c === k)!; return m + c * (Math.sign(r.x) || this.sideOf.get(k) || 0); }, 0);
       const flip = vote < 0 || (vote === 0 && (this.sideOf.get(k0) ?? -1) < 0) ? -1 : 1;
-      for (const [k, c] of col) camp.set(k, c * flip);
+      for (const [k, c] of col) if (!fixed.has(k)) camp.set(k, c * flip);
     }
     const offs = [...camp.values()].some((v) => v > 0) && [...camp.values()].some((v) => v < 0);
     // the rest (not facing anyone) keep their planned side; in the middle they join the side they keep in the video
@@ -388,6 +397,7 @@ export class StorySim {
         const tgt = b.cast.find((c) => c.c === b.event?.to), hit = tgt?.act?.find((x) => x.do === 'recoil' || x.do === 'fall' || x.do === 'regrow');
         const th = hit ? this.wordTime(s, hit.on, new Set()) : null;
         if (th !== null && th !== undefined && th - s.evT > 0.35 && th - s.evT < 2.4) s.projDur = th - s.evT;
+        s.projDur = Math.min(s.projDur, Math.max(0.3, s.b - s.evT - 0.3)); // it lands before the picture changes
       }
       s.actors = [];
       const row = this.layout(s, M);
@@ -404,7 +414,7 @@ export class StorySim {
         const acts: { act: Action; at: number; obj?: string; to?: string }[] = (slot.act ?? []).map((a, k, all) => ({ act: a.do, at: hitOf(slot, k, all.length, a.on), obj: a.obj, to: a.to }));
         // automatic acting so nobody is a statue: event sources perform the event, targets react, speakers gesture
         if (ev && b.event?.from === slot.c && !acts.length && evAct[ev]) acts.push({ act: ev === 'arrow' && !itemsFor(d).far?.includes('bow') && !itemsFor(d).near?.includes('bow') ? 'throw' : evAct[ev]!, at: s.evT });
-        if (ev && b.event?.to === slot.c && ['arrow', 'chakra', 'clash', 'lightning'].includes(ev) && !acts.some((a) => ['fall', 'recoil'].includes(a.act) && a.at >= s.evT)) acts.push({ act: 'recoil', at: s.evT + (ev === 'arrow' || ev === 'chakra' ? s.projDur : 0.02) });
+        if (ev && b.event?.to === slot.c && ['arrow', 'chakra', 'clash', 'lightning'].includes(ev) && this.outcome(s) === 'hit' && !acts.some((a) => ['fall', 'recoil'].includes(a.act) && a.at >= s.evT)) acts.push({ act: 'recoil', at: s.evT + (ev === 'arrow' || ev === 'chakra' ? s.projDur : 0.02) });
         if (ev === 'blessing' && b.event?.to === slot.c && !acts.length) acts.push({ act: 'namaste', at: s.evT + 0.2 });
         const stillPose = ['stand', 'hips', 'explain', 'cross'].includes(slot.pose ?? 'stand');
         if (slot.speaking && !acts.length && stillPose && TD > 1.6) {
@@ -517,6 +527,11 @@ export class StorySim {
         }
         if (f === 'camera') { a.plan.faceX = null; continue; }
         if (f === 'left' || f === 'right') { a.plan.faceX = a.x + (f === 'left' ? -FAR : FAR) * M; continue; }
+        // shooting at (or being shot by) someone who isn't in this beat: they face the side that person stands on
+        if (b.event && (ev === 'arrow' || ev === 'chakra') && !other(f)) {
+          const out = b.event.from === a.slot.c, sd = (out || b.event.to === a.slot.c) && !other(out ? b.event.to : b.event.from) ? this.shotDir(s, b.event.from, b.event.to) * (out ? 1 : -1) : 0;
+          if (sd) { a.plan.faceX = a.x + sd * FAR; a.plan.look = { x: a.x + sd * FAR, y: 0 }; continue; }
+        }
         // whom to face: the person spoken to (or the speaker); otherwise the nearest person across the screen
         // (the other side: the opponent in a battle), never an ally standing beside you
         const across = s.actors.filter((o) => o !== a && Math.abs(o.x) > 40 && Math.abs(a.x) > 40 && Math.sign(o.x) !== Math.sign(a.x)).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
@@ -561,9 +576,127 @@ export class StorySim {
       this.hits.push(...built.hits);
       // a two-handed throw uses both arms
       for (const a of s.actors) for (const x of a.plan.acts) if (x.act === 'throw' && x.obj && s.tracks.some((tr) => tr.o === x.obj && tr.phases.some((ph) => ph.k === 'held' && ph.who === a.slot.c && ph.hand === 'both'))) x.act = 'throw2';
+      this.closeIn(s);
       // glide only between similar shots of the same scene (big reframes are cuts, like an editor would)
       s.glideIn = !!prev && sameScene && prev.beat.mood === b.mood && prev.beat.shot === b.shot && prev.beat.focus === b.focus && !['push_in', 'pull_out', 'reveal'].includes(b.shot);
     }
+  }
+
+  // ------------------------------------------------------------ blows and arrows (Dec 26 2026)
+  /** Whom a strike is meant for: the one the plan names, the other side of a clash, or the opponent in front who is hit, blocks or fights back. */
+  private foeOf(s: Seg, a: Actor, x: { at: number; to?: string }): Actor | undefined {
+    const e = s.beat.event, who = (k?: string) => s.actors.find((o) => o !== a && o.slot.c === k);
+    if (x.to) return who(x.to);
+    const clash = e?.kind === 'clash' ? who(e.from === a.slot.c ? e.to : e.to === a.slot.c ? e.from : undefined) : undefined;
+    if (clash) return clash;
+    const dir = a.plan.faceX === null ? 0 : Math.sign(a.plan.faceX - a.x);
+    return s.actors.filter((o) => o !== a && dir && Math.sign(o.x - a.x) === dir && (o.plan.stance === 'fight' || o.plan.acts.some((q) => ['recoil', 'fall', 'block', 'strike'].includes(q.act) && Math.abs(q.at - x.at) < 1.2)))
+      .sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];
+  }
+  /** How far in front of the body the striking hand (or the weapon in it) reaches at time t, measured from the drawing. */
+  private strikeFront(s: Seg, a: Actor, t: number, dir: number): number {
+    const keep = new Map(this.hands), size = this.sizeAt(a, s, t), k = 0.17 / Math.max(1, a.d.height ?? 1);
+    const m = this.spanAt(a, s, t), h = this.hands.get(a.slot.c); this.hands = keep;
+    if (!m || !h) return 330 * size;
+    const near = (h.near.x - 210) / k * size * dir, far = (h.far.x - 210) / k * size * dir, hand = Math.max(near, far);
+    const hold = this.rigFor(s, { a, x: this.posAt(a, t), z: a.z, size, lift: 0, alpha: 1, sx: 210, sy: 330, s: k, f: 1 }, t).hold, item = near >= far ? hold?.near : hold?.far;
+    return hold?.both || (item && item !== 'none' && item !== 'bow') ? Math.max(hand, Math.min(dir > 0 ? m.r : m.l, hand + 340 * size)) : hand;
+  }
+  /** A strike lands: people stand a body's width apart, so the attacker steps in, the blow meets the body, and they step back to their mark. */
+  private closeIn(s: Seg) {
+    const blows = s.actors.flatMap((a) => a.plan.acts.filter((x) => x.act === 'strike').map((x) => ({ a, x }))).sort((p, q) => p.x.at - q.x.at);
+    for (const { a, x } of blows) {
+      if (a.slot.path || a.deck !== undefined || a.flyTo !== undefined || a.plan.stance === 'fly' || ['fly_in', 'fly_across', 'rise', 'float'].includes(a.slot.move ?? '')) continue;
+      const tg = this.foeOf(s, a, x); if (!tg || Math.abs(tg.z - a.z) > 1) continue;
+      const xa = this.posAt(a, x.at), xt = this.posAt(tg, x.at), dir = Math.sign(xt - xa); if (!dir) continue;
+      if (s.actors.some((o) => o !== a && o !== tg && Math.abs(o.z - a.z) < 1 && (this.posAt(o, x.at) - xa) * dir > 0 && (xt - this.posAt(o, x.at)) * dir > 0)) continue; // never through somebody
+      if (a.plan.faceX === null || Math.sign(a.plan.faceX - xa) !== dir) { a.plan.faceX = a.x + dir * 1e6; a.plan.look = { x: a.plan.faceX, y: 0 }; }
+      const need = Math.max(this.strikeFront(s, a, x.at + 0.1, dir) + 60 * tg.size1 * (tg.d.height ?? 1), 275 * Math.max(a.size1, tg.size1)), go = Math.abs(xt - xa) - need;
+      if (go < 20) continue;
+      const w0 = a.plan.walk, was = a.xAt, ax = a.x, base = (t: number) => was(t) ?? (w0 ? lerp(w0.from, w0.to, clamp((t - w0.t0) / Math.max(0.01, w0.t1 - w0.t0))) : ax);
+      const busy = Math.max(s.a, ...(s.lunges ?? []).filter((l) => l.a === tg && l.tg === a).map((l) => l.back)); // the other one is still in from their own blow
+      const t1 = Math.max(s.a + 0.05, x.at - 0.06), t0 = Math.min(t1 - 0.05, Math.max(busy, t1 - clamp(go / 900, 0.3, 0.9)));
+      const home = clamp(go / 700, 0.4, 1), back = Math.max(x.at + 0.2, Math.min(x.at + 0.45, s.b - home)), len = Math.max(0.2, Math.min(home, s.b - back));
+      a.xAt = (t) => base(t) + dir * go * (t < t1 ? clamp((t - t0) / (t1 - t0)) : 1 - ease((t - back) / len));
+      if (!w0) a.plan.walk = { from: ax, to: ax + dir * go, t0, t1 }; // the feet really step (xAt above moves the body)
+      (s.lunges ??= []).push({ a, tg, t0, t1, back });
+    }
+  }
+  /** Does the arrow or discus of this beat hit? The plan can say it is blocked or misses; a target who blocks or catches is not hit. */
+  private outcome(s: Seg): 'hit' | 'blocked' | 'missed' {
+    const e = s.beat.event; if (!e || !['arrow', 'chakra'].includes(e.kind)) return 'hit';
+    return e.result ?? (s.beat.cast.find((c) => c.c === e.to)?.act?.some((x) => x.do === 'block' || x.do === 'catch') ? 'blocked' : 'hit');
+  }
+  /** The side of the screen (-1 / 1) somebody has in the beat closest to this one, 0 when no beat says. */
+  private sideNear(s: Seg, key?: string): number {
+    if (key) for (let k = 1; k < this.segs.length; k++) for (const j of [s.i - k, s.i + k]) {
+      const c = this.segs[j]?.beat.cast.find((q) => q.c === key), x = c ? this.x0(c) : 0;
+      if (Math.abs(x) > 40) return Math.sign(x) * (this.mir[j] ? -1 : 1);
+    }
+    return 0;
+  }
+  /** Which way something flies across the screen from one character to another, also when one of them isn't in the beat. 0 = nobody can tell. */
+  private shotDir(s: Seg, from?: string, to?: string): number {
+    const pf = s.actors.find((a) => a.slot.c === from), pt = s.actors.find((a) => a.slot.c === to && a !== pf), M = this.mir[s.i] ? -1 : 1;
+    if (pf && pt) return Math.sign(this.posAt(pt, s.evT) - this.posAt(pf, s.evT));
+    const here = pf ?? pt;
+    if (!here) { const f = this.sideNear(s, from), t = this.sideNear(s, to); return !t ? -f : f !== t ? t : 0; }
+    const side = this.sideNear(s, pf ? to : from), own = Math.abs(here.x) > 40 ? Math.sign(here.x) : 0, f = here.slot.face;
+    const toward = f === 'left' ? -M : f === 'right' ? M : side && side !== own ? side : here.plan.faceX !== null ? Math.sign(here.plan.faceX - here.x) : 0;
+    return pf ? toward : -toward;
+  }
+  /** Is this character really in the picture at time t (drawn, and not beyond the edge)? */
+  private inPicture(s: Seg, t: number, key?: string) { return this.onScreen(s, this.placed(s, this.camAt(s.i, t), t), t).some((d) => d.a.slot.c === key && d.sx > -60 && d.sx < W + 60); }
+  /**
+   * An arrow that hits stays in the body: for the rest of the beat and in later beats, until the plan says "arrow": false (healed,
+   * pulled out, an earlier time). The only thing that carries over between beats. The opening picture often shows a later moment
+   * before the story goes back: its arrow is gone once the place changes, or when the same person is hit again later. So is the
+   * arrow of a shot that is told a second time (first one side, then the other): see retold().
+   */
+  private lodge() {
+    const body = new Map<string, boolean[]>(), opening = new Set<string>(), goes: { at: number; key: string }[] = [];
+    this.segs.forEach((s, i) => {
+      const e = s.beat.event;
+      for (const g of goes) if (g.at === i) body.delete(g.key);
+      if (i && s.beat.scene !== this.segs[0].beat.scene) { for (const k of opening) body.delete(k); opening.clear(); }
+      for (const a of s.actors) {
+        if (a.slot.arrow === false) { body.delete(a.slot.c); opening.delete(a.slot.c); }
+        if (a.slot.arrow === true) { opening.delete(a.slot.c); if (!body.has(a.slot.c)) body.set(a.slot.c, [true]); }
+        a.arrows = (body.get(a.slot.c) ?? []).map((front) => ({ t0: -1, front }));
+      }
+      const hits: { key: string; t0: number; dir: number }[] = [];
+      if (e?.kind === 'arrow' && e.to && e.to !== e.from && this.outcome(s) === 'hit') {
+        // one shot told in two beats (he shoots, then it lands): it sticks where the hit is seen
+        const n = this.segs[i + 1]?.beat.event, t0 = s.evT + s.projDur, again = n?.kind === 'arrow' && n.to === e.to && n.from === e.from;
+        if (!again || this.inPicture(s, t0, e.to)) hits.push({ key: e.to, t0, dir: this.shotDir(s, e.from, e.to) });
+      }
+      for (const tr of s.tracks) if (isArrow(tr.o) && tr.phases.some((p) => p.k === 'gone')) for (const p of tr.phases) {
+        if (p.k !== 'move' || !p.impact || !('who' in p.to)) continue;
+        const key = p.to.who, by = 'who' in p.from ? p.from.who : undefined;
+        if (!hits.some((h) => h.key === key)) hits.push({ key, t0: p.t0 + p.dur, dir: this.shotDir(s, by, key) });
+      }
+      for (const h of hits) {
+        const a = s.actors.find((q) => q.slot.c === h.key);
+        if (a?.plan.acts.some((x) => x.act === 'regrow')) continue; // it took a head off
+        const face = !a ? 0 : a.plan.faceX === null ? (a.x > 60 ? -1 : 1) : Math.sign(a.plan.faceX - a.x) || 1, front = !face || !h.dir || face !== h.dir;
+        if (a && (a.arrows?.length ?? 0) < 3) (a.arrows ??= []).push({ t0: h.t0, front });
+        if (!i && this.segs.slice(1).some((q) => q.beat.event?.kind === 'arrow' && q.beat.event.to === h.key)) continue;
+        if (!i) opening.add(h.key);
+        body.set(h.key, [...(body.get(h.key) ?? []), front].slice(0, 3));
+        const back = this.retold(i, h.key); if (back) goes.push({ at: back, key: h.key });
+      }
+    });
+    this.reaches.clear(); // what sticks out of them is measured too
+  }
+  /**
+   * The beat where the story goes back to before the arrow of beat i: the place changes, and later the same archer shoots the same
+   * person again (the same moment from the other side). 0 = it doesn't, or the plan clears the arrow itself in between.
+   */
+  private retold(i: number, key: string): number {
+    const e = this.segs[i].beat.event; if (e?.kind !== 'arrow' || e.to !== key || !e.from) return 0;
+    const moved = this.segs.findIndex((q, k) => k > i && q.beat.scene !== this.segs[i].beat.scene); if (moved < 0) return 0;
+    const again = this.segs.findIndex((q, k) => k >= moved && q.beat.event?.kind === 'arrow' && q.beat.event.from === e.from && q.beat.event.to === key);
+    return again < 0 || this.segs.slice(i + 1, again + 1).some((q) => q.beat.cast.some((c) => c.c === key && c.arrow === false)) ? 0 : moved;
   }
 
   /** A free path as a function of time: every stop is reached on its word, eased the way it says. */
@@ -634,7 +767,10 @@ export class StorySim {
         }
       }
       const e = s.beat.event?.kind, T = s.evT;
-      if (e === 'arrow' || e === 'chakra') { ev(T, 'whoosh', 0.8); ev(T + s.projDur, 'boom', 0.8); this.hits.push({ t: T + s.projDur, amp: 18 }); }
+      if (e === 'arrow' || e === 'chakra') {
+        ev(T, 'whoosh', 0.8);
+        if (this.outcome(s) !== 'missed' && this.inPicture(s, T + s.projDur, s.beat.event?.to)) { ev(T + s.projDur, 'boom', 0.8); this.hits.push({ t: T + s.projDur, amp: 18 }); } // no blow and no kick for a hit nobody sees
+      }
       if (e === 'clash' || e === 'lightning' || e === 'burst') { ev(T, 'boom', 1); this.hits.push({ t: T, amp: 22 }); }
       if (e === 'torrent') { ev(T, 'boom', 0.7); this.hits.push({ t: T + 0.7, amp: 10 }); }
       if (e === 'flash' || e === 'reveal' || e === 'blessing' || e === 'light_column' || e === 'cosmic') ev(e === 'reveal' || e === 'light_column' ? s.a + 0.15 : T, 'shimmer', 0.9);
@@ -782,12 +918,20 @@ export class StorySim {
     };
     const close = () => frame(fx, fz, faceY - hh * 0.15, 620, faceY + hh * 0.16, 1290, -faceY, room);
     const extreme = () => frame(fx, fz, faceY - hh * 0.06, 640, faceY + hh * 0.095, 1400, -faceY, W / 2);
-    // an arrow / discus flies across the row: the shot holds on both (no whip pans: they were hard to follow)
-    if (s.proj && b.shot !== 'close') return wide();
+    // an arrow / discus flies across the row: a wide shot holds on both (no whip pans: they were hard to follow). A two, medium
+    // or close shot stays what was planned, and the arrow comes in or goes out at the edge of the picture (Dec 26 2026)
+    if (s.proj && !['two', 'medium', 'close'].includes(b.shot)) return wide();
+    const two = this.pairOf(s, b), pair = two ? acts.filter((a) => two.has(a)) : acts;
     // a flight across the sky: the camera follows the flyer (a static wide shot would be empty most of the beat)
     if (focus.slot.move === 'fly_across' && ['wide', 'establish', 'track', 'medium'].includes(b.shot)) {
       const xf = this.posAt(focus, t), lf = focus.lift(t);
       return frame(xf, fz, -(hh * 0.5 + lf) - 700, 520, -lf + 300, 1340, 700, W / 2 - 160);
+    }
+    // when one of a two shot collapses, both stay in the picture and it opens down to the ground
+    if (b.shot === 'two' && withA) {
+      const who = pair.length ? pair : acts, down = Math.min(...who.flatMap((a) => a.plan.acts.filter((x) => x.act === 'fall').map((x) => x.at)));
+      const knees = this.solve(s, who, { YT: 430, YB: 1760, hc: 620, knee: true });
+      return t > down ? mixCam(knees, this.solve(s, who, { YT: 430, YB: 1540, hc: 620 }), glide((t - down + 0.1) / 0.5)) : knees;
     }
     // a focus that collapses pulls the camera down to the ground with it
     const fall = focus.plan.acts.find((x) => x.act === 'fall');
@@ -804,8 +948,7 @@ export class StorySim {
       }
       case 'high': return this.solve(s, acts, { YT: 820, YB: 1520, hc: 2600 });
       case 'low': return this.solve(s, [focus], { YT: 280, YB: 1760, hc: 70, SX: room });
-      case 'two': return withA ? this.solve(s, acts, { YT: 430, YB: 1760, hc: 620, knee: true }) : medium();
-      case 'medium': case 'track': return medium();
+      case 'two': case 'medium': case 'track': return medium(); // two: only when nobody shares it (see above)
       case 'close': return close();
       case 'extreme': return extreme();
       case 'push_in': return mixCam(wide(), acts.length > 1 ? this.solve(s, acts, { YT: 430, YB: 1760, hc: 620, knee: true, extra }) : medium(), ( // everybody stays whole: a push never cuts a third person in half
@@ -824,7 +967,8 @@ export class StorySim {
   /** The slow push stops where it would start to cut somebody off (on a long line it used to push people out of the picture). */
   private keepIn(s: Seg, t: number, still: Cam, cam: Cam): Cam {
     const shot = this.eff(s, t).shot; if (shot === 'close' || shot === 'extreme') return cam;
-    const who = s.actors.filter((a) => (!SOLO.has(shot) || a.slot.c === this.eff(s, t).focus || s.actors.length === 1) && !a.wet && !a.airborne(t) && a.alpha(t) > 0.5 && !['exit_left', 'exit_right', 'fly_across', 'fade_out'].includes(a.slot.move ?? '') && !a.slot.path?.some((q) => Math.abs(q.x ?? 0) > 1.3 || (q.y ?? 0) > 1.7));
+    const two = this.pairOf(s, this.eff(s, t));
+    const who = s.actors.filter((a) => (!two || two.has(a)) && (!SOLO.has(shot) || a.slot.c === this.eff(s, t).focus || s.actors.length === 1) && !a.wet && !a.airborne(t) && a.alpha(t) > 0.5 && !['exit_left', 'exit_right', 'fly_across', 'fade_out'].includes(a.slot.move ?? '') && !a.slot.path?.some((q) => Math.abs(q.x ?? 0) > 1.3 || (q.y ?? 0) > 1.7));
     const over = (c: Cam) => Math.max(-1e4, ...who.map((a) => { const m = this.reach(a, s), p = project(c, this.posAt(a, t), 0, a.zAt?.(t) ?? a.z); return Math.max(8 - (p.x - m.l * p.s), p.x + m.r * p.s - (W - 8)); }));
     if (over(cam) <= 0) return cam;
     if (over(still) >= over(cam)) return cam;
@@ -902,6 +1046,22 @@ export class StorySim {
     ctx.restore();
   }
 
+  /** Whom a two shot shows when more people are in the beat: its two, anybody between them, and whoever is speaking. Null = the shot doesn't leave anybody out this way. */
+  private pairOf(s: Seg, b: Beat): Set<Actor> | null {
+    if (b.shot !== 'two' || s.actors.length < 3) return null;
+    const f = s.actors.find((a) => a.slot.c === b.focus) ?? s.actors.find((a) => a.plan.speaking) ?? s.actors[0], w = s.actors.find((a) => a.slot.c === b.with && a !== f) ?? s.actors.find((a) => a !== f)!;
+    const lo = Math.min(f.x, w.x), hi = Math.max(f.x, w.x);
+    return new Set(s.actors.filter((a) => a === f || a === w || a.plan.speaking || (a.x > lo && a.x < hi)));
+  }
+  /** Who is drawn at time t: a two shot shows its two, a shot of one person nobody half in frame beside them (except the other one of a blow). */
+  private onScreen(s: Seg, now: Drawn[], t: number): Drawn[] {
+    const b = this.eff(s, t), two = this.pairOf(s, b), f = now.find((d) => d.a.slot.c === b.focus) ?? now[0];
+    if (two) return now.filter((d) => two.has(d.a));
+    if (!SOLO.has(b.shot) || !f) return [...now];
+    const blow = (d: Drawn) => !!s.lunges?.some((l) => t >= l.t0 && t <= l.back + 1 && ((l.a === d.a && l.tg === f.a) || (l.tg === d.a && l.a === f.a)));
+    return now.filter((d) => d === f || this.clearOf(d, f) || blow(d));
+  }
+
   /** Another actor far enough to the side of the focus that it doesn't overlap it on screen (can stay in a medium shot). */
   private clearOf(d: Drawn, f: Drawn) { return Math.abs(d.sx - f.sx) > 300 * Math.max(d.s, f.s) && Math.abs(d.z - f.z) < 300 && d.sx > -80 && d.sx < W + 80; }
 
@@ -953,7 +1113,7 @@ export class StorySim {
     // characters, far to near; the focus and speakers in front at equal depth
     // close shots show ONE person: nobody else half in frame in front of or behind them
     const solo = SOLO.has(b.shot) && !!focusD;
-    const order = now.filter((d) => !solo || d === focusD || this.clearOf(d, focusD!)).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
+    const order = this.onScreen(s, now, t).sort((p, q) => q.z - p.z || (p.a.plan.speaking ? 1 : 0) - (q.a.plan.speaking ? 1 : 0) || (p.a.slot.c === b.focus ? 1 : 0) - (q.a.slot.c === b.focus ? 1 : 0));
     const zf = focusD?.z ?? 0;
     for (const d of order) this.groundShadow(ctx, s, d, t, cam); // all shadows first: they lie on the ground, never over somebody
     for (const d of order) {
@@ -978,7 +1138,7 @@ export class StorySim {
     if (wading) this.waterFront(ctx, cam, t, pal, b.scene === 'river');
     for (const v of s.splashes ?? []) { const u = (t - v.t) / 0.95; if (u > 0 && u < 1) { const q = project(cam, v.x, 0, v.z); splash(ctx, q.x, q.y, Math.max(0.5, q.s * 1.5), u); this.plume(ctx, q.x, q.y, Math.max(0.5, q.s * 1.6), u); if (u < 0.7) splash(ctx, q.x, q.y, Math.max(0.3, q.s * 0.7), u / 0.7); } }
     this.drawObjects(ctx, s, t, now, cam);
-    this.drawEvent(ctx, s, t, now, cam);
+    this.drawEvent(ctx, s, t, now, cam, order);
     if (b.event?.kind === 'light_column' && focusD) this.lightColumn(ctx, focusD, t - s.a, pal.light, true);
     if (b.event?.kind === 'torrent') this.torrent(ctx, s, t, now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -988,7 +1148,7 @@ export class StorySim {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const f of b.fx) if (f !== 'shake') drawFx(ctx, f, t, clamp((t - s.a) / 0.5) * clamp((s.b - t) / 0.4 + (i < this.segs.length - 1 && this.segs[i + 1].beat.fx.includes(f) ? 1 : 0)), pal, fsx);
     // god rays from glowing characters
-    for (const d of now) { const g = d.a.glow(t); if (g > 0.45 && d.alpha > 0.3 && (!solo || d === focusD)) this.rays(ctx, d.sx, d.sy - (rigFaceY(d.a.d) * -1 + d.lift) * d.s, d.s, pal.light, (g - 0.45) * d.alpha, t); }
+    for (const d of order) { const g = d.a.glow(t); if (g > 0.45 && d.alpha > 0.3 && (!solo || d === focusD)) this.rays(ctx, d.sx, d.sy - (rigFaceY(d.a.d) * -1 + d.lift) * d.s, d.s, pal.light, (g - 0.45) * d.alpha, t); }
     this.grade(ctx, pal.light, pal.fog);
   }
 
@@ -1076,6 +1236,7 @@ export class StorySim {
     const right = rig.yaw >= 0;
     const hold = { near: right ? canon.near : canon.far, far: right ? canon.far : canon.near, un: right ? canon.un : canon.uf, uf: right ? canon.uf : canon.un, both: both && twins ? { ...both, twins } : both };
     rig.hold = hold;
+    rig.arrows = a.arrows?.filter((q) => t >= q.t0).map((q) => q.front);
     return rig;
   }
 
@@ -1418,7 +1579,26 @@ export class StorySim {
     ctx.restore();
   }
 
-  private drawEvent(ctx: Ctx, s: Seg, t: number, now: Drawn[], cam: Cam) {
+  /**
+   * Where something flying from one character to another starts and ends on screen. Somebody who can't be seen is never replaced by
+   * another person: the end on their side is beyond the edge of the picture (seen: false). Null = nobody to draw it for, or no
+   * telling which way it goes.
+   */
+  private ends(s: Seg, seen: Drawn[], from?: string, to?: string) {
+    const at = (key?: string) => {
+      const d = seen.find((q) => q.a.slot.c === key && q.alpha > 0.05 && q.sx > -60 && q.sx < W + 60); if (!d) return null;
+      const h = this.hands.get(d.a.slot.c)?.chest;
+      return { x: h?.x ?? d.sx, y: h?.y ?? d.sy - (rigHeight(d.a.d) * 0.62 + d.lift) * d.s, s: d.s, seen: true };
+    };
+    const A = at(from), B = at(to), dir = this.shotDir(s, from, to);
+    if (A && B) return from === to ? null : { A, B, dir };
+    const p = A ?? B ?? (s.actors.length ? null : { x: W / 2, y: H * 0.42, s: 0.8, seen: false });
+    if (!p || !dir) return null;
+    const edge = (side: number) => ({ x: side > 0 ? W + 260 * p.s : -260 * p.s, y: p.y - 60 * p.s, s: p.s, seen: false });
+    return { A: A ?? edge(-dir), B: B ?? edge(dir), dir };
+  }
+
+  private drawEvent(ctx: Ctx, s: Seg, t: number, now: Drawn[], cam: Cam, seen: Drawn[]) {
     const e = s.beat.event;
     if (!e) return;
     const T = s.evT, pal = PALETTES[s.beat.mood];
@@ -1426,11 +1606,14 @@ export class StorySim {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     switch (e.kind) {
       case 'arrow': case 'chakra': {
-        const A = chest(e.from, 0), B = chest(e.to, 1), p = (t - T) / s.projDur;
+        const way = this.ends(s, seen, e.from, e.to); if (!way) break;
+        const { A, dir } = way, p = (t - T) / s.projDur, end = this.outcome(s), hit = way.B, u = Math.hypot(hit.x - A.x, hit.y - A.y) || 1;
+        // a miss flies on over the target and out of the picture; an arrow that hits stops with its point in the body
+        const B = end === 'missed' ? { ...hit, x: dir > 0 ? W + 260 * hit.s : -260 * hit.s, y: hit.y - 200 * hit.s } : e.kind === 'arrow' && hit.seen ? { ...hit, x: hit.x - (hit.x - A.x) / u * Math.min(u, 260 * A.s), y: hit.y - (hit.y - A.y) / u * Math.min(u, 260 * A.s) } : hit, arc = end === 'missed' ? 420 : 60;
         if (p > 0 && p < 1) {
-          const x = lerp(A.x, B.x, p), y = lerp(A.y, B.y, p) - Math.sin(p * Math.PI) * 60 * A.s;
+          const x = lerp(A.x, B.x, p), y = lerp(A.y, B.y, p) - Math.sin(p * Math.PI) * arc * A.s;
           ctx.globalCompositeOperation = 'lighter';
-          const tail = Math.max(0, p - 0.35), tx = lerp(A.x, B.x, tail), ty = lerp(A.y, B.y, tail) - Math.sin(tail * Math.PI) * 60 * A.s;
+          const tail = Math.max(0, p - 0.35), tx = lerp(A.x, B.x, tail), ty = lerp(A.y, B.y, tail) - Math.sin(tail * Math.PI) * arc * A.s;
           const g = ctx.createLinearGradient(tx, ty, x, y); g.addColorStop(0, rgba(pal.light, 0)); g.addColorStop(1, rgba('#fff4cc', 0.9));
           ctx.strokeStyle = g; ctx.lineWidth = 14 * A.s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
           glowCircle(ctx, x, y, 120 * A.s, pal.light, 0.7);
@@ -1439,7 +1622,7 @@ export class StorySim {
           if (e.kind === 'arrow') { ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x) + Math.PI / 2); drawItem(ctx, 'arrow', 1.3, t); }
           else drawItem(ctx, 'chakra', 1.8, t * 3);
         }
-        if (p >= 1 && p < 1.8) { ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, B.x, B.y, 320 * B.s, '#fff2c8', 0.9 * (1.8 - p) / 0.8); }
+        if (p >= 1 && p < 1.8 && hit.seen && end !== 'missed') { ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, hit.x, hit.y, (end === 'hit' ? 280 : 170) * hit.s, '#fff2c8', 0.8 * (1.8 - p) / 0.8); } // only on somebody we can see
         break;
       }
       case 'clash': case 'burst': {
@@ -1455,11 +1638,9 @@ export class StorySim {
         break;
       }
       case 'blessing': {
-        const A = chest(e.from, 0), B = chest(e.to, 1), on = clamp((t - T) / 0.4) * clamp((s.b - 0.2 - t) / 0.4);
-        if (on > 0) { ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 46; k++) {
-          const p = ((t * 0.6 + k / 46) % 1), x = lerp(A.x, B.x, p) + Math.sin(k * 7 + t * 3) * 34 * A.s, y = lerp(A.y, B.y, p) - Math.sin(p * Math.PI) * 120 * A.s + Math.cos(k * 5 + t * 2) * 30 * A.s;
-          glowCircle(ctx, x, y, 38 * A.s, pal.accent, 0.55 * on);
-        } }
+        const on = clamp((t - T) / 0.4) * clamp((s.b - 0.2 - t) / 0.4); if (on <= 0) break;
+        const rest = (not?: string) => seen.find((d) => d.a.slot.c !== not)?.a.slot.c, to = e.to ?? rest(e.from), from = e.from ?? rest(to), way = this.ends(s, seen, from, to);
+        if (way) lightStream(ctx, way.A, way.B, way.A.s, t, on, ease((t - T) / 0.7), pal.accent);
         break;
       }
       case 'reveal': {
@@ -1488,7 +1669,9 @@ export class StorySim {
       const L = s.b - s.a;
       for (const tt of [s.a + L * 0.5, s.b - 0.05]) {
         const cam = this.camAt(s.i, tt);
+        const two = this.pairOf(s, this.eff(s, tt));
         for (const d of this.placed(s, cam, tt)) {
+          if (two && !two.has(d.a)) continue; // not drawn in this shot
           const mv = d.a.slot.move ?? '';
           if (['exit_left', 'exit_right', 'fly_across', 'fade_out'].includes(mv)) continue;
           if (d.alpha < 0.5 || d.a.wet || d.a.slot.path?.some((q) => Math.abs(q.x ?? 0) > 1.3 || (q.y ?? 0) > 1.7)) continue; // leaves the picture on purpose
@@ -1512,7 +1695,7 @@ export class StorySim {
         // the frame-by-frame staging check (owner, Dec 14 2026): two people on the ground in the same shot never overlap
         // (their bodies, about 400 wide, share less than a third of the narrower one); shots of one person don't count
         if (!SOLO.has(this.eff(s, tt).shot)) {
-          const row = this.placed(s, cam, tt).filter((d) => d.alpha > 0.5 && !d.a.slot.path && !d.a.airborne(tt) && d.a.plan.stance !== 'fly' && (d.a.z === 0 || (d.a.z === BACK_ROW && d.a.slot.move !== 'float')));
+          const row = this.onScreen(s, this.placed(s, cam, tt), tt).filter((d) => d.alpha > 0.5 && !d.a.slot.path && !d.a.airborne(tt) && d.a.plan.stance !== 'fly' && (d.a.z === 0 || (d.a.z === BACK_ROW && d.a.slot.move !== 'float')));
           const crew = (p: Drawn, q: Drawn) => s.propLay.some((L) => L.long && L.rider && [p, q].every((d) => d.a.deck !== undefined && Math.abs(d.x - L.x) < 500 * (L.size ?? 1)));
           // same row: bodies share less than a third of the narrower one; a back-row face stays clear of the body in front
           const hides = (p: Drawn, q: Drawn) => p.a.z === q.a.z

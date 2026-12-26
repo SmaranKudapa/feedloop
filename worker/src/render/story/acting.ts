@@ -19,7 +19,7 @@ export const ACTIONS: Record<Exclude<Action, 'throw2'>, string> = {
   point: 'points at someone (to) or ahead', gesture: 'an open-palm explaining gesture', count: 'counts 1, 2, 3 on the fingers', bless: 'raises the palm in blessing (light flows to "to")',
   fist: 'shakes a clenched fist (anger, resolve)', reach: 'reaches out toward someone', offer: 'holds out both hands, offering', nod: 'nods', shake_head: 'shakes the head (no)',
   turn_away: 'turns away', turn_to: 'turns to face someone', bow: 'bows deeply with folded hands', namaste: 'folds the hands', gasp: 'gasps, hands up in shock', laugh: 'laughs',
-  cry: 'weeps, hand to the face', roar: 'roars with rage (camera shakes)', strike: 'winds up and strikes someone (impact flash)', shoot: 'draws a bow and looses an arrow at someone',
+  cry: 'weeps, hand to the face', roar: 'roars with rage (camera shakes)', strike: 'steps in, winds up and strikes someone (to); bare-handed unless armed', shoot: 'draws a bow and looses an arrow at someone',
   throw: 'throws what it holds (obj) at someone or somewhere (to)', grab: 'grabs an object (obj): from the ground, the sky, a prop or someone', give: 'hands what it holds (obj) to someone (to)',
   eat: 'puts an object (obj) in its mouth and swallows it', lift: 'lifts what it holds (obj) high over its head with both hands', drop: 'drops what it holds (obj)', catch: 'catches something thrown at it',
   step: 'takes ONE big step forward, toward where they face (a single stride, e.g. a giant\'s step across the world; repeat it for each step the narration counts)',

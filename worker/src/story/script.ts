@@ -21,7 +21,7 @@ export type Shot = 'flyover' | 'establish' | 'wide' | 'two' | 'medium' | 'close'
  */
 export const SHOTS: Partial<Record<Shot, string>> = {
   establish: 'the place first: the whole setting with everyone in it, full bodies (opening a scene)', wide: 'everyone in the scene, full bodies, side by side',
-  two: 'two characters (focus + with) facing each other, knees up', medium: 'the focus character from the waist up', close: 'the focus character\'s face and shoulders (emotion, a key line)',
+  two: 'two characters (focus + with) facing each other, knees up; anyone else in the cast is out of the picture', medium: 'the focus character from the waist up', close: 'the focus character\'s face and shoulders (emotion, a key line)',
   push_in: 'a slow, gentle push from everyone toward the focus (tension, a revelation)',
 };
 export const CLEAN_SHOT: Record<Shot, Shot> = { flyover: 'establish', establish: 'establish', wide: 'wide', two: 'two', medium: 'medium', close: 'close', extreme: 'close', low: 'medium', high: 'wide', push_in: 'push_in', pull_out: 'wide', reveal: 'medium', track: 'medium' };
@@ -40,7 +40,7 @@ export const FXS: Record<Fx, string> = {
 };
 export type EventKind = 'arrow' | 'chakra' | 'clash' | 'flash' | 'lightning' | 'blessing' | 'reveal' | 'burst' | 'fire' | 'light_column' | 'cosmic' | 'torrent';
 export const EVENTS: Record<EventKind, string> = {
-  arrow: 'a glowing arrow flies from one character to another', chakra: 'the spinning Sudarshan discus flies from one character to another', clash: 'two characters\' blows meet with a flash and a boom',
+  arrow: 'a glowing arrow flies from one character to another and stays lodged where it hits; someone outside the shot is off screen and the arrow comes in or goes out at the edge on their side (use a wide shot to see both)', chakra: 'the spinning Sudarshan discus flies from one character to another', clash: 'two characters\' blows meet with a flash and a boom',
   flash: 'a white flash', lightning: 'a lightning bolt strikes', blessing: 'golden light streams from one character to another', reveal: 'a burst of light and the focus character appears',
   burst: 'a ring of energy bursts from the focus character', fire: 'a big fire behind the people (with a yagna prop: the altar\'s own fire flares up, tall)', light_column: 'a column of divine light descends and the focus appears inside it (a god arriving)',
   cosmic: 'a swirling galaxy opens behind the focus (a cosmic form, a vision)',
@@ -71,7 +71,10 @@ export interface HoldSlot { o: string; hand: 'right' | 'left' | 'both'; size: nu
  * rot a turn of the whole body (degrees, + = forward), size a new size, alpha 0..1. What a stop leaves out stays as it was.
  */
 export interface PathStop { on?: string; at?: number; x?: number; y?: number; rot?: number; size?: number; alpha?: number; into?: 'water'; ease?: 'smooth' | 'fast' | 'fall' | 'bounce' }
-export interface CastSlot { path?: PathStop[]; c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item }; armed?: boolean }
+export interface CastSlot { path?: PathStop[]; c: string; at?: Pos | number; depth?: DepthName; face?: string; pose?: Stance; expr?: Expr; size?: number; move?: Move; act?: ActSlot[]; holds?: HoldSlot[]; speaking?: boolean; glow?: number; hold?: { r?: Item; l?: Item }; armed?: boolean;
+  arrow?: boolean; // arrows that hit stay lodged in later beats: false = gone from this beat on, true = one is lodged from this beat on
+  spread?: boolean; // the plan gave no place: "at" was spread out automatically
+}
 export interface PropSlot { p: Prop; at?: Pos | number; size?: number; on?: string; high?: boolean; flip?: boolean; move?: 'left' | 'right'; speed?: 'walk' | 'run'; riders?: string[]; wraps?: string; path?: PathStop[] }
 export type Card =
   | { kind: 'rank'; n: number; label: string }
@@ -86,7 +89,7 @@ export interface Beat {
   say: string; lang?: 'en' | 'hi';
   speaker?: string; // a character key: this beat is that character's own line, in their voice (female characters: the channel's female voice)
   scene: Scene; mood: Mood; cast: CastSlot[]; shot: Shot; focus?: string; with?: string;
-  fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string };
+  fx: Fx[]; props: PropSlot[]; text?: Card; event?: { kind: EventKind; from?: string; to?: string; result?: 'blocked' | 'missed' };
   crowd?: CrowdSpec; // background crowd (armies, sages, devotees) behind the cast
   water?: 'left' | 'right' | 'back' | 'in'; // where the water is in a shore scene (geography: the shore on the other side)
 }
@@ -154,18 +157,18 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
           pose: oneOf<Stance>(s?.pose === 'sit' ? 'meditate' : s?.pose, STANCES, 'stand'), expr: oneOf(s?.expr, EXPRS, 'neutral'),
           size: num(s?.size, 0.25, 3.2, 1), move: s?.move && (MOVES as any)[s.move] ? s.move : undefined, speaking: !!s?.speaking,
           glow: num(s?.glow, 0, 1, 0), hold: s?.hold && typeof s.hold === 'object' ? { r: s.hold.r, l: s.hold.l } : undefined, holds: holds.length ? holds : undefined,
-          ...(s?.armed === true ? { armed: true } : {}), ...(cleanPath(s?.path) ? { path: cleanPath(s.path) } : {}),
+          ...(s?.armed === true ? { armed: true } : {}), ...(typeof s?.arrow === 'boolean' ? { arrow: s.arrow } : {}), ...(s?.spread === true && typeof s?.at === 'number' ? { spread: true } : {}), ...(cleanPath(s?.path) ? { path: cleanPath(s.path) } : {}),
         };
       }).filter((x: CastSlot | null): x is CastSlot => !!x);
       // auto-spread a cast that left out positions
       const unplaced = cast.filter((s, i) => (b.cast[i] ?? {}).at === undefined);
       if (unplaced.length === cast.length && cast.length > 1) {
         const n = cast.length, span = n === 2 ? 480 : n === 3 ? 660 : 920;
-        cast.forEach((s, i) => { s.at = (-span / 2 + (span * i) / (n - 1)) / 500; });
+        cast.forEach((s, i) => { s.at = (-span / 2 + (span * i) / (n - 1)) / 500; s.spread = true; });
       }
     } else {
       // same cast, but one-off moves don't repeat
-      cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false, path: undefined }));
+      cast = cast.filter((s) => s.move !== 'exit_left' && s.move !== 'exit_right' && s.move !== 'fade_out').map((s) => ({ ...s, move: s.move === 'float' || s.move === 'glow' ? s.move : undefined, size: s.move === 'grow' || s.move === 'shrink' ? (s.size ?? 1) : s.size, act: [], speaking: false, path: undefined, arrow: undefined }));
     }
     const rawShot = b?.shot === 'pan_up' ? 'reveal' : b?.shot === 'ots' ? 'close' : b?.shot;
     shot = typeof rawShot === 'string' && rawShot in CLEAN_SHOT ? CLEAN_SHOT[rawShot as Shot] : newScene ? 'establish' : Array.isArray(b?.cast) ? 'wide' : shot;
@@ -181,7 +184,7 @@ export function sanitizeStory(raw: any, roster: CharDesign[], opts: { maxBeats?:
       ...(Array.isArray(p?.riders) ? { riders: p.riders.map((r: unknown) => resolveKey(String(r), roster)).filter((r: string | null | undefined): r is string => !!r).slice(0, 2) } : {}),
     }));
     const text = card(b?.text);
-    const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined } : undefined;
+    const ev = b?.event && typeof b.event === 'object' ? { kind: oneOf(b.event.kind, EVENTS, 'flash'), from: b.event.from ? resolveKey(String(b.event.from), roster) ?? undefined : undefined, to: b.event.to ? resolveKey(String(b.event.to), roster) ?? undefined : undefined, ...(b.event.result === 'blocked' || b.event.result === 'missed' ? { result: b.event.result as 'blocked' | 'missed' } : {}) } : undefined;
     const ck = (v: any): CrowdKind | undefined => (typeof v === 'string' && (CROWDS as any)[v] ? v as CrowdKind : undefined);
     if (newScene) { crowd = undefined; water = undefined; }
     if (['left', 'right', 'back', 'in'].includes(b?.water)) water = b.water;
@@ -249,14 +252,15 @@ export const storySchema = () => ({
             holds: { type: 'array', description: 'objects held at the start of the beat besides the character\'s own weapons (max 3)', items: { type: 'object', properties: { o: { type: 'string', description: 'item or prop key' }, hand: { type: 'string', enum: ['right', 'left', 'both'] }, size: { type: 'number' } }, required: ['o'] } },
             size: { type: 'number', description: '1 = normal; 1.5-3 giants and true forms; 0.3-0.6 tiny' }, move: { type: 'string', enum: Object.keys(MOVES) }, speaking: { type: 'boolean', description: 'true when the narration quotes this character (lips move)' },
             path: { type: 'array', description: 'FREE MOVEMENT when no act or move shows it: up to 8 stops, each reached on a word: climbing, circling, being thrown, sinking, tumbling, being dragged, rising out of water...', items: { type: 'object', properties: PATH_PROPS } },
-            armed: { type: 'boolean', description: 'true = holds their own signature weapon or object (bow, mace, flute, trident) in this beat. Only when the scene calls for it: a battle, the object is used or named, or it defines the moment. Default false: hands free' },
+            armed: { type: 'boolean', description: 'true = holds their own signature weapon or object (bow, mace, flute, trident) in this beat. Only when the scene calls for it: a battle, the object is used or named, or it defines the moment. Set it in EVERY beat they hold it in. Default false: hands free, also in a fight (a strike is then bare-handed)' },
+            arrow: { type: 'boolean', description: 'only about an arrow lodged in them. An arrow that hit someone stays in their body in all later beats by itself. false = it is gone from this beat on (pulled out, healed, or the beat is set at an earlier time); true = they already have one in this beat (e.g. back from a flashback)' },
           }, required: ['c'] } },
           shot: { type: 'string', enum: Object.keys(SHOTS) },
           focus: { type: 'string', description: 'character key the camera frames' }, with: { type: 'string', description: 'the second character for a two shot' },
           fx: { type: 'array', items: { type: 'string', enum: Object.keys(FXS) } },
           props: { type: 'array', items: { type: 'object', properties: { p: { type: 'string', enum: Object.keys(PROPS) }, at: { type: 'string', enum: Object.keys(POS_X) }, size: { type: 'number' }, on: { type: 'string', description: 'character key holding it up (pose carry)' }, high: { type: 'boolean', description: 'in the sky' }, flip: { type: 'boolean', description: 'mirror it (an animal facing the other way)' }, move: { type: 'string', enum: ['left', 'right'], description: 'it travels across the shot that way through the beat (a horse, a chariot, a bird, a boat)' }, speed: { type: 'string', enum: ['walk', 'run'] }, path: { type: 'array', description: 'free movement of the prop, like a cast path', items: { type: 'object', properties: PATH_PROPS } }, wraps: { type: 'string', description: 'serpent only: the character its coils are wound around' }, riders: { type: 'array', items: { type: 'string' }, description: 'who stands ON it: a serpent (on its bowed hoods), a lotus, a boulder, a mountain top: [character]. A chariot: who stands in it, the warrior first, then his charioteer if the story has one (e.g. ["arjun", "krishna"]); they are drawn standing inside it' } }, required: ['p'] } },
           text: { type: 'object', description: 'At most one short card, only when it adds something: rank {n,label}, cite {text: "Valmiki Ramayana · Sundara Kanda"}, verse {dev, roman}, define {term, meaning}, quote {text}, name {text}, number {value,label}, question {text, sub}', properties: { kind: { type: 'string', enum: ['rank', 'cite', 'verse', 'define', 'quote', 'name', 'number', 'question'] }, n: { type: 'number' }, label: { type: 'string' }, text: { type: 'string' }, dev: { type: 'string' }, roman: { type: 'string' }, term: { type: 'string' }, meaning: { type: 'string' }, value: { type: 'string' }, sub: { type: 'string' } }, required: ['kind'] },
-          event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' } }, required: ['kind'] },
+          event: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(EVENTS) }, from: { type: 'string' }, to: { type: 'string' }, result: { type: 'string', enum: ['blocked', 'missed'], description: 'arrow or chakra only: it is stopped, or flies past. Leave out when it hits' } }, required: ['kind'] },
           water: { type: 'string', enum: ['left', 'right', 'back', 'in'], description: 'in = the scene is IN the water (no bank): people wade in it, a serpent rises out of it. Otherwise, for shore scenes: which side of the screen the water is on (the land on the other side); back = the sea stretches ahead to the horizon (looking out to sea, a flyover along a bridge). Keep the side the same through the ground shots of a scene' },
           crowd: { type: 'object', description: 'a crowd far behind the cast (armies, sages, devotees): {left, right} for two sides of a battle (left = the side the heroes stand on), or {all}; march makes it move (left, right, away, toward; up = they rise into the sky one by one: souls freed, gods ascending); path (an x position) lines it up in a column along a road or bridge running into the distance; "none" removes it', properties: { left: { type: 'string', enum: Object.keys(CROWDS) }, right: { type: 'string', enum: Object.keys(CROWDS) }, all: { type: 'string', enum: Object.keys(CROWDS) }, march: { type: 'string', enum: ['left', 'right', 'away', 'toward', 'up'] }, path: { type: 'number' } } },
         },
@@ -290,8 +294,10 @@ A beat may leave out scene, mood and cast to keep the previous ones (characters 
 STAGING (owner, Dec 14 2026: the videos must be CLEAN and easy to follow; the engine enforces most of this, plan it right anyway):
 - Everyone stands on the ground in the order of their "at" (left to right), a body's width apart. The engine puts the people who MATTER in the scene (they speak, are spoken to, act, or are the focus) in the front row; in a bigger group (4 or more) the others stand in a second row behind, in the gaps, slightly softer. Never put someone who matters behind someone else. Visions (a small floating god, size under 0.8 with move float) float behind.
 - ONLY WHAT REALLY HAPPENED: every position, vehicle, object and action on screen must match the source text. Before planning a beat, ask "where was each person really, and what were they holding?": Krishna drives Arjun's chariot in the war, so he is IN it (props riders ["arjun","krishna"]), never standing on the ground beside it; a character who was not there is not in the shot; nobody does something the story does not say. When unsure, show less.
-- SIGNATURE OBJECTS (bows, maces, flutes, tridents) are held only in scenes that call for them: a battle, the moment the object is used or named, or an image the object defines (Krishna playing the flute). Set cast "armed": true there. Everywhere else hands are free (a court, a conversation, a prayer, a journey). Keep it the same through a scene: nobody's weapon appears and vanishes mid-scene.
-- Positions mean something. Each character keeps ITS side of the screen for the whole video: heroes and their allies on one side (usually left), the opponent and his side on the other. Allies stand TOGETHER: if A and B fight C, B stands beside A, never between A and C; in a group conversation the listeners stand together facing the speaker. Use "face" (and act "to") to say who faces off with or talks to whom: the engine groups the sides from it and keeps them for the whole scene. Two people talking face each other from opposite sides. Nobody walks in from the enemy's side: a character enters from the side it stands on.
+- SIGNATURE OBJECTS (bows, maces, flutes, tridents) are held only in scenes that call for them: a battle, the moment the object is used or named, or an image the object defines (Krishna playing the flute). Set cast "armed": true there, in every beat they hold it (also on a battlefield): the engine arms nobody by itself, except whoever draws or shoots a bow, raises or throws a weapon, or sends an arrow, discus or lightning in that beat. Everywhere else hands are free (a court, a conversation, a prayer, a journey), and a strike without "armed" is a bare-handed blow. Keep it the same through a scene: nobody's weapon appears and vanishes mid-scene.
+- A strike lands: the attacker steps in, hits whoever the act's "to" names, and steps back. Always give "to".
+- An arrow that hits stays lodged in the body for the rest of the video. Set cast "arrow": false in the first beat where it is gone (healed, pulled out, or the story is at an earlier time). It goes away by itself only in two cases: the opening picture's arrow, when the story moves to another place or the same person is hit again later; and a shot that is told a second time (the same archer and target again later), when the story moves to another place in between.
+- Positions mean something, and the engine keeps the left and right you plan ("at" and path x), so check them against the beats before. Each character keeps ITS side of the screen for the whole video: heroes and their allies on one side (usually left), the opponent and his side on the other. Allies stand TOGETHER: if A and B fight C, B stands beside A, never between A and C; in a group conversation the listeners stand together facing the speaker. Use "face" (and act "to") to say who faces off with or talks to whom: the engine groups the sides from it and keeps them for the whole scene. Two people talking face each other from opposite sides. Nobody walks in from the enemy's side: a character enters from the side it stands on.
 - FREE MOVEMENT: cast and props can have a "path" [{on, x, y, rot, size, alpha, ease}], each stop reached on a word. Use it for every event the acts and moves don't cover. x: 0 is the middle, 1 near the edge, 2 out of the picture; y: 0 the ground, 1 one body height up, negative below ground or water; rot 360 = a full somersault. A first stop without "on" is where it starts. Rising out of the ground or a fire: start at y -1 and end at y 0.2 or so (only what is above the ground or the altar shows; the engine puts a yagna altar right under them and moves the others back; at most 1.5 times the others' size).
 - The opening beat shows the most striking image of the story (an arrow already flying, a god towering, a palace burning) in a clean shot, then the story goes back to tell how it came to this.
 - Act only when the narration gives a reason: a point on "you", a fist on "never", a gasp on "dead", a bow on "bowed". At most 3 acts per character per beat (each one tied to a word). No acting just to fill time: a character who isn't doing anything in the narration simply stands, breathes and looks at whoever is talking.
