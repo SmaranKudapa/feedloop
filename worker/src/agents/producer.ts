@@ -1,3 +1,4 @@
+import { fixStory } from './fixer.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
@@ -78,6 +79,7 @@ export async function produce(channel: Channel, post: Post) {
   // generic series (formats marked series: true): link this post to the series its plan continues or starts
   if (getFormat(spec.template)?.series && !isMath(spec)) await linkPlannedSeries(channel, post.id, spec.template, (spec.custom as any)?.series);
   spec = await storyReady(channel, spec, post.id);
+  spec = await lookFirst(channel, spec, idea.title, post.id);
   const meta = { channelId: channel.id, postId: post.id };
   const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
   let attempt = (prior ?? 0);
@@ -117,7 +119,9 @@ export async function produce(channel: Channel, post: Post) {
           break;
         }
         await run.ok(`Rendered, but it failed the engine's own checks (${what}). Not queued; rendering again.`);
-        spec = { ...spec, seed: Math.floor(Math.random() * 1e9) };
+        // a story doesn't change with a new seed: the reviewer moves the people who are cut off or overlapping
+        const own = isStory(spec) && reviewerOn(channel) ? await repairScenes(channel, spec, idea.title, post.id, below.map((q) => ({ problem: `Measured by the engine: ${q.label} ${(q.value * 100).toFixed(0)}%, needs ${(q.min! * 100).toFixed(0)}%`, severity: 'blocker' as const }))) : null;
+        spec = own ?? { ...spec, seed: Math.floor(Math.random() * 1e9) };
         continue;
       }
       await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, spec });
@@ -165,7 +169,7 @@ export async function produce(channel: Channel, post: Post) {
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
       // and push this format out of rotation until its renderer is fixed. (Clips are never drawn, so a new cut is always the fix.)
       const engineOnly = !clipOf(spec) && blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
-      if (engineOnly && tries >= 1) {
+      if (engineOnly && tries >= 1 && !isStory(spec)) {
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
         await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
         void report(`engine:${spec.template}`, 'Video engines', 'warn', `${channel.name}: ${format.label} videos are paused. The reviewer keeps rejecting them because of a bug in how this format is drawn (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Other formats keep posting.`, `Nothing to do yet: self-repair will try to fix the ${format.label} renderer automatically (at most 2 tries a day) and bring it back if its test videos pass. Details in your vault (Lessons learned.md → Engine problems).`);
@@ -175,10 +179,14 @@ export async function produce(channel: Channel, post: Post) {
       // a video that isn't good enough is an expected outcome: the review itself worked, so it's no error (and has no stack trace)
       if (tries === MAX_ATTEMPTS - 1) { await rv.ok(`Dropped "${short(idea.title, 90)}" after ${MAX_ATTEMPTS} tries, not good enough to post. ${turnedDown.join(' | ')}`, { ...detail, dropped: true, post_id: post.id, tries: MAX_ATTEMPTS, reasons: turnedDown }); break; }
       await rv.ok(`Rejected (${verdict.score}/10). Fixing: ${verdict.fix || verdict.issues.map((i) => i.problem).join('; ')}`);
-      if (engineOnly) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
+      if (engineOnly && !isStory(spec)) { spec = { ...spec, seed: Math.floor(Math.random() * 1e9) }; continue; } // different physics outcome, same plan
+      // stories: the reviewer repairs the scenes itself and only those change; a new plan is the fallback
+      const own = isStory(spec) ? await repairScenes(channel, spec, idea.title, post.id, verdict.issues) : null;
+      if (own) { spec = own; continue; }
       const revised = await revise(channel, post, idea, spec, verdict);
       idea = revised.idea;
       spec = await storyReady(channel, await mathReady(channel, await withStats({ ...revised.spec, brand: brandFor(channel) }), post.id, spec), post.id);
+      spec = await lookFirst(channel, spec, idea.title, post.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
@@ -206,6 +214,30 @@ const isStory = (spec: SimSpec) => getFormat(spec.template)?.family === STORY_FA
 /** Guru Tales: cleans the script against the saved characters, links saga parts, copies the designs and the voice. */
 async function storyReady(channel: Channel, spec: SimSpec, postId: string) {
   return isStory(spec) ? prepareStory(channel, spec, postId) : spec;
+}
+
+/** Before a story is spoken and rendered, the reviewer looks at its scenes as stills and fixes them itself (agents/fixer.ts). Off when the channel's reviewer is off. */
+async function lookFirst(channel: Channel, spec: SimSpec, title: string, postId: string): Promise<SimSpec> {
+  if (!isStory(spec) || !reviewerOn(channel)) return spec;
+  const run = await Run.start('reviewer', channel.id, postId, `Looking through the scenes of "${title}" before it is rendered`);
+  try {
+    const r = await fixStory(channel, spec, title, postId, (m) => run.log(m));
+    await run.ok(r.fixed.length ? `Fixed ${r.fixed.length} scene${r.fixed.length > 1 ? 's' : ''} before rendering: ${short(r.fixed.join(' '), 400)}` : 'Every scene looks right. Rendering it.', { fixed: r.fixed, engine: r.engine });
+    await fileEngine(channel, spec, r.engine);
+    return r.spec;
+  } catch (e) { await run.fail(e); if ((e as any)?.name === 'PlanLimitError') throw e; return spec; } // it is still watched after the render
+}
+/** Drawing mistakes no plan can avoid: filed as engine problems, which the Engine overseer turns into a code fix when they keep coming. */
+const fileEngine = (channel: Channel, spec: SimSpec, seen: string[]) => (seen.length ? recordLessons(channel, spec.template, [], seen.map((e) => ({ rule: e, applies_to: 'this_format' as const, fix_in: 'engine' as const, severity: 'blocker' }))).catch(() => 0) : Promise.resolve(0));
+/** After watching the finished story: the reviewer repairs the scenes it turned down. Null when it changed nothing. */
+async function repairScenes(channel: Channel, spec: SimSpec, title: string, postId: string, issues: { problem: string; severity: 'blocker' | 'minor' }[]): Promise<SimSpec | null> {
+  const run = await Run.start('reviewer', channel.id, postId, `Fixing "${title}" itself`);
+  try {
+    const r = await fixStory(channel, spec, title, postId, (m) => run.log(m), issues);
+    await run.ok(r.fixed.length ? `Fixed ${short(r.fixed.join(' '), 400)}. Rendering it again.` : 'Nothing it could fix by changing the scenes; the ideator plans it again.', { fixed: r.fixed, engine: r.engine });
+    await fileEngine(channel, spec, r.engine);
+    return r.fixed.length ? r.spec : null;
+  } catch (e) { await run.fail(e); if ((e as any)?.name === 'PlanLimitError') throw e; return null; }
 }
 
 /** The words that used to be on screen live in the caption now: the question + where the data came from. */

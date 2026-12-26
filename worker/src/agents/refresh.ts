@@ -43,6 +43,8 @@ export async function refreshEndings(): Promise<boolean> {
     const dir = join(config.workDir, `refresh-${p.id}`);
     try {
       const res = await fmtDef.render(spec, dir);
+      const bad = (res.qa ?? []).filter((q) => q.min != null && q.value < q.min);
+      if (bad.length) throw new Error(`The new version failed the engine's own checks (${bad.map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}); the video it had stays`);
       // the post may have been published, moved or remade while this rendered: only swap if it is still the same video
       const { data: now } = await db.from('posts').select('status,video_url').eq('id', p.id).maybeSingle();
       if ((now as any)?.status !== 'scheduled' || (now as any)?.video_url !== p.video_url) { await run.ok('Skipped: the video changed while this was rendering.'); continue; }

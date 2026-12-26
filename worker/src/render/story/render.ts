@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { cleanCharacter, type CharDesign } from '../../story/characters.js';
 import { sanitizeStory, type Story } from '../../story/script.js';
 import { setLibrary } from './library.js';
-import { DEFAULT_FEMALE_VOICE, fitNarration, narrate, polishNarration, underscore, type Tone } from '../../story/voice.js';
+import { DEFAULT_FEMALE_VOICE, fitNarration, narrateOnce, polishNarration, underscore, type Tone } from '../../story/voice.js';
 import { encode, frameStream, simulate, type RenderResult } from '../render.js';
 import type { Sim } from '../sims.js';
 import type { SimSpec } from '../types.js';
@@ -31,7 +31,9 @@ export async function renderStory(spec: SimSpec, outDir: string, opts: { onProgr
   // how a character's own line is said, from the speaker's face in that beat (Indic-Mio voices read it as a tone tag)
   const TONE: Partial<Record<string, Tone>> = { smile: 'happy', sad: 'sad', angry: 'angry', fierce: 'angry', surprised: 'confused' };
   const tone = (b: Story['beats'][number]) => (b.speaker ? TONE[b.cast.find((c) => c.c === b.speaker)?.expr ?? ''] : undefined);
-  const spoken = await narrate(story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined, tone: tone(b) })), join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed, sounds: custom.sounds });
+  const lines = story.beats.map((b) => ({ text: b.say, lang: b.lang, voice: female(b) ? (v.female ?? DEFAULT_FEMALE_VOICE) : undefined, tone: tone(b) }));
+  // the same words in the same voice are spoken once per run: a scene fixed after watching the video doesn't cost another narration
+  const spoken = await narrateOnce(lines, join(outDir, 'voice'), { voice: v.voice, verseVoice: v.verse, speed: v.speed, sounds: custom.sounds });
   // under 60 s (owner, Dec 22 2026): a long narration is sped up a little to fit
   const fitted = await fitNarration(spoken), narration = { ...(await polishNarration(fitted)), speedup: fitted.speedup };
   if (narration.speedup > 1) console.log(`narration ${spoken.total.toFixed(1)}s sped up ${narration.speedup.toFixed(2)}x to ${narration.total.toFixed(1)}s`);
