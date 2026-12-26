@@ -10,20 +10,24 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Keep the full narration, including the opening line and any recited verse, to 35-50 seconds. Trim side explanations and merge beats to fit. _(caught 34×)_
+- Keep the full narration, including the opening line and any recited verse, to 35-50 seconds. Trim side explanations and merge beats to fit. _(caught 37×)_
   - e.g. merged from earlier reviews
 - Open on the story's most striking action already under way, never on characters posed side by side, and frame it close enough to read on a phone. When a verse beat is involved, give it a different shot with its own visible action. _(caught 14×)_
   - e.g. merged from earlier reviews
+- Keep the full narration, including the opening line and recited verse, to 35-50 seconds (lesson 1). _(caught 7×)_
+  - e.g. The video is 58s and narrated almost from start to finish: the last line starts at about 52s and is still being spoken after the 55.2s cut. That is clearly over the 35-50s narration limit. The verse and the palace question alone hold the grey palace on screen from 3.4s to 17.4s, with two nearly stil
 - When someone is struck, show the hit and the fall or collapse in the same beat. In every later shot, keep the victim down or propped up and visibly wounded, with any arrow still in place. _(caught 7×)_
   - e.g. merged from earlier reviews
 - When an archer shoots someone, keep the line to the target empty and place the archer's ally on the archer's side or out of shot, so it is clear who was hit. _(caught 6×)_
   - e.g. merged from earlier reviews
-- Keep the full narration, including the opening line and recited verse, to 35-50 seconds (lesson 1). _(caught 5×)_
-  - e.g. The video is 58s and narrated almost from start to finish: the last line starts at about 52s and is still being spoken after the 55.2s cut. That is clearly over the 35-50s narration limit. The verse and the palace question alone hold the grey palace on screen from 3.4s to 17.4s, with two nearly stil
+- Lesson 1: keep the full narration, including the opening line and recited verse, to 35-50 seconds by merging beats. _(caught 3×)_
+  - e.g. The video is 58 s and narration runs almost to the end (the last line is still captioned in the final sampled frames), so it is clearly over the owner's 35-50 s narration limit. Twelve beats plus a 7 s verse make it drag before Arjun's crisis starts at about 38 s.
+- When the story turns on a small physical detail such as an open mouth, give it a close shot where the detail and the reaction to it are both visible. _(caught 3×)_
+  - e.g. Beat 3 (9.6-13.6s): the narration says his mother looked in his mouth and the universe was inside. Yashoda stands a body's width or more away with a hand at her chin, Krishna's mouth is never seen open, and the universe is a purple sky with coloured dots around them. The key event of entry 3, 'The O
+- At the climax, only narrate events the picture visibly shows, and make the number one entry look clearly bigger and different from the opening shot. _(caught 2×)_
+  - e.g. Beat 9 (about 34.9-39.3s), the climax of the number one entry: the narration says fire burned in his many mouths and Arjun saw both armies rushing in. All the faces are calm with closed mouths, no fire comes from them, and the armies are only a faint static haze at the bottom. The winning vision loo
 - When someone flies or races, show them travelling, with a strong lean, speed streaks and a rushing background, never hovering upright in place. _(caught 1×)_
   - e.g. merged from earlier reviews
-- Lesson 1: keep the full narration, including the opening line and recited verse, to 35-50 seconds by merging beats. _(caught 1×)_
-  - e.g. The video is 58 s and narration runs almost to the end (the last line is still captioned in the final sampled frames), so it is clearly over the owner's 35-50 s narration limit. Twelve beats plus a 7 s verse make it drag before Arjun's crisis starts at about 38 s.
 
 ## Bhagavad Gita
 - Open on the hero's own body in the middle of the crisis, framed close, so the action reads without noticing a small prop. _(caught 6×)_
@@ -36,6 +40,10 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Lessons 2, 5, 8 and 10: open close on Arjun's own body already breaking down, with the bow slipping from his hand. _(caught 2×)_
   - e.g. The opening (0-2.6s) is a wide shot of Arjun and Krishna standing side by side in the chariot under the title. Arjun's body shows no visible breakdown, and the falling bow is a thin, dark shape low in the frame around 2s that is easy to miss on a phone.
+
+## Countdown
+- In a countdown, open on a different contender's feat, or a clearly different shot of it, so the number one image is new and the biggest of the video. _(caught 1×)_
+  - e.g. The number one reveal (beat 8, 'So Krishna filled the sky') is practically the same picture as the opening: same purple rays, same many-headed figure at the same mid-frame size, same small chariot at left. He does not fill the sky, so the climax feels already seen and the opening gives away the answ
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Bhagavad Gita] The verse card's transliteration is small, thin gold italic with no dark backing, so it is unreadable over the palace's gold frieze and lamps; it needs a larger, lighter font or a dark panel behind it. _(seen 2×)_
@@ -215,8 +223,40 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Bhagavad Gita] A hanging garland floats in mid-air near the palace floor, attached to nothing (beats 2 and 3). _(seen 1×)_
 - [Bhagavad Gita] Palace set: remove the detached garland segment drawn at mid-height, or attach it to the ceiling or pillars. _(seen 1×)_
 - [Bhagavad Gita] The palace set draws a small gold garland in mid-air at knee to waist height, attached to nothing; it should hang from the beam or be removed. _(seen 1×)_
-- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
 - [Bhagavad Gita] The verse card's small gold transliteration has no solid backing, so it is unreadable over bright trim; it needs a dark panel or lighter, larger text. _(seen 1×)_
+- [Countdown] Beat 12: in a group of five with a giant, the second row hid the child-sized Bal Krishna completely behind Arjun; row placement should account for short characters. _(seen 1×)_
+- [Countdown] Beat 7: a chariot's yoke pole reaches far ahead of it, and the engine lets another character stand on top of it instead of keeping that space clear. _(seen 1×)_
+- [Countdown] Beat 6: small floating gods are drawn see-through even when the plan sets alpha 1, and one of the three (Brahma) does not appear at all. _(seen 1×)_
+- [Countdown] Beat 7: the chariot's pole reaches so far that an opponent standing at far_right still overlaps it. _(seen 1×)_
+- [Countdown] Beat 7: the closer cut within a beat ignores the rank card, so the riders' heads move up behind its label; the camera should keep heads below the card. _(seen 1×)_
+- [Countdown] Beat 6: characters planned at alpha 1 on a path are still drawn see-through when they float behind the front row. _(seen 1×)_
+- [Countdown] Beat 12: planned path x positions of about -0.64 and 0.66 are drawn only about 0.2 from the middle, so the side figures overlap the large central one. _(seen 1×)_
+- [Countdown] Beat 7: the automatic closer cut enlarges the chariot riders until the rank label 'The battlefield' runs across their crowns, even with a smaller planned size. The label should fade before the cut, or the framing should keep heads below it. _(seen 1×)_
+- [Countdown] Beat 6: a wide shot with characters raised high zooms out so far that the two main people on the ground become small and sit at the picture's edges. _(seen 1×)_
+- [Countdown] Vishwaroop in arms_out: both lower arms stretch to the same side, crossing the chest, instead of one to each side (beats 1, 8, 9, 12). _(seen 1×)_
+- [Countdown] There is no way to draw flames inside a character's mouth or on the side heads of the Vishwaroop, so beat 9's 'fire in his many mouths' can only be suggested by the fire behind him. _(seen 1×)_
+- [Countdown] Beat 3: Bal Krishna's mouth never visibly opens wide, and no act or expression offers an open mouth to look into. _(seen 1×)_
+- [Countdown] Beat 7: the automatic closer cut frames Arjun and crops Krishna at the right edge just as the narration says Krishna drove the chariot; the flag and crown also crowd the rank label. _(seen 1×)_
+- [Countdown] Beat 9: the Vishwaroop's many mouths stay closed and no flames can be drawn coming from them. _(seen 1×)_
+- [Countdown] Bal Krishna's mouth is never drawn visibly open, even with speaking true and a surprised expression, so 'looked in his mouth' can only be suggested by the planets. _(seen 1×)_
+- [Countdown] Small floating visions (Shiva and Brahma in beat 6) are drawn semi-transparent even though their path reaches alpha 1. _(seen 1×)_
+- [Countdown] Beat 3: Bal Krishna's mouth is not visibly open in any picture, and no act in the plan holds a mouth wide open, so the universe inside it is only suggested by planets around his face. _(seen 1×)_
+- [Countdown] Beat 3: the planets prop is drawn behind the characters and looks like small, pale, blurred dots in a two shot, so it hardly reads as a universe. _(seen 1×)_
+- [Countdown] Beat 9: the cosmic form's roar barely opens the front mouth and the side faces stay closed; there is no way to show fire inside or coming out of the mouths. _(seen 1×)_
+- [Countdown] Beat 3: a character's mouth cannot open wide, and props are drawn behind the head, so the universe cannot appear inside the mouth. _(seen 1×)_
+- [Countdown] The cosmic form in arms_out swings its front arms to one side across the chest instead of spreading them evenly on both sides. _(seen 1×)_
+- [Countdown] Beat 7: in the automatic closer cut, Krishna's peacock feather overlaps the rank label "The battlefield"; the closer framing should keep heads below the card. _(seen 1×)_
+- [Countdown] Beat 3: a push_in shot stays at almost the same distance for the whole beat instead of moving in to the focus character's face. _(seen 1×)_
+- [Countdown] Beat 9: flames cannot be drawn inside a character's mouth; fire only appears behind the people. _(seen 1×)_
+- [Countdown] Mouths open only slightly even when a character is speaking or surprised: there is no wide-open mouth, and no way to show fire or a universe inside one (beats 3 and 9). _(seen 1×)_
+- [Countdown] The fire event behind the focus character is not visible in a close shot (beat 9). _(seen 1×)_
+- [Countdown] Crowds are blurred beyond recognition in close shots, so rushing armies cannot be read behind a face (beat 9). _(seen 1×)_
+- [Countdown] Small floating visions are drawn so pale that gods bursting from a body look like ghosts (beat 6). _(seen 1×)_
+- [Countdown] Beat 9: in a close shot, the cosmic form's arm is drawn straight across his chest, covering the body and distracting from the faces. _(seen 1×)_
+- [Countdown] Beats 3 and 9: mouths only open slightly, and nothing (a universe, fire) can be drawn inside an open mouth, which both lines describe. _(seen 1×)_
+- [Countdown] Beat 3: Bal Krishna's close-up looks like an adult, with a long face and heavy brows, not a small child. _(seen 1×)_
+- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Countdown] Beat 9: the crowd is almost invisible behind a close shot, so the armies rushing in can't be read. _(seen 1×)_
 - [Hanuman Chalisa] The verse card's transliteration is thin gold italic with no backing, so it is hard to read over pale clouds (beat 2). _(seen 1×)_
 - [Bhagavad Gita] A chariot with a move (beat 5) loses its riders: they stand on the ground while it rolls past empty. _(seen 1×)_
 - [Bhagavad Gita] A rider who kneels (beat 10) is taken out of the chariot and put on the ground; there is no way to sit down inside a chariot. _(seen 1×)_
