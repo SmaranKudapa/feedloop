@@ -10,30 +10,34 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Keep the full narration, including the 'Day N of ...' opening line, to 35-50 seconds by trimming side explanations and merging beats. _(caught 8×)_
+- Keep the full narration, including the 'Day N of ...' opening line, to 35-50 seconds by trimming side explanations and merging beats. _(caught 9×)_
   - e.g. The narration runs nearly the whole 58s: the last cut is at 52.7s and the final sampled frame still captions 'wrote'. The channel rule is 35-50 s of narration.
 - When the narration says someone is struck, show the hit and the victim's fall or collapse in that same beat, and keep them visibly wounded in the shots that follow. _(caught 5×)_
   - e.g. Beat 5 (about 21-27s): the narration says "Ram's arrow hit Vali", but in the frames just before the cut at 27.3s Vali still stands upright with his mace raised. In the following close-up (27-30s) he has no arrow or wound and gestures freely with both arms. The central event of the story does not vis
-- Lesson 1: keep the full narration to 35-50 seconds by trimming side explanations and merging beats. _(caught 4×)_
+- Lesson 1: keep the full narration to 35-50 seconds by trimming side explanations and merging beats. _(caught 5×)_
   - e.g. The last beat only starts at 53.5s and its line runs to roughly 56s of the 58s video, so the narration is well over the owner's 35-50 s limit. The cave is also told twice (beats 4 and 7), which slows the middle before Ram's answer.
-- See lesson 1. _(caught 3×)_
+- See lesson 1. _(caught 4×)_
   - e.g. The video is 58 s long and the narration fills nearly all of it, with captions still running in the last sampled frame. That is well over the 35-50 s the channel asks for. The aside 'Storytellers added this part much later' and the long closing explanation cause much of the overrun.
+- See lesson 1: keep the full narration, including the opening line and the recited verse, to 35-50 seconds. _(caught 3×)_
+  - e.g. The narration fills nearly the whole 58s video: captions are still running on 'budhi, bidya' in the last sampled frame. That is over the owner's 35-50 second narration range. The verse recitation (3.7-11.1s), the Tulsidas beat (11.1-18.8s) and the long temple outro (47.1s to the end) take much of th
 - When an archer shoots someone, keep the line between archer and target empty and put the archer's ally on the archer's side or out of the shot, so it is obvious who was hit. _(caught 3×)_
   - e.g. Beat 5 (about 21-27s): Sugriv stands in the middle, directly between Ram's drawn bow and Vali. In the sampled frame on 'Ram's arrow hit', Sugriv is the one crouching while Vali still stands, so it reads as if Ram shot his own ally. This is the event the title promises.
-- Lesson 5: keep the line between archer and target empty, with the ally on the archer's side or out of the shot. _(caught 2×)_
-  - e.g. In beat 5 (about 19-23s, 'Then the arrow hit') and beat 8 (about 33-36s, 'So Ram let the arrow go'), Sugriv lies flat on the ground in the line between Ram and Vali while the arrow passes over him. Once Vali falls there are two bodies on the ground, so a first-time viewer may think Ram's ally was sh
 - Lesson 2: after the hit, keep the victim down or propped up and visibly wounded, with the arrow in the chest, in every later shot. _(caught 2×)_
   - e.g. At the 23.5s cut Vali goes from lying flat, struck by the arrow, to standing upright in the close-up for "I wasn't fighting you. Why did you hide?". No arrow or wound is visible, and he still has his mace. In beats 10-11 and the final frame he kneels with a clean chest and alert face, so the arrow s
-- See lesson 1: keep the full narration, including the opening line and the recited verse, to 35-50 seconds. _(caught 2×)_
-  - e.g. The narration fills nearly the whole 58s video: captions are still running on 'budhi, bidya' in the last sampled frame. That is over the owner's 35-50 second narration range. The verse recitation (3.7-11.1s), the Tulsidas beat (11.1-18.8s) and the long temple outro (47.1s to the end) take much of th
-- Open on the story's most striking action already under way (here, the boy flying across the sky toward or ahead of the sun chariot), never on characters posed side by side. _(caught 1×)_
+- Lesson 5: keep the line between archer and target empty, with the ally on the archer's side or out of the shot. _(caught 2×)_
+  - e.g. In beat 5 (about 19-23s, 'Then the arrow hit') and beat 8 (about 33-36s, 'So Ram let the arrow go'), Sugriv lies flat on the ground in the line between Ram and Vali while the arrow passes over him. Once Vali falls there are two bodies on the ground, so a first-time viewer may think Ram's ally was sh
+- Open on the story's most striking action already under way (here, the boy flying across the sky toward or ahead of the sun chariot), never on characters posed side by side. _(caught 2×)_
   - e.g. The opening beat (0-3.7s) shows Surya standing in his chariot and the boy hovering upright beside him, with almost no change between the first two frames. It reads as a still lineup under a title, which the channel rules and recovery plan forbid.
-- Keep the full narration, including the opening line and the recited verse, to 35-50 seconds (lessons 1 and 10). _(caught 1×)_
+- Keep the full narration, including the opening line and the recited verse, to 35-50 seconds (lessons 1 and 10). _(caught 2×)_
   - e.g. The video is 58s and the last narrated line ends only about a second before the end, so the narration (opening line, recited verse and story) runs roughly 56-57s. The channel rule is 35-50s. The Tulsidas beat (11.1-18.8s) and the temple ending (from 47.1s) take up much of the excess, and the boy's s
+- When the narration says someone flies or races, plan a visible travelling flight with a strong lean, speed streaks and rushing background, and never a character hovering upright in place. _(caught 1×)_
+  - e.g. The central action never reads as flight or a race. In the opening, 'flew backwards', 'the chariot raced on' and 'from sunrise to sunset' shots, the boy hangs upright with his arms at his sides, only slightly tilted, at nearly the same distance from a chariot that looks parked. No speed streaks or r
 - Lesson 3: keep the line between archer and target empty, with the ally on the archer's side or out of the shot. _(caught 1×)_
   - e.g. Beat 5 ("Then the arrow hit", about 19-23s): Sugriv stands directly between Ram and Vali. The arrow streak crosses Sugriv's body as he crouches, so it looks as if Ram shoots his own ally before Vali falls.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
+- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Hanuman Chalisa] The verse card's transliteration is thin gold italic with no backing, so it is hard to read over pale clouds (beat 2). _(seen 1×)_
 - [Mahabharata series] Seated characters' scarves hang down like two stiff legs under the cushion, so they look like they sit on a stool. _(seen 1×)_
 - [Mahabharata series] In the think pose a held object stays at the hip while the empty hand goes to the face, so a character cannot be shown gripping an object at the mouth. _(seen 1×)_
 - [Mahabharata series] Offering while holding two objects crosses the arms and pushes the second object to the picture's edge. _(seen 1×)_
@@ -132,3 +136,8 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Hanuman Chalisa] A book held up in one hand is drawn edge-on, like a plank, instead of showing its open pages. _(seen 1×)_
 - [Hanuman Chalisa] The transliteration under a verse card is drawn small, thin and dim gold, so it is hard to read at phone size even on a plain dark backdrop. _(seen 1×)_
 - [Hanuman Chalisa] A book held in both hands is drawn nearly edge-on, so it reads as a small block instead of an open book. _(seen 1×)_
+- [Hanuman Chalisa] A book held in both hands (holds: book) is not drawn: the arms take the holding pose but the hands stay empty, even at size 0.9. _(seen 1×)_
+- [Hanuman Chalisa] The verse card's transliteration is thin, dim gold with no backing, so it is unreadable over a light sky or a sun prop. _(seen 1×)_
+- [Hanuman Chalisa] Beat 2: the transliteration under the Devanagari verse is very small, thin gold italic and hard to read on a phone; it needs a larger, brighter font. _(seen 1×)_
+- [Hanuman Chalisa] The chariot is drawn with an empty pole and no horses, so Surya's racing chariot looks parked; it needs harnessed horses and spinning wheels or speed streaks. _(seen 1×)_
+- [Hanuman Chalisa] A book held by Bal Hanuman was not drawn in the earlier versions, leaving his hands out empty; held books need to show. _(seen 1×)_
