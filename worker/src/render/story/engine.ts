@@ -105,6 +105,21 @@ export class StorySim {
     this.t += dt;
     if (!this.finished && this.t >= this.total - 1e-6) { this.finished = true; this.finishT = this.total; }
   }
+  /** Where and when a check failed, in words (who is cut off or overlapping, in which beat). */
+  notes() { return [...this.poseLog]; }
+  /** Who can really be seen in a beat: inside the picture and not faded, at some moment of it. */
+  showing(beat: number): string[] {
+    const seen = new Set<string>();
+    for (const s of this.segs.filter((x) => x.i === beat)) for (const k of [0.1, 0.35, 0.6, 0.95]) {
+      const tt = s.a + (s.b - s.a) * k, eff = this.eff(s, tt);
+      for (const d of this.placed(s, this.camAt(s.i, tt), tt)) {
+        if (SOLO.has(eff.shot) && d.a.slot.c !== eff.focus && s.actors.length > 1) continue;
+        const face = d.sy + (rigFaceY(d.a.d) - d.lift) * d.s;
+        if (d.alpha > 0.3 && d.sx > 0 && d.sx < W && face > 0 && face < 1700) seen.add(d.a.slot.c);
+      }
+    }
+    return [...seen];
+  }
   qaSummary() {
     return [
       { key: 'story_framed', label: 'Characters fully inside the frame', value: this.qa.framed, min: 0.95 },

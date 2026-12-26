@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs';
-import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -220,6 +221,18 @@ export async function underscore(n: Narration): Promise<string> {
       '-map', '[o]', '-c:a', 'pcm_s16le', out], 180_000);
     return out;
   } catch (e) { console.error('score skipped:', e instanceof Error ? e.message : e); return n.wav; }
+}
+
+/** narrate(), remembering what this run already spoke (the gentle voice takes 15 to 45 minutes): same lines, same voice, same recording. */
+export async function narrateOnce(lines: NarrationBeat[], dir: string, opts: Parameters<typeof narrate>[2]): Promise<Narration> {
+  const keep = join(tmpdir(), 'feedloop-spoken'), key = createHash('sha1').update(JSON.stringify([lines, opts])).digest('hex').slice(0, 20), wav = join(keep, `${key}.wav`), meta = join(keep, `${key}.json`);
+  if (existsSync(wav) && existsSync(meta)) {
+    mkdirSync(dir, { recursive: true }); const to = join(dir, 'narration.wav'); copyFileSync(wav, to);
+    return { ...(JSON.parse(readFileSync(meta, 'utf8')) as Narration), wav: to };
+  }
+  const n = await narrate(lines, dir, opts);
+  try { mkdirSync(keep, { recursive: true }); copyFileSync(n.wav, wav); writeFileSync(meta, JSON.stringify(n)); } catch { /* only a shortcut */ }
+  return n;
 }
 
 /** Longest a Guru Tales video may run (owner, Dec 22 2026: under 60 s; the 60 s videos were the only ones YouTube showed in the feed). */

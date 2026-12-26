@@ -4,7 +4,7 @@ import { askJSON } from '../llm.js';
 import { config } from '../config.js';
 import { diagnose } from '../health.js';
 import { instructionsFor } from '../instructions.js';
-import { getFormat, NEWS_FAMILY, REPAIR_KEY, type RepairState } from '../formats/index.js';
+import { getFormat, STORY_FAMILY, NEWS_FAMILY, REPAIR_KEY, type RepairState } from '../formats/index.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CHANGELOG_KEY, type Changelog } from '../changelog.js';
 import { lessonsFor } from '../lessons.js';
@@ -73,6 +73,11 @@ export async function engineProblems(chans: Channel[]): Promise<Found[]> {
     const { data: live } = await db.from('channel_formats').select('channel_id').eq('format_id', id).in('channel_id', ids).neq('status', 'retired').limit(1);
     if (fixes >= 3 && live?.length && getFormat(id)) out.push({ key: `patched:${id}`, title: `${getFormat(id)!.label} keeps breaking`, channel_id: (live[0] as any).channel_id, format_id: id, last: Date.parse(ok.at(-1)!.at), text: `${getFormat(id)!.label} needed ${fixes} repairs in two weeks. The patches treat symptoms, so its engine needs a proper fix.`, detail: await story(id) });
   }
+  // stories: the reviewer stages around a drawing mistake and the video still posts, so nothing pauses. When it keeps meeting
+  // mistakes no plan can avoid, the engine itself needs the fix (all story formats share one engine)
+  const { data: drawn } = await db.from('lessons').select('channel_id,format_id,rule,example,hits,last_seen_at').in('channel_id', ids).eq('kind', 'engine').eq('active', true).gt('last_seen_at', iso(Date.now() - 2 * WEEK)).order('last_seen_at', { ascending: false }).limit(60);
+  const met = ((drawn ?? []) as any[]).filter((l) => getFormat(l.format_id)?.family === STORY_FAMILY), times = met.reduce((n, l) => n + l.hits, 0);
+  if (times >= 3) out.push({ key: 'drawn:story', title: 'The story engine keeps drawing things wrong', channel_id: met[0].channel_id, format_id: met[0].format_id, last: Date.parse(met[0].last_seen_at), text: `The reviewer met ${times} drawing mistakes in story videos in two weeks that it could not fix by changing the scenes.`, detail: `By design: ${getFormat(met[0].format_id)?.design}\nWhat the reviewer saw:\n${met.slice(0, 15).map((l) => `- ${l.rule}${l.example ? ` (${l.example})` : ''} x${l.hits}, last ${l.last_seen_at}`).join('\n')}\nThe engine is worker/src/render/story (engine.ts, rig.ts, props.ts, sets.ts, library.ts, fx.ts).` });
   return [...out, ...await repeated(chans, (a) => a === 'renderer')];
 }
 
