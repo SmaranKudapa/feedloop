@@ -1,3 +1,4 @@
+import { noInk } from './ink.js';
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import type { Fx } from '../../story/script.js';
 import { rgba } from './color.js';
@@ -80,19 +81,42 @@ export function drawFx(ctx: Ctx, fx: Fx, t: number, a: number, pal: Pal, focusX 
       }
       break;
     }
-    case 'fire': {
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 16; i++) {
-        const x = i * 72 + 20, h = 160 + 90 * Math.abs(Math.sin(t * 3 + i * 1.7));
-        const g = ctx.createLinearGradient(0, H, 0, H - h * 2.4); g.addColorStop(0, rgba('#ff5a1a', 0.55 * a)); g.addColorStop(1, rgba('#ffc04a', 0));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 70, H); ctx.quadraticCurveTo(x - 30, H - h, x + Math.sin(t * 4 + i) * 20, H - h * 2.2); ctx.quadraticCurveTo(x + 30, H - h, x + 70, H); ctx.closePath(); ctx.fill();
-      }
+    case 'fire': // flames in front of us, rising from below the picture (never a cut edge)
+      fireRow(ctx, t, -60, W + 60, () => H + 60, 300, 15, 0.8 * a, 3);
       break;
-    }
     case 'glow': glowCircle(ctx, focusX, H * 0.45, 700, pal.light, 0.3 * a); break;
     case 'shake': break; // camera
   }
   ctx.restore();
+}
+
+/**
+ * One tongue of fire: a round foot, a belly and a tip that whips about, in three nested colours. It fades out toward the tip and
+ * has no flat bottom, so a row of them never ends in a straight line (owner, Dec 25 2026: the fire looked like a strip of
+ * triangles).
+ */
+export function flameTongue(ctx: Ctx, x: number, y: number, w: number, h: number, t: number, seed: number, a: number) {
+  if (h < 4 || a <= 0) return;
+  const sway = (Math.sin(t * 5.1 + seed * 2.3) * 0.5 + Math.sin(t * 8.7 + seed * 5.1) * 0.3) * w, lick = 1 + 0.16 * Math.sin(t * 9.3 + seed * 3.7) + 0.1 * Math.sin(t * 14.9 + seed);
+  for (const [k, kh, col, al] of [[1, 1, '#f0541e', 0.62], [0.68, 0.74, '#ff9a2e', 0.8], [0.38, 0.46, '#ffe9a0', 0.9]] as const) {
+    const ww = w * k, hh = h * kh * lick, g = ctx.createLinearGradient(0, y + ww * 0.3, 0, y - hh);
+    g.addColorStop(0, rgba(col, al * a * 0.75)); g.addColorStop(0.35, rgba(col, al * a)); g.addColorStop(0.8, rgba(col, al * a * 0.55)); g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + sway * kh, y - hh);
+    ctx.bezierCurveTo(x + sway * 0.4 * kh + ww * 0.12, y - hh * 0.68, x + ww * 0.62, y - hh * 0.4, x + ww * 0.5, y - hh * 0.1);
+    ctx.bezierCurveTo(x + ww * 0.42, y + ww * 0.24, x - ww * 0.42, y + ww * 0.24, x - ww * 0.5, y - hh * 0.1);
+    ctx.bezierCurveTo(x - ww * 0.62, y - hh * 0.4, x + sway * 0.2 * kh - ww * 0.34, y - hh * 0.6, x + sway * kh, y - hh);
+    ctx.closePath(); ctx.fill();
+  }
+}
+/** A row of flames between x0 and x1: uneven heights, widths and feet, the tall ones behind. Screen units. */
+export function fireRow(ctx: Ctx, t: number, x0: number, x1: number, yAt: (x: number) => number, h: number, n: number, a: number, seed: number) {
+  noInk(() => {
+    const step = (x1 - x0) / n;
+    for (const row of [1, 0]) for (let i = 0; i < n; i++) {
+      const r = hash(i + row * 50, seed), r2 = hash(i + row * 50, seed + 9), x = x0 + (i + 0.5 + (r - 0.5) * 0.9 + row * 0.4) * step;
+      flameTongue(ctx, x, yAt(x) + (r2 - 0.5) * h * 0.1 - row * h * 0.04, step * (1.15 + r * 0.7), h * (row ? 0.75 + 0.45 * r2 : 0.4 + 0.4 * r2), t * (0.85 + r * 0.3), i * 1.7 + seed + row * 31, a * (row ? 0.75 : 1));
+    }
+  });
 }
 
 export function bolt(ctx: Ctx, x: number, y0: number, y1: number, seed: number, a: number) {

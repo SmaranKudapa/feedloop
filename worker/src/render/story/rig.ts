@@ -1,5 +1,5 @@
 import { Path2D, type SKRSContext2D } from '@napi-rs/canvas';
-import { LIB } from './library.js';
+import { LIB, drawBaby, isBaby } from './library.js';
 import { ITEMS } from '../../story/characters.js';
 import type { CharDesign, Item } from '../../story/characters.js';
 import { mix, rgba, shade } from './color.js';
@@ -48,7 +48,7 @@ export interface Rig {
   noShadow?: boolean; // the story engine draws the shadow itself (on the ground, away from the sun)
   hipX?: number; // the hips shifted over one foot (weight), feet staying put
   trail?: number; // what trails behind the body: + = blown to screen right (scarf ends, long hair)
-  hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number } }; // items or props in each hand, or one object in both hands
+  hold?: { near?: Item; far?: Item; un?: Item; uf?: Item; both?: { o: string; size?: number; twins?: boolean } }; // items or props in each hand, or one object in both hands
   nock?: number; // 0..1 an arrow is drawn on the bow (string pulled back to the other hand)
   itemRot?: { near?: number; far?: number }; // extra turn of what each hand holds (radians, + toward the facing side)
   /** a head cut off and growing back (many-headed demons): cut 0..1 = the severed head flying off, regrow 0..1 = the new head growing */
@@ -177,7 +177,8 @@ function farInFront(g: G, F: ReturnType<typeof frameOf>, r: Rig, pF: ReturnType<
 const WEAPONS = new Set(['gada', 'sword', 'axe', 'spear', 'trishul', 'vajra', 'goad', 'chakra', 'arrow']);
 /** A held thing: an item (built-in or library) gripped at the hand, or a prop (built-in or library) centred in the hand. */
 export const heldDraw: { prop: ((ctx: Ctx, key: string, size: number, t: number) => boolean) | null } = { prop: null };
-function drawHeld(ctx: Ctx, key: string, scale: number, t: number, gold: string, size = 1) {
+function drawHeld(ctx: Ctx, key: string, scale: number, t: number, gold: string, size = 1, twins = false) {
+  if (isBaby(key)) { drawBaby(ctx, key, scale * Math.min(1.15, Math.max(0.9, size)), t, twins); return; }
   // a story-library object held in both hands is centred between the hands and kept a sensible size for a person:
   // at most ~0.4 of their height (owner, Dec 14 2026: Karna's chariot wheel was drawn upward from his hands, bigger
   // than him, over his face)
@@ -373,7 +374,7 @@ export function drawRig(ctx0: Ctx, d: CharDesign, r: Rig) {
   const { x: bx, y: by } = bothAt(g, pN, pF);
   HANDS.both = toCanvas(ctx, bx, by); HANDS.chest = toCanvas(ctx, f * ay * 20, g.shY + 110 + drop);
   { const m = ctx.getTransform(); HANDS.scale = Math.hypot(m.a, m.b); }
-  if (hold.both) { ctx.save(); ctx.translate(bx, by); drawHeld(ctx, hold.both.o, g.H / 900, r.t, gold, hold.both.size ?? 1); ctx.restore(); }
+  if (hold.both) { ctx.save(); ctx.translate(bx, by); drawHeld(ctx, hold.both.o, g.H / 900, r.t, gold, hold.both.size ?? 1, hold.both.twins); ctx.restore(); }
   // an arrow on the bow: the string pulled back to the other hand, the arrow pointing past the bow at the target
   const bowArm = hold.far === 'bow' ? pF : hold.near === 'bow' ? pN : null, pullArm = bowArm === pF ? pN : pF;
   if (r.nock && bowArm) {

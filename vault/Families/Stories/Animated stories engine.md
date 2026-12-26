@@ -88,3 +88,11 @@ Anyone must follow a story without pausing or watching again. Every script goes 
 Names are said with their own Indian sounds and English words as normal Indian English. The VoxCPM2 voices (`gentle`, `storyteller_vox`) read Hindi script, so each name is swapped for its Devanagari just before it is spoken (`hindiNames` in `worker/src/story/names.ts`: a final a is always said, English plurals stay English). A name the table doesn't know is looked up once when the story is planned (`worker/src/story/sounds.ts`) and saved with the video (`custom.sounds`). A name that sounds off: fix its Devanagari in `NAMES`. Captions always keep the English spelling.
 
 The narration is finished before it goes into the video (`polishNarration` in `worker/src/story/voice.ts`): rumble and boxiness out, clearer, evened out, a little room, -14 LUFS.
+
+## Nobody cut off, nobody in the fire (Smaran, Dec 25 2026: "make sure future videos don't have those type of errors")
+- The camera measures how far each character really reaches (raised arms, ten heads, weapons) from the drawing itself (`reach` in `engine.ts`) and keeps all of it in the picture; the slow push stops before it would cut anybody (`keepIn`); chariots with riders and altars count too.
+- Before every upload the video is measured: characters fully inside the frame (95% or more) and nobody overlapping (95% or more). Below that it is not queued.
+- The row is spread out once more at the end of planning, so two people never stand in the same place (`apart`).
+- Fire burns behind people, or in its altar (`groundFire`), and never ends in a straight line. Somebody rising from the ground or a fire is only seen above it.
+- Babies are always drawn by the engine (`drawBaby` in `library.ts`), in both arms.
+- All of this was checked on 22 real Guru Tales plans: all pass (before: 15 of 22 failed).

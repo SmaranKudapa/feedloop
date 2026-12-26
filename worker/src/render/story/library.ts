@@ -203,6 +203,38 @@ export function drawShapes(ctx: Ctx, shapes: Shape[], tones: Tones, t: number, t
   ctx.restore();
 }
 
+/** A held item that is a baby, whoever designed it (baby_ram, infant_krishna, newborn...). */
+export const isBaby = (key: string) => LIB.items.has(key) && /(^|_)(baby|infant|newborn|babies|twins)(_|$)/i.test(key);
+/**
+ * A baby in someone's arms (owner, Dec 25 2026: baby Ram looked like a pod with a ball). Invented baby shapes only
+ * give the colours; the drawing is always this one: a round face looking at us from its wrap, lying across the
+ * forearms. Drawn centred on the hands, in person units.
+ */
+export function drawBaby(ctx: Ctx, key: string, s: number, t: number, twins = false) {
+  const it = LIB.items.get(key); if (!it) return;
+  const real = (c?: string) => (c === 'gold' ? '#e8b84a' : c && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined);
+  const solid = it.shapes.filter((q) => q.t !== 'glow' && q.t !== 'line' && real(q.fill));
+  const blue = /blue|\bram\b|krishna|vishnu/i.test(`${key.replace(/_/g, ' ')} ${it.about ?? ''}`), cloth = real(solid[0]?.fill) ?? '#e8b84a';
+  const skin = blue ? '#7fb0de' : real(solid.find((q) => q.t === 'ellipse' && (q.rx ?? 0) >= 34 && (q.rx ?? 0) <= 62)?.fill) ?? '#e0a878';
+  const one = (dx: number, dy: number, k: number, wrap: string) => {
+    ctx.save(); ctx.translate(dx * s, (dy + Math.sin(t * 1.6 + dx) * 2) * s); ctx.scale(s * k, s * k); ctx.rotate(-0.3); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = '#24151c'; ctx.lineWidth = 5;
+    if (it.glow) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowCircle(ctx, 40, -50, 210, it.glow, 0.3); ctx.restore(); }
+    // the wrapped body, thicker at the shoulders, rounded at the feet
+    ctx.fillStyle = shade(wrap, -0.12); ctx.beginPath(); ctx.moveTo(70, -112); ctx.bezierCurveTo(0, -118, -96, -84, -128, -40); ctx.bezierCurveTo(-146, -8, -112, 22, -74, 20); ctx.bezierCurveTo(-10, 20, 62, 14, 92, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = wrap; ctx.beginPath(); ctx.moveTo(56, -108); ctx.bezierCurveTo(0, -104, -70, -74, -104, -36); ctx.bezierCurveTo(-60, -20, 10, -18, 70, -24); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(wrap, -0.4); ctx.lineWidth = 4; for (const x of [-70, -26, 18]) { ctx.beginPath(); ctx.moveTo(x, -78 + Math.abs(x) * 0.12); ctx.quadraticCurveTo(x + 14, -36, x + 4, 14); ctx.stroke(); }
+    // the hood, the face, a tuft of hair, closed smiling eyes
+    ctx.strokeStyle = '#24151c'; ctx.lineWidth = 5; ctx.fillStyle = wrap; ctx.beginPath(); ctx.ellipse(84, -62, 74, 72, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(86, -58, 55, 54, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.fillStyle = '#1b1218'; ctx.beginPath(); ctx.moveTo(50, -92); ctx.quadraticCurveTo(86, -126, 124, -92); ctx.quadraticCurveTo(104, -98, 92, -84); ctx.quadraticCurveTo(80, -98, 50, -92); ctx.fill();
+    ctx.fillStyle = 'rgba(214,84,84,0.35)'; for (const x of [58, 114]) { ctx.beginPath(); ctx.ellipse(x, -42, 10, 7, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.lineWidth = 4.5; for (const x of [67, 105]) { ctx.beginPath(); ctx.arc(x, -62, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(86, -42, 10, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+    ctx.restore();
+  };
+  if (twins) { one(-62, -58, 0.8, shade(cloth, 0.22)); one(26, 8, 0.8, cloth); } else one(-10, -4, 1, cloth);
+}
+
 /** The bounding box of a library item's shapes (item units; the grip is at 0,0): centre, width and height. */
 export function libItemBox(key: string) {
   const it = LIB.items.get(key);

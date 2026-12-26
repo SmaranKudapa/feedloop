@@ -99,9 +99,10 @@ function propBody(ctx: Ctx, p: Prop, pal: Pal, t: number, o: { gait?: number; ri
     }
     case 'chariot': drawChariot(ctx, pal, 0, 'all', t); break;
     case 'yagna': {
-      ctx.fillStyle = mix(pal.mid, '#8a5a3a', 0.5);
+      ctx.fillStyle = mix(pal.mid, '#b5623c', 0.75);
       ctx.beginPath(); ctx.moveTo(-180, 0); ctx.lineTo(-140, -110); ctx.lineTo(140, -110); ctx.lineTo(180, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = shade(pal.mid, -0.2); ctx.fillRect(-150, -130, 300, 24);
+      ctx.strokeStyle = 'rgba(40,16,10,0.45)'; ctx.lineWidth = 4; for (const y of [-28, -56, -84]) { ctx.beginPath(); ctx.moveTo(-180 - y * 0.36, y); ctx.lineTo(180 + y * 0.36, y); ctx.stroke(); }
+      ctx.fillStyle = mix(pal.mid, '#dc9a62', 0.8); ctx.fillRect(-150, -130, 300, 24);
       for (const [x, s] of [[-60, 1.6], [10, 2.2], [70, 1.5]]) flame(ctx, x, -130, s, t + x);
       break;
     }
