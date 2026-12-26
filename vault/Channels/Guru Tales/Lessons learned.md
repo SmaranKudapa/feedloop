@@ -10,10 +10,16 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Keep the full narration, including the 'Day N of ...' opening line, to 35-50 seconds by trimming side explanations and merging beats. _(caught 2×)_
+- Keep the full narration, including the 'Day N of ...' opening line, to 35-50 seconds by trimming side explanations and merging beats. _(caught 5×)_
   - e.g. The narration runs nearly the whole 58s: the last cut is at 52.7s and the final sampled frame still captions 'wrote'. The channel rule is 35-50 s of narration.
+- When the narration says someone is struck, show the hit and the victim's fall or collapse in that same beat, and keep them visibly wounded in the shots that follow. _(caught 3×)_
+  - e.g. Beat 5 (about 21-27s): the narration says "Ram's arrow hit Vali", but in the frames just before the cut at 27.3s Vali still stands upright with his mace raised. In the following close-up (27-30s) he has no arrow or wound and gestures freely with both arms. The central event of the story does not vis
 - See lesson 1. _(caught 1×)_
   - e.g. The video is 58 s long and the narration fills nearly all of it, with captions still running in the last sampled frame. That is well over the 35-50 s the channel asks for. The aside 'Storytellers added this part much later' and the long closing explanation cause much of the overrun.
+- Lesson 1: keep the full narration to 35-50 seconds by trimming side explanations and merging beats. _(caught 1×)_
+  - e.g. The last beat only starts at 53.5s and its line runs to roughly 56s of the 58s video, so the narration is well over the owner's 35-50 s limit. The cave is also told twice (beats 4 and 7), which slows the middle before Ram's answer.
+- When an archer shoots someone, keep the line between archer and target empty and put the archer's ally on the archer's side or out of the shot, so it is obvious who was hit. _(caught 1×)_
+  - e.g. Beat 5 (about 21-27s): Sugriv stands in the middle, directly between Ram's drawn bow and Vali. In the sampled frame on 'Ram's arrow hit', Sugriv is the one crouching while Vali still stands, so it reads as if Ram shot his own ally. This is the event the title promises.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Mahabharata series] Seated characters' scarves hang down like two stiff legs under the cushion, so they look like they sit on a stool. _(seen 1×)_
@@ -51,3 +57,21 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Mahabharata series] Ganesh's own tusk still looks whole after he breaks it off in beat 9. _(seen 1×)_
 - [Mahabharata series] In beat 5 the medium shot frames seated Ganesh small and low, with the axe drawn though he is not armed, and the quill and leaves down by the captions. _(seen 1×)_
 - [Mahabharata series] Draw the broken-off tusk at the same scale as the tusk on the face, and keep it visibly gripped in a hand beside the head or chest, never over the crown. _(seen 1×)_
+- [Two sides, one story] A rotated boulder appears to turn around its base instead of its centre, so half a turn leaves it upside down below the ground line. _(seen 1×)_
+- [Two sides, one story] Beat 1: a tree planned at far_left beside Ram is drawn on the right behind Vali; the same prop placement lands correctly on the left in beats 5 and 9. _(seen 1×)_
+- [Two sides, one story] Beat 8: the planned sides are mirrored (Sugriv planned left is drawn right, Ruma planned far_right is drawn left). _(seen 1×)_
+- [Two sides, one story] Beat 8: the engine mirrored the planned left and right sides, including the path positions, so Sugriv and Ruma were drawn on the opposite sides from the plan. _(seen 1×)_
+- [Two sides, one story] The blessing event draws its light as separate blurry blobs in a row between the two characters instead of one soft stream. _(seen 1×)_
+- [Two sides, one story] An arrow that hits someone leaves no arrow or wound on them, so in later shots the victim looks unhurt. _(seen 1×)_
+- [Two sides, one story] The blessing event draws as a row of separate blurry blobs between the two characters instead of a smooth stream of light, and it was still in beat 12 after an earlier edit removed it. _(seen 1×)_
+- [Two sides, one story] An arrow that hits someone leaves nothing in the body, so Vali looks unwounded in the scenes after he is shot. _(seen 1×)_
+- [Two sides, one story] An arrow that hits someone vanishes in a flash: no arrow or wound stays on the body, so Vali can only show his injury through acting. _(seen 1×)_
+- [Two sides, one story] Vali's mace is drawn in his kneeling scenes (6, 11, 12) although the plan does not mark him as armed there. _(seen 1×)_
+- [Two sides, one story] Vali keeps his mace in beats 6, 11 and 12 although none of those plans arm him; it seems to carry over from an earlier fight pose in the same setting. _(seen 1×)_
+- [Two sides, one story] A medium shot whose cast includes the arrow's target is drawn as a wide shot of everyone (beat 9), so the shooter stays tiny. _(seen 1×)_
+- [Two sides, one story] An arrow that hits someone does not stay in the body and leaves no wound, so a mortal hit is hard to read afterwards. _(seen 1×)_
+- [Two sides, one story] Beat 5: Vali is drawn holding his mace although the plan does not arm him, apparently because of the strike act. _(seen 1×)_
+- [Two sides, one story] Beat 9: an arrow event whose target is not in the shot appears to be drawn across the shooter's own body, with a glow on him, instead of being skipped or sent off screen. _(seen 1×)_
+- [Two sides, one story] Beat 5: the planned two-shot of Vali and Sugriv is drawn as a distant wide shot of all three, apparently because Ram and the arrow must fit in, so the figures are small on a phone. _(seen 1×)_
+- [Two sides, one story] Beat 5: Vali and Sugriv are spaced about a body's width or more apart even during a strike, so the blow never visibly connects. _(seen 1×)_
+- [Two sides, one story] Beat 5: Vali is drawn with a mace and a bow, and Sugriv with a bow, though the plan does not arm either of them. _(seen 1×)_
