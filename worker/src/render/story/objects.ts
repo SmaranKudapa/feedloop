@@ -32,7 +32,9 @@ export interface ActorRef { key: string; x: number; z: number; face: number; act
 export interface PlaceFn { (who: ActorRef, place: string): { x: number; y: number; z: number; water: boolean } }
 
 const isItem = (o: string) => (ITEMS as string[]).includes(o) || LIB.items.has(o);
-const BIG = (o: string, size: number) => !isItem(o) && size >= 0.6 || size >= 1.4;
+/** An arrow, built-in or from the story library (fire_arrow). */
+export const isArrow = (o: string) => /(^|_)arrow$/.test(o);
+const BIG =(o: string, size: number) => !isItem(o) && size >= 0.6 || size >= 1.4;
 
 /** Build the object tracks of a beat from the cast's holds and their object acts. Returns tracks and extra reactions. */
 export function buildTracks(beat: Beat, actors: ActorRef[], t0: number, place: PlaceFn): { tracks: Track[]; reactions: { who: string; act: string; at: number }[]; hits: { t: number; amp: number }[] } {
@@ -93,7 +95,8 @@ export function buildTracks(beat: Beat, actors: ActorRef[], t0: number, place: P
           const dist = Math.abs(target.x - ev.a.x) + Math.abs(target.z - ev.a.z) * 0.5;
           const dur = Math.max(0.28, Math.min(0.8, dist / 3200));
           tr.phases.push({ t0: ev.at, k: 'move', from: fromPt(), to: { who: target.key, part: 'chest' }, dur, arc: 0.12, spin: isItem(o) ? 0 : 3, impact: true },
-            { t0: ev.at + dur, k: 'world', x: target.x - ev.a.face * 160, y: 0, z: target.z + 20 });
+            // an arrow that hits stays in the body (the engine draws it there), anything else, or a blocked one, drops to the ground
+            isArrow(o) && !target.acts.some((x) => x.act === 'block' || x.act === 'catch') ? { t0: ev.at + dur, k: 'gone' } : { t0: ev.at + dur, k: 'world', x: target.x - ev.a.face * 160, y: 0, z: target.z + 20 });
           if (!target.acts.some((x) => ['fall', 'recoil'].includes(x.act) && Math.abs(x.at - (ev.at + dur)) < 0.6)) reactions.push({ who: target.key, act: 'recoil', at: ev.at + dur });
           hits.push({ t: ev.at + dur, amp: 14 });
         } else {

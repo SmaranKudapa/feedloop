@@ -119,6 +119,22 @@ export function fireRow(ctx: Ctx, t: number, x0: number, x1: number, yAt: (x: nu
   });
 }
 
+/** A blessing: one soft, unbroken ribbon of light from a to b, brighter toward its middle, with light running along it. front = how much of the way it has come (0..1). Screen units. */
+export function lightStream(ctx: Ctx, a: { x: number; y: number }, b: { x: number; y: number }, s: number, t: number, on: number, front: number, color: string) {
+  if (on <= 0 || front <= 0.01) return;
+  const N = 40, D = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / D, ny = (b.x - a.x) / D, k = Math.max(0.35, s);
+  const pt = (q: number) => { const w = Math.sin(q * 7 - t * 2.4) * 16 * k * Math.sin(q * Math.PI); return [a.x + (b.x - a.x) * q + nx * w, a.y + (b.y - a.y) * q + ny * w - Math.sin(q * Math.PI) * 110 * k] as const; };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, al, c] of [[150, 0.06, color], [116, 0.07, color], [86, 0.09, color], [60, 0.11, color], [40, 0.14, '#ffe9b0'], [24, 0.2, '#ffe9b0'], [11, 0.4, '#fff8e2']] as const) {
+    const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, rgba(c, al * on * (0.78 + 0.22 * Math.sin((i / 12) * TAU * 1.5 - t * 4))));
+    ctx.strokeStyle = g; ctx.lineWidth = w * k; ctx.beginPath();
+    for (let i = 0; i <= N; i++) { const [x, y] = pt((i / N) * Math.min(1, front)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function bolt(ctx: Ctx, x: number, y0: number, y1: number, seed: number, a: number) {
   ctx.save();
   ctx.strokeStyle = rgba('#eef4ff', a); ctx.lineWidth = 6; ctx.shadowColor = 'rgba(160,190,255,0.9)'; ctx.shadowBlur = 30;
