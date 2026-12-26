@@ -30,7 +30,7 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   crush_contained: { min: 0.99, problem: 'Balls got outside the Crush Labs arena before it burst', rule: 'Crusher physics must keep every ball inside the ring until the explosion' },
   math_contained: { min: 0.99, problem: 'A math ball left the Math War arena', rule: 'Math duel physics must keep every ball inside the graph-paper arena' },
   math_finished: { min: 1, problem: 'The math fight ran out of time instead of ending by knockout', rule: 'Math duels must end by knockout (the engine tunes the fight length)' },
-  story_framed: { min: 0.9, problem: 'A character the shot is about was outside the frame', rule: 'The story camera must keep the focus character\'s face inside the frame in every shot' },
+  story_framed: { min: 0.95, problem: 'A character was cut off by the edge of the picture', rule: 'The story camera must keep every character whole (arms, heads and weapon) inside the frame' },
   story_clear: { min: 0.95, problem: 'Characters overlapped or hid each other', rule: 'The story engine must stand the people who matter side by side, a body\'s width apart (in groups of 4+ the others in a second row, in the gaps)' },
   story_captions_fit: { min: 1, problem: 'A caption line was too wide for the screen', rule: 'Story captions must break into phrases that fit the screen width' },
   fighters_in_frame: { min: 0.95, problem: 'Fighters on the platform went outside the frame', rule: 'Data showdown zoom must keep every fighter on the platform inside the frame' },

@@ -172,7 +172,9 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   // speech, e.g. speed 0.75, is proportionally longer). It speaks at the channel's speed setting (Kokoro voices too;
   // Chatterbox has no speed control)
   const py = vox ? await ownPython('vox', ['voxcpm==2.0.3', 'torchcodec==0.7.0', 'soundfile'], '2.8.0') : qwen ? await ownPython('qwen', ['qwen-tts==0.1.1', 'soundfile'], '2.8.0') : mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
-  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : vox || qwen ? 45 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
+  // VoxCPM2 takes about 15x the length of the speech on GitHub's fast machines and 40x on its slow ones (measured Dec 25 2026;
+  // more threads or float32 don't help), so a one-minute story can need 45 minutes
+  const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : vox || qwen ? 75 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);
   const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new Error('Narration failed: no timing output');
   const r = JSON.parse(line);

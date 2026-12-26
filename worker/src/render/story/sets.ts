@@ -301,12 +301,14 @@ function arrowsInGround(ctx: Ctx, cam: Cam, p: Pal, n: number, seed: number) {
 }
 
 // ------------------------------------------------------------------ water, mountains, clouds
+/** An orange or red sky mixed into the water turns it the colour of mud: there the water keeps its own blue. */
+const redSky = (p: Pal) => { const n = parseInt(p.skyBot.slice(1), 16); return (n >> 16) > 1.6 * ((n >> 8) & 255); };
 function sea(ctx: Ctx, cam: Cam, p: Pal, t: number, zNear: number, river = false) {
   screenT(ctx);
   zNear = Math.max(zNear, (cam.z ?? 0) - DIST + 200);
   const yh = cam.horizon, yn = Math.min(H + 10, groundY(cam, zNear));
   if (yn <= yh) return;
-  const deep = mix(river ? '#2a6a7a' : '#1f4a7a', p.skyBot, setOpts.inWater ? 0.16 : 0.28), shallow = mix(deep, p.light, 0.25);
+  const deep = mix(river ? '#2a6a7a' : '#1f4a7a', p.skyBot, setOpts.inWater ? 0.16 : redSky(p) ? 0.08 : 0.28), shallow = mix(deep, p.light, 0.25);
   const g = ctx.createLinearGradient(0, yh, 0, yn); g.addColorStop(0, mix(p.skyBot, deep, 0.4)); g.addColorStop(1, shade(deep, -0.15));
   ctx.fillStyle = g; ctx.fillRect(0, yh, W, yn - yh);
   // wave lines in perspective, rolling toward us
@@ -342,7 +344,7 @@ function seaSide(ctx: Ctx, cam: Cam, p: Pal, t: number, side: number, river = fa
   // foam along the shoreline, rolling in and out
   ctx.save(); screenT(ctx);
   for (let k = 0; k < 2; k++) {
-    ctx.strokeStyle = rgba('#f6f2e8', 0.7 - k * 0.3); ctx.lineWidth = 8 - k * 3;
+    ctx.strokeStyle = rgba('#f6f2e8', (river ? 0.36 : 0.7) - k * (river ? 0.16 : 0.3)); ctx.lineWidth = 8 - k * 3;
     ctx.beginPath(); pts.forEach(([x, y], i) => { const sc = Math.max(0.05, (y - cam.horizon) / Math.max(1, cam.hc)); const dx = side * (18 + k * 26 + Math.sin(t * 1.4 + i * 0.7) * 14) * sc; if (i) ctx.lineTo(x + dx, y); else ctx.moveTo(x + dx, y); }); ctx.stroke();
   }
   ctx.restore();
