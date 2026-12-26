@@ -10,33 +10,40 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Keep the full narration, including the opening line and any recited verse, to 35-50 seconds. Trim side explanations and merge beats to fit. _(caught 31×)_
+- Keep the full narration, including the opening line and any recited verse, to 35-50 seconds. Trim side explanations and merge beats to fit. _(caught 34×)_
   - e.g. merged from earlier reviews
-- Open on the story's most striking action already under way, never on characters posed side by side, and frame it close enough to read on a phone. When a verse beat is involved, give it a different shot with its own visible action. _(caught 11×)_
+- Open on the story's most striking action already under way, never on characters posed side by side, and frame it close enough to read on a phone. When a verse beat is involved, give it a different shot with its own visible action. _(caught 14×)_
   - e.g. merged from earlier reviews
 - When someone is struck, show the hit and the fall or collapse in the same beat. In every later shot, keep the victim down or propped up and visibly wounded, with any arrow still in place. _(caught 7×)_
   - e.g. merged from earlier reviews
 - When an archer shoots someone, keep the line to the target empty and place the archer's ally on the archer's side or out of shot, so it is clear who was hit. _(caught 6×)_
   - e.g. merged from earlier reviews
-- Keep the full narration, including the opening line and recited verse, to 35-50 seconds (lesson 1). _(caught 2×)_
+- Keep the full narration, including the opening line and recited verse, to 35-50 seconds (lesson 1). _(caught 5×)_
   - e.g. The video is 58s and narrated almost from start to finish: the last line starts at about 52s and is still being spoken after the 55.2s cut. That is clearly over the 35-50s narration limit. The verse and the palace question alone hold the grey palace on screen from 3.4s to 17.4s, with two nearly stil
 - When someone flies or races, show them travelling, with a strong lean, speed streaks and a rushing background, never hovering upright in place. _(caught 1×)_
   - e.g. merged from earlier reviews
+- Lesson 1: keep the full narration, including the opening line and recited verse, to 35-50 seconds by merging beats. _(caught 1×)_
+  - e.g. The video is 58 s and narration runs almost to the end (the last line is still captioned in the final sampled frames), so it is clearly over the owner's 35-50 s narration limit. Twelve beats plus a 7 s verse make it drag before Arjun's crisis starts at about 38 s.
 
 ## Bhagavad Gita
-- Open on the hero's own body in the middle of the crisis, framed close, so the action reads without noticing a small prop. _(caught 3×)_
+- Open on the hero's own body in the middle of the crisis, framed close, so the action reads without noticing a small prop. _(caught 6×)_
   - e.g. In the opening beat (0-3.4s), Arjun and Krishna stand side by side in a parked chariot with their arms down under the title. The only action is the bow, which is already down against the wheel in the first sampled frame and blends into the spokes. It reads as a still lineup, not as Arjun's collapse.
-- Lessons 2 and 5: open close on Arjun's own body already breaking down, not on a wide shot of both men standing in the chariot. _(caught 1×)_
+- Lessons 2 and 5: open close on Arjun's own body already breaking down, not on a wide shot of both men standing in the chariot. _(caught 4×)_
   - e.g. The opening shot (0-3.4s) shows Arjun and Krishna small, upright and side by side in a stationary chariot under the title. The only action is a thin bow dropping in front of the wheel, which is hard to notice on a phone. Arjun's collapse, the most striking moment, is not visible in the first second.
-- Set the verse beat where its speaker really is (e.g. Sanjaya and Dhritarashtra in the Hastinapur palace) and keep that setting in the next beat, showing the battlefield only as a small floating vision. _(caught 1×)_
+- Lessons 2, 5 and 7: open close on Arjun's own body already breaking down. _(caught 3×)_
+  - e.g. The first shot (0-2.6s) is a dark wide of Arjun, Krishna and Bhishma standing upright in two parked chariots under the title. No striking action is under way, and the figures fill only a small band of the frame. This is the still lineup that the channel rules and the recovery plan forbid.
+- Set the verse beat where its speaker really is (e.g. Sanjaya and Dhritarashtra in the Hastinapur palace) and keep that setting in the next beat, showing the battlefield only as a small floating vision. _(caught 3×)_
   - e.g. merged from earlier reviews
+- Lessons 2, 5, 8 and 10: open close on Arjun's own body already breaking down, with the bow slipping from his hand. _(caught 2×)_
+  - e.g. The opening (0-2.6s) is a wide shot of Arjun and Krishna standing side by side in the chariot under the title. Arjun's body shows no visible breakdown, and the falling bow is a thin, dark shape low in the frame around 2s that is easy to miss on a phone.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
-- [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold text with no backing, so it is hard to read over the palace pillars (beat 2). It needs a larger, brighter font or a dark plate. _(seen 2×)_
+- [Bhagavad Gita] The verse card's transliteration is small, thin gold italic with no dark backing, so it is unreadable over the palace's gold frieze and lamps; it needs a larger, lighter font or a dark panel behind it. _(seen 2×)_
 - [Bhagavad Gita] Beat 2: the verse card's transliteration is small, thin gold italic with no backing, so it gets lost over the palace's gold pillar bands. _(seen 2×)_
+- [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold text with no backing, so it is hard to read over the palace pillars (beat 2). It needs a larger, brighter font or a dark plate. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold italic with no backing, so it is unreadable on light skies; it needs to be larger and brighter. _(seen 2×)_
-- [Bhagavad Gita] A rider who kneels (beat 10) is taken out of the chariot and put on the ground; there is no way to sit down inside a chariot. _(seen 1×)_
 - [Bhagavad Gita] Krishna as charioteer keeps facing right even when the plan has him face Arjun behind him (beats 8, 10, 11), so his blessing in beat 11 goes away from Arjun. _(seen 1×)_
+- [Bhagavad Gita] A small garland piece still hangs below the throne steps in the throne scene, attached to nothing. _(seen 1×)_
 - [Bhagavad Gita] A chariot rider given the mourn or kneel pose is taken out of the chariot and drawn on the ground beside it; riders should be able to sit or slump inside it. _(seen 1×)_
 - [Bhagavad Gita] In beat 5 the pale sun sits right behind the end of the gold series label at the top, making those letters hard to read. _(seen 1×)_
 - [Mahabharata series] Seated characters' scarves hang down like two stiff legs under the cushion, so they look like they sit on a stool. _(seen 1×)_
@@ -51,7 +58,6 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Two sides, one story] Vali's mace is drawn in his hand in beats 3, 6, 7 and 9 although the plan does not set him as armed; in beat 6 it covers his pointing hand. _(seen 1×)_
 - [Two sides, one story] The vanaras' tails (Vali, Sugriv, Ruma) are thin, stiff, pale curves that look like bows on their backs; they should be thicker, furry and joined at the hip. _(seen 1×)_
 - [Bhagavad Gita] Dropping a held object swings the arm forward across the charioteer's face when both stand in one chariot. _(seen 1×)_
-- [Bhagavad Gita] The verse card's transliteration is small, thin gold italic with no dark backing, so it is unreadable over the palace's gold frieze and lamps; it needs a larger, lighter font or a dark panel behind it. _(seen 1×)_
 - [Bhagavad Gita] Two chariots facing each other are drawn without horses and their yoke poles meet in the middle, so they look coupled into one vehicle. _(seen 1×)_
 - [Bhagavad Gita] In beat 1 Arjun's held bow disappears from his hands after the lift, when the tremble act starts. _(seen 1×)_
 - [Bhagavad Gita] Beat 1: after the lift act ends, the held bow (gandiva) is no longer visible in Arjun's hands, though the plan never drops it. _(seen 1×)_
@@ -177,13 +183,40 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Bhagavad Gita] The opening title is drawn over the chariot's flag and Krishna's peacock feather in the wide shot of beat 1. _(seen 1×)_
 - [Bhagavad Gita] A bow dropped from a chariot comes to rest standing upright in front of the wheel and blends into the spokes; it should land lying flat on the ground beside the chariot. _(seen 1×)_
 - [Bhagavad Gita] A path on a chariot with riders splits the chariot or pulls it away from its riders, so a ridden chariot cannot be shown driving (beats 1 and 5). _(seen 1×)_
+- [Bhagavad Gita] The battlefield sun disc sits behind the end of the 'Day 1' series label in the wide and two shots (beats 5, 6, 9, 10, 11), making the gold letters hard to read. _(seen 1×)_
 - [Bhagavad Gita] There is no seated pose for a chariot rider: a rider who sits or kneels should be drawn lower inside the chariot, with head and chest visible above the front wall. _(seen 1×)_
 - [Bhagavad Gita] A chariot with "move" travels without its riders: they are drawn standing on the ground in front while it slides past behind them. _(seen 1×)_
 - [Bhagavad Gita] A rider who kneels (pose kneel or act kneel_down) is put on the ground outside the chariot; there is no way to sit or kneel inside it. _(seen 1×)_
 - [Bhagavad Gita] The transliteration under a Devanagari verse is drawn in small, thin, dim gold italics and is hard to read at phone size, even on a dark background. _(seen 1×)_
 - [Bhagavad Gita] A chariot with riders cannot travel across the shot: moving the prop leaves the riders behind, so 'drives him closer' (beat 5) looks almost parked. Riders should follow the chariot's move or path, and its wheels should turn. _(seen 1×)_
 - [Bhagavad Gita] A rider given kneel or kneel_down is drawn on the ground outside the chariot. A seated-in-chariot pose is needed for Gita 1.47. _(seen 1×)_
-- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Bhagavad Gita] A chariot rider who kneels is taken out and drawn on the ground beside the chariot, so Arjun cannot sink down inside it as the Gita describes. _(seen 1×)_
+- [Bhagavad Gita] The verse card's small gold transliteration has no dark backing, so it disappears over the palace and throne room's gold trim. _(seen 1×)_
 - [Bhagavad Gita] When a closer cut focuses on one person, frame the neighbour either fully inside the picture or fully outside it, and never let the picture edge cut through a face. _(seen 1×)_
+- [Bhagavad Gita] A verse card is drawn straight over the faces when a wide shot holds a single chariot; the camera should keep heads below the text. _(seen 1×)_
+- [Bhagavad Gita] A charioteer ignores "face": Krishna keeps looking right, away from Arjun, in beats 10 and 12. _(seen 1×)_
+- [Bhagavad Gita] A chariot rider who kneels is moved out onto the ground beside the chariot; in the Gita Arjun sinks down on the chariot seat. _(seen 1×)_
+- [Bhagavad Gita] A two shot takes a rider out of his chariot and stands him on the ground (beat 11). _(seen 1×)_
+- [Bhagavad Gita] Beat 1: while a chariot travels along a path, its far side panel and far wheel slide away from the near ones, so the body looks split. _(seen 1×)_
+- [Bhagavad Gita] The verse card's transliteration is thin gold text with no backing, so it is unreadable on golden skies. _(seen 1×)_
+- [Bhagavad Gita] A prop marked high can be placed partly outside the top of the frame, behind the series label (the book in beat 12). _(seen 1×)_
+- [Bhagavad Gita] The open book prop is drawn very pale and without a strong ink outline, so it looks faint against a gold sky. _(seen 1×)_
+- [Bhagavad Gita] When a chariot moves along a path (beats 1 and 6), its far wall and far wheel slide out of line with the near side, so it looks like a second chariot behind it. _(seen 1×)_
+- [Bhagavad Gita] A rider who kneels is taken out of the chariot and put on the ground; he should sink down inside it, behind the front wall (Gita 1.47). _(seen 1×)_
+- [Bhagavad Gita] A chariot's yoke pole is drawn across a person kneeling in front of it (beats 11-12); it should pass behind them or stop short. _(seen 1×)_
+- [Bhagavad Gita] Chariot riders always face the front of the chariot: Krishna's planned face toward Arjun is ignored, so he gestures and blesses away from him. _(seen 1×)_
+- [Bhagavad Gita] The verse card's transliteration is thin gold text with no dark backing, unreadable over the palace's gold lamp garland. _(seen 1×)_
+- [Bhagavad Gita] In day mood the battlefield sky shows stars and a pale moon-like disc, which also passes behind the series label. _(seen 1×)_
+- [Bhagavad Gita] Leaving out the crowd in a new plan does not remove it: the battlefield armies stayed inside the palace in beats 2 and 3. The notes say "none" removes it, but the plan format only accepts an object. _(seen 1×)_
+- [Bhagavad Gita] A charioteer told to face or gesture to the warrior behind him still faces forward, so his arm goes away from the person he addresses. _(seen 1×)_
+- [Bhagavad Gita] The verse transliteration is thin, dim gold italics and stays hard to read even on the dark night palace, where it crosses the lamp beam; it needs a brighter colour or a dark backing. _(seen 1×)_
+- [Bhagavad Gita] In a chariot, the charioteer's body and blessing palm keep facing the yoke end even when the plan turns him to the warrior behind him (beats 11 and 12). _(seen 1×)_
+- [Bhagavad Gita] The automatic closer cut in a long two shot drops the second person, so Krishna teaches with Arjun out of the picture (beat 11). _(seen 1×)_
+- [Bhagavad Gita] A hanging garland floats in mid-air near the palace floor, attached to nothing (beats 2 and 3). _(seen 1×)_
+- [Bhagavad Gita] Palace set: remove the detached garland segment drawn at mid-height, or attach it to the ceiling or pillars. _(seen 1×)_
+- [Bhagavad Gita] The palace set draws a small gold garland in mid-air at knee to waist height, attached to nothing; it should hang from the beam or be removed. _(seen 1×)_
+- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Bhagavad Gita] The verse card's small gold transliteration has no solid backing, so it is unreadable over bright trim; it needs a dark panel or lighter, larger text. _(seen 1×)_
 - [Hanuman Chalisa] The verse card's transliteration is thin gold italic with no backing, so it is hard to read over pale clouds (beat 2). _(seen 1×)_
 - [Bhagavad Gita] A chariot with a move (beat 5) loses its riders: they stand on the ground while it rolls past empty. _(seen 1×)_
+- [Bhagavad Gita] A rider who kneels (beat 10) is taken out of the chariot and put on the ground; there is no way to sit down inside a chariot. _(seen 1×)_
