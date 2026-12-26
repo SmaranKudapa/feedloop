@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- In fighting games, count a kill only if the enemy is clearly visible and large in the cropped frame at the instant of the hit, including the final payoff kill. Skip clips with long-range or through-wall kills. _(caught 18×)_
+- In fighting games, count a kill only if the enemy is clearly visible and large in the cropped frame at the instant of the hit, including the final payoff kill. Skip clips with long-range or through-wall kills. _(caught 19×)_
   - e.g. merged from earlier reviews
-- In fighting games, pick a close fight with large, visible opponents and a clear turn, such as a near death, two attackers up close or a comeback. A single uncontested kill is not enough. _(caught 12×)_
+- In fighting games, pick a close fight with large, visible opponents and a clear turn, such as a near death, two attackers up close or a comeback. A single uncontested kill is not enough. _(caught 13×)_
   - e.g. merged from earlier reviews
 - End horror clips on the surprise, never back on routine gameplay. Perfectly cut clips stop dead mid-scream or mid-scare, while the scare fills the screen. Unexpected moment clips end within a split second after the surprise. _(caught 8×)_
   - e.g. merged from earlier reviews

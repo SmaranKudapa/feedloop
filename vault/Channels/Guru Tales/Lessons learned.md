@@ -10,44 +10,42 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Fit the whole narration, including the opening words and any recited verse, into 35-50 seconds: trim side explanations and merge beats. _(caught 53×)_
+- Keep the whole narration, including the opening words and any recited verse, within 35-50 seconds. Trim side explanations and merge beats. _(caught 56×)_
   - e.g. merged from earlier reviews
-- Open on the story's most striking action, framed close enough to read on a phone. A verse beat that follows or shares that action gets its own shot and visible action. _(caught 17×)_
+- Open on the story's most striking action, already under way and framed close enough to read on a phone. If a verse beat follows or shares that action, give it its own shot and visible action. _(caught 19×)_
   - e.g. merged from earlier reviews
-- Narrate climactic events only if the picture shows them. When the story turns on a small physical detail (e.g. an open mouth), use a close shot showing both the detail and the reaction to it. _(caught 11×)_
+- Narrate a climactic event, including the one named in the title, only if it is visibly shown. At the climax, use a close shot with both cause and result or reaction in frame, including any small detail the story turns on (e.g. an open mouth). _(caught 16×)_
   - e.g. merged from earlier reviews
-- Show a strike and the victim's fall or collapse in the same beat. In every later shot, keep the victim down or propped up, visibly wounded, with any arrow still in place. _(caught 7×)_
+- Show a strike and the victim's fall or collapse in the same beat. In later shots, keep the victim down or propped up and visibly wounded, with any arrow still in place. _(caught 7×)_
   - e.g. merged from earlier reviews
-- In archery shots, keep the line between archer and target empty, with the archer's ally on the archer's side or out of shot, so it is clear who is hit. _(caught 6×)_
+- In archery shots, keep the line between archer and target clear, with the archer's ally on the archer's side or out of shot, so it is obvious who is hit. _(caught 6×)_
   - e.g. merged from earlier reviews
-- Show the event named in the title as a visible action in a close shot at the climax, with the cause and the result both in frame. _(caught 3×)_
-  - e.g. Beat 7 (about 29.6-33.6s), 'So he locked her in his hair': a tiny Ganga stands far behind Mahadev, then is simply gone in the closer shot, where he stands with an arm slightly out. No water or goddess is seen going into the hair, and nothing shows her held there. This is the climax and the title's p
-- Show flying or racing as real travel: a strong lean, speed streaks and a rushing background, never an upright hover in place. _(caught 1×)_
+- Open on the title action already under way in a close two-shot or medium shot, with only the people needed for it. _(caught 3×)_
+  - e.g. The opening beat (first three frames, about 0-6s) is a wide shot of Arjun, Krishna and Bhishma standing in a row at small size. Krishna holds the wheel at his waist and barely changes position between the sampled frames, so it reads as a still lineup under a title instead of a charge.
+- Keep the whole narration within 35-50 seconds by trimming side explanations and merging beats (lesson 1). _(caught 2×)_
+  - e.g. The video is 58s and the narration is still running in the last beat, which starts after the 48.1s cut and has a closer shot at 53.6s with 'Hindus, who worship Krishna, honour both' still being spoken. That is about 55s or more of speech, over the owner's 35-50s limit.
+- Show flying or racing as real travel, with a strong lean, speed streaks and a rushing background, never an upright hover in place. _(caught 2×)_
   - e.g. merged from earlier reviews
+- Lesson 1: keep the whole narration within 35-50 seconds by trimming side explanations and merging beats. _(caught 1×)_
+  - e.g. The narration fills nearly the whole 58 s video: the last beat is still being spoken after the 53.6 s cut, and the final frame comes only about a second after the last line. That is roughly 56-57 s of narration, over the channel's 35-50 s limit.
 
 ## Bhagavad Gita
-- Behind the opening verse, frame the character at the heart of that verse close up, so their body shows the moment without relying on a small prop. When the verse tells of Arjuna's crisis, show him already breaking down, the bow slipping from his hand, not a wide shot of both men in the chariot. _(caught 15×)_
+- Behind the opening Day N line and verse, show the verse's central character in close-up, mid-action, with body language that carries the moment without relying on a small prop; avoid a wide shot of two people in the chariot. For Arjuna's crisis, show him alone, already collapsing as the bow leaves his hand, not pointing or reaching toward Krishna. _(caught 21×)_
   - e.g. merged from earlier reviews
-- Set the verse beat where its speaker really is (e.g. Sanjaya with Dhritarashtra in the Hastinapur palace) and keep that setting in the next beat, showing any distant battlefield only as a small floating vision. _(caught 4×)_
+- Set the verse beat where its speaker really is (e.g. Sanjaya with Dhritarashtra in the Hastinapur palace) and keep that setting for the next beat. Show a distant battlefield only as a small floating vision. _(caught 4×)_
   - e.g. merged from earlier reviews
-- Lesson 3: open on the story's most striking action, framed close; here that is Arjuna breaking down as the bow slips from his hand. _(caught 3×)_
-  - e.g. Opening beat (0-3.6s): Arjuna and Krishna stand upright with arms down in a parked chariot while the title shows. Only the camera moves noticeably, so it reads as a still lineup rather than the story's most striking image in motion.
-- Open the Day N line on the story's most striking action, already under way and framed close, never on two people standing in a chariot. _(caught 2×)_
-  - e.g. The first shot (0-3.6s) shows Arjun and Krishna standing side by side in a parked chariot, arms down, under the title. Nothing dramatic happens. The story's striking image, Arjun breaking down as his bow slips, only arrives around 40s. The recovery plan says to send this back.
-- Start the Day N shot with Arjuna alone in close-up, already collapsing with the bow visibly leaving his hand, and give him no pointing or reaching gesture toward Krishna. _(caught 1×)_
-  - e.g. In the first frame Arjun stands upright in the chariot with a straight arm stretched across Krishna's chest, as if pushing or blocking him. No bow is visible, and he only covers his face later in the beat. The first second therefore shows two men standing in a chariot and an unexplained gesture, not
 
 ## Countdown
-- Open on a different contender's feat from number one, or a clearly different shot of it, so the number one image is new, visibly the biggest of the video and unlike the opening. _(caught 3×)_
+- Open on a feat by a contender other than number one, or on a clearly different shot of number one's feat. The number one image must be new, unlike the opening and visibly the biggest in the video. _(caught 3×)_
   - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
-- [Bhagavad Gita] Beat 2: the verse card's transliteration is small, thin gold italic with no backing, so it gets lost over the palace's gold pillar bands. _(seen 2×)_
-- [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold italic with no backing, so it is unreadable on light skies; it needs to be larger and brighter. _(seen 2×)_
+- [Two sides, one story] Beat 10: the chariot wheel is drawn noticeably larger once dropped on the ground than when Krishna holds it. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin gold italic with no dark backing, so it is unreadable over the palace's gold frieze and lamps; it needs a larger, lighter font or a dark panel behind it. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold text with no backing, so it is hard to read over the palace pillars (beat 2). It needs a larger, brighter font or a dark plate. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is thin gold italic with no dark backing, so it gets lost over palace walls, pillars and lamps; it needs a darker panel or a brighter, heavier font. _(seen 2×)_
-- [Bhagavad Gita] A small garland piece still hangs below the throne steps in the throne scene, attached to nothing. _(seen 1×)_
+- [Bhagavad Gita] Beat 2: the verse card's transliteration is small, thin gold italic with no backing, so it gets lost over the palace's gold pillar bands. _(seen 2×)_
+- [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold italic with no backing, so it is unreadable on light skies; it needs to be larger and brighter. _(seen 2×)_
 - [Bhagavad Gita] A chariot rider given the mourn or kneel pose is taken out of the chariot and drawn on the ground beside it; riders should be able to sit or slump inside it. _(seen 1×)_
 - [Bhagavad Gita] In beat 5 the pale sun sits right behind the end of the gold series label at the top, making those letters hard to read. _(seen 1×)_
 - [Mahabharata series] Seated characters' scarves hang down like two stiff legs under the cushion, so they look like they sit on a stool. _(seen 1×)_
@@ -297,9 +295,23 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Why?] There is no way to show hair wrapping around or holding a character, so Ganga being trapped in Mahadev's locks can only be suggested by shrinking and fading her into his topknot. _(seen 1×)_
 - [Why?] Beat 7: a character moved along a path up to Shiva's hair seems to be hidden behind his body and the torrent. She should be drawn in front of both until she sinks into the topknot. _(seen 1×)_
 - [Why?] There is no way to show hair wrapping around or holding a character, so "locked her in his hair" can only be shown as Ganga shrinking into the topknot. _(seen 1×)_
-- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
 - [Why?] No hair strands can wrap around or hold a character, so Ganga being trapped in Mahadev's hair can only be suggested by her shrinking and fading at his topknot. _(seen 1×)_
+- [Two sides, one story] A large object (chariot wheel) held in one hand in the fight pose is drawn directly over the holder's face; it should sit beside or above the head, or at the waist. _(seen 1×)_
+- [Two sides, one story] A dropped chariot wheel lands upright directly in front of the person who dropped it, drawn larger than when it was held, and hides their legs; it should fall flat or beside them at the same size. _(seen 1×)_
+- [Two sides, one story] Someone running with an object in both hands is drawn almost upright with feet together: the run needs a clear stride and forward lean. _(seen 1×)_
+- [Two sides, one story] Bhishma's smile barely shows: his moustache and beard hide the mouth, so the smile expression needs raised cheeks and a visible upturned mouth. _(seen 1×)_
+- [Two sides, one story] In close shots, the yoke pole of a chariot whose rider is off screen still pokes into the picture edge (beat 11). _(seen 1×)_
+- [Two sides, one story] A run along a path with a lean is drawn with the feet together in the sampled frames, so the body looks tilted or falling instead of striding. _(seen 1×)_
+- [Two sides, one story] In the closer cut of a wide beat, the yoke pole of an off-screen chariot still pokes in at the edge (beat 11, bottom right). _(seen 1×)_
+- [Two sides, one story] The reach act with to: "down" still draws the arms almost level at chest height when the character is kneeling, so a kneeling person cannot be shown holding someone's legs. _(seen 1×)_
+- [Two sides, one story] Beat 8: the lifted wheel returns to Krishna's waist before the word "legs", although the lift is timed on "grabbed", so it blocks the leg grab. _(seen 1×)_
+- [Two sides, one story] Beat 8: a kneeling character's reach with to "down" still extends forward at waist height, across the wheel, instead of down around the other person's legs. _(seen 1×)_
+- [Two sides, one story] Lifting a big object overhead with both hands draws the arms across the character's face instead of beside or behind the head (beats 1, 6 and 8). _(seen 1×)_
+- [Two sides, one story] In beat 10, turn_to toward Arjun on 'turned' did not visibly turn Krishna: he still faces right at the end of the beat, though he moves left. _(seen 1×)_
+- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Two sides, one story] Beat 10: the dropped chariot wheel is drawn about a third larger on the ground than it was in Krishna's hands; a dropped object should keep its held size. _(seen 1×)_
 - [Hanuman Chalisa] The verse card's transliteration is thin gold italic with no backing, so it is hard to read over pale clouds (beat 2). _(seen 1×)_
 - [Bhagavad Gita] A chariot with a move (beat 5) loses its riders: they stand on the ground while it rolls past empty. _(seen 1×)_
 - [Bhagavad Gita] A rider who kneels (beat 10) is taken out of the chariot and put on the ground; there is no way to sit down inside a chariot. _(seen 1×)_
 - [Bhagavad Gita] Krishna as charioteer keeps facing right even when the plan has him face Arjun behind him (beats 8, 10, 11), so his blessing in beat 11 goes away from Arjun. _(seen 1×)_
+- [Bhagavad Gita] A small garland piece still hangs below the throne steps in the throne scene, attached to nothing. _(seen 1×)_
