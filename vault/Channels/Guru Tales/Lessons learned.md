@@ -10,16 +10,18 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Fit the whole narration, including the opening words and any recited verse, into 35-50 seconds: trim side explanations and merge beats. _(caught 50×)_
+- Fit the whole narration, including the opening words and any recited verse, into 35-50 seconds: trim side explanations and merge beats. _(caught 53×)_
   - e.g. merged from earlier reviews
 - Open on the story's most striking action, framed close enough to read on a phone. A verse beat that follows or shares that action gets its own shot and visible action. _(caught 17×)_
   - e.g. merged from earlier reviews
-- Narrate climactic events only if the picture shows them. When the story turns on a small physical detail (e.g. an open mouth), use a close shot showing both the detail and the reaction to it. _(caught 8×)_
+- Narrate climactic events only if the picture shows them. When the story turns on a small physical detail (e.g. an open mouth), use a close shot showing both the detail and the reaction to it. _(caught 11×)_
   - e.g. merged from earlier reviews
 - Show a strike and the victim's fall or collapse in the same beat. In every later shot, keep the victim down or propped up, visibly wounded, with any arrow still in place. _(caught 7×)_
   - e.g. merged from earlier reviews
 - In archery shots, keep the line between archer and target empty, with the archer's ally on the archer's side or out of shot, so it is clear who is hit. _(caught 6×)_
   - e.g. merged from earlier reviews
+- Show the event named in the title as a visible action in a close shot at the climax, with the cause and the result both in frame. _(caught 3×)_
+  - e.g. Beat 7 (about 29.6-33.6s), 'So he locked her in his hair': a tiny Ganga stands far behind Mahadev, then is simply gone in the closer shot, where he stands with an arm slightly out. No water or goddess is seen going into the hair, and nothing shows her held there. This is the climax and the title's p
 - Show flying or racing as real travel: a strong lean, speed streaks and a rushing background, never an upright hover in place. _(caught 1×)_
   - e.g. merged from earlier reviews
 
@@ -40,11 +42,11 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
+- [Bhagavad Gita] Beat 2: the verse card's transliteration is small, thin gold italic with no backing, so it gets lost over the palace's gold pillar bands. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold italic with no backing, so it is unreadable on light skies; it needs to be larger and brighter. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin gold italic with no dark backing, so it is unreadable over the palace's gold frieze and lamps; it needs a larger, lighter font or a dark panel behind it. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is small, thin, dim gold text with no backing, so it is hard to read over the palace pillars (beat 2). It needs a larger, brighter font or a dark plate. _(seen 2×)_
 - [Bhagavad Gita] The verse card's transliteration is thin gold italic with no dark backing, so it gets lost over palace walls, pillars and lamps; it needs a darker panel or a brighter, heavier font. _(seen 2×)_
-- [Bhagavad Gita] Beat 2: the verse card's transliteration is small, thin gold italic with no backing, so it gets lost over the palace's gold pillar bands. _(seen 2×)_
 - [Bhagavad Gita] A small garland piece still hangs below the throne steps in the throne scene, attached to nothing. _(seen 1×)_
 - [Bhagavad Gita] A chariot rider given the mourn or kneel pose is taken out of the chariot and drawn on the ground beside it; riders should be able to sit or slump inside it. _(seen 1×)_
 - [Bhagavad Gita] In beat 5 the pale sun sits right behind the end of the gold series label at the top, making those letters hard to read. _(seen 1×)_
@@ -276,8 +278,27 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Bhagavad Gita] A chariot prop with both move and riders drives off without its riders, who are left standing on the ground. _(seen 1×)_
 - [Bhagavad Gita] A chariot rider in pose kneel is taken out of the chariot and placed on the ground instead of being lowered inside it. _(seen 1×)_
 - [Bhagavad Gita] The verse card's transliteration is tiny, thin gold italic with no backing, so it is hard to read on a phone over the palace arches. _(seen 1×)_
-- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
 - [Bhagavad Gita] In a long two shot, the automatic closer cut frames only the focus character and slices the second person's face at the picture edge (beat 12, 46.9s). _(seen 1×)_
+- [Why?] point with to "down" and reach with to "ground" are drawn as a horizontal arm to the side instead of aiming downward (beats 5 and 10). _(seen 1×)_
+- [Why?] Torrent from a character: the stream starts in the air beside Shiva's head with a hard cut edge, not out of his hair, and is drawn in front of people standing under it. _(seen 1×)_
+- [Why?] Act reach with to "ground" on a kneeling character stretches the arm out sideways at shoulder height instead of down to the ground. _(seen 1×)_
+- [Why?] Beat 10: a reach aimed at "down" is still drawn as a level sideways arm, so a kneeling character cannot touch the ground. _(seen 1×)_
+- [Why?] Beat 9: the torrent released from Shiva's hair starts at the beginning of the beat, before "This time, Mahadev let Ganga down"; the plan has no field to time it to a word. _(seen 1×)_
+- [Why?] Beat 9: the released stream starts with a square-cut end slightly beside Shiva's hair instead of coming out of it. _(seen 1×)_
+- [Why?] Torrent with "to" (beats 1 and 6): the river ends in a flat cut edge above the topknot; it should run into the hair and split around the head with heavier splash and foam. _(seen 1×)_
+- [Why?] Torrent with "from" (beat 9): the stream starts in the air left of the topknot with a visible gap and a square end; it should start inside the hair, behind the topknot's outline. _(seen 1×)_
+- [Why?] There is no ash pile prop for the ground, so "touched the ashes" (beat 10) cannot be shown literally. _(seen 1×)_
+- [Why?] Torrent from a character (beat 9): the stream starts in the air beside the topknot with a visible gap; it should start inside the hair, overlapping the topknot. _(seen 1×)_
+- [Why?] Water "in" has no visible effect in the underworld scene (beat 10): the cavern floor keeps its lava pools and no river water is drawn. _(seen 1×)_
+- [Why?] Beat 9: the torrent flowing from Shiva starts at a blunt end in the air beside his topknot, with a visible gap; it should start inside the hair, behind the topknot. _(seen 1×)_
+- [Why?] Beat 10: water "in" draws no water in the underworld scene, so the river never visibly arrives underground. _(seen 1×)_
+- [Why?] There is no ash heap prop, so "touched the ashes" can only be shown as Ganga touching a ghost. _(seen 1×)_
+- [Why?] Beat 7: there is no way to show hair locks wrapping around a character; Shiva's hair needs a trapping action. _(seen 1×)_
+- [Why?] There is no way to show hair wrapping around or holding a character, so Ganga being trapped in Mahadev's locks can only be suggested by shrinking and fading her into his topknot. _(seen 1×)_
+- [Why?] Beat 7: a character moved along a path up to Shiva's hair seems to be hidden behind his body and the torrent. She should be drawn in front of both until she sinks into the topknot. _(seen 1×)_
+- [Why?] There is no way to show hair wrapping around or holding a character, so "locked her in his hair" can only be shown as Ganga shrinking into the topknot. _(seen 1×)_
+- [Hanuman Chalisa] The sky scene draws its own pale sun disc even when a sun prop is present, giving two suns (beat 9). _(seen 1×)_
+- [Why?] No hair strands can wrap around or hold a character, so Ganga being trapped in Mahadev's hair can only be suggested by her shrinking and fading at his topknot. _(seen 1×)_
 - [Hanuman Chalisa] The verse card's transliteration is thin gold italic with no backing, so it is hard to read over pale clouds (beat 2). _(seen 1×)_
 - [Bhagavad Gita] A chariot with a move (beat 5) loses its riders: they stand on the ground while it rolls past empty. _(seen 1×)_
 - [Bhagavad Gita] A rider who kneels (beat 10) is taken out of the chariot and put on the ground; there is no way to sit down inside a chariot. _(seen 1×)_
