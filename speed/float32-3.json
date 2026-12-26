@@ -1,0 +1,1 @@
+{"want": "float32", "dtype": "torch.float32", "cpu": "AMD EPYC 9V74 80-Core Processor", "bf16": false, "threads": 2, "load": 46, "clips": [[3.04, 109.0, 0.9618414044380188], [4.32, 162.7, 0.9724705219268799]], "gb": 14.9}
