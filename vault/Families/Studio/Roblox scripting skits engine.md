@@ -17,3 +17,4 @@ Turns a written plan into a Roblox-looking 3D skit (`worker/src/render/studio/`,
 - Formats: Concept explained, X vs Y, Spot the bug, How to make it. The Format Lab invents more as variants (a new shape of skit on the same stage); the strategist keeps what works.
 - Before rendering, every line is drawn once and the writer looks at the pictures and fixes the plan.
 - Sound: the voices, a quiet music bed under the whole video that ducks under the voices, pops when things land, a whoosh when a code card slides in. All made in code, nothing to license.
+- Pop-ups: outside the board shots, each pop item is a picture on a small board with a wooden stick, dropped in from the top of the picture beside the speaker; it swings, settles and stays for that shot (his request, Dec 27). Placed in screen space so it never covers a face.

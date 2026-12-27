@@ -210,6 +210,18 @@ function chipMesh(it) {
   const d = itemTex[key], m = new T.Mesh(new T.PlaneGeometry(6.4, 2.2), new T.MeshBasicMaterial({ map: d.t, transparent: true, depthWrite: false })); return m;
 }
 
+/** A pop-up picture: the item drawn on a small board, hanging from a stick that drops in from above the picture. */
+function signOf(it) {
+  const c = cv(512, 512), x = c.getContext('2d'), probe = cv(8, 8).getContext('2d'); const [hw, hh] = drawItem(probe, it, 0, 0, 1);
+  const w = hw * 2 + 70, h = hh * 2 + 70, k = Math.min(440 / w, 440 / h), bw = (w * k) / 512, bh = (h * k) / 512; // board size as a share of the canvas
+  x.clearRect(0, 0, 512, 512); x.fillStyle = '#ffffff'; rrect(x, 256 - (w * k) / 2, 256 - (h * k) / 2, w * k, h * k, 26); x.fill(); x.lineWidth = 10; x.strokeStyle = '#d6dbe2'; x.stroke();
+  drawItem(x, it, 256, 256, k);
+  const S = 2.6, BW = S * bw, BH = S * bh, g = G(), t = tex(c);
+  const face = new T.Mesh(new T.PlaneGeometry(S, S), new T.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.02 })); face.position.z = 0.09; g.add(face);
+  g.add(box(BW + 0.12, BH + 0.12, 0.14, '#cfd6de', 0, 0, 0, 0.05)); // the board's back
+  const stick = cyl(0.09, 14, '#7a4d2e', 0, BH / 2 + 7, -0.02); stick.castShadow = false; g.add(stick); g.add(box(0.5, 0.16, 0.2, '#6b4226', 0, BH / 2 + 0.05, 0.02, 0.04)); // stick and its clamp
+  g.visible = false; g.userData = { h: BH }; return g;
+}
 // ------------------------------------------------------------------ code cards (Luau, coloured like Studio's light theme)
 const KW = new Set(['local', 'function', 'end', 'if', 'then', 'else', 'elseif', 'return', 'for', 'in', 'do', 'while', 'repeat', 'until', 'not', 'and', 'or', 'nil', 'true', 'false', 'break', 'continue', 'type', 'export']);
 function tokens(code) {
@@ -230,7 +242,7 @@ function drawCard(x, code, cx, cy, key, wrong) {
 }
 
 // ------------------------------------------------------------------ boot: build the scene for one plan
-let R, scene, renderer, cam, out, ox, glc, chars = {}, board, fly = [];
+let R, scene, renderer, cam, out, ox, glc, chars = {}, board, fly = [], signs = [];
 window.boot = (resolved, fonts) => {
   R = resolved;
   for (const [name, b64] of Object.entries(fonts)) { const f = new FontFace(name, `url(data:font/ttf;base64,${b64})`); f.load().then((x) => document.fonts.add(x)); document.fonts.add(f); }
@@ -245,6 +257,7 @@ window.boot = (resolved, fonts) => {
   out = cv(W, H); ox = out.getContext('2d');
   // flying chips: one per thrown item
   for (const l of R.lines) for (const it of l.add ?? []) if (it.throw) { const m = chipMesh(it); m.visible = false; scene.add(m); fly.push({ it, m, l }); }
+  for (const l of R.lines) (l.pop ?? []).forEach((it, k) => { const g = signOf(it); scene.add(g); signs.push({ g, l, k, at: l.t0 + 0.2 + k * 0.4 }); });
 };
 window.ready = () => document.fonts.ready.then(() => document.fonts.size);
 
@@ -331,10 +344,6 @@ function overlay(t, band, shot) {
   // caption: the phrase being said, in the speaker's colour
   const cur = t <= l.end + 0.05 ? chunks(l).find((c, i, a) => t >= c.s - 0.04 && (t < (a[i + 1]?.s ?? l.end + 0.05))) : null;
   if (cur && t >= l.t0 - 0.02) { x.font = font(60); x.fillStyle = COL[l.who]; x.textAlign = 'center'; x.textBaseline = 'middle'; const lines = wrap(x, cur.text, 900); lines.forEach((s, i) => x.fillText(s, W / 2, capY + i * 74)); }
-  // pops: chips that appear next to the speaker in shots without the board
-  if (!TALL.has(R.shots[shot].set)) {
-    let n = 0; for (const r of R.lines) { if (r.shot !== shot || r.t0 > t || !r.pop) continue; r.pop.forEach((p, k) => { const at = r.t0 + 0.25 + k * 0.35; if (at > t) return; const pos = chars[r.who].position.clone(); pos.y += 4.6; pos.x += r.who === 'diggy' ? -2.4 : 2.4; pos.project(cam); const X = (pos.x * 0.5 + 0.5) * W, Y = top + (-pos.y * 0.5 + 0.5) * band.h - 40 + n * 96; drawItem(x, p, cl(X, 190, W - 190), Y, back((t - at) / 0.3) * 0.95); n++; }); }
-  }
   // closing line over the last shot
   if (t >= R.endAt) { const k = back((t - R.endAt) / 0.35); x.save(); x.translate(W / 2, top + band.h * 0.5); x.scale(k, k); x.font = font(88); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; const lines = wrap(x, R.plan.end, 880); lines.forEach((s, i) => { const y = (i - (lines.length - 1) / 2) * 100; x.lineWidth = 16; x.strokeStyle = '#000000'; x.strokeText(s, 0, y); x.fillStyle = '#ffffff'; x.fillText(s, 0, y); }); x.restore(); }
 }
@@ -370,7 +379,21 @@ window.frame = (t, q = 0.92) => {
   }
   // camera
   let focus = null; if (set === 'board_close') { const st = boardState(t); const last = [...st.items.values()].sort((a, b) => b.since - a.since)[0]; if (last) focus = slotWorld(last.at); }
-  const [pos, tgt, fov] = camFor(set, t - shot.t0, focus); cam.position.copy(pos); cam.fov = fov; cam.aspect = W / band.h; cam.updateProjectionMatrix(); cam.lookAt(tgt);
+  const [pos, tgt, fov] = camFor(set, t - shot.t0, focus);
+  // a shot with pop-up pictures leaves room above the heads for them
+  if (!TALL.has(set) && signs.some((p) => p.l.shot === si)) { pos.sub(tgt).multiplyScalar(1.22).add(tgt); pos.y += 0.9; tgt.y += 0.9; }
+  cam.position.copy(pos); cam.fov = fov; cam.aspect = W / band.h; cam.updateProjectionMatrix(); cam.lookAt(tgt);
+  // pop-up pictures: dropped in on their stick beside the speaker, swinging a little, kept for the rest of the shot.
+  // Placed in the picture (not in the world), so every shot frames them: beside the speaker, then the other side, then the middle.
+  cam.updateMatrixWorld();
+  for (const p of signs) {
+    p.g.visible = !TALL.has(set) && p.l.shot === si && t >= p.at; if (!p.g.visible) continue;
+    const head = chars[p.l.who].position.clone().add(V(0, 4.6, 0)), side = head.clone().project(cam).x >= 0 ? 1 : -1;
+    const [nx, ny] = [[0.62 * side, 0.6], [-0.62 * side, 0.6], [0, 0.66]][p.k % 3], d = cam.position.distanceTo(head) - 1.6;
+    const dir = V(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize(), visH = 2 * d * Math.tan((cam.fov * Math.PI) / 360), sc = (0.2 * visH) / Math.max(p.g.userData.h, 1.2);
+    const u = t - p.at, drop = back(u / 0.45), spot = cam.position.clone().add(dir.multiplyScalar(d));
+    p.g.scale.setScalar(sc); p.g.position.copy(spot); p.g.position.y += (1 - drop) * visH * 0.8; p.g.lookAt(V(cam.position.x, p.g.position.y, cam.position.z)); p.g.rotateZ(Math.sin(u * 7) * 0.12 * Math.exp(-u * 2.2));
+  }
   // draw: black frame, scene in its band (WebGL y is from the bottom)
   renderer.setScissor(0, 0, W, H); renderer.setViewport(0, 0, W, H); renderer.setClearColor('#000000'); renderer.clear();
   const gy = H - band.y - band.h; renderer.setScissor(0, gy, W, band.h); renderer.setViewport(0, gy, W, band.h); renderer.render(scene, cam);
