@@ -1,0 +1,29 @@
+# TEMPORARY (branch studio-probe only, never merged): renders the sample One Million Studios skit with both cloned voices.
+name: studio-probe
+on: { push: { branches: [studio-probe] } }
+permissions: { contents: write }
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q soundfile && pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q chatterbox-tts==0.1.7
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/huggingface, key: chatterbox-hf-v1 }
+      - run: npx tsx src/render/studio/sample.ts src/studio/samples/remote-events.json ../probe-out 2>&1 | tail -40
+      - if: always()
+        run: |
+          cd .. && ls probe-out || exit 0
+          ffmpeg -v error -y -i probe-out/video.mp4 -vf "fps=1/2.5,scale=216:-1,tile=8x3:padding=4:color=white" -frames:v 1 probe-out/sheet.png || true
+          mkdir -p studio-probe-out && cp probe-out/video.mp4 probe-out/sheet.png probe-out/thumb.png studio-probe-out/ 2>/dev/null; cp -r probe-out/voice studio-probe-out/voice 2>/dev/null; rm -f studio-probe-out/voice/job.json
+          git config user.name "studio-probe" && git config user.email "studio-probe@users.noreply.github.com"
+          git add -f studio-probe-out && git commit -qm "studio probe result [skip]" && git push
