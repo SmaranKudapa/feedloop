@@ -13,7 +13,7 @@ import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const STUDIO_VERSION = 'studio-2';
+export const STUDIO_VERSION = 'studio-3';
 /** The cloned voices (owner's own, from his RemoteEvents short; Nooby is his voice with a filter). */
 export const STUDIO_VOICES = { diggy: join(ROOT, 'assets/voices/diggy.wav'), noob: join(ROOT, 'assets/voices/nooby.wav') };
 

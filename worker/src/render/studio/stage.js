@@ -17,7 +17,7 @@ const TALL = new Set(['board', 'board_close', 'board_angle']);
 
 // ------------------------------------------------------------------ materials and shapes
 const mats = {};
-const M = (c, o = {}) => (mats[c + JSON.stringify(o)] ??= new T.MeshPhongMaterial({ color: c, shininess: 18, specular: 0x222222, ...o }));
+const M = (c, o = {}) => (mats[c + JSON.stringify(o)] ??= new T.MeshPhongMaterial({ color: c, shininess: 9, specular: 0x141414, ...o }));
 const sh = (m) => { m.castShadow = m.receiveShadow = true; return m; };
 const box = (w, h, d, c, x = 0, y = 0, z = 0, r = 0.05, o) => { const m = sh(new T.Mesh(r ? new RB(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new T.BoxGeometry(w, h, d), M(c, o))); m.position.set(x, y, z); return m; };
 const cyl = (r, h, c, x = 0, y = 0, z = 0, r2 = r, seg = 24) => { const m = sh(new T.Mesh(new T.CylinderGeometry(r2, r, h, seg), M(c))); m.position.set(x, y, z); return m; };
@@ -58,42 +58,57 @@ function drawFace(kind, style, open, ink) {
     const big = kind === 'shock' ? 1.35 : 1, sq = kind === 'sleepy' ? 0.35 : kind === 'annoyed' || kind === 'smug' ? 0.6 : 1;
     x.beginPath(); x.ellipse(cx, cy, 12 * big, 24 * big * sq, 0, 0, 7); x.fill();
   };
-  eye(92, 104); eye(164, 104);
+  const ey = style === 'happy' ? 152 : 104; eye(92, ey); eye(164, ey);
   if (kind === 'annoyed') { x.lineWidth = 9; x.beginPath(); x.moveTo(70, 70); x.lineTo(112, 82); x.moveTo(186, 70); x.lineTo(144, 82); x.stroke(); }
   if (kind === 'worried' || kind === 'sad') { x.lineWidth = 9; x.beginPath(); x.moveTo(72, 80); x.lineTo(112, 68); x.moveTo(184, 80); x.lineTo(144, 68); x.stroke(); }
   x.lineWidth = 10;
+  if (style === 'happy') { x.translate(128, 198); x.scale(0.75, 0.75); x.translate(-128, -170); } // Diggy's mouth sits low, under his eyes
   if (kind === 'shock') { x.beginPath(); x.ellipse(128, 178, 18, open ? 26 : 20, 0, 0, 7); x.fill(); }
   else if (kind === 'sad' || kind === 'worried') { x.beginPath(); x.arc(128, 206, 34, 1.15 * Math.PI, 1.85 * Math.PI); x.stroke(); if (open) { x.beginPath(); x.ellipse(128, 182, 14, 9, 0, 0, 7); x.fill(); } }
   else if (kind === 'annoyed') { x.beginPath(); x.moveTo(100, 180); x.lineTo(156, 176); x.stroke(); if (open) { x.beginPath(); x.ellipse(128, 182, 16, 10, 0, 0, 7); x.fill(); } }
   else if (kind === 'smug') { x.beginPath(); x.moveTo(98, 176); x.quadraticCurveTo(136, 192, 162, 166); x.stroke(); }
   else if (open) { x.beginPath(); x.moveTo(88, 160); x.quadraticCurveTo(128, 220, 168, 160); x.closePath(); x.fill(); if (style !== 'happy') { x.fillStyle = '#c83a3a'; x.beginPath(); x.ellipse(128, 190, 16, 7, 0, 0, 7); x.fill(); } }
   else if (kind === 'grin') { x.beginPath(); x.moveTo(84, 156); x.quadraticCurveTo(128, 214, 172, 156); x.closePath(); x.fill(); }
-  else { x.beginPath(); x.arc(128, 142, 46, 0.22 * Math.PI, 0.78 * Math.PI); x.stroke(); }
+  else if (style === 'happy') { /* Diggy shows only his eyes when he is quiet, like the original */ }
+  else { x.lineWidth = 8; x.beginPath(); x.arc(128, 140, 46, 0.24 * Math.PI, 0.76 * Math.PI); x.stroke(); }
   return (FACE[key] = tex(c));
 }
 
 // ------------------------------------------------------------------ R6 characters (sizes in studs, like Roblox)
 const LOOK = {
-  diggy: { head: '#2a2b31', torso: '#1c1d22', arm: '#1c1d22', leg: '#16171b', face: 'happy', ink: '#dff1ff' },
-  noob: { head: '#f5cd30', torso: '#2aa35a', arm: '#f5cd30', leg: '#2f6fd6', face: 'classic', ink: '#1b1b1b' },
+  diggy: { head: '#1e1f24', torso: '#17181c', arm: '#17181c', leg: '#121316', face: 'happy', ink: '#cfd8e2' },
+  noob: { head: '#fff53a', torso: '#2a8f4c', arm: '#fff53a', leg: '#2459c9', face: 'classic', ink: '#141414' },
 };
+function robloxHead() { // the default Roblox head: 1.2 studs wide and tall, round edges top and bottom
+  const P = [V(0, -0.6, 0)]; for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2); P.push(V(0.47 + Math.cos(a) * 0.13, -0.47 + Math.sin(a) * 0.13, 0)); }
+  for (let i = 0; i <= 6; i++) { const a = (i / 6) * (Math.PI / 2); P.push(V(0.47 + Math.cos(a) * 0.13, 0.47 + Math.sin(a) * 0.13, 0)); } P.push(V(0, 0.6, 0));
+  const g = new T.LatheGeometry(P.map((p) => new T.Vector2(p.x, p.y)), 40); g.computeVertexNormals(); return g;
+}
+let bucketM; function bucketMat() {
+  if (bucketM) return bucketM; const c = cv(512, 128), x = c.getContext('2d'); x.fillStyle = '#8a929d'; x.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.08)'; x.fillRect(i * 32, 0, 32, 128); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(i * 32, 0, 2, 128); }
+  x.fillStyle = '#3d8fd9'; x.fillRect(0, 10, 512, 16); x.fillRect(0, 98, 512, 16); x.fillStyle = 'rgba(255,255,255,0.25)'; x.fillRect(0, 10, 512, 3); x.fillRect(0, 98, 512, 3);
+  return (bucketM = new T.MeshPhongMaterial({ map: tex(c), shininess: 40, specular: 0x555555 }));
+}
+function capText() { const c = cv(256, 56), x = c.getContext('2d'); x.font = 'bold 40px "DejaVu Sans"'; x.fillStyle = '#1a1a1a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ROBLOX', 128, 30); return tex(c); }
 function r6(who) {
   const L = LOOK[who], root = G(), body = G(); root.add(body);
-  const torso = box(2, 2, 1, L.torso, 0, 3, 0, 0.06); body.add(torso);
+  const torso = box(2, 2, 1, L.torso, 0, 3, 0, 0.035); body.add(torso);
   if (who === 'diggy') { // suit: white shirt, red tie, lapels
     const shirt = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(-0.42, 0.98), new T.Vector2(0.42, 0.98), new T.Vector2(0, -0.1)])), M('#f2f2f2')); shirt.position.set(0, 3, 0.515); body.add(shirt);
     const tie = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(-0.1, 0.92), new T.Vector2(0.1, 0.92), new T.Vector2(0.14, 0.1), new T.Vector2(0, -0.05), new T.Vector2(-0.14, 0.1)])), M('#d22b2b')); tie.position.set(0, 3, 0.52); body.add(tie);
   }
-  const head = G(), hm = box(1.25, 1.18, 1.18, L.head, 0, 0.6, 0, 0.42); head.add(hm); head.position.set(0, 4, 0); body.add(head);
+  const head = G(), hm = sh(new T.Mesh(robloxHead(), M(L.head))); hm.position.y = 0.6; head.add(hm); head.position.set(0, 4, 0); body.add(head);
   const faceM = new T.MeshBasicMaterial({ map: drawFace('smile', L.face, 0, L.ink), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
-  const fp = new T.Mesh(new T.PlaneGeometry(1.0, 1.0), faceM); fp.position.set(0, 0.55, 0.6); head.add(fp);
-  if (who === 'diggy') { // metal bucket helmet with blue horns
-    const b = cyl(0.7, 0.72, '#8b939f', 0, 1.05, 0, 0.62, 28); head.add(b); head.add(cyl(0.72, 0.1, '#3c424b', 0, 0.74, 0, 0.72, 28), cyl(0.64, 0.1, '#3c424b', 0, 1.36, 0, 0.64, 28));
-    for (const s of [-1, 1]) { const h = G(); const p1 = cyl(0.14, 0.5, '#3fa9ff', 0, 0.2, 0, 0.17), p2 = cyl(0.04, 0.5, '#3fa9ff', 0, 0.62, 0, 0.13); p2.rotation.z = -s * 0.5; p2.position.x = s * 0.12; h.add(p1, p2); h.position.set(s * 0.72, 1.0, 0); h.rotation.z = -s * 0.9; head.add(h); }
+  const fp = new T.Mesh(new T.CylinderGeometry(0.612, 0.612, 1.0, 24, 1, true, -0.85, 1.7), faceM); fp.position.set(0, 0.6, 0); head.add(fp);
+  if (who === 'diggy') { // metal bucket helmet (staves and blue bands) with blue horns
+    const b = sh(new T.Mesh(new T.CylinderGeometry(0.76, 0.7, 0.86, 32, 1), [bucketMat(), M('#7c8591'), M('#7c8591')])); b.position.y = 1.12; head.add(b);
+    for (const s of [-1, 1]) { const h = G(); const p1 = cyl(0.13, 0.55, '#58b4ff', 0, 0.22, 0, 0.18), p2 = cyl(0.03, 0.55, '#8fd0ff', 0, 0.68, 0, 0.13); p2.rotation.z = -s * 0.55; p2.position.x = s * 0.14; h.add(p1, p2); h.position.set(s * 0.74, 1.12, 0); h.rotation.z = -s * 0.85; head.add(h); }
   } else { // red cap, brim to the front
-    head.add(box(1.3, 0.38, 1.24, '#d9312b', 0, 1.2, 0, 0.16), box(1.1, 0.08, 0.6, '#d9312b', 0, 1.02, 0.78, 0.04));
+    head.add(box(1.28, 0.36, 1.24, '#d42a28', 0, 1.2, 0, 0.16), box(1.12, 0.07, 0.62, '#c42422', 0, 1.04, 0.8, 0.04));
+    const lab = new T.Mesh(new T.PlaneGeometry(0.9, 0.2), new T.MeshBasicMaterial({ map: capText(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); lab.position.set(0, 1.22, 0.625); head.add(lab); // ROBLOX on the cap
   }
-  const limb = (x, y, c) => { const g = G(box(1, 2, 1, c, 0, -1, 0, 0.06)); g.position.set(x, y, 0); return g; };
+  const limb = (x, y, c) => { const g = G(box(1, 2, 1, c, 0, -1, 0, 0.035)); g.position.set(x, y, 0); return g; };
   const aP = limb(1.5, 4, L.arm), aN = limb(-1.5, 4, L.arm), lP = limb(0.5, 2, L.leg), lN = limb(-0.5, 2, L.leg); body.add(aP, aN, lP, lN);
   root.userData = { who, body, head, aP, aN, lP, lN, faceM, L };
   return root;
@@ -138,27 +153,33 @@ function applyPose(ch, p) {
 // ------------------------------------------------------------------ the world
 function world() {
   const g = G();
-  const sky = cv(16, 512), sx = sky.getContext('2d'), gr = sx.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#3f8fe0'); gr.addColorStop(0.55, '#8fc7f2'); gr.addColorStop(1, '#d9eefb'); sx.fillStyle = gr; sx.fillRect(0, 0, 16, 512);
+  const sky = cv(16, 512), sx = sky.getContext('2d'), gr = sx.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#5aa6ee'); gr.addColorStop(0.5, '#9fcdf3'); gr.addColorStop(0.8, '#d6e8f6'); gr.addColorStop(1, '#e6eef4'); sx.fillStyle = gr; sx.fillRect(0, 0, 16, 512);
   const dome = new T.Mesh(new T.SphereGeometry(400, 32, 16), new T.MeshBasicMaterial({ map: tex(sky), side: T.BackSide, fog: false })); g.add(dome);
-  g.add(studded(400, 400, '#58a845', 0, -0.4, -60, 0.4)); // grass baseplate
-  g.add(studded(40, 26, '#3b78d6', 0, 0, 2)); // the blue platform everyone stands on
-  for (const s of [-1, 1]) g.add(box(0.6, 0.9, 26, '#f0f0f0', s * 20.3, 0.15, 2, 0.05), box(40.6, 0.9, 0.6, '#f0f0f0', 0, 0.15, -11.3 + (s + 1) * 13, 0.05));
-  // background: block towers, trees, hills, an obby
-  const C = ['#e8433a', '#f5c518', '#2fb35a', '#3b8bff', '#a35cff', '#ff8a2a'];
-  for (let i = 0; i < 14; i++) { const x = -60 + i * 9.5 + ((i * 37) % 5), z = -34 - ((i * 53) % 18), h = 4 + ((i * 29) % 9); g.add(box(4.5, h, 4.5, C[i % 6], x, h / 2 - 0.4, z, 0.08)); if (i % 3 === 0) g.add(box(3, 2, 3, C[(i + 2) % 6], x, h + 0.6, z, 0.08)); }
-  const tree = (x, z, s = 1) => G(box(0.9 * s, 3 * s, 0.9 * s, '#7a4d2e', x, 1.1 * s, z, 0.04), box(4 * s, 3 * s, 4 * s, '#2f8f3f', x, 3.6 * s, z, 0.1), box(2.6 * s, 2 * s, 2.6 * s, '#3fae4f', x, 5.6 * s, z, 0.1));
-  for (const [x, z, s] of [[-26, -18, 1.2], [27, -16, 1.3], [-36, -6, 1], [36, -4, 1.1], [-18, -40, 1.6], [16, -44, 1.5], [44, -26, 1.4], [-48, -28, 1.4]]) g.add(tree(x, z, s));
-  for (let i = 0; i < 6; i++) g.add(box(3, 0.8, 3, C[(i + 1) % 6], -14 + i * 5.5, 1 + i * 1.3, -22, 0.06));
+  g.add(box(600, 0.4, 600, '#4c9a3c', 0, -0.6, -60, 0)); // flat Roblox grass
+  g.add(studded(40, 26, '#2b6fd6', 0, 0, 2)); // the blue studded platform everyone stands on
+  for (const s of [-1, 1]) g.add(studded(0.9, 26.9, '#efe2ad', s * 20.45, 0.45, 2, 0.9), studded(41.8, 0.9, '#efe2ad', 0, 0.45, -11.45 + (s + 1) * 13.45, 0.9)); // cream studded rim
+  for (const [x, z] of [[-19.6, -10.6], [19.6, -10.6], [-12, -10.9], [12, -10.9]]) g.add(box(1.8, 1.2, 1.6, '#f2cd2c', x, 0.6, z, 0.03)); // yellow blocks on the rim
+  g.add(box(600, 1.2, 8, '#9aa3ab', 0, -0.2, -20, 0)); // a grey road behind the stage
+  // rolling green hills and a far wall, faded by the haze
+  for (const [x, z, w, h, d] of [[-70, -70, 90, 9, 40], [40, -80, 110, 12, 40], [-10, -120, 160, 18, 40], [95, -55, 40, 7, 30], [-110, -45, 40, 6, 30]]) g.add(box(w, h, d, '#5aa845', x, h / 2 - 0.4, z, 0.6));
+  const C = ['#e8433a', '#f2cd2c', '#2fb35a', '#2b6fd6', '#a35cff', '#ff8a2a'];
+  for (let i = 0; i < 9; i++) { const x = -52 + i * 13 + ((i * 37) % 5), z = -36 - ((i * 53) % 14), h = 3 + ((i * 29) % 6); g.add(box(4, h, 4, C[i % 6], x, h / 2 - 0.4, z, 0.03)); }
+  for (let i = 0; i < 6; i++) g.add(box(3, 0.8, 3, C[(i + 1) % 6], -14 + i * 5.5, 1 + i * 1.3, -26, 0.03)); // an obby
+  // a striped pillar like the lobby's
+  for (const sx2 of [-23.5, 23.5]) for (let k = 0; k < 7; k++) g.add(box(1.4, 1.4, 1.4, ['#2b6fd6', '#3f8fe0', '#59a9ee', '#8cc7f5', '#2fb35a', '#7dcf52', '#f2cd2c'][k], sx2, 0.3 + k * 1.4, -9.5, 0));
+  const tree = (x, z, s = 1) => { const t = G(cyl(0.35 * s, 3.2 * s, '#8a6a4a', x, 1.2 * s, z, 0.35 * s, 12)); const b = sh(new T.Mesh(new T.SphereGeometry(2.1 * s, 24, 16), M('#3f9b3f'))); b.position.set(x, 4.1 * s, z); t.add(b); return t; };
+  for (const [x, z, s] of [[-27, -16, 1.1], [28, -15, 1.2], [-36, -5, 1], [36, -3, 1], [-18, -42, 1.5], [16, -46, 1.4], [46, -28, 1.3], [-48, -30, 1.3], [60, -40, 1.6], [-64, -38, 1.5]]) g.add(tree(x, z, s));
   return g;
 }
 
 /** The whiteboard: its face is a live canvas the plan draws on (items and red arrows). */
 const BW = 14, BH = 7.5, BX = 0, BY = 5.25, BZ = -3.2, PX = 100; // PX canvas pixels per stud
 function whiteboard() {
-  const g = G(box(BW + 0.7, BH + 0.7, 0.4, '#e3e8ee', 0, 0, -0.25, 0.12)), c = cv(BW * PX, BH * PX);
-  const t0 = tex(c), m = new T.MeshPhongMaterial({ map: t0, emissive: 0xffffff, emissiveMap: t0, emissiveIntensity: 0.32, shininess: 30, specular: 0x333333 }), face = new T.Mesh(new T.PlaneGeometry(BW, BH), m); face.receiveShadow = true; g.add(face);
+  const g = G(box(BW + 0.8, BH + 0.8, 0.4, '#f7f7f7', 0, 0, -0.25, 0.04)), c = cv(BW * PX, BH * PX);
+  const t0 = tex(c), m = new T.MeshPhongMaterial({ map: t0, emissive: 0xffffff, emissiveMap: t0, emissiveIntensity: 0.26, shininess: 12, specular: 0x1a1a1a }), face = new T.Mesh(new T.PlaneGeometry(BW, BH), m); face.receiveShadow = true; g.add(face);
   for (const s of [-1, 1]) g.add(box(0.45, BY + 0.2, 0.45, '#cfd6de', s * (BW / 2 - 0.6), -(BY) / 2 - 0.1, -0.35, 0.06));
   g.add(box(BW * 0.5, 0.2, 0.5, '#c4ccd6', 0, -BH / 2 - 0.3, 0.1, 0.05)); // marker tray
+  for (const s of [-1, 1]) g.add(cyl(0.16, 9, '#6e4a2c', s * (BW / 2 - 2.2), BH / 2 + 4.3, -0.5, 0.16, 10)); // wooden poles rising above, as in the original
   g.position.set(BX, BY, BZ); g.userData = { c, m };
   return g;
 }
@@ -248,9 +269,9 @@ window.boot = (resolved, fonts) => {
   for (const [name, b64] of Object.entries(fonts)) { const f = new FontFace(name, `url(data:font/ttf;base64,${b64})`); f.load().then((x) => document.fonts.add(x)); document.fonts.add(f); }
   renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H, false); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputColorSpace = T.SRGBColorSpace; renderer.setScissorTest(true);
   glc = renderer.domElement; document.body.appendChild(glc);
-  scene = new T.Scene(); scene.fog = new T.Fog('#cfe6f7', 70, 260);
-  scene.add(new T.HemisphereLight('#e4f2ff', '#6f8f58', 1.15));
-  const sun = new T.DirectionalLight('#fff6e8', 1.9); sun.position.set(14, 26, 18); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; scene.add(sun);
+  scene = new T.Scene(); scene.fog = new T.Fog('#d3e2ee', 45, 230);
+  scene.add(new T.HemisphereLight('#eef5ff', '#8a8f86', 1.45));
+  const sun = new T.DirectionalLight('#fffaf0', 1.55); sun.position.set(14, 26, 18); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; scene.add(sun);
   scene.add(world()); board = whiteboard(); scene.add(board);
   for (const w of ['diggy', 'noob']) { chars[w] = r6(w); scene.add(chars[w]); }
   cam = new T.PerspectiveCamera(30, 16 / 9, 0.1, 900);
@@ -288,7 +309,7 @@ function drawBoard(t) {
   const st = boardState(t), u = board.userData, x = u.c.getContext('2d');
   const key = [...st.items.values()].map((i) => i.id + Math.min(1, (t - i.since) / 0.35).toFixed(2)).join() + st.arrows.map((a) => a.from + a.to + Math.min(1, (t - a.since) / 0.4).toFixed(2)).join() + [...st.glow].join() + (st.glow.size ? (Math.sin(t * 6) > 0 ? 1 : 0) : '');
   if (key === boardKey) return; boardKey = key;
-  x.fillStyle = '#f6f8fa'; x.fillRect(0, 0, u.c.width, u.c.height); x.fillStyle = 'rgba(120,140,160,0.06)'; for (let i = 0; i < 9; i++) x.fillRect(0, i * 90 + 30, u.c.width, 2);
+  x.fillStyle = '#e4e7ec'; x.fillRect(0, 0, u.c.width, u.c.height);
   const box2 = new Map();
   for (const it of st.items.values()) { const k = Math.min(1, (t - it.since) / 0.35), s = it.throw ? (k < 1 ? 0.85 + 0.15 * k : 1) : back(k); const [X, Y] = slot(it.at); box2.set(it.id, [X, Y, ...drawItem(x, it, X, Y, s * 1.6, st.glow.has(it.id) ? 0.5 + 0.5 * Math.sin(t * 6) : 0)]); }
   for (const a of st.arrows) {
