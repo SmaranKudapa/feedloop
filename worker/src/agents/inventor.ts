@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, CONCEPT_TAG, CLIP_FAMILY, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { allFormats, CONCEPT_TAG, CLIP_FAMILY, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
 import { channelFamily, channelFormats, needsConcept } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
@@ -241,10 +241,11 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
     let row: Partial<FormatRow> & Record<string, unknown>;
     let sampleUrl: string | null = null;
     if (fam === STORY_FAMILY && (p.kind !== 'variant' || !own.some((f) => f.id === p.base))) { p.kind = 'variant'; p.base = own.find((f) => !f.locked)?.id ?? 'story_tale'; } // the story engine can't be replaced
+    if (fam === STUDIO_FAMILY && (p.kind !== 'variant' || !own.some((f) => f.id === p.base))) { p.kind = 'variant'; p.base = own.some((f) => f.id === p.base) ? p.base : 'studio_lesson'; } // a new skit shape runs on the same stage
     if (p.kind === 'variant' && own.some((f) => f.id === p.base)) {
       row = { id, family: fam, label: String(p.label).slice(0, 28), pitch: p.pitch, tags: ['variant'], origin: 'variant', base: p.base, recipe: { fixed: p.fixed ?? {} }, guide: p.guide ?? p.design, min_competitors: p.min_competitors ?? null, max_competitors: p.max_competitors ?? null, countries: !!p.countries, broken: false };
       const def = fromRow(row as FormatRow)!;
-      if (fam !== STORY_FAMILY) { // a story variant only changes the plan's structure: there is nothing new to test-render without a script
+      if (fam !== STORY_FAMILY && fam !== STUDIO_FAMILY) { // a story or skit variant only changes the plan's structure: there is nothing new to test-render without a script
       const spec = sanitize({ template: id, hook: p.label, competitors: [], durationSec: 30, palette: {}, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, sound: {} }, 7, undefined, def);
       const res = await def.render({ ...spec, brand: brandFor(channel) }, dir);
       sampleUrl = await uploadSample(res.videoPath, id);

@@ -263,6 +263,54 @@ WHAT THE ENGINE DOES BY ITSELF
   }),
 };
 
+/** One Million Studios (render/studio/, studio/store.ts): Roblox scripting skits, the owner's NAS Group shorts in 3D (Dec 26 2026). */
+export const STUDIO_CRAFT = `HOW A SKIT TEACHES (from the owner's best explainer, "RemoteEvents & RemoteFunctions EXPLAINED", Dec 26 2026)
+- Start from something real Noob wants to make, in his words ("how do I make a button that gives me a coin?"), never from a definition.
+- ONE idea per line, in words a 12-year-old who has opened Studio twice understands. Everyday words; a Roblox name (RemoteEvent, LocalScript) is said once, then shown.
+- Each idea becomes a thing on the board the moment it is said: the item appears on the word that names it, and a red arrow shows which way the message goes.
+- The exact code appears only when it is named, as one short line in a code card, and it is real: copied from the complete scripts in "program", which are checked before anything is drawn.
+- Noob's questions are the ones a beginner really asks ("but how do they talk to each other?"), and his joke restates the idea in his own words, so a viewer can check they got it.
+- Diggy is a little tired of explaining but always helps; Noob is excited and a bit lost. Lines are short and spoken, like two friends: contractions, no lecture words.
+- End on Noob's payoff line (what he will make now), then the closing words. 45 to 58 seconds, 95 to 150 spoken words.
+- Never wrong: every claim about Roblox is true today (check the Creator Hub docs when unsure), every API name exists, and the code would work if pasted into Studio.`;
+const STUDIO_VOCAB = `THE PLAN (custom.studio)
+- title: at most 5 words for the top of the first shot ("Remote Events EXPLAINED!"). topic: the concept. facts: 2-4 things a viewer learns, plain and true.
+- lines: 8-16, each {who: "diggy"|"noob", say, set, diggy?, noob?, face?, add?, arrows?, remove?, clear?, glow?, pop?, code?, hold?}.
+  say: what is said, at most 18 words; it is also the caption. Write Roblox names the way they are written (RemoteEvent, FireServer); the voice reads them naturally.
+  set (a new set is a cut): lobby (both, two-shot), close_noob, close_diggy (close-ups for reactions and jokes), board (the whiteboard, both in front of it), board_close (closer on the newest item), board_angle (the board from the side), wide (high wide shot).
+  diggy / noob: what each does during the line: ${['idle', 'talk', 'point', 'point_board', 'wave', 'facepalm', 'shrug', 'think', 'cheer', 'throw', 'nod', 'shake_head', 'cross_arms', 'scratch_head', 'jump', 'clap', 'type', 'shock'].join(', ')} (the speaker talks by default).
+  face: {diggy?, noob?}: smile, grin, annoyed, worried, shock, smug, sad, sleepy.
+  add (board sets only): items pinned to the whiteboard [{id, kind, label?, at: [column 0-4, row 0-3], throw?}]. kind: a Studio class (Script, LocalScript, ModuleScript, RemoteEvent, RemoteFunction, BindableEvent, Part, Model, Folder, Player, Humanoid, Tool, Sound, ScreenGui, TextButton, TextLabel, Frame, IntValue, StringValue, BoolValue, Attachment, ProximityPrompt, ClickDetector, Camera, ReplicatedStorage, ServerScriptService, ServerStorage, StarterGui, StarterPlayer, Workspace, DataStore) drawn as its Explorer entry, or button (label = its text), coin, text (label = a few words), number, check, cross, question, server, client. An item lands on the word in "say" that names it. throw: Diggy throws it onto the board. Leave a free column between two items in one row.
+  arrows: red arrows between two items already on the board [{from, to, label?, curve?}], drawn after the line's items. remove / clear take items off. glow lights items up while the line is said.
+  pop (shots without the board): up to 3 items that pop up beside the speaker.
+  code: {top?, bottom?, key?, wrong?}: one line of code in the black bar above (top) and/or below (bottom) the picture; it stays for the rest of the shot; key = the word coloured red as the point. Every snippet must be in "program" (calls may leave out their arguments), except a card marked wrong ("top" or "bottom"): broken code on purpose, drawn with a red frame.
+  hold: silence after the line (0.15 normally, up to 1 for a "can you spot it?" beat).
+- end: the closing words ("follow to become a better scripter!").
+- program: the COMPLETE scripts the snippets come from [{name, kind: Script|LocalScript|ModuleScript, parent (where it lives, e.g. ServerScriptService), code}]. Modern Luau that runs today: game:GetService, WaitForChild with a type cast (:: RemoteEvent), task.wait, typed parameters. It is type-checked in strict mode with Roblox's API before the video is made; any error stops the video.`;
+const studioScript = (p: any) => (Array.isArray(p?.lines) ? p.lines.map((l: any, i: number) => `${i + 1}. [${l.set}] ${l.who === 'noob' ? 'Noob' : 'Diggy'}: "${l.say}"${l.add?.length ? ` | board +${l.add.map((a: any) => a.label ?? a.kind).join(', ')}` : ''}${l.arrows?.length ? ` | arrows ${l.arrows.map((a: any) => `${a.from}->${a.to}`).join(', ')}` : ''}${l.code ? ` | code: ${[l.code.top, l.code.bottom].filter(Boolean).join(' / ')}${l.code.wrong ? ' (one card is the bug, on purpose)' : ''}` : ''}${l.pop?.length ? ` | pops ${l.pop.map((x: any) => x.label ?? x.kind).join(', ')}` : ''}`).join('\n') : '');
+
+FAMILIES.studio = {
+  id: 'studio', label: 'Roblox scripting skits', vaultGroup: 'Studio',
+  about: 'Roblox Studio scripting explained as 3D skits that look like Roblox: Diggy teaches Noob at a whiteboard, with real, checked Luau code on screen (One Million Studios)',
+  ideator: `${STUDIO_CRAFT}
+
+WHAT THE ENGINE DOES BY ITSELF
+- Diggy speaks in the owner's cloned voice and Noob in the owner's cloned Nooby voice; every line is shown as a caption under the picture, blue for Diggy, yellow for Noob.
+- It draws the title above the picture in the first shot only, the closing words over the last shot, the whiteboard and everything on it, and the code cards in the black bars.
+- It type-checks "program" with Roblox's API (strict Luau) and draws nothing if it fails.
+
+${STUDIO_VOCAB}`,
+  formatLab: `A format here is a new SHAPE of scripting skit on the same engine (two characters, the whiteboard, code cards): a new way to teach or test one Roblox scripting or Studio skill, e.g. "Noob tries, Diggy fixes", "Myth or fact", "Explain it in 3 words", "Speedrun: make it in 30 seconds", "Rate my script". It is a variant: a guide that says how the lines go (who wants what, what the board shows, where the code appears, how it ends) and how long it runs.`,
+  review: (spec) => ({
+    script: studioScript((spec.custom as any)?.studio),
+    lastFrame: 'the last shot with big white closing words over it ("follow to become a better scripter!" or the plan\'s own)',
+    sense: 'a beginner who has barely opened Studio understands what each line says and why it matters, everything a line names is on the board or in a code card when it is named, the arrows point the way the message goes, Noob\'s question is a real beginner question, his joke restates the idea correctly, every statement about Roblox is true, and the code on screen matches what the line says',
+    notRandom: 'Items popping onto the board or being thrown on by Diggy, code cards sliding in, cuts between close-ups and the board, characters bouncing when they talk, and the closing words zooming in are the engine.',
+    text: 'the title above the picture in the first shot, the caption under the picture (exactly the words being said, blue for Diggy, yellow for Noob), Studio-style item names, button text and short words on the whiteboard, one line of code per card in the black bars, a red "BUG" tag over a card that is broken on purpose, and the closing words over the last shot',
+    extra: 'By design: blocky Roblox R6 characters without elbows or knees, the classic smiley face (Noob) and "^ ^" eyes (Diggy), a blue studded platform, bright Roblox colours, the picture in a letterbox band on black. The code on screen is one line of a longer script on purpose.',
+  }),
+};
+
 /** Channels whose kind of video has no engine yet. */
 export const NO_FAMILY: Family = {
   id: 'none', label: 'No engine yet',

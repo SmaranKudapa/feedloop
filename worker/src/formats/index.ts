@@ -15,6 +15,7 @@ import { renderStory } from '../render/story/render.js';
 import { renderClip } from '../render/clip.js';
 import { PICTURES } from '../render/creative.js';
 import { NEWS_VERSION, renderNews } from '../render/news/render.js';
+import { STUDIO_VERSION, renderStudio } from '../render/studio/render.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
 
@@ -96,7 +97,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
 export const STORY_VERSION = 'story-22'; // story-22 (Dec 26 2026): weapons only in beats that arm them, strikes that land, planned shots and sides kept, arrows that leave the picture or stay lodged, one stream of blessing light; story-21 (Dec 25 2026): fire behind people or in its altar, everyone whole in the frame, nobody inside somebody else, real babies; story-20 (Dec 25 2026): no sound on scene changes; story-19 (Dec 24 2026): finished narration, quiet score under it, names in Hindi sounds; // story-18 (Dec 24 2026): sprung motion, planted walks, trailing cloth, free paths, riding and coils, redrawn creatures, lit characters, cuts inside long beats, new colours; // story-17 (Dec 22 2026): videos kept under 60 s, title only for the first ~2.5 s, the opening shot moves at once, smaller files
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
-const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
+const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, studio_lesson: STUDIO_VERSION, studio_vs: STUDIO_VERSION, studio_bug: STUDIO_VERSION, studio_recipe: STUDIO_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ({ [STORY_FAMILY]: STORY_VERSION, [CRUSH_FAMILY]: CRUSH_VERSION }[getFormat(template)?.family ?? ''] ?? ENDING_VERSION);
 /** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
@@ -191,6 +192,36 @@ const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>)
  * town, revealed as true at the end. One format; what varies is the story and which middle jokes it uses.
  */
 export const NEWS_FAMILY = 'news';
+
+/**
+ * One Million Studios (family 'studio', engine render/studio/, planning studio/store.ts): Roblox scripting skits in the
+ * style of the owner's NAS Group shorts (Dec 26 2026). Diggy explains, Noob asks and jokes, the code is real and checked.
+ * The built-ins are four shapes of skit; the Format Lab invents more (variants: a new shape on the same engine).
+ */
+export const STUDIO_FAMILY = 'studio';
+const STUDIO_DESIGN = 'A Roblox-looking 3D skit with two characters: Diggy (black suit, metal bucket helmet with blue horns) explains and Noob (yellow head, green shirt, red cap) asks. The picture sits in a letterbox band on black; the title is written above it only in the first shot; captions under it are the exact words being said, blue for Diggy and yellow for Noob; white code cards slide into the black bars when code is named and stay for the rest of that shot; on the whiteboard, Studio-style items (an icon and a name), buttons, coins and words pop in or are thrown on by Diggy and red arrows join them; it ends on big white words ("follow to become a better scripter!") over the last shot. Faces and moves are big on purpose. The code on screen is short on purpose: one line from the full scripts, which were checked.';
+const studio = (d: Omit<FormatDef, 'family' | 'render' | 'minCompetitors' | 'maxCompetitors' | 'tags' | 'kind' | 'design'> & { design?: string }): FormatDef => ({
+  minCompetitors: 0, maxCompetitors: 0, ...d, tags: ['v1', 'studio'], kind: 'builtin', family: STUDIO_FAMILY,
+  design: [d.design, STUDIO_DESIGN].filter(Boolean).join(' '), render: (spec, dir, opts) => renderStudio(spec, dir, opts),
+});
+export const STUDIO_FORMATS: FormatDef[] = [
+  studio({
+    id: 'studio_lesson', label: 'Concept explained', pitch: 'One scripting idea explained in under a minute, at the whiteboard.',
+    guide: 'ONE concept (RemoteEvents, ModuleScripts, leaderstats, raycasting, TweenService...). Noob opens by wanting to make something real that needs it ("how do I make a button that gives me a coin?"). Diggy reacts in one short line, then explains at the board in 4 to 7 short lines, building a picture of it out of items and arrows, one piece per line. Noob asks the question a beginner would really ask, and Diggy answers it with the code. Noob makes one joke that restates the idea in his own words (that is how a viewer checks they got it). Noob ends on a payoff line about what he will make now. 45 to 58 seconds.',
+  }),
+  studio({
+    id: 'studio_vs', label: 'X vs Y', pitch: 'Two things beginners mix up, side by side, and when to use each.',
+    guide: 'TWO things beginners mix up (FindFirstChild vs WaitForChild, Script vs LocalScript, wait vs task.wait, Touched vs ProximityPrompt...). Noob has a bug because he used the wrong one. Diggy puts the two side by side on the board (one column each, a check and a cross under each), says in one line what each does, shows each one\'s code, and ends on a one-line rule for when to use which. Noob restates the rule as a joke. 40 to 55 seconds.',
+  }),
+  studio({
+    id: 'studio_bug', label: 'Spot the bug', pitch: 'Noob\'s script doesn\'t work; can you see why before Diggy says it?',
+    guide: 'Noob\'s script has ONE classic beginner bug (a LocalScript changing leaderstats, WaitForChild missing, a Touched event firing many times, a typo in a service name...). Open on Noob proudly showing his broken line in a code card, then it fails (shock face). Diggy asks the viewer to spot it ("can you see it?"), gives one second of silence, then circles it: the board shows why it breaks with items and arrows, and the bottom card shows the fixed line. The broken line goes in a code card marked wrong (code.wrong: "top"), so it gets a red frame and is not checked; "program" holds only the fixed, working scripts, and the fixed line in the bottom card comes from them. 35 to 50 seconds.',
+  }),
+  studio({
+    id: 'studio_recipe', label: 'How to make it', pitch: 'How to make one thing from a popular game, step by step, with the real code.',
+    guide: 'How to make ONE mechanic people want (a kill brick, a jump pad, a morph pad, a coin that spins and gives cash, a door that opens with a key, a mechanic from a game that is trending). Noob wants it for his game. Diggy builds it in 3 or 4 steps on the board: the parts and scripts it needs (items), how they connect (arrows), and the one key line of each step in a code card. Noob tries it at the end (cheer) or breaks it in a funny way and Diggy fixes it in one line. 45 to 58 seconds.',
+  }),
+];
 
 export const FORMATS: FormatDef[] = [
   clip({
@@ -451,6 +482,7 @@ export const FORMATS: FormatDef[] = [
     pitch: 'Teams capture grid cells until one owns the map.',
     guide: '2-4 teams capture enemy cells. params: grid 18-32, speed 800-1100, power 2-5, ballsPerTeam 1-3. durationSec 25-35.',
   }),
+  ...STUDIO_FORMATS,
 ];
 
 // ---------------------------------------------------------------- dynamic registry

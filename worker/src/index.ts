@@ -31,7 +31,7 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY, STUDIO_FAMILY } from './formats/index.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -116,8 +116,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News finds its stories itself (news/store.ts); the scout's trend search costs money and nothing there would read it
-    if (channelFamily(ch) !== NEWS_FAMILY && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News and the studio skits find their stories and topics themselves (news/store.ts, studio/store.ts); the scout's trend search costs money and nothing there would read it
+    if (channelFamily(ch) !== NEWS_FAMILY && channelFamily(ch) !== STUDIO_FAMILY && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save

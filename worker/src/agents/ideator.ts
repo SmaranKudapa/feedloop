@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
@@ -10,6 +10,7 @@ import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
 import { planClip } from '../clips/store.js';
 import { planNews } from '../news/store.js';
+import { planStudio } from '../studio/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -262,6 +263,19 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
       return r;
     }
+    // One Million Studios: the format is picked here (variety and results), the skit is written from a topic found over time (studio/store.ts)
+    if (channelFamily(channel) === STUDIO_FAMILY) {
+      const own = (await liveFormats(channel)).filter((x) => x.def.family === STUDIO_FAMILY);
+      if (!own.length) throw new Error(`${channel.name} has no skit formats yet.`);
+      const { data: recent } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).order('created_at', { ascending: false }).limit(4);
+      const used = (recent ?? []).map((r: any) => r.spec?.template).filter(Boolean) as string[];
+      const varied = own.map((x) => ({ ...x, weight: x.def.id === used[0] && own.length > 1 ? 0 : x.weight * 0.35 ** used.filter((t) => t === x.def.id).length }));
+      const def = (await debutFormat(channel, own)) ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : own);
+      await run.log(`Format for this slot: ${def.label}`);
+      const r = await planStudio(channel, post, run, def, own.map((x) => x.def));
+      await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
     let live = await liveFormats(channel);
     // Math War: only formats that can run now (a ball debuts in a 1v1 first; a bracket needs 8 debuted balls)
     if (channelFamily(channel) === MATH_FAMILY) { const ok = await mathAvailable(channel); live = live.filter((x) => ok.has(x.def.id)).map((x) => ({ ...x, def: seasonFormat(x.def, channel) })); }
@@ -403,6 +417,11 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     if (def.family === CLIP_FAMILY) {
       const r = await planClip(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
       await run.ok(`New cut: "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
+    if (def.family === STUDIO_FAMILY) {
+      const r = await planStudio(channel, post, run, def, [def], { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
+      await run.ok(`Rewrote "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption, spec: r.spec });
       return r;
     }
     if (def.family === NEWS_FAMILY) {

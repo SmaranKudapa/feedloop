@@ -1,0 +1,27 @@
+{
+  "title": "Remote Events EXPLAINED!",
+  "topic": "RemoteEvents and RemoteFunctions",
+  "facts": ["Scripts run on the server, LocalScripts on the client", "A RemoteEvent sends a one-way message between client and server", "A RemoteFunction sends a message and waits for an answer"],
+  "lines": [
+    { "who": "noob", "say": "Diggy, how do I make a button that gives me a coin when I click it?", "set": "lobby", "noob": "wave", "pop": [{ "kind": "button", "label": "+1 COIN!" }, { "kind": "coin" }] },
+    { "who": "diggy", "say": "I explained this seven times!", "set": "close_diggy", "diggy": "facepalm", "face": { "diggy": "annoyed" } },
+    { "who": "diggy", "say": "Alright, listen up. There are two types of scripts.", "set": "board", "diggy": "point_board" },
+    { "who": "diggy", "say": "Scripts run on the server.", "set": "board", "add": [{ "id": "script", "kind": "Script", "at": [1, 2], "throw": true }] },
+    { "who": "diggy", "say": "And LocalScripts run on the client.", "set": "board", "add": [{ "id": "local", "kind": "LocalScript", "at": [1, 0], "throw": true }] },
+    { "who": "diggy", "say": "The server manages the game data, so the coins.", "set": "board", "add": [{ "id": "coin", "kind": "coin", "at": [3, 2] }], "arrows": [{ "from": "script", "to": "coin" }] },
+    { "who": "diggy", "say": "The client manages what each player sees, so the button.", "set": "board", "add": [{ "id": "btn", "kind": "button", "label": "+1 COIN!", "at": [3, 0] }], "arrows": [{ "from": "local", "to": "btn" }] },
+    { "who": "noob", "say": "But how do they talk to each other?", "set": "board", "noob": "scratch_head", "face": { "noob": "worried" } },
+    { "who": "diggy", "say": "The client fires a RemoteEvent, which sends a signal to the server.", "set": "board_close", "add": [{ "id": "re", "kind": "RemoteEvent", "at": [2, 1], "throw": true }], "arrows": [{ "from": "local", "to": "re", "curve": -0.3 }, { "from": "re", "to": "script", "curve": -0.3 }], "code": { "top": "event:FireServer()", "bottom": "event.OnServerEvent:Connect(giveCoin)", "key": "FireServer" } },
+    { "who": "noob", "say": "Does it work both ways?", "set": "board", "noob": "think" },
+    { "who": "diggy", "say": "Yep. The server can fire it back to one player.", "set": "board", "diggy": "nod", "code": { "top": "event:FireClient(player, coins)", "bottom": "event.OnClientEvent:Connect(showCoins)", "key": "FireClient" } },
+    { "who": "noob", "say": "So they just yell at each other and never wait for an answer?", "set": "close_noob", "noob": "shrug", "face": { "noob": "smug" }, "pop": [{ "kind": "LocalScript" }, { "kind": "Script" }] },
+    { "who": "diggy", "say": "Exactly. If you need an answer back, use a RemoteFunction. It waits for the reply.", "set": "board_angle", "diggy": "point_board", "add": [{ "id": "rf", "kind": "RemoteFunction", "at": [2, 3] }], "code": { "top": "local coins = getCoins:InvokeServer()", "key": "InvokeServer" } },
+    { "who": "diggy", "say": "Got it?", "set": "board", "diggy": "cross_arms", "face": { "diggy": "smug" } },
+    { "who": "noob", "say": "Yay! Now I can make my own coin game!", "set": "lobby", "noob": "cheer", "face": { "noob": "grin" }, "hold": 0.4 }
+  ],
+  "end": "follow to become a better scripter!",
+  "program": [
+    { "name": "CoinServer", "kind": "Script", "parent": "ServerScriptService", "code": "--!strict\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal event = ReplicatedStorage:WaitForChild(\"CoinEvent\") :: RemoteEvent\nlocal getCoins = ReplicatedStorage:WaitForChild(\"GetCoins\") :: RemoteFunction\nlocal coinsByPlayer: { [Player]: number } = {}\n\nlocal function giveCoin(player: Player)\n\tlocal coins = (coinsByPlayer[player] or 0) + 1\n\tcoinsByPlayer[player] = coins\n\tevent:FireClient(player, coins)\nend\n\nevent.OnServerEvent:Connect(giveCoin)\n\ngetCoins.OnServerInvoke = function(player: Player): number\n\treturn coinsByPlayer[player] or 0\nend\n" },
+    { "name": "CoinButton", "kind": "LocalScript", "parent": "StarterGui.ScreenGui.CoinButton", "code": "--!strict\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal event = ReplicatedStorage:WaitForChild(\"CoinEvent\") :: RemoteEvent\nlocal getCoins = ReplicatedStorage:WaitForChild(\"GetCoins\") :: RemoteFunction\nlocal button = script.Parent :: TextButton\n\nlocal function showCoins(coins: number)\n\tbutton.Text = \"Coins: \" .. coins\nend\n\nbutton.Activated:Connect(function()\n\tevent:FireServer()\nend)\n\nevent.OnClientEvent:Connect(showCoins)\n\nlocal coins = getCoins:InvokeServer()\nshowCoins(coins)\n" }
+  ]
+}

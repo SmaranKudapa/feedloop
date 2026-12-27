@@ -15,7 +15,8 @@
     "once": "tsx src/index.ts --once",
     "story:preview": "tsx src/render/story/preview.ts",
     "story:poses": "tsx src/render/story/posesheet.ts",
-    "news:sample": "tsx src/render/news/sample.ts"
+    "news:sample": "tsx src/render/news/sample.ts",
+    "studio:sample": "tsx src/render/studio/sample.ts"
   },
   "keywords": [],
   "author": "",
