@@ -33,7 +33,7 @@ class Epic(Toon):
         pen.shape(path, s.skin, J['lw'], S * .035, inner)
         if s.armor and front:
             q = smooth([pt(-.80, .12, .75), pt(-.35, .05, 1.1), pt(0, .03, 1.15), pt(.35, .05, 1.1), pt(.80, .12, .75), pt(.78, -.18, .85), pt(.45, -.36, 1.1), pt(0, -.42, 1.15), pt(-.45, -.36, 1.1), pt(-.78, -.18, .85)], True, .5); q = skia.Op(q, path, skia.PathOp.kIntersect_PathOp) or q; pen.shape(q, s.armor, J['lw'] * 1.4, S * .02, lambda c: [c.drawPath(smooth([pt(-.78, y, .8), pt(0, y - .11, 1.15), pt(.78, y, .8)], False), paint(GOLDD, .6, stroke=S * .005)) for y in (-.02, -.12, -.22)]); m = pt(0, -.12, 1.2); pen.dot(m, S * .015, s.gem); pen.dot(m - V(1, 1) * S * .004, S * .004, '#ffd0c8')
-        if front: s.necklace_(pen, pt, S)
+        if front: pen.c.save(); pen.c.clipPath(path, True); s.necklace_(pen, pt, S); pen.c.restore()
         if s.sash:
             k = 1 if front else -1; P = curve([pt(-.98 * 1, .26, .1 * k), pt(-.62, .10, .95 * k), pt(-.05, -.16, 1.15 * k), pt(.42, -.42, 1.05 * k), lp(.98, .16, .45 * k), lp(1.30, -.02, .1 * k)], 6); w = S * .034; cl_ = skia.Op(path, rib([H_ + n3 * S, H_ - n3 * S], [S * .02] * 2), skia.PathOp.kDifference_PathOp) or path; rb = skia.Op(rib(P, np.full(len(P), w), False, False), cl_, skia.PathOp.kIntersect_PathOp)
             rb and pen.shape(rb, s.sash, J['lw'], S * .02, lambda c: [c.drawPath(smooth(P + perp(uni(P[-1] - P[0])) * w * o, False), paint(cc, al, stroke=S * ww_)) for o, cc, al, ww_ in ((-.86, GOLDL, .9, .006), (.86, GOLDC, .9, .006), (-.25, '#2a0f18', .22, .004), (.3, '#2a0f18', .22, .004))])
