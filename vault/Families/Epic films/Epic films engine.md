@@ -1,0 +1,17 @@
+---
+type: family
+family: "epic"
+tags: [family, engine]
+---
+# Epic films engine
+
+Makes old Indian tales into wordless one-minute films (`worker/src/render/epic/`, planning in `worker/src/epic/`, family `epic` in `worker/src/families.ts`). It is the engine of *Hanuman's Leap*, the film made with Smaran on December 28 and 29, 2026. Facts about what it does, not taste: a channel's taste lives in its Channel instructions (a new channel starts with the rules he gave while that film was made).
+
+- **The standard.** `render/epic/films/hanumans-leap.js` is the approved film in the engine's own format. Agents read all of it before they draw, and it has to keep rendering exactly the same: check that after every change to the engine.
+- **How a film is made.** 1. Pick a tale and check it against its source. 2. A storyboard on the beat grid. 3. A second director rewrites whatever isn't excellent. 4. New creatures, things and people are designed and looked at. 5. The shots are written five at a time; every one is drawn, measured and fixed. 6. A stranger who knows nothing tells what they saw, and the weakest shots are rebuilt.
+- **It takes several runs.** Planning stops after about 35 minutes so other channels get their turn, and goes on from the saved step in the next run.
+- **Measured in every shot:** does the code run, is everybody still moving at the cut, do faces cover each other, is the main face in the picture, is the picture empty or standing still, are there words that aren't the title, a name or a sound. **Over the whole film:** enough big places with small figures, dark and colourful parts, length, impact frames on cuts. **Music:** strokes on the beat, the same rhythm in every bar.
+- **Built into the drawing, so no agent has to remember it:** breathing and follow-through, necks, palms and backs of hands, fists that close round a handle, small things held between thumb and fingers, one horizon for sea and land, Hanuman's happy face.
+- **Music** is composed for each film (`worker/scripts/epic_score.py`): the urumi groove Smaran sent as a reference (or kuthu), played on real drum samples, a melody in the drums' rhythm in one of seven ragas, hits on the impact frames and the smooth urumi groan where something grows or bursts out.
+- **The channel's own drawings.** What was designed for an approved film is kept, so the next film can use the same Garuda again.
+- **Safety.** Shots are code an agent wrote, so they run in a child process without keys that can only touch its own folder.

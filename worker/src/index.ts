@@ -24,6 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
+import { isFilmPause } from './epic/store.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
@@ -31,7 +32,7 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, EPIC_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -116,8 +117,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News finds its stories itself (news/store.ts); the scout's trend search costs money and nothing there would read it
-    if (channelFamily(ch) !== NEWS_FAMILY && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News and the epic films find their stories themselves (news/store.ts, epic/store.ts); the scout's trend search costs money and nothing there would read it
+    if (![NEWS_FAMILY, EPIC_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
@@ -202,7 +203,9 @@ async function tick(): Promise<boolean> {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         // no reviewer available (e.g. AI usage limit): never post unreviewed; try again next run
-        if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
+        // a film that isn't finished yet lets the other channels go first, then goes on where it stopped
+        if (isFilmPause(e)) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+        else if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
         else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
     }

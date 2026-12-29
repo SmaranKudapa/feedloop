@@ -32,6 +32,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
+  { id: 'epic_film', family: 'epic', label: 'Epic film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', tags: ['v1', 'epic'] },
   { id: 'moo_news', family: 'news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', tags: ['v1', 'news'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },
   { id: 'ring_escape', family: 'physics-sim', label: 'Ring escape', pitch: 'Balls break out of spinning rings.', tags: ['legacy'] },
