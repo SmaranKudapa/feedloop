@@ -1,0 +1,59 @@
+# Ithihasa: draws a Blender scene on many free machines at once, then joins the pieces.
+# Runs when a branch called epic-render is pushed. The finished video goes to the branch epic-out.
+name: epic
+on: { push: { branches: [epic-render] } }
+permissions: { contents: write }
+concurrency: { group: epic, cancel-in-progress: true }
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - run: npm ci && npx tsx epic/voice.ts epic/leap_say.json ../say
+        working-directory: worker
+      - uses: actions/upload-artifact@v4
+        with: { name: say, path: say }
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy: { fail-fast: false, max-parallel: 16, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/cache@v4
+        with: { path: ~/epic-data, key: epic-data-1 }
+      - run: bash worker/epic/fetch.sh && pip install -q bpy==5.3.1 && sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 > /dev/null
+      - run: python3 worker/epic/leap.py --out frames --part ${{ matrix.part }}/16 --size 1080x1920 --spp 24 | grep -E "^(frame|total|Trace)|Error"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'frames-${{ matrix.part }}', path: frames, compression-level: 0 }
+  join:
+    needs: [voice, draw]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && pip install -q numpy scipy soundfile
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'frames-*', path: frames, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: say, path: say }
+        continue-on-error: true
+      - run: |
+          ls frames | wc -l; python3 worker/epic/sound.py say mix.wav
+          bash worker/epic/finish.sh frames mix.wav ithihasa-leap.mp4
+      - run: |
+          mkdir out && cp ithihasa-leap.mp4 mix.wav out/ && cp -r say out/say || true
+          cd out && git init -q -b epic-out && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add -A && git commit -qm "render" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" epic-out
