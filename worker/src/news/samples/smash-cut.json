@@ -75,6 +75,7 @@
   {
    "gag": "smash_cut",
    "say": "A hundred and twenty people ran a *marathon* inside a furniture store.",
+   "tone": "bright and brisk, a sports report",
    "set": "store",
    "mood": "day",
    "cam": {
@@ -174,6 +175,7 @@
   {
    "gag": "smash_cut",
    "say": "It was *calm* and very *organized.*",
+   "tone": "very calm and proud, completely sure of it",
    "cut": true,
    "mood": "cozy",
    "music": "soft",
@@ -397,6 +399,7 @@
   {
    "gag": "smash_cut",
    "say": "Everyone got a *medal.*",
+   "tone": "pleased, as if nothing had happened",
    "mood": "cozy",
    "music": "soft",
    "cam": {

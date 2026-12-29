@@ -1,4 +1,4 @@
-/** Renders a Moo News plan: narration (Kokoro), the 3D stage in headless Chrome, sound, and one MP4. */
+/** Renders a Moo News plan: narration (Qwen3-TTS, acted line by line), the 3D stage in headless Chrome, sound, and one MP4. */
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -6,16 +6,16 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { ensureVoiceModel } from '../../story/voice.js';
 import type { RenderResult } from '../render.js';
 import type { SimSpec } from '../types.js';
-import { check, guessVoice, spoken, timeline, VOCAB, type LineVoice, type NewsPlan, type Resolved } from './plan.js';
+import { check, guessVoice, spoken, timeline, VOCAB, type LineVoice, type NewsPlan, type Resolved, type Shot } from './plan.js';
 import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-10';
-export const NEWS_VOICE = 'am_puck';
+export const NEWS_VERSION = 'news-11';
+/** The narrator the owner picked by ear on Dec 29 2026 (voice 2 of 5): it takes a tone for every line. */
+export const NEWS_VOICE = 'Aiden';
 
 /** Chrome: on GitHub's runner it is already installed; CHROME_PATH points anywhere else. */
 function chromePath(): string {
@@ -38,24 +38,27 @@ export async function openStage(r: Resolved): Promise<{ page: Page; close: () =>
 const frame = async (page: Page, t: number, q = 0.93) => Buffer.from(((await page.evaluate(([a, b]) => (window as any).frame(a, b), [t, q])) as string).split(',')[1], 'base64');
 
 /**
- * The narrator's own Python: the reader that knows how a word sounds in its sentence (misaki, spaCy) wants newer packages
- * than Guru Tales' voices. Made the first time a Moo News video is rendered in a run (under a minute). NEWS_PYTHON points at an existing one.
+ * The narrator's own Python (its packages clash with Guru Tales' voices). Made the first time a Moo News video is rendered in a run
+ * (a few minutes with the model's 4.5 GB, which stays out of the shared Hugging Face cache). NEWS_PYTHON points at an existing one.
  */
 let python: Promise<string> | null = null;
 const newsPython = () => (python ??= (async () => {
   if (process.env.NEWS_PYTHON && existsSync(process.env.NEWS_PYTHON)) return process.env.NEWS_PYTHON;
-  const dir = join(homedir(), 'news-venv'), py = join(dir, 'bin', 'python'), done = join(dir, 'ready-1'); if (existsSync(done)) return py;
-  const run = (cmd: string, args: string[]) => new Promise<void>((res, rej) => execFile(cmd, args, { timeout: 10 * 60_000, maxBuffer: 1 << 25 }, (e, _o, err) => (e ? rej(new Error(`Couldn't set up the narrator: ${e.message}\n${String(err).slice(-800)}`)) : res())));
+  const dir = join(homedir(), 'moo-venv'), py = join(dir, 'bin', 'python'), done = join(dir, 'ready-1'); if (existsSync(done)) return py;
+  const run = (cmd: string, args: string[]) => new Promise<void>((res, rej) => execFile(cmd, args, { timeout: 15 * 60_000, maxBuffer: 1 << 25 }, (e, _o, err) => (e ? rej(new Error(`Couldn't set up the narrator: ${e.message}\n${String(err).slice(-800)}`)) : res())));
   await run(process.env.PYTHON || 'python3', ['-m', 'venv', '--clear', dir]);
-  await run(py, ['-m', 'pip', 'install', '-q', 'kokoro-onnx==0.6.1', 'misaki==0.9.4', 'spacy==3.8.21', 'num2words', 'onnx', 'soundfile', 'https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl']);
+  await run(py, ['-m', 'pip', 'install', '-q', '--no-cache-dir', 'torch==2.8.0', 'torchaudio==2.8.0', '--index-url', 'https://download.pytorch.org/whl/cpu']);
+  await run(py, ['-m', 'pip', 'install', '-q', '--no-cache-dir', 'qwen-tts==0.1.1', 'faster-whisper', 'soundfile']);
   writeFileSync(done, new Date().toISOString()); return py;
 })().catch((e) => { python = null; throw e; }));
 
+/** A line without a tone of its own (older plans) is said the way its part of the episode usually is. */
+const toneOf = (s: Shot) => s.tone || ({ story: 'plain, matter-of-fact, a little amused', reveal: 'firm and clear, like a news anchor who still can\'t believe it', explain: 'warm and plain', ending: 'dry and flat, dead serious' } as const)[s.part];
 /** Speaks every line; returns one voice per shot (null = nothing is said). */
 async function speak(plan: NewsPlan, dir: string): Promise<{ voices: (LineVoice | null)[]; wav: (i: number) => string }> {
-  const files = await ensureVoiceModel(), py = await newsPython(); mkdirSync(dir, { recursive: true }); const job = join(dir, 'job.json');
-  writeFileSync(job, JSON.stringify({ ...files, voice: NEWS_VOICE, lines: plan.shots.map((s) => ({ text: spoken(s.say), speed: s.speed, cut: s.cut, sounds: Object.fromEntries((plan.say_as ?? []).map((x) => [x.word, x.like])) })) }));
-  const out = await new Promise<string>((res, rej) => execFile(py, [join(ROOT, 'scripts/tts_news.py'), job, dir], { timeout: 8 * 60_000, maxBuffer: 1 << 25 }, (e, o, err) => (e ? rej(new Error(`Narration failed: ${e.message}\n${String(err).slice(-800)}`)) : res(o))));
+  const py = await newsPython(); mkdirSync(dir, { recursive: true }); const job = join(dir, 'job.json');
+  writeFileSync(job, JSON.stringify({ voice: NEWS_VOICE, lines: plan.shots.map((s) => ({ text: spoken(s.say), tone: toneOf(s), speed: s.speed, cut: s.cut, sounds: Object.fromEntries((plan.say_as ?? []).map((x) => [x.word, x.like])) })) }));
+  const out = await new Promise<string>((res, rej) => execFile(py, [join(ROOT, 'scripts/tts_moo.py'), job, dir], { timeout: 40 * 60_000, maxBuffer: 1 << 25, env: { ...process.env, HF_HOME: join(homedir(), 'moo-models') } }, (e, o, err) => (e ? rej(new Error(`Narration failed: ${e.message}\n${String(err).slice(-800)}`)) : res(o))));
   const r = JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? '{}'); if (!r.lines) throw new Error('Narration failed: no timing output');
   return { voices: r.lines.map((l: LineVoice) => (l.words.length ? l : null)), wav: (i) => join(dir, `line-${i}.wav`) };
 }

@@ -24,6 +24,7 @@
   {
    "gag": "dead_silence",
    "say": "A judge came to measure the loudest *meow* in the world.",
+   "tone": "hushed and important, like the start of a championship",
    "set": "living_room",
    "mood": "cozy",
    "cam": {
@@ -146,6 +147,7 @@
   {
    "gag": "dead_silence",
    "say": "So the judge went *home.*",
+   "tone": "tired and disappointed, packing up",
    "music": "none",
    "cam": {
     "size": "wide",

@@ -32,6 +32,7 @@
   {
    "gag": "cartoon",
    "say": "There was a very big *sign.*",
+   "tone": "plain and clear, a safety instruction",
    "set": "field",
    "mood": "day",
    "music": "beat",
@@ -91,6 +92,7 @@
   {
    "gag": "cartoon",
    "say": "He read it in the *air.*",
+   "tone": "calm, a little too late",
    "music": "none",
    "cam": {
     "size": "wide",
@@ -175,6 +177,7 @@
   {
    "gag": "cartoon",
    "say": "He is *fine.*",
+   "tone": "flat, clearly not true",
    "set": "cave",
    "mood": "day",
    "music": "soft",
