@@ -22,24 +22,24 @@ def sky(c, cam, t, mood='day', sun=(6., 22., -120), rays=True, clouds=6, stars=T
     for i in range(clouds): x = ((q.uniform(-1, 1) * 70 + t * (.8 + .5 * (i % 3)) + 80) % 160) - 80; p = cam((x, 14 + q.uniform(0, 44), -130 + i * 3)); puff(c, float(p[0]), float(p[1]), float((7 + 6 * q.uniform()) * p[2]), lo, hi, 0, i + seed)
 def cloudsea(c, cam, t, mood='day', y=-6, speed=0., n=26, seed=2):
     """Clouds to fly over: they stream past at speed (m/s)."""
-    cols = MOODS[mood][0]; q = np.random.default_rng(seed); L = []
-    for i in range(n): x, z = q.uniform(-42, 42), -(((q.uniform(0, 90) - speed * t) % 90) + 4); L.append((z, x, q.uniform(2.5, 6), i))
+    n = n * 2 if WIDE else n; cols = MOODS[mood][0]; q = np.random.default_rng(seed); L = []
+    for i in range(n): x, z = q.uniform(-42, 42) * (1.9 if WIDE else 1), -(((q.uniform(0, 90) - speed * t) % 90) + 4); L.append((z, x, q.uniform(2.5, 6), i))
     for z, x, r, i in sorted(L): p = cam((x, y + r * .15, z)); (p[3] > 3.5) and puff(c, float(p[0]), float(p[1]), float(r * p[2]), mix(cols[2], cols[4], .35), lite(cols[1], .4), 0, i, False)
 def hills(c, cam, mood='day', seed=0, far=-85, near=-60, h=(9, 6)):
     hz = horizon(cam); _, _, a, b, _ = MOODS[mood]
-    for z, col, k, hh in ((far, a, seed, h[0]), (near, b, seed + 3, h[1])): P = [cam((x, hh * (.55 + .30 * math.sin(x * .11 + k) + .22 * math.sin(x * .27 + k * 2)), z)) for x in range(-90, 91, 4)]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, hz + 8), (-1500, hz + 8)]), paint(col))
+    for z, col, k, hh in ((far, a, seed, h[0]), (near, b, seed + 3, h[1])): P = [cam((x, hh * (.55 + .30 * math.sin(x * .11 + k) + .22 * math.sin(x * .27 + k * 2)), z)) for x in range(*((-170, 171, 4) if WIDE else (-90, 91, 4)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, hz + 8), (-1500, hz + 8)]), paint(col))
 def peaks(c, cam, mood='day', seed=0, z=-95, h=34, n=6, snow=True):
     """Himalaya."""
-    q = np.random.default_rng(seed); hz = horizon(cam); a = mix(MOODS[mood][2], '#5a6ab8', .55)
+    n = n + 5 if WIDE else n; q = np.random.default_rng(seed); hz = horizon(cam); a = mix(MOODS[mood][2], '#5a6ab8', .55)
     for i in range(n):
         x = (i - (n - 1) / 2) * 26 + q.uniform(-6, 6); H_ = h * q.uniform(.65, 1.1); w = H_ * .85; at = lambda u, v: cam((x + u * w, v * H_, z + i % 2 * 8))[:2]; col = mix(a, '#ffffff', .12 * (i % 2)); top = at(0, 1); c.drawPath(poly([at(-1, 0), at(-.45, .52), at(-.30, .60), top, at(.22, .70), at(.42, .50), at(1, 0)]), paint(col)); c.drawPath(poly([top, at(.22, .70), at(.42, .50), at(1, 0), at(.18, 0), at(.06, .45)]), paint(mix(col, '#1a1a4a', .22)))
         snow and (c.drawPath(poly([top, at(.17, .78), at(.10, .72), at(.02, .80), at(-.06, .70), at(-.13, .78), at(-.18, .74)]), paint('#ffffff', .95)), c.drawPath(poly([top, at(.17, .78), at(.10, .72), at(.04, .78)]), paint('#b8cce8', .9)))
-def ground(c, cam, cols, seed=0, x=30):
+def ground(c, cam, cols, seed=0, x=90 if WIDE else 30):
     """Rolling bands of earth or grass, far to near."""
     hz = horizon(cam); c.drawRect(skia.Rect.MakeLTRB(-1500, hz - 1, W + 1500, H + 3000), paint(cols[0]))
-    for i, col in enumerate(cols): z = (-40, -20, -10, -5, -2.2)[i % 5] if i else -58; P = [cam((q, .0, z + .35 * math.sin(q * .9 + i * 2 + seed) * (1 + abs(z) * .03))) for q in np.linspace(-x - 20, x + 20, 61)]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(col))
+    for i, col in enumerate(cols): z = (-40, -20, -10, -5, -2.2)[i % 5] if i else -58; P = [cam((q, .0, z + .35 * math.sin(q * .9 + i * 2 + seed) * (1 + abs(z) * .03))) for q in np.linspace(-x - 20, x + 20, 141 if WIDE else 61)]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(col))
 def tufts(c, cam, t, n=60, col='#3f7d3c', flower='#fff6dc', seed=0, wide=5.):
-    q = np.random.default_rng(seed)
+    q = np.random.default_rng(seed); n, wide = (n * 2, wide * 2) if WIDE else (n, wide)
     for i in range(n):
         p = cam((q.uniform(-wide, wide), 0, q.uniform(-8, .8))); g = float(p[2]) * .055
         if p[3] > .8: x, y = map(float, p[:2]); b = math.sin(t * 2 + i) * g * .25; [c.drawLine(x + k * g * .35, y, x + k * g * .9 + b, y - g * (1.5 - abs(k) * .4), paint(col, stroke=max(2, g * .22))) for k in (-1, 0, 1)]; flower and i % 6 == 0 and (c.drawCircle(x + b, y - g * 1.7, g * .42, paint(flower)), c.drawCircle(x + b, y - g * 1.7, g * .17, paint('#ffb52a')))
@@ -51,9 +51,9 @@ def bigtree(c, cam, p, h, t, mood='day', seed=0, col='#2a8a5a', hi='#5cc478', tr
     for i, (x, y, r) in enumerate(((-.36, .64, .20), (.38, .64, .20), (-.16, .70, .22), (.18, .72, .23), (-.30, .84, .19), (.30, .85, .20), (0, .92, .25))): e = at(x, y); puff(c, float(e[0]), float(e[1]), s * r, mix(col, '#0a2a2a', .16 * (i < 2)), hi, lw, seed * 9 + i, False)
 def forest(c, cam, t, mood='day', dense=1., seed=0, path=True):
     """Deep in the woods: tall trunks at many distances, light falling through, ferns."""
-    sky(c, cam, t, mood, clouds=0); hills(c, cam, mood, seed); g = [shade(mood, k) for k in ('#2f7a52', '#3f8e52', '#57a052', '#6eb054', '#84bc5a')]; ground(c, cam, g, seed); q = np.random.default_rng(seed + 11); L = [(z, q.uniform(-1, 1)) for z in np.linspace(-34, -5.5, int(18 * dense))]; fog = MOODS[mood][0][2]
+    sky(c, cam, t, mood, clouds=0); hills(c, cam, mood, seed); g = [shade(mood, k) for k in ('#2f7a52', '#3f8e52', '#57a052', '#6eb054', '#84bc5a')]; ground(c, cam, g, seed); q = np.random.default_rng(seed + 11); L = [(z, q.uniform(-1, 1)) for z in np.linspace(-34, -5.5, int((40 if WIDE else 18) * dense))]; fog = MOODS[mood][0][2]
     for i, (z, u) in enumerate(L):
-        x = u * (4 - z * .55); x += (2.6 if x > 0 else -2.6) * (abs(x) < 2.6); d = cl((-z - 5) / 30); p = cam((x, 0, z)); s = float(p[2]); h = 6.9; b = p[:2]
+        x = u * (4 - z * (1.15 if WIDE else .55)); x += (2.6 if x > 0 else -2.6) * (abs(x) < 2.6); d = cl((-z - 5) / 30); p = cam((x, 0, z)); s = float(p[2]); h = 6.9; b = p[:2]
         if p[3] < 2: continue
         col = mix(shade(mood, ('#6a4430', '#7a4e34', '#5a3c34')[i % 3]), fog, .62 * d); w = s * q.uniform(.28, .5); flat(c, rib(curve([b + V(0, s * .1), b + V(w * .1, -s * 3), b + V(-w * .1, -s * h)], 5), np.interp(np.linspace(0, 1, 11), [0, .12, 1], [w * .85, w * .5, w * .4])), col, max(1.2, s * .012)); lf = mix(shade(mood, ('#1f7a52', '#2f9058', '#3f9e4e')[i % 3]), fog, .5 * d); [puff(c, float(b[0] + o * s * 1.6), float(b[1] - s * hh), s * 1.9, lf, lite(lf, .22), 0, i * 3 + int(hh), False) for o, hh in ((-1, 6.2), (1, 6.6), (0, 7.8))]; z > -16 and fern(c, cam, (x + .8, 0, z + .4), 1.1, t + i, shade(mood, '#2f8a4e'))
     s = cam((5, 24, -80)); mood not in ('storm', 'night') and [c.drawPath(poly([s[:2] + V(o * 60, 0), s[:2] + V(o * 60 + 50, 0), V(540 + o * 420 + 160, 2300), V(540 + o * 420 - 60, 2300)]), paint('#fff6c8', .08, mode='Screen')) for o in (-1.6, -.7, .2, 1.1)]; tufts(c, cam, t, 46, shade(mood, '#2f6f3a'), None if mood in ('night', 'storm') else '#fff0c8', seed)
@@ -64,7 +64,7 @@ def hut(c, cam, p, w, t, mood='day', smoke=True):
     if smoke: [c.drawCircle(*map(float, at(.1 + .12 * math.sin(u * 4 + t * .5), 1.0 + u * .7)), s * (.03 + .07 * u), paint('#f4f0e8', .35 * (1 - u))) for u in (((t * .16 + i / 6) % 1) for i in range(6))]
 def ashram(c, cam, t, mood='day', seed=0):
     """A hermitage in a clearing: huts, a sacred fire, a banyan."""
-    sky(c, cam, t, mood); hills(c, cam, mood, seed); ground(c, cam, [shade(mood, k) for k in ('#4a9a5a', '#62aa58', '#7cb85a', '#98c462', '#b8c874')], seed); [bigtree(c, cam, (x, 0, z), h, t, mood, i) for i, (x, z, h) in enumerate(((-9, -24, 11), (10, -22, 12), (-5.6, -13, 8.5), (6.8, -11.5, 8)))]; hut(c, cam, (-2.7, 0, -8.5), 2.9, t, mood); hut(c, cam, (3.5, 0, -10), 3., t + 3, mood); tufts(c, cam, t, 50, shade(mood, '#4a8a3c'), seed=seed)
+    sky(c, cam, t, mood); hills(c, cam, mood, seed); ground(c, cam, [shade(mood, k) for k in ('#4a9a5a', '#62aa58', '#7cb85a', '#98c462', '#b8c874')], seed); [bigtree(c, cam, (x, 0, z), h, t, mood, i) for i, (x, z, h) in enumerate((((-34, -30, 12), (-23, -27, 11), (31, -29, 12), (21, -25, 11), (-15.5, -17, 9), (15.5, -15, 8.6)) if WIDE else ()) + ((-9, -24, 11), (10, -22, 12), (-5.6, -13, 8.5), (6.8, -11.5, 8)))]; WIDE and [hut(c, cam, (x, 0, z), 3., t + x, mood) for x, z in ((-10.5, -14), (11, -13))]; hut(c, cam, (-2.7, 0, -8.5), 2.9, t, mood); hut(c, cam, (3.5, 0, -10), 3., t + 3, mood); tufts(c, cam, t, 50, shade(mood, '#4a8a3c'), seed=seed)
 def pillar(c, x0, y0, y1, w, col, lw=2, band=GOLD if False else '#e8b84a'):
     """x centre, floor y, top y (screen)."""
     h = y0 - y1; c.drawPath(poly([(x0 - w * .5, y0), (x0 - w * .42, y1), (x0 + w * .42, y1), (x0 + w * .5, y0)]), paint(shader=lin((x0 - w * .5, 0), (x0 + w * .5, 0), (0, lite(col, .30)), (.45, col), (1, mix(col, '#1a0a24', .45))))); [c.drawRect(skia.Rect.MakeLTRB(x0 - w * ww, y0 - h * a, x0 + w * ww, y0 - h * b), paint(shader=lin((x0 - w * ww, 0), (x0 + w * ww, 0), (0, '#ffe9a8'), (.4, band), (1, '#8a6020')))) for a, b, ww in ((.04, 0, .72), (.075, .05, .60), (.36, .335, .52), (.70, .675, .50), (.93, .90, .56), (1.0, .945, .74))]; [c.drawPath(oval((x0 - w * .08, y0 - h * v), w * .17, w * .22), paint(lite(col, .35), .5)) for v in (.52,)]
@@ -72,14 +72,17 @@ def palace(c, cam, t, mood='gold', wall='#a83a3e', col='#d8893a', floor='#7a2a3a
     """A great hall: rows of pillars, arches open to the sky, polished floor, hanging lamps. court: how many courtiers stand along the sides."""
     sky(c, cam, t, mood, clouds=3); hills(c, cam, mood, seed, h=(6, 4)); hz = horizon(cam); wall, col, floor = shade(mood, wall), shade(mood, col), shade(mood, floor); y = lambda z, h=0, x=0: cam((x, h, z))
     a, b = y(-15, 0, -14), y(-15, 11, 14); s = float(a[2]); q = skia.Path(); q.addRect(skia.Rect.MakeLTRB(-2000, float(b[1]) - 3000, W + 2000, float(a[1])))
-    for i in range(-3, 4): m = cam((i * 3.7, 0, -15)); x, y0 = float(m[0]), float(m[1]); o = skia.Path(); w = 1.35 * s; h = 4.6 * s; o.moveTo(x - w, y0 - .8 * s); o.lineTo(x - w, y0 - h * .72); o.cubicTo(x - w, y0 - h * .95, x - w * .3, y0 - h, x, y0 - h * 1.16); o.cubicTo(x + w * .3, y0 - h, x + w, y0 - h * .95, x + w, y0 - h * .72); o.lineTo(x + w, y0 - .8 * s); o.close(); q = skia.Op(q, o, skia.PathOp.kDifference_PathOp); c.drawPath(o, paint('#e8b84a', stroke=s * .12))
-    c.drawPath(q, paint(shader=lin((0, float(a[1]) - 9 * s), (0, float(a[1])), (0, mix(wall, '#1a0a24', .5)), (1, wall)))); [c.drawRect(skia.Rect.MakeLTRB(-2000, float(a[1]) - v * s, W + 2000, float(a[1]) - (v - .16) * s), paint('#e8b84a', .9)) for v in (6.4, 7.0)]; [c.drawPath(oval((float(cam((i * 1.3, 0, -15))[0]), float(a[1]) - 6.66 * s), s * .2, s * .13), paint(lite(col, .3), .9)) for i in range(-9, 10)]
+    for i in range(*((-9, 10) if WIDE else (-3, 4))): m = cam((i * 3.7, 0, -15)); x, y0 = float(m[0]), float(m[1]); o = skia.Path(); w = 1.35 * s; h = 4.6 * s; o.moveTo(x - w, y0 - .8 * s); o.lineTo(x - w, y0 - h * .72); o.cubicTo(x - w, y0 - h * .95, x - w * .3, y0 - h, x, y0 - h * 1.16); o.cubicTo(x + w * .3, y0 - h, x + w, y0 - h * .95, x + w, y0 - h * .72); o.lineTo(x + w, y0 - .8 * s); o.close(); q = skia.Op(q, o, skia.PathOp.kDifference_PathOp); c.drawPath(o, paint('#e8b84a', stroke=s * .12))
+    c.drawPath(q, paint(shader=lin((0, float(a[1]) - 9 * s), (0, float(a[1])), (0, mix(wall, '#1a0a24', .5)), (1, wall)))); [c.drawRect(skia.Rect.MakeLTRB(-2000, float(a[1]) - v * s, W + 2000, float(a[1]) - (v - .16) * s), paint('#e8b84a', .9)) for v in (6.4, 7.0)]; [c.drawPath(oval((float(cam((i * 1.3, 0, -15))[0]), float(a[1]) - 6.66 * s), s * .2, s * .13), paint(lite(col, .3), .9)) for i in range(*((-26, 27) if WIDE else (-9, 10)))]
     fl = float(a[1]); c.drawRect(skia.Rect.MakeLTRB(-2000, fl, W + 2000, H + 3000), paint(shader=lin((0, fl), (0, fl + 1300), (0, lite(floor, .28)), (.35, floor), (1, mix(floor, '#1a0a24', .45)))))
-    for z in (-13, -10, -7.4, -5.2, -3.4, -1.9, -.6, .6): p0, p1 = y(z, 0, -12), y(z, 0, 12); p0[3] > .6 and c.drawLine(float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), paint('#ffd890', .22, stroke=max(1, float(p0[2]) * .012)))
-    for i in range(-6, 7): p0, p1 = cam((i * 1.25, 0, -15)), cam((i * 1.25, 0, min(.9, cam.p[2] - .8))); c.drawLine(*map(float, p0[:2]), *map(float, p1[:2]), paint('#ffd890', .18, stroke=2))
+    for z in (-13, -10, -7.4, -5.2, -3.4, -1.9, -.6, .6): p0, p1 = y(z, 0, -40), y(z, 0, 40); p0[3] > .6 and c.drawLine(float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), paint('#ffd890', .22, stroke=max(1, float(p0[2]) * .012)))
+    for i in range(*((-22, 23) if WIDE else (-6, 7))): p0, p1 = cam((i * 1.25, 0, -15)), cam((i * 1.25, 0, min(.9, cam.p[2] - .8))); c.drawLine(*map(float, p0[:2]), *map(float, p1[:2]), paint('#ffd890', .18, stroke=2))
     e = [cam((x, .01, z))[:2] for x, z in ((-1.0, -15), (1.0, -15), (1.35, min(1, cam.p[2] - .9)), (-1.35, min(1, cam.p[2] - .9)))]; c.drawPath(poly(e), paint(shade(mood, '#c02a34'), .9)); [c.drawLine(*map(float, e[i]), *map(float, e[j]), paint('#e8b84a', .9, stroke=5)) for i, j in ((0, 3), (1, 2))]
     if throne: thron(c, cam, (0, 0, -12), 1.5, mood)
     L = [(z, sd) for z in (-13.5, -10.5, -7.6, -4.9) for sd in (-1, 1)]
+    if WIDE:  # the hall goes on to both sides
+        for z in (-13.5, -10.5, -7.6):
+            for x in (-18.9, -13.9, -8.9, 8.9, 13.9, 18.9): p = cam((x, 0, z)); u = cam((x, 9.5, z)); pillar(c, float(p[0]), float(p[1]), float(u[1]), float(p[2]) * .78, mix(col, wall, .25 + cl((-z - 5) / 14) * .4))
     for z, sd in L:
         p = cam((sd * 3.9, 0, z)); u = cam((sd * 3.9, 9.5, z)); pillar(c, float(p[0]), float(p[1]), float(u[1]), float(p[2]) * .78, mix(col, wall, cl((-z - 5) / 14) * .35))
         g = cam((sd * 2.5, 4.6 + .05 * math.sin(t + z), z)); r = float(g[2]) * .17; c.drawLine(float(g[0]), float(g[1]) - r, float(g[0]), float(g[1]) - r * 40, paint('#8a6020', stroke=max(1, r * .12))); flat(c, smooth([(g[0] - r, g[1] - r * .4), (g[0], g[1] + r * .9), (g[0] + r, g[1] - r * .4)]), '#e8b84a', r * .06); flame(c, g[:2] + V(0, -r * .5), r * .45, t + z)
@@ -102,21 +105,21 @@ def battlefield(c, cam, t, mood='dusk', armies=True, seed=0, dustk=1., banners=8
     if armies:
         for r, z in enumerate((-34, -29, -25)):
             col = mix(shade(mood, '#4a2434'), MOODS[mood][0][3], .42 - .14 * r)
-            for i in range(46): x = (i - 22.5) * 1.25 + q.uniform(-.3, .3) + .15 * math.sin(t * 1.4 + i); p = cam((x, 0, z)); s = float(p[2]); b = p[:2]; u = .05 * math.sin(t * 2.2 + i * 1.7); c.drawPath(smooth([b + V(-.32, 0) * s, b + V(-.30, -1.3 - u) * s, b + V(-.13, -1.45 - u) * s, b + V(0, -1.85 - u) * s, b + V(.13, -1.45 - u) * s, b + V(.30, -1.3 - u) * s, b + V(.32, 0) * s]), paint(col)); i % 2 == 0 and c.drawLine(*map(float, b + V(.35, -.2) * s), *map(float, b + V(.42 + .04 * math.sin(t + i), -3.0) * s), paint(col, stroke=max(1.5, s * .06)))
-            for i in range(banners): banner(c, cam, ((i - (banners - 1) / 2) * 6.4 + r * 2, 0, z + .3), 5.6, t + i, ('#c8321e', '#e8a82e', '#2f6fb0', '#e8e0c8')[(i + r) % 4], mood)
+            for i in range(110 if WIDE else 46): x = (i - (54.5 if WIDE else 22.5)) * 1.25 + q.uniform(-.3, .3) + .15 * math.sin(t * 1.4 + i); p = cam((x, 0, z)); s = float(p[2]); b = p[:2]; u = .05 * math.sin(t * 2.2 + i * 1.7); c.drawPath(smooth([b + V(-.32, 0) * s, b + V(-.30, -1.3 - u) * s, b + V(-.13, -1.45 - u) * s, b + V(0, -1.85 - u) * s, b + V(.13, -1.45 - u) * s, b + V(.30, -1.3 - u) * s, b + V(.32, 0) * s]), paint(col)); i % 2 == 0 and c.drawLine(*map(float, b + V(.35, -.2) * s), *map(float, b + V(.42 + .04 * math.sin(t + i), -3.0) * s), paint(col, stroke=max(1.5, s * .06)))
+            for i in range(banners * 2 if WIDE else banners): banner(c, cam, ((i - ((banners * 2 if WIDE else banners) - 1) / 2) * 6.4 + r * 2, 0, z + .3), 5.6, t + i, ('#c8321e', '#e8a82e', '#2f6fb0', '#e8e0c8')[(i + r) % 4], mood)
     for i in range(int(12 * dustk)): u = (t * .06 + q.uniform()) % 1; p = cam((q.uniform(-16, 16) + 6 * u, .6 + 1.8 * q.uniform(), q.uniform(-24, -7))); c.drawCircle(float(p[0]), float(p[1]), float(p[2] * q.uniform(1.4, 3.)), paint(MOODS[mood][0][2], .16 * math.sin(math.pi * u), blur=float(p[2]) * .5))
 def banner(c, cam, p, h, t, col='#c8321e', mood='day'): b = cam(p); s = float(b[2]); a = b[:2]; T_ = a + V(0, -h * s); c.drawLine(*map(float, a), *map(float, T_), paint(shade(mood, '#5a3018'), stroke=max(1.5, s * .08))); f = [T_ + V(u * 1.9, .12 * math.sin(t * 5 - u * 5) * u) * s for u in np.linspace(0, 1, 7)]; flat(c, poly(f + [f[-1] * .5 + f[3] * .5 + V(0, .45) * s] + [q + V(0, .9 * (1 - .15 * i / 6)) * s for i, q in list(enumerate(f))[::-1]]), shade(mood, col), max(1, s * .02))
-def sea(c, cam, t, mood='day', waves=1., y=0., x=60, front=None):
+def sea(c, cam, t, mood='day', waves=1., y=0., x=130 if WIDE else 60, front=None):
     """Open ocean from the horizon to the camera; y = its level. Something coming out of the water at depth z: draw sea(), the thing, then sea(front=z) for the water before it."""
     hz = horizon(cam); a, b = {'day': ('#3fc0c8', '#0f6a94'), 'dawn': ('#d890a0', '#5a4a90'), 'gold': ('#f0a858', '#a85a4a'), 'dusk': ('#b8506a', '#34205a'), 'night': ('#3a5aa4', '#0c1a48'), 'storm': ('#4a6a78', '#14283a'), 'fire': ('#d84a22', '#3a0e24')}[mood]; front is None and c.drawRect(skia.Rect.MakeLTRB(-1500, hz - 1, W + 1500, H + 3000), paint(a)); s = cam((6, 0, -120)); front is None and c.drawPath(poly([(s[0] - 60, hz), (s[0] + 60, hz), (s[0] + 420, H + 400), (s[0] - 420, H + 400)]), paint(MOODS[mood][1], .20, blur=26))
     for i, z in enumerate((-90, -60, -42, -30, -21, -15, -10.5, -7, -4.4, -2.4, -.9)):
         if cam.p[2] - z < 1. or (front is not None and z <= front): continue
-        k = i / 10; A = waves * (.10 + .16 * (1 - k) + .12); P = [cam((q, y + A * (math.sin(q * (1.1 - .5 * (1 - k)) + t * 1.5 + i * 1.9) + .4 * math.sin(q * 2.3 - t * 2 + i)), z)) for q in np.linspace(-x * (1 - k * .75), x * (1 - k * .75), 90)]; pts = [p[:2] for p in P]; c.drawPath(poly(pts + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(mix(a, b, .15 + k * .85))); c.drawPath(poly(pts, False), paint('#ffffff', .22 + .30 * k, stroke=max(1.5, float(P[0][2]) * .035 * waves)))
+        k = i / 10; A = waves * (.10 + .16 * (1 - k) + .12); P = [cam((q, y + A * (math.sin(q * (1.1 - .5 * (1 - k)) + t * 1.5 + i * 1.9) + .4 * math.sin(q * 2.3 - t * 2 + i)), z)) for q in np.linspace(-x * (1 - k * .75), x * (1 - k * .75), 180 if WIDE else 90)]; pts = [p[:2] for p in P]; c.drawPath(poly(pts + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(mix(a, b, .15 + k * .85))); c.drawPath(poly(pts, False), paint('#ffffff', .22 + .30 * k, stroke=max(1.5, float(P[0][2]) * .035 * waves)))
 def shore(c, cam, t, mood='day', waves=1.):
     """A beach looking out over the ocean; dry sand from z=-3 to the camera."""
     sky(c, cam, t, mood); sea(c, cam, t, mood, waves, -.12); w = .5 * math.sin(t * .9); col = shade(mood, '#f4d08a')
-    for o, cc, a in ((-.5, '#ffffff', .85), (-.15, mix(col, '#8a5a3a', .35), 1.), (.35, col, 1.)): P = [cam((q, -.05, -3 + o + (w if o < 0 else w * .5) * .5 + .35 * math.sin(q * .8 + 1))) for q in np.linspace(-14, 14, 50)]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(cc, a))
-    for i in range(26): q = np.random.default_rng(i); p = cam((q.uniform(-4, 4), -.05, q.uniform(-2.2, .8))); p[3] > .8 and c.drawPath(oval(p[:2], float(p[2]) * .035, float(p[2]) * .015), paint(mix(col, '#8a4a2a', .4), .5))
+    for o, cc, a in ((-.5, '#ffffff', .85), (-.15, mix(col, '#8a5a3a', .35), 1.), (.35, col, 1.)): P = [cam((q, -.05, -3 + o + (w if o < 0 else w * .5) * .5 + .35 * math.sin(q * .8 + 1))) for q in np.linspace(*((-34, 34, 110) if WIDE else (-14, 14, 50)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(cc, a))
+    for i in range(52 if WIDE else 26): q = np.random.default_rng(i); p = cam((q.uniform(-4, 4) * (2 if WIDE else 1), -.05, q.uniform(-2.2, .8))); p[3] > .8 and c.drawPath(oval(p[:2], float(p[2]) * .035, float(p[2]) * .015), paint(mix(col, '#8a4a2a', .4), .5))
 def city(c, cam, t, mood='night', z=-46, base=0., gold=True, lights=True, seed=0, k=1.):
     """A great city on its hill: domes, towers, flags. gold=True is Lanka; False is Ayodhya or Hastinapur in cream and coral. k: scale."""
     q = np.random.default_rng(seed + 21); P1 = [('#e8a82e', '#ffd86a'), ('#d8882a', '#ffc24a'), ('#f0bc4a', '#ffe9a0')] if gold else [('#f0dcb4', '#fff4d8'), ('#e8a88a', '#ffd4b8'), ('#e0c49a', '#fff0d0')]; L = []
@@ -140,8 +143,8 @@ def himalaya(c, cam, t, mood='day', seed=0, snowfall=True):
 def cave(c, cam, t, col='#4a3a5a', lit='#ffb45a', seed=0):
     """Inside a mountain: rings of rock around a far light."""
     m = cam((0, 1.8, -26)); q = np.random.default_rng(seed); c.drawPaint(paint(lit)); glow(c, m, 900, '#fff6d0', .9)
-    for i, z in enumerate((-24, -17, -12, -8, -5, -2.6)): p = cam((0, 1.9, z)); s = float(p[2]); r = 2.7 + .32 * i; o = skia.Path(); o.addRect(skia.Rect.MakeLTRB(-3000, -3000, W + 3000, H + 4000)); h = smooth([(p[0] + math.cos(a) * s * r * q.uniform(.88, 1.12), p[1] + min(math.sin(a) * s * r * q.uniform(.95, 1.25), s * 1.9)) for a in np.linspace(0, TAU, 17)[:-1]]); c.drawPath(skia.Op(o, h, skia.PathOp.kDifference_PathOp) or o, paint(mix(lit, col, .35 + .13 * i) if i < 5 else mix(col, '#0a0614', .3)))
-    g = float(cam((0, 0, -2.2))[1]); c.drawPath(poly([(-1500, H + 3000), *[cam((x, 0, -6 + .3 * math.sin(x * 2)))[:2] for x in np.linspace(-9, 9, 30)], (W + 1500, H + 3000)]), paint(mix(col, lit, .16)))
+    for i, z in enumerate((-24, -17, -12, -8, -5, -2.6)): p = cam((0, 1.9, z)); s = float(p[2]); r = 2.7 + .32 * i; o = skia.Path(); o.addRect(skia.Rect.MakeLTRB(-3000, -3000, W + 3000, H + 4000)); h = smooth([(p[0] + math.cos(a) * s * r * (1.75 if WIDE else 1) * q.uniform(.88, 1.12), p[1] + min(math.sin(a) * s * r * q.uniform(.95, 1.25), s * 1.9)) for a in np.linspace(0, TAU, 17)[:-1]]); c.drawPath(skia.Op(o, h, skia.PathOp.kDifference_PathOp) or o, paint(mix(lit, col, .35 + .13 * i) if i < 5 else mix(col, '#0a0614', .3)))
+    g = float(cam((0, 0, -2.2))[1]); c.drawPath(poly([(-1500, H + 3000), *[cam((x, 0, -6 + .3 * math.sin(x * 2)))[:2] for x in np.linspace(*((-30, 30, 90) if WIDE else (-9, 9, 30)))], (W + 1500, H + 3000)]), paint(mix(col, lit, .16)))
 def rain(c, t, n=90, a=.35, slant=.18, seed=0):
     q = np.random.default_rng(seed)
     for i in range(n): x, y, l = q.uniform(-200, W + 200), (q.uniform(0, H) + t * q.uniform(2400, 3400)) % (H + 300) - 150, q.uniform(60, 130); c.drawLine(x, y, x - l * slant, y + l, paint('#e0f0f8', a * q.uniform(.4, 1), stroke=q.uniform(2, 4)))

@@ -23,16 +23,16 @@ def tent(c, cam, p, w, a, b, t):
 def bank(c, cam, t, sun=(3., 7., -90)):
     """The pleasure camp on the Ganga: a low sun, teal hills, striped tents."""
     hz = horizon(cam); s = cam(sun); k = s[2] / 14; bands(c, s, ['#fffbe0', '#ffe98a', '#ffd35c', '#ffbf4c', '#ffa845', '#fb8f42', '#ee7440'], 130 * k, 190 * k); ray(c, s, 3000, 14, '#fff2b0', .13, t * .05)
-    for i in range(5): p = cam((-62 + i * 30 + t * .8, 25 + 12 * math.sin(i * 2.2), -110)); puff(c, float(p[0]), float(p[1]), (13 + 4 * (i % 3)) * p[2], '#ffdf9a', '#fff6d8', 0, i)
-    for z, col, k, h in ((-80, '#5fb8a4', 0, 6), (-62, '#2f9490', 3, 4)): P = [cam((x, h + 3.5 * math.sin(x * .13 + k) + 1.6 * math.sin(x * .31 + k), z)) for x in range(-60, 61, 4)]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, hz + 5), (-900, hz + 5)]), paint(col))
+    for i in range(9 if WIDE else 5): p = cam((-62 + i * 30 - 60 * WIDE + t * .8, 25 + 12 * math.sin(i * 2.2), -110)); puff(c, float(p[0]), float(p[1]), (13 + 4 * (i % 3)) * p[2], '#ffdf9a', '#fff6d8', 0, i)
+    for z, col, k, h in ((-80, '#5fb8a4', 0, 6), (-62, '#2f9490', 3, 4)): P = [cam((x, h + 3.5 * math.sin(x * .13 + k) + 1.6 * math.sin(x * .31 + k), z)) for x in range(*((-140, 141, 4) if WIDE else (-60, 61, 4)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, hz + 5), (-900, hz + 5)]), paint(col))
     y1 = float(cam((0, 0, -9))[1]); c.drawRect(skia.Rect.MakeLTRB(-200, hz - 1, W + 200, y1 + 60), paint('#2bb0ba')); sx = float(s[0]); c.drawPath(poly([(sx - 60, hz), (sx + 60, hz), (sx + 190, y1 + 40), (sx - 190, y1 + 40)]), paint('#ffe9a0', .55))
-    for i in range(40): z = -70 + (i / 40) ** .6 * 60; p = cam((((i * 37) % 60 - 30) * (-z / 34) + math.sin(t * .8 + i) * .5, 0, z)); w = float(p[2]) * (.5 + (i % 5) * .25); c.drawRoundRect(skia.Rect.MakeXYWH(float(p[0]) - w / 2, float(p[1]), w, max(2, float(p[2]) * .045)), 4, 4, paint(('#d8fff4', '#0f8494')[i % 2], .75))
+    for i in range(80 if WIDE else 40): z = -70 + (i / (80 if WIDE else 40)) ** .6 * 60; p = cam((((i * 37) % 60 - 30) * (-z / (16 if WIDE else 34)) + math.sin(t * .8 + i) * .5, 0, z)); w = float(p[2]) * (.5 + (i % 5) * .25); c.drawRoundRect(skia.Rect.MakeXYWH(float(p[0]) - w / 2, float(p[1]), w, max(2, float(p[2]) * .045)), 4, 4, paint(('#d8fff4', '#0f8494')[i % 2], .75))
     edge = [(-300, y1 + 26), (200, y1 - 6), (640, y1 + 12), (W + 300, y1 - 12)]; c.drawPath(smooth([(x, y - 9) for x, y in edge] + [(W + 300, H + 1500), (-300, H + 1500)], True, .4), paint('#fff4c8')); c.drawPath(smooth(edge + [(W + 300, H + 1500), (-300, H + 1500)], True, .4), paint('#f0bd5e'))
-    for z, col, a in ((-6.2, '#8cc05a', .35), (-3.4, '#7ab04e', .9), (-1.3, '#5f9c48', 2.1)): P = [cam((x, 0, z + .28 * math.sin(x * 1.3 + a))) for x in np.linspace(-9, 9, 31)]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, H + 1500), (-900, H + 1500)]), paint(col))
-    for x, z, w, a, b in ((-3.7, -7.0, 2.6, '#e8432e', '#fff0c0'), (4.0, -7.4, 3., '#2f6fb0', '#ffe9a8')): tent(c, cam, (x, 0, z), w, a, b, t)
-    [tree(c, cam, (x, 0, z), h, t, i, fruit=f) for i, (x, z, h, f) in enumerate(((-6.4, -8.2, 6, None), (6.9, -8.4, 5.6, '#ffb52a'), (-1.9, -8.6, 4.0, None)))]
-    for i in range(60):
-        p = cam((((i * 53) % 90) / 10 - 4.5, 0, -6.5 + ((i * 29) % 66) / 10)); g = float(p[2]) * .05
+    for z, col, a in ((-6.2, '#8cc05a', .35), (-3.4, '#7ab04e', .9), (-1.3, '#5f9c48', 2.1)): P = [cam((x, 0, z + .28 * math.sin(x * 1.3 + a))) for x in np.linspace(*((-30, 30, 101) if WIDE else (-9, 9, 31)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, H + 1500), (-900, H + 1500)]), paint(col))
+    for x, z, w, a, b in (((-14.5, -8.4, 2.8, '#2f8f86', '#ffe9a8'), (-9.4, -7.8, 2.4, '#8a4aa0', '#fff0c0'), (10.2, -7.9, 2.7, '#e8432e', '#fff0c0'), (15.4, -8.4, 2.5, '#e8a82e', '#fff6d8')) if WIDE else ()) + ((-3.7, -7.0, 2.6, '#e8432e', '#fff0c0'), (4.0, -7.4, 3., '#2f6fb0', '#ffe9a8')): tent(c, cam, (x, 0, z), w, a, b, t)
+    [tree(c, cam, (x, 0, z), h, t, i, fruit=f) for i, (x, z, h, f) in enumerate((((-12.2, -8.8, 5.4, None), (-17.5, -8.9, 6.2, '#ffb52a'), (12.6, -8.8, 5.8, None), (18., -8.9, 6, None)) if WIDE else ()) + ((-6.4, -8.2, 6, None), (6.9, -8.4, 5.6, '#ffb52a'), (-1.9, -8.6, 4.0, None)))]
+    for i in range(120 if WIDE else 60):
+        p = cam(((((i * 53) % 90) / 10 - 4.5) * (2.4 if WIDE else 1), 0, -6.5 + ((i * 29) % 66) / 10)); g = float(p[2]) * .05
         if p[3] > .7: x, y = map(float, p[:2]); b = math.sin(t * 2 + i) * g * .25; [c.drawLine(x + k * g * .35, y, x + k * g * .9 + b, y - g * (1.5 - abs(k) * .4), paint('#3f7d3c', stroke=max(2, g * .22))) for k in (-1, 0, 1)]; i % 6 == 0 and (c.drawCircle(x + b, y - g * 1.7, g * .42, paint('#fff6dc')), c.drawCircle(x + b, y - g * 1.7, g * .17, paint('#ffb52a')))
 def deep(c, t, k=0., cam=None):
     """Open water in flat rings of colour, light from above, fish and weed at the edges. k: how far down."""
@@ -58,6 +58,7 @@ def coil(c, x, y, s, w, h, col, bel, t=0, seed=0, face=True):
     if face:
         r = w * .19; q = lambda a, b: (x + a * r, yy - (b + 1.1) * r); flat(c, smooth([q(-.5, -1.4), q(-1.3, -.4), q(-1.35, .7), q(-.7, 1.45), q(0, 1.6), q(.7, 1.45), q(1.35, .7), q(1.3, -.4), q(.5, -1.4)]), col, lw, L2); c.drawPath(smooth([q(-.35, -1.3), q(-.9, -.3), q(-.95, .6), q(0, 1.1), q(.95, .6), q(.9, -.3), q(.35, -1.3)]), paint(bel)); flat(c, smooth([q(-.55, .75), q(-.72, .1), q(-.45, -.45), q(0, -.62), q(.45, -.45), q(.72, .1), q(.55, .75), q(0, .95)]), col, lw, L2); [c.drawPath(oval(q(k * .30, .22), r * .15, r * .19), paint('#ffe06a')) for k in (-1, 1)]; c.drawCircle(*map(float, q(0, 1.95)), r * .24, paint('#fff6c8')); glow(c, q(0, 1.95), r * 1.6, '#ffe06a', .55)
 CITY = [(x, z, w, h, s) for x, z, w, h, s in ((-10.5, -36, 6, 21, 0), (11, -35, 6.4, 23, 1), (-16, -31, 5, 15, 1), (16.5, -31, 5, 16, 0), (-6.3, -29, 3.8, 12.5, 2), (6.6, -28, 4., 13.5, 3), (-10.4, -23, 3.4, 9, 1), (10.6, -22, 3.4, 10, 0), (-4.6, -20, 2.4, 6.4, 0), (4.9, -19, 2.4, 6.8, 3))]
+CITY_SIDES = [(-45, -40, 6, 17, 1), (-36, -37, 6.4, 22, 0), (46, -40, 6, 18, 0), (37, -37, 6.2, 21, 1), (-27, -34, 5.4, 18, 2), (28, -34, 5.4, 17, 3), (-21.5, -29, 4.4, 12, 3), (22.5, -28.5, 4.4, 13, 2), (-16.5, -23.5, 3.4, 9, 0), (17, -23, 3.4, 8.6, 1), (-11.2, -17.5, 2.4, 6, 3), (11.4, -17, 2.4, 6.4, 2)]  # the same city, seen wide
 PAL = [('#ef6a48', '#ffd9a0'), ('#f0b030', '#fff0b8'), ('#2aa890', '#d8f8d0'), ('#f4e2b8', '#fff8e0')]
 def gate(c, cam, t, y0, eye=1., look=0.):
     """The palace: a stone cobra as tall as a mountain, a lit doorway under its hood."""
@@ -78,16 +79,16 @@ def nagaloka(c, cam, t, y0=0., city=True, floor=True, eye=1., look=0.):
     hz = horizon(cam); m = cam((0, 13, -60)); bands(c, m, ['#ffe9a0', '#f8c86a', '#7cc49a', '#2f9f98', '#1a7a88', '#125a74', '#0d4060', '#0a2c4c'], 9 * m[2], 5.2 * m[2]); ray(c, m, 2600, 16, '#fff2b0', .08, t * .04)
     if floor:
         c.drawRect(skia.Rect.MakeLTRB(-50, hz - 1, W + 50, H + 2500), paint('#0f5a68'))
-        for z, col in ((-26, '#13707a'), (-13, '#178488'), (-6, '#1c958f'), (-2.6, '#23a596')): P = [cam((x, y0, z + .5 * math.sin(x * .8 + z))) for x in np.linspace(-26, 26, 41)]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, H + 2500), (-900, H + 2500)]), paint(col))
+        for z, col in ((-26, '#13707a'), (-13, '#178488'), (-6, '#1c958f'), (-2.6, '#23a596')): P = [cam((x, y0, z + .5 * math.sin(x * .8 + z))) for x in np.linspace(*((-60, 60, 95) if WIDE else (-26, 26, 41)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, H + 2500), (-900, H + 2500)]), paint(col))
         for i in range(34): p = cam((((i * 47) % 100) / 9 - 5.5, y0, -11 + ((i * 31) % 100) / 8.2)); s = float(p[2]); p[3] > 4.2 and c.drawPath(oval(p[:2], s * .16, s * .16 * min(.5, abs(cam.p[1] - y0) / p[3])), paint(('#0f7a80', '#7ed8b8')[i % 2], .55))
     if city:
         gate(c, cam, t, y0, eye, look)
-        for x, z, w, h, s in CITY:
+        for x, z, w, h, s in CITY + (CITY_SIDES if WIDE else []):
             p = cam((x, y0, z))
             if p[3] > 1: a, b = PAL[(s + int(abs(x))) % 4]; f = cl((-z - 15) / 26) * .42; coil(c, float(p[0]), float(p[1]), float(p[2]), w * 1.25, h, mix(a, '#4fae9c', f), mix(b, '#a8d8b0', f), t, s)
         for i in range(8): x = (-1) ** i * (1.9 + i * .95); z = -30 + i * 2.7; p = cam((x, y0 + 4.6 + 2.2 * math.sin(i * 2.4) + .25 * math.sin(t + i), z)); s = float(p[2]); p[3] > 1 and (glow(c, p, s * 1.2, '#ffe28a', .7), c.drawCircle(float(p[0]), float(p[1]), s * .24, paint('#fff6c8')))
 def garden(c, cam, t, y0=0.):
-    for i in range(10): s = (-1) ** i; x = s * (2.1 + (i * .77) % 1.5); z = -5.2 + i * .55; q = cam((x, y0, z)); (q[3] > 1.3) and ((i % 3 == 0 and lotus(c, cam, (x, y0, z), .24, t, i)) or (i % 3 == 1 and weed(c, cam, (x, y0, z), 1.2 + .4 * (i % 4), ('#3fc48a', '#e8a83a')[i // 3 % 2], t, 4, .06, i)) or (i % 3 == 2 and coral(c, cam, (x, y0, z), .9 + .25 * (i % 2), ('#ef6a48', '#ffb84a')[i // 3 % 2], i)))
+    for i in range(26 if WIDE else 10): s = (-1) ** i; x = s * (2.1 + (i * .77) % 1.5 + (i // 10) * 2.1); z = -5.2 + i % 10 * .55; q = cam((x, y0, z)); (q[3] > 1.3) and ((i % 3 == 0 and lotus(c, cam, (x, y0, z), .24, t, i)) or (i % 3 == 1 and weed(c, cam, (x, y0, z), 1.2 + .4 * (i % 4), ('#3fc48a', '#e8a83a')[i // 3 % 2], t, 4, .06, i)) or (i % 3 == 2 and coral(c, cam, (x, y0, z), .9 + .25 * (i % 2), ('#ef6a48', '#ffb84a')[i // 3 % 2], i)))
 def coral(c, cam, p, h, col, seed=0):
     q = np.random.default_rng(seed); p = cam(p); s = float(p[2]) * h; ps = []
     def br(a, an, ln, w, d):

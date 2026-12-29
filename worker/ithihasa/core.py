@@ -1,6 +1,7 @@
 """Drawing kit for Ithihasa's 2D films: a real camera over painted shapes. Everything is placed in space (metres; x right, y up, z towards us) and painted flat."""
-import math, numpy as np, skia
-W, H = 1080, 1920; TAU = math.tau
+import math, os, numpy as np, skia
+WIDE = os.environ.get('FILM') == 'wide'  # episodes are wide, Shorts are tall
+W, H = (1920, 1080) if WIDE else (1080, 1920); TAU = math.tau
 def V(*a): return np.array(a, float)
 def lerp(a, b, k): return a + (b - a) * k
 def cl(x, a=0., b=1.): return a if x < a else b if x > b else x

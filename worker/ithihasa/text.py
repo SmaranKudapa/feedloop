@@ -16,14 +16,15 @@ def phrases(ws):
         if re.search(r'[.!?;:,—]$', w[0]) and len(cur) >= 2: out.append(cur); cur, n = [], 0
     if cur: out.append(cur)
     return out
-def caption(c, words, t, y=1600):
+CAPTION_Y = 965 if WIDE else 1600
+def caption(c, words, t, y=CAPTION_Y):
     """words: (text, start, end) in film time."""
     ph = phrases(words); i = next((i for i, p in enumerate(ph) if t < p[-1][2] + .15), len(ph) - 1); p = ph[i]
     if t < p[0][1] - .35: return
     a = cl((t - (p[0][1] - .35)) / .2) * (cl((p[-1][2] + .6 - t) / .2) if i == len(ph) - 1 else 1)
     if a <= 0: return
-    s = 54; f = font('title', s); tot = lambda: sum(f.measureText(w[0]) for w in p) + 18 * (len(p) - 1)
-    while tot() > 880 and s > 30: s -= 2; f = font('title', s)
+    s = 46 if WIDE else 54; f = font('title', s); tot = lambda: sum(f.measureText(w[0]) for w in p) + 18 * (len(p) - 1)
+    while tot() > (1300 if WIDE else 880) and s > 30: s -= 2; f = font('title', s)
     x = W / 2 - tot() / 2
     on = max((i for i, w in enumerate(p) if t >= w[1] - .03), default=-1)
     for i, w in enumerate(p):
@@ -31,8 +32,8 @@ def caption(c, words, t, y=1600):
         if i == on and t < w[2] + .12: c.drawRoundRect(skia.Rect.MakeXYWH(x - 12, y - s * .58, ww + 24, s * 1.12), s * .42, s * .42, paint(GOLD, .97 * a)); put(c, w[0], x, y + s * .33, f, INK, a)
         else: put(c, w[0], x, y + s * .33, f, CREAM, a, 14)
         x += ww + 18
-def title(c, lines, a, y=300, s=92):
+def title(c, lines, a, y=190 if WIDE else 300, s=92):
     if a <= 0: return
     [put(c, l, W / 2, y + i * s * 1.0, font('italic', s), CREAM, a, 22, mid=True) for i, l in enumerate(lines)]; rule(c, y + (len(lines) - 1) * s + 40, 200, a)
-def name(c, s, a, y=330):
+def name(c, s, a, y=150 if WIDE else 330):
     if a > 0: put(c, s.upper(), W / 2, y, font('title', 60), CREAM, a, 18, 10, True); rule(c, y + 38, 130, a)
