@@ -24,8 +24,11 @@ export interface Publication {
   /** when views/likes were last fetched */
   stats_at?: string | null;
 }
-/** The strategist's verdict on a published video (worker/src/scoring.ts). quality: 0 = typical for the channel, +1 = twice as good. */
-export interface Perf { score: number; reach: number; quality: number; potential: boolean; signals: Record<string, { value: number; vs: number }>; at?: string }
+/**
+ * The strategist's verdict on a published video (worker/src/scoring.ts), from what viewers did, not views. quality: 0 = typical for
+ * the channel. verdict: only 'judged' ones are scored. beats: % of the channel's judged videos it did better than.
+ */
+export interface Perf { verdict?: 'judged' | 'not_shown' | 'too_new' | 'no_data'; beats?: number | null; score: number; reach: number; quality: number; potential: boolean; signals: Record<string, { value: number; vs: number }>; at?: string }
 export interface Post {
   id: string; channel_id: string; origin: 'agent' | 'user'; prompt: string | null; post_now: boolean; priority: number;
   status: PostStatus; title: string | null; hook: string | null; caption: string | null; hashtags: string[] | null;

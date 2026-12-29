@@ -18,7 +18,7 @@ export interface Signal {
 const H = 3600_000, DAY = 24 * H;
 export const MATURE = 36 * H; // a Short gets most of its first test audience in a day and a half
 const RECENT = 6, MIN_VIDEOS = 4;
-const NOT_SHOWN = 100; // a video that got a real test audience has hundreds of views or more
+export const NOT_SHOWN = 100; // a video that got a real test audience has hundreds of views or more (scoring.ts uses it too)
 const FALL = 0.55, RECOVERED = 0.75; // opens below 55% of the usual views, closes at 75%, so it doesn't flap
 const SUBS_PER_1K = 0.5, SUBS_OK = 0.7, SUBS_MIN_VIEWS = 10_000, SUBS_STALL_VIEWS = 2000;
 

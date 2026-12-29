@@ -28,6 +28,8 @@ export type ThemeStatus = 'experimental' | 'active' | 'faded' | 'retired';
 export interface Theme {
   id: string; label: string; brief: string; status: ThemeStatus; weight: number; videos: number;
   avg_views: number | null; lift: number | null; reason: string | null; locked?: boolean; status_since: string;
+  /** how many of its videos could be judged (scoring.ts) */
+  judged?: number;
   origin: 'lab' | 'owner';
 }
 export interface Dim { key: string; label: string; values: string[] }
@@ -68,7 +70,7 @@ export function evolveThemes(themes: Theme[], stats: Map<string, FormatStats>) {
   const byId = new Map(themes.map((t) => [t.id, t]));
   const label = (id: string) => byId.get(id)?.label ?? id;
   return {
-    themes: next.map((r) => ({ ...byId.get(r.format_id)!, status: r.status, weight: r.weight, videos: r.videos, avg_views: r.avg_views, lift: r.lift, reason: r.reason, status_since: r.status_since })),
+    themes: next.map((r) => ({ ...byId.get(r.format_id)!, judged: stats.get(r.format_id)?.n ?? 0, status: r.status, weight: r.weight, videos: r.videos, avg_views: r.avg_views, lift: r.lift, reason: r.reason, status_since: r.status_since })),
     changes: changes.map((c) => { const [id, rest] = c.split(/:\s(.*)/s); return `${label(id)}: ${rest ?? ''}`; }),
   };
 }
@@ -118,7 +120,7 @@ export async function ideaLab(channel: Channel, reason: string, playbook?: any):
     const dims = ideas.dims.length ? ideas.dims : (out.dims ?? []).filter((d) => d?.key && d.values?.length >= 2).slice(0, 4)
       .map((d) => ({ key: slug(d.key), label: String(d.label || d.key).slice(0, 30), values: d.values.map((v) => String(v).slice(0, 40)).slice(0, 8) }));
     // shares: reuse the lifecycle's share rules with no new stats
-    const merged = evolveThemes([...ideas.themes, ...added], new Map(ideas.themes.map((t) => [t.id, { n: t.videos, lift: t.lift ?? 0, avgViews: t.avg_views ?? 0 }]))).themes;
+    const merged = evolveThemes([...ideas.themes, ...added], new Map(ideas.themes.map((t) => [t.id, { n: t.lift == null ? 0 : t.judged ?? t.videos, lift: t.lift ?? 0, avgViews: t.avg_views ?? 0, posted: t.videos }]))).themes;
     const next: Ideas = { themes: merged, dims, last_lab_at: Date.now() };
     await saveIdeas(channel, next);
     await run.ok(added.length ? `${seeding ? 'Starting themes' : 'New theme on trial'}: ${added.map((t) => t.label).join(', ')}${dims !== ideas.dims && dims.length ? `. Ideas will be tagged by ${dims.map((d) => d.label).join(', ')}.` : ''}` : 'No usable theme came back; will try again later.', { added, dims });
