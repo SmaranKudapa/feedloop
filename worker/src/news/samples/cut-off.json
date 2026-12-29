@@ -69,6 +69,7 @@
   {
    "gag": "cut_off",
    "say": "The store said this shelf could hold *anything.*",
+   "tone": "confident, quoting a brochure",
    "set": "store",
    "mood": "day",
    "music": "beat",
@@ -138,6 +139,7 @@
   {
    "gag": "cut_off",
    "say": "One more box. It was completely *safe.*",
+   "tone": "very calm and completely sure of it",
    "cut": true,
    "cam": {
     "size": "medium",
@@ -328,6 +330,7 @@
   {
    "gag": "cut_off",
    "say": "The box is *fine.*",
+   "tone": "flat and quick, as if nothing had happened",
    "mood": "day",
    "music": "soft",
    "cam": {

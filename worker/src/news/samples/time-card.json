@@ -189,6 +189,7 @@
   {
    "gag": "time_card",
    "say": "He said he did not need the *instructions.*",
+   "tone": "proud of him, trusting him",
    "set": "living_room",
    "mood": "day",
    "music": "beat",
@@ -296,6 +297,7 @@
   {
    "gag": "time_card",
    "say": "The shelf is *finished.*",
+   "tone": "pleased, announcing good news",
    "mood": "cozy",
    "music": "none",
    "cam": {
@@ -349,6 +351,7 @@
   {
    "gag": "time_card",
    "say": "So is *he.*",
+   "tone": "quiet, full of respect, like at a funeral",
    "music": "soft",
    "cam": {
     "size": "close",

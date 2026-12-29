@@ -40,6 +40,7 @@
   {
    "gag": "background_guy",
    "say": "Firefighters came to save a *cat* from a tree.",
+   "tone": "bright and brisk, a proud local news report",
    "set": "street",
    "mood": "day",
    "music": "beat",
@@ -135,6 +136,7 @@
   {
    "gag": "background_guy",
    "say": "They looked *everywhere.* *Almost* everywhere.",
+   "tone": "patient and reasonable, then slower, choosing the word carefully",
    "cam": {
     "size": "medium",
     "on": [
@@ -221,6 +223,7 @@
   {
    "gag": "background_guy",
    "say": "Then the *cat* took their *truck.*",
+   "tone": "flat, reading out a police report",
    "mood": "day",
    "music": "soft",
    "cam": {
@@ -350,6 +353,7 @@
   {
    "gag": "background_guy",
    "say": "They had to *walk* home.",
+   "tone": "quiet and sorry for them",
    "music": "none",
    "mood": "sunset",
    "cam": {

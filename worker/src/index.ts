@@ -304,6 +304,7 @@ async function bootChecks() {
 async function syncFormats() {
   await db.from('formats').upsert(FORMATS.map((f) => ({ id: f.id, family: f.family, label: f.label, pitch: f.pitch, tags: f.tags, origin: 'builtin', guide: f.guide, min_competitors: f.minCompetitors, max_competitors: f.maxCompetitors, countries: !!f.countries, updated_at: new Date().toISOString() })));
   await fixScaleExamples();
+  await fixBridgePalette();
 }
 
 /** tilt_scale is an invented format, so its guide lives in its row. Its area examples used Brazil and Australia, only ~10% apart,
@@ -313,6 +314,18 @@ async function fixScaleExamples() {
   const guide = (data as { guide: string | null } | null)?.guide;
   const fixed = guide?.replace(/\bBrazil(\s+(?:vs\.?|or|and)\s+)Australia\b/g, 'Algeria$1Mexico');
   if (fixed && fixed !== guide) must(await db.from('formats').update({ guide: fixed, updated_at: new Date().toISOString() }).eq('id', 'tilt_scale'));
+}
+
+/** bridge_snap is an invented format too. Its guide called the palette a free choice, but Crusher sims take every colour from the
+ *  engine's look (render/crush-look.ts, crush-scene.ts) and families.ts says so. Left alone if its own code does read the plan's
+ *  palette. Does nothing once the row is fixed. */
+async function fixBridgePalette() {
+  const { data } = await db.from('formats').select('guide,code').eq('id', 'bridge_snap').maybeSingle();
+  const row = data as { guide: string | null; code: string | null } | null;
+  const fixed = row?.guide?.replace(/\bpalette and sound:\s*free choice\./i, 'sound: free choice. palette: ignored.');
+  if (!row || !fixed || fixed === row.guide) return;
+  if (!row.code || /\bspec\s*[?!]?\.\s*palette\b|\bpalette\b[^{}=]*\}\s*=\s*(this\.)?spec\b/.test(row.code)) { console.warn('bridge_snap: guide not changed, its engine code is missing or reads the palette'); return; }
+  must(await db.from('formats').update({ guide: fixed, updated_at: new Date().toISOString() }).eq('id', 'bridge_snap'));
 }
 
 async function recover() {

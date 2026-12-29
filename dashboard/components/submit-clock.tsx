@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { payoutAction } from '@/app/actions';
+import { CopyLink } from '@/components/copy-link';
 import { Icon } from '@/components/icons';
 import { Ring } from '@/components/ui';
 import type { Payout, WaitingPayout } from '@/lib/types';
@@ -28,6 +29,7 @@ function Due({ p, now }: { p: Payout; now: number }) {
         <p className="muted num">{late ? `Was due ${day(p.submit_by!, now).toLowerCase()} at ${at(p.submit_by!)}` : p.submit_by ? `Submit by ${at(p.submit_by)}` : 'Submit any time'}</p>
       </div>
       <div className="row">
+        {p.clip_url && <CopyLink url={p.clip_url} title={p.title} />}
         <a className="btn sm primary" href={p.campaign_url} target="_blank" rel="noreferrer">Open campaign</a>
         <button className="btn sm" disabled={pending} onClick={() => start(async () => { await payoutAction(p.id, 'submitted'); })}>I submitted it</button>
         {late && <button className="btn sm" disabled={pending} onClick={() => start(async () => { await payoutAction(p.id, 'skipped'); })}>Missed it</button>}

@@ -22,6 +22,7 @@
   {
    "gag": "narrator_corrected",
    "say": "A firefighter climbed down into the *dark.* He was not *scared* at all.",
+   "tone": "proud and heroic, completely convinced",
    "set": "cave",
    "mood": "eerie",
    "music": "beat",
@@ -159,6 +160,7 @@
   {
    "gag": "narrator_corrected",
    "say": "He was a *little* scared.",
+   "tone": "a small honest correction, quieter",
    "music": "none",
    "cam": {
     "size": "close",
@@ -213,6 +215,7 @@
   {
    "gag": "narrator_corrected",
    "say": "He was *extremely* scared.",
+   "tone": "fast and flat, giving up the lie",
    "music": "none",
    "cam": {
     "size": "medium",
