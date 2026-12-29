@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
-      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q soundfile faster-whisper 'av<15'
+      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q soundfile faster-whisper
       - if: startsWith(matrix.who, 'qwen')
         run: pip install -q qwen-tts==0.1.1
       - if: startsWith(matrix.who, 'vox')

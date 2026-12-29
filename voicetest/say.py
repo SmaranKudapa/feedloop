@@ -45,7 +45,7 @@ try:
     from faster_whisper import WhisperModel
     wm = WhisperModel('small.en', device='cpu', compute_type='int8')
     for i, (text, _) in enumerate(L):
-        a, r0 = sf.read(f'{out}/{who}-{i:02d}.wav'); seg = list(wm.transcribe(f'{out}/{who}-{i:02d}.wav', word_timestamps=True, initial_prompt=text)[0])
+        a, r0 = sf.read(f'{out}/{who}-{i:02d}.wav'); seg = list(wm.transcribe(np.interp(np.arange(0, len(a) / r0, 1 / 16000), np.arange(len(a)) / r0, a).astype(np.float32), word_timestamps=True, initial_prompt=text)[0])
         r['lines'].append(dict(text=text, dur=round(len(a) / r0, 3), heard=' '.join(q.text.strip() for q in seg), words=[[w.word.strip(), round(float(w.start), 3), round(float(w.end), 3)] for q in seg for w in q.words]))
 except Exception as e: r['error'] = str(e)
 json.dump(r, open(f'{out}/{who}.json', 'w')); print(r)
