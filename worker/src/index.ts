@@ -31,8 +31,8 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, EPIC_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
-import { filmBusy } from './epic/film.js';
+import { CLIP_FAMILY, ITHIHASA_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { filmBusy } from './ithihasa/film.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -117,8 +117,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News and Ithihasa find their stories themselves (news/store.ts, epic/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, EPIC_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News and Ithihasa find their stories themselves (news/store.ts, ithihasa/store.ts); the scout's trend search costs money and nothing there would read it
+    if (![NEWS_FAMILY, ITHIHASA_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
@@ -195,7 +195,7 @@ async function tick(): Promise<boolean> {
   const post = (claimed as Post[] | null)?.[0];
   if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
   // one Ithihasa film at a time: the next waits in line without holding up the others
-  else if (post && channelFamily(byId.get(post.channel_id) ?? ({ style: {} } as Channel)) === EPIC_FAMILY && await filmBusy()) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+  else if (post && channelFamily(byId.get(post.channel_id) ?? ({ style: {} } as Channel)) === ITHIHASA_FAMILY && await filmBusy()) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
   else if (post) {
     busy = true;
     const ch = byId.get(post.channel_id);

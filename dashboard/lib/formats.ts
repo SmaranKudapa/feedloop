@@ -32,7 +32,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
-  { id: 'epic_short', family: 'epic', label: 'Epic Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', tags: ['v1', 'epic'] },
+  { id: 'ithihasa_short', family: 'ithihasa', label: 'Ithihasa Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', tags: ['v1', 'epic'] },
   { id: 'moo_news', family: 'news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', tags: ['v1', 'news'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },
   { id: 'ring_escape', family: 'physics-sim', label: 'Ring escape', pitch: 'Balls break out of spinning rings.', tags: ['legacy'] },

@@ -18,7 +18,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
       - run: npm ci && npm install -g @anthropic-ai/claude-code
       - id: work
-        run: npx tsx scripts/epic-try.ts
+        run: npx tsx scripts/ithihasa-try.ts
         env:
           FILM_BRIEF: ${{ runner.temp }}/film/brief.json
           WORKER_ID: github-actions-try
@@ -51,7 +51,7 @@ jobs:
       - run: npm ci && npm install -g @anthropic-ai/claude-code
       - uses: actions/download-artifact@v4
         with: { name: film-brief, path: '${{ runner.temp }}/film' }
-      - run: npx tsx scripts/epic-film.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+      - run: npx tsx scripts/ithihasa-film.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: film, path: '${{ runner.temp }}/film-out' }
-      - run: npx tsx scripts/epic-deliver.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+      - run: npx tsx scripts/ithihasa-deliver.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
         env:
           WORKER_ID: github-actions-film
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

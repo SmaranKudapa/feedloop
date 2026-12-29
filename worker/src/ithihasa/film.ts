@@ -1,5 +1,5 @@
 /**
- * Hands a written film to the `film` job of .github/workflows/worker.yml and takes the result back (scripts/epic-deliver.ts).
+ * Hands a written film to the `film` job of .github/workflows/worker.yml and takes the result back (scripts/ithihasa-deliver.ts).
  * The film job runs code written by Claude, so it has no database or platform keys, and it takes hours without holding up the other channels.
  * A film in the making is a post with status 'rendering' and locked_by 'film'.
  */
@@ -23,9 +23,9 @@ export async function filmBusy(): Promise<boolean> {
 }
 export async function handOver(channel: Channel, post: Post, title: string, spec: SimSpec): Promise<boolean> {
   const file = process.env.FILM_BRIEF, out = process.env.GITHUB_OUTPUT; if (!file || !out) throw new Error('Ithihasa films are made in their own GitHub job; this worker is running somewhere else.');
-  const e = (spec.custom as any).epic, plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
+  const e = (spec.custom as any).ithihasa, plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
   const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems };
-  must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), epic: { ...e, tries } } } }).eq('id', post.id));
+  must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, tries } } } }).eq('id', post.id));
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(out, 'film=true\n');
   const run = await Run.start('renderer', channel.id, post.id, `Sending "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`);
   await run.ok('The narrator, the director and the critic are at work. A film takes a few hours.'); return true;

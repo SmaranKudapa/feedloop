@@ -1,9 +1,9 @@
 ---
 type: "family-notes"
-family: "epic"
+family: "ithihasa"
 tags: ["engine"]
 ---
-# Animated epics engine
+# Ithihasa films engine
 
 2D figures on real 3D skeletons, a camera in space, drawn with skia in Python. The director's handbook is `worker/ithihasa/GUIDE.md`. Every film is its own piece of code, staged by an agent; nothing is assembled from fixed scenes.
 

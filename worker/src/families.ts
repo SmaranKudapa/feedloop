@@ -294,9 +294,9 @@ WHAT THE ENGINE DOES BY ITSELF
   }),
 };
 
-/** Ithihasa: films from the epics, staged shot by shot by a director agent (worker/ithihasa/, epic/). */
-FAMILIES.epic = {
-  id: 'epic', label: 'Animated epics', vaultGroup: 'Epics',
+/** Ithihasa: films from the epics, staged shot by shot by a director agent (worker/ithihasa/, ithihasa/). */
+FAMILIES.ithihasa = {
+  id: 'ithihasa', label: 'Narrated epics', vaultGroup: 'Ithihasa films',
   about: 'short animated films from the epics: 2D characters on real 3D skeletons, a camera that moves in space, one narrator, every shot staged by hand for its story',
   ideator: `${STORY_CRAFT.replace(/^HOW A STORY IS TOLD.*$/m, 'HOW A STORY IS TOLD')}
 
@@ -306,7 +306,7 @@ WHAT THIS ENGINE CAN DO (plan for it, a director stages every shot from your wor
 - Weak spots, so plan around them: crowds are simple in the background; two people wrestling or hugging needs a clear pose; long talks between people standing still are dull. Show acts, reactions and consequences.
 - The film is as long as its shots; ignore durationSec and its 55 s cap (the format says how long).
 - The narrator is one calm, warm voice that speaks slowly (about 2.6 words a second). There are no other voices: people act, gesture and react.`,
-  review: (spec) => { const p = (spec.custom as any)?.epic?.plan; return {
+  review: (spec) => { const p = (spec.custom as any)?.ithihasa?.plan; return {
     script: p ? `${p.shots.map((s: any, i: number) => `${i + 1}. [${s.job}] ${s.line != null ? `"${p.lines[s.line]?.text ?? ''}" ` : '(no words) '}${String(s.see).slice(0, 260)}`).join('\n')}\nThe lesson: ${p.lesson}\nThe funny moment: ${p.comedy}` : undefined,
     lastFrame: 'the last picture of the story (no end card)',
     sense: 'someone who knows nothing of the epics understands who wants what, why, and how it ends; what is seen fits what is said at that moment; the lesson grows out of what happened; the funny moment is acted clearly',

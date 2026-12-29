@@ -121,7 +121,7 @@ export const FORMAT_FAMILIES = [
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
   { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
   { id: 'news', label: 'News skits', hint: 'True stories that sound impossible, told as 3D skits (Moo News)' },
-  { id: 'epic', label: 'Animated epics', hint: 'Films from the Ramayana, Mahabharata and Hanuman Chalisa (Ithihasa)' },
+  { id: 'ithihasa', label: 'Narrated epics', hint: 'Films from the Ramayana, Mahabharata and Hanuman Chalisa (Ithihasa)' },
 ] as const;
 
 /** Why a recording may be used. Keep in step with worker/src/clips/footage.ts and migration 0014. */

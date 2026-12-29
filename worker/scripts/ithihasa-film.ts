@@ -1,16 +1,16 @@
 /**
- * The `film` job of .github/workflows/worker.yml: makes one Ithihasa film from its brief (src/epic/film.ts).
+ * The `film` job of .github/workflows/worker.yml: makes one Ithihasa film from its brief (src/ithihasa/film.ts).
  *   narrator -> director (Claude writes ithihasa/GUIDE.md-style film.py, sees contact sheets and measurements, fixes) -> critic
  *   (a separate Claude, compares with the film the owner approved) -> real frames, music, final video.
  * This job has no database or platform keys. The film's code is written by Claude, so it runs without network, as another
- * user, without our environment.   usage: tsx scripts/epic-film.ts <brief.json> <out dir>
+ * user, without our environment.   usage: tsx scripts/ithihasa-film.ts <brief.json> <out dir>
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { FilmBrief } from '../src/epic/film.js';
-import { scriptText } from '../src/epic/plan.js';
+import type { FilmBrief } from '../src/ithihasa/film.js';
+import { scriptText } from '../src/ithihasa/plan.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
 const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief, plan = brief.plan;

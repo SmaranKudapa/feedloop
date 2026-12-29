@@ -7,11 +7,11 @@ import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { CLIP_FAMILY, EPIC_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, ITHIHASA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY } from '../formats/index.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { prepareMath, recordMath } from '../math/store.js';
-import { handOver } from '../epic/film.js';
+import { handOver } from '../ithihasa/film.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
@@ -75,9 +75,9 @@ async function withStats(spec: SimSpec): Promise<SimSpec> {
  * the reviewer's notes, and it renders again (up to 3 tries). Only a passing video is queued.
  */
 export async function produce(channel: Channel, post: Post) {
-  // Ithihasa: once a film is written, its own job makes it and scripts/epic-deliver.ts reviews and queues it
-  if (channelFamily(channel) === EPIC_FAMILY) {
-    const kept = (post.spec?.custom as any)?.epic?.plan ? post.spec as SimSpec : null; // a film sent back for another try keeps its story
+  // Ithihasa: once a film is written, its own job makes it and scripts/ithihasa-deliver.ts reviews and queues it
+  if (channelFamily(channel) === ITHIHASA_FAMILY) {
+    const kept = (post.spec?.custom as any)?.ithihasa?.plan ? post.spec as SimSpec : null; // a film sent back for another try keeps its story
     if (kept) return void await handOver(channel, post, post.title ?? 'film', kept);
     const { idea, spec } = await ideate(channel, post), full = { ...spec, brand: brandFor(channel) };
     must(await db.from('posts').update({ title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags, idea: { concept: idea.concept, why_viral: idea.why_viral, format: spec.template }, spec: full, predicted_score: idea.predicted_score }).eq('id', post.id));
@@ -254,7 +254,7 @@ async function repairScenes(channel: Channel, spec: SimSpec, title: string, post
 export function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
-  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, EPIC_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, ITHIHASA_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
   const extra = clipOf(spec)?.caption ?? [];
   if (extra.includes('#ad')) lines[0] = `#ad ${lines[0]}`; // campaigns want the paid label first, where nobody can miss it

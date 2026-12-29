@@ -193,9 +193,9 @@ const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>)
  * town, revealed as true at the end. One format; what varies is the story and which middle jokes it uses.
  */
 export const NEWS_FAMILY = 'news';
-/** Ithihasa (family 'epic'): films from the epics. Written by epic/store.ts, staged and drawn by Claude with the kit in worker/ithihasa/ in the
- *  workflow's own film job (scripts/epic-film.ts), so nothing here renders them. */
-export const EPIC_FAMILY = 'epic';
+/** Ithihasa (family 'ithihasa'): films from the epics. Written by ithihasa/store.ts, staged and drawn by Claude with the kit in worker/ithihasa/ in the
+ *  workflow's own film job (scripts/ithihasa-film.ts), so nothing here renders them. */
+export const ITHIHASA_FAMILY = 'ithihasa';
 
 export const FORMATS: FormatDef[] = [
   clip({
@@ -219,10 +219,10 @@ export const FORMATS: FormatDef[] = [
     design: 'Real gameplay with a quiet build-up that stops dead on the scare or scream. The abrupt end in the middle of it is the joke and is intended; there is nothing after it.',
   }),
   {
-    id: 'epic_short', label: 'Epic Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', kind: 'builtin', family: EPIC_FAMILY, tags: ['v1', 'epic'], locked: true, series: true, minCompetitors: 0, maxCompetitors: 0,
+    id: 'ithihasa_short', label: 'Ithihasa Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', kind: 'builtin', family: ITHIHASA_FAMILY, tags: ['v1', 'ithihasa'], locked: true, series: true, minCompetitors: 0, maxCompetitors: 0,
     guide: 'One complete moment, 45 to 65 seconds: 6 to 12 spoken lines (70 to 118 words) over 11 to 17 shots. The first second shows the most amazing picture of the story while the narrator says what it is about ("This is the tale of a boy who was poisoned, tied up, and thrown in a river."). Then who he is and why it happens, trouble that grows, a funny beat, a turn nobody expects, a climax larger and longer than anything around it, the lesson said once in plain words, and a last small picture that makes people smile. Lines tell what a picture can not; the pictures do the rest, and some shots have no words at all.',
     design: 'A narrated 2D film in 11 to 17 shots with real cuts and a camera that moves in space. People are drawn with real proportions, oval faces and soft light, no heavy outline; gods may be blue, nagas are jewel coloured, demons violet or grey. Backgrounds are flat, bold and bright, with rings of colour around the sun. Dramatic scale, see-through visions, going inside a body or a memory, speed lines, flashes, shaking on a blow and slow moments are intended. On screen: the title in the first shot, name cards the first time somebody matters, and the spoken words a few at a time.',
-    render: async () => { throw new Error('Ithihasa films are drawn in the film job (epic/film.ts)'); },
+    render: async () => { throw new Error('Ithihasa films are drawn in the film job (ithihasa/film.ts)'); },
   },
   {
     id: 'moo_news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', kind: 'builtin', family: NEWS_FAMILY, tags: ['v1', 'news'], locked: true, minCompetitors: 0, maxCompetitors: 0,

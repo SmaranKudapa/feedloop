@@ -1,12 +1,12 @@
-/** The plan of one Ithihasa film: what is said, what is seen, where it comes from. Written by store.ts, staged by scripts/epic-film.ts. */
-export interface EpicShot { name: string; see: string; camera: string; sound: string; line: number | null; job: 'hook' | 'story' | 'comedy' | 'spectacle' | 'climax' | 'lesson' | 'ending' }
-export interface EpicSource { claim: string; where: string; url: string; status: 'original' | 'later telling' | 'our staging' }
-export interface EpicPlan {
+/** The plan of one Ithihasa film: what is said, what is seen, where it comes from. Written by store.ts, staged by scripts/ithihasa-film.ts. */
+export interface IthihasaShot { name: string; see: string; camera: string; sound: string; line: number | null; job: 'hook' | 'story' | 'comedy' | 'spectacle' | 'climax' | 'lesson' | 'ending' }
+export interface IthihasaSource { claim: string; where: string; url: string; status: 'original' | 'later telling' | 'our staging' }
+export interface IthihasaPlan {
   story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; spectacle: string[];
-  lines: { text: string }[]; shots: EpicShot[]; sources: EpicSource[]; sounds?: { word: string; hindi: string }[]; ends_on: string;
+  lines: { text: string }[]; shots: IthihasaShot[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; ends_on: string;
   series?: { title: string; part: number } | null;
 }
-export const FORMAT_SHORT = 'epic_short';
+export const FORMAT_SHORT = 'ithihasa_short';
 /** Spoken words and shots of a Short. The gentle narrator speaks about 2.6 words a second at speed .75. */
 export const SHORT = { words: [70, 118] as const, lines: [6, 12] as const, shots: [11, 17] as const };
 
@@ -25,9 +25,9 @@ export const planSchema = {
     } },
   },
 };
-export const words = (p: EpicPlan) => p.lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
+export const words = (p: IthihasaPlan) => p.lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
 /** What is wrong with a plan before anyone reads it. */
-export function problems(p: EpicPlan): string[] {
+export function problems(p: IthihasaPlan): string[] {
   const out: string[] = [], n = words(p), L = p.lines.length, S = p.shots.length;
   if (n < SHORT.words[0] || n > SHORT.words[1]) out.push(`${n} spoken words; a Short needs ${SHORT.words[0]}-${SHORT.words[1]}`);
   if (L < SHORT.lines[0] || L > SHORT.lines[1]) out.push(`${L} lines; needs ${SHORT.lines[0]}-${SHORT.lines[1]}`);
@@ -43,4 +43,4 @@ export function problems(p: EpicPlan): string[] {
   if (!p.title_card.length || p.title_card.length > 2 || p.title_card.some((x) => x.length > 20)) out.push('title_card: one or two lines of max 20 letters');
   return out;
 }
-export const scriptText = (p: EpicPlan) => p.shots.map((s, i) => `${i + 1}. [${s.name}, ${s.job}] ${s.line != null ? `"${p.lines[s.line]?.text ?? ''}" ` : ''}${s.see}`).join('\n');
+export const scriptText = (p: IthihasaPlan) => p.shots.map((s, i) => `${i + 1}. [${s.name}, ${s.job}] ${s.line != null ? `"${p.lines[s.line]?.text ?? ''}" ` : ''}${s.see}`).join('\n');

@@ -1,45 +1,45 @@
 /**
- * Writes Ithihasa's films (family 'epic'): picks a story from the epics, looks it up in the texts, writes several versions,
+ * Writes Ithihasa's films (family 'ithihasa'): picks a story from the epics, looks it up in the texts, writes several versions,
  * keeps the best, has every claim checked by somebody else, and has a first-time listener say where they got lost.
- * The film itself is made in its own GitHub job (film.ts, scripts/epic-film.ts).
+ * The film itself is made in its own GitHub job (film.ts, scripts/ithihasa-film.ts).
  */
 import type { Idea } from '../agents/ideator.js';
 import { localDay, nextSlot } from '../agents/schedule.js';
 import { config } from '../config.js';
 import { db, type Channel, type Post, type Run } from '../db.js';
-import { EPIC_FAMILY, getFormat } from '../formats/index.js';
+import { ITHIHASA_FAMILY, getFormat } from '../formats/index.js';
 import { instructionsFor } from '../instructions.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { isPlanLimit } from '../limits.js';
 import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, episodesOf, startSeries } from '../series.js';
-import { FORMAT_SHORT, planSchema, problems, scriptText, words, type EpicPlan } from './plan.js';
+import { FORMAT_SHORT, planSchema, problems, scriptText, words, type IthihasaPlan } from './plan.js';
 
-/** Channel settings (channels.style.epic): the narrator and the weekly series. day: 0 = Sunday. */
-export interface EpicSettings { voice?: string; speed?: number; series?: { title: string; day: number; about?: string }[] }
-export const epicOf = (c: Pick<Channel, 'style'>): EpicSettings => ((c.style as any)?.epic ?? {}) as EpicSettings;
-export const planOf = (spec: any): EpicPlan | null => spec?.custom?.epic?.plan ?? null;
-type Draft = { title: string; hook: string; caption: string; hashtags: string[]; why_viral: string; predicted_score: number; plan: EpicPlan };
+/** Channel settings (channels.style.ithihasa): the narrator and the weekly series. day: 0 = Sunday. */
+export interface IthihasaSettings { voice?: string; speed?: number; series?: { title: string; day: number; about?: string }[] }
+export const settingsOf = (c: Pick<Channel, 'style'>): IthihasaSettings => ((c.style as any)?.ithihasa ?? {}) as IthihasaSettings;
+export const planOf = (spec: any): IthihasaPlan | null => spec?.custom?.ithihasa?.plan ?? null;
+type Draft = { title: string; hook: string; caption: string; hashtags: string[]; why_viral: string; predicted_score: number; plan: IthihasaPlan };
 const weekday = (at: Date, tz: string) => new Date(`${localDay(at, tz)}T12:00:00Z`).getUTCDay();
 
 /** Which weekly series has its day when this post would go out (null = a Short of its own). */
 async function dueSeries(channel: Channel, post: Post) {
-  const s = epicOf(channel).series ?? []; if (!s.length || post.origin === 'user') return null;
+  const s = settingsOf(channel).series ?? []; if (!s.length || post.origin === 'user') return null;
   const today = s.find((x) => x.day === weekday(new Date(Date.now()), channel.timezone)), slot = await nextSlot(channel, post), due = s.find((x) => x.day === weekday(slot, channel.timezone)) ?? null;
   if (!due || (today && due !== today && +slot - Date.now() > 2 * 86400_000)) return null;
-  const open = (await activeSeries(channel)).find((x) => x.kind === 'epic' && x.title === due.title), eps = open ? await episodesOf(open.id) : [];
+  const open = (await activeSeries(channel)).find((x) => x.kind === 'ithihasa' && x.title === due.title), eps = open ? await episodesOf(open.id) : [];
   return eps.some((e) => e.id !== post.id && e.status !== 'published') ? null : { ...due, id: open?.id, eps }; // the part before this one isn't out yet
 }
 async function history(channel: Channel, postId: string) {
-  const { data } = await db.from('posts').select('title,status,spec,publications(views)').eq('channel_id', channel.id).neq('id', postId).not('spec->custom->epic', 'is', null).order('created_at', { ascending: false }).limit(120);
+  const { data } = await db.from('posts').select('title,status,spec,publications(views)').eq('channel_id', channel.id).neq('id', postId).not('spec->custom->ithihasa', 'is', null).order('created_at', { ascending: false }).limit(120);
   return ((data ?? []) as any[]).map((r) => { const p = planOf(r.spec), v = (r.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0); return p ? `- "${r.title}": ${p.story} (${p.epic}${r.status === 'published' ? `, ${v} views` : ''})` : ''; }).filter(Boolean);
 }
 
-export async function planEpic(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
   const fmt = getFormat(FORMAT_SHORT), meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, system = `You are the head writer of "${channel.name}" (${channel.niche}). You know the epics from the inside, you check everything, and you write like a great storyteller talking to one friend.`;
-  const learned = (channel.style as any)?.strategy?.playbook, rules = `${instructionsFor('ideator', channel, { format: fmt, family: EPIC_FAMILY })}\n\nLEARNED - LESSONS FROM PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT_SHORT))}${learned ? `\n\nLEARNED - PLAYBOOK:\n- Do: ${(learned.do ?? []).join(' | ')}\n- Avoid: ${(learned.dont ?? []).join(' | ')}` : ''}`;
+  const learned = (channel.style as any)?.strategy?.playbook, rules = `${instructionsFor('ideator', channel, { format: fmt, family: ITHIHASA_FAMILY })}\n\nLEARNED - LESSONS FROM PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT_SHORT))}${learned ? `\n\nLEARNED - PLAYBOOK:\n- Do: ${(learned.do ?? []).join(' | ')}\n- Avoid: ${(learned.dont ?? []).join(' | ')}` : ''}`;
   const before = redo && planOf(redo.spec), told = await history(channel, post.id), series = before ? null : await dueSeries(channel, post), opus = { model: config.storyModel };
   let d: Draft, story = '';
   if (before) d = await askJSON<Draft>(`${rules}\n\nTHIS FILM'S PLAN WAS TURNED DOWN.\nTITLE: ${redo!.idea.title}\nPLAN:\n${JSON.stringify(before)}\n\nPROBLEMS: ${redo!.problems}\n\nReturn the whole plan with every problem fixed.`, planSchema, system, 14000, meta, { ...opus, web: true });
@@ -72,10 +72,10 @@ export async function planEpic(channel: Channel, post: Post, run: Run, redo?: { 
     } else { if (bad.length) throw new Error(`The plan still has problems: ${bad.join('; ')}`); break; }
     d = await askJSON<Draft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(d)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${[...bad, ...notes].join('\n- ')}\n\nReturn the whole plan.`, planSchema, system, 14000, meta, opus);
   }
-  let part: EpicPlan['series'] = before?.series ?? null;
-  if (series) { const id = series.id ?? (await startSeries(channel, { kind: 'epic', title: series.title, format_id: FORMAT_SHORT })).id; part = { title: series.title, part: await attachEpisode(post.id, id) }; }
-  const set = epicOf(channel), plan: EpicPlan = { ...d.plan, series: part }, note = plan.sources.some((s) => s.status === 'later telling') ? '\nSome details come from later tellings.' : '';
+  let part: IthihasaPlan['series'] = before?.series ?? null;
+  if (series) { const id = series.id ?? (await startSeries(channel, { kind: 'ithihasa', title: series.title, format_id: FORMAT_SHORT })).id; part = { title: series.title, part: await attachEpisode(post.id, id) }; }
+  const set = settingsOf(channel), plan: IthihasaPlan = { ...d.plan, series: part }, note = plan.sources.some((s) => s.status === 'later telling') ? '\nSome details come from later tellings.' : '';
   const idea = { title: part ? `${d.title} | ${part.title} ${part.part}`.slice(0, 95) : d.title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${note}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
-  const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, epic: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75 } } } as unknown as SimSpec;
+  const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, ithihasa: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75 } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
 }

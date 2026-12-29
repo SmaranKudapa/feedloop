@@ -1,5 +1,5 @@
 # Ithihasa's film kit
-2D figures on a real 3D skeleton and camera, drawn with skia-python. Every frame depends only on its time. `GUIDE.md` is the handbook for whoever stages a film (the director agent, scripts/epic-film.ts). How the channel works: `vault/Channels/Ithihasa/How this channel works.md`.
+2D figures on a real 3D skeleton and camera, drawn with skia-python. Every frame depends only on its time. `GUIDE.md` is the handbook for whoever stages a film (the director agent, scripts/ithihasa-film.ts). How the channel works: `vault/Channels/Ithihasa/How this channel works.md`.
 
 - `studio.py` one import for a film, helpers, and the runner (contact sheets, stills, checks, frames, score)
 - `cast.py` + `cast.json` everyone, built on `epic.py` (the approved look), `toon.py` (rig, hands, grips) and `figure.py` (skeleton, moods); `props.py` weapons, bows, fire, lightning

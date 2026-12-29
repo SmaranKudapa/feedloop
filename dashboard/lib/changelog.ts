@@ -23,7 +23,7 @@ export interface Change {
 
 /** Files that belong to one family of videos only. A new family's files count as shared until they're listed here. */
 const FAMILY_FILES: [string, RegExp][] = [
-  ['epic', /^worker\/(src\/epic\/|ithihasa\/|scripts\/epic-)/],
+  ['ithihasa', /^worker\/(src\/ithihasa\/|ithihasa\/|scripts\/ithihasa-)/],
   ['news', /^worker\/(src\/(news\/|render\/news\/)|scripts\/tts_(news|moo)|assets\/news\/)/],
   ['story', /^worker\/(src\/(render\/story|story)\/|scripts\/|assets\/(voices|fonts)\/)/],
   ['clips', /^worker\/src\/(clips\/|render\/clip\.)/],
@@ -34,7 +34,7 @@ const FAMILY_FILES: [string, RegExp][] = [
 /** Touched along with almost any engine change, so they say nothing about whose change it is. */
 const COMPANION = /^(worker\/(src\/(formats\/(index|api|sim-registry)|families|render\/(types|sample|from-spec))\.ts|package|\.)|supabase\/|\.github\/)/;
 const FAMILY_NAMES: [string, RegExp][] = [
-  ['story', /\bguru tales\b/i], ['epic', /\bithihasa\b/i], ['news', /\bmoo news\b/i], ['crush-sim', /\bcrush(er)? labs\b/i], ['math-duel', /\bmath war\b/i], ['physics-sim', /\bfun sims\b/i],
+  ['story', /\bguru tales\b/i], ['ithihasa', /\bithihasa\b/i], ['news', /\bmoo news\b/i], ['crush-sim', /\bcrush(er)? labs\b/i], ['math-duel', /\bmath war\b/i], ['physics-sim', /\bfun sims\b/i],
 ];
 
 const familyOf = (c: Pick<Channel, 'style'>) => (c.style as { format_family?: string } | null)?.format_family ?? null;
