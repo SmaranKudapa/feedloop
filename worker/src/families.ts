@@ -213,6 +213,7 @@ export const NEWS_CRAFT = `ONE SIMPLE, ABSURD THING (owner, Dec 29 2026: "far si
 - One comic idea runs through all of it and gets worse, and the jokes ARE the story, never breaks from it. The strongest one: treat the absurd thing exactly like something we all know. The raccoon has the night everybody has had: at one o'clock he was happy, at two he told a mop he loved it, at three he called his ex.
 - Specific and familiar beats clever. Not "he became emotional" but "he called his ex". Not "it went badly" but "He almost made it." Think of a text to a friend, not of a report.
 - Feeling makes it alive: he is proud, in love, ashamed, lying to himself. A line that only reports what happened gets a turn or goes.
+- One joke is played, not told (owner, Dec 29 2026: more "like the cut off and such"): cut_off, smash_cut, sus_then_normal, quiet_exit, dead_silence, time_card or cartoon, at the biggest moment of the story, a different kind than in the last episodes.
 - The last joke pays off the best one from the middle (that night he called his ex again; the ex is the cow; she let it ring).
 
 EASY TO FOLLOW COMES FIRST (owner, Dec 26 2026: the jokes made sense on paper, but the videos were hard to follow)

@@ -43,4 +43,4 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - "Lowkey soulless." Nobody cares that some guy got into a pro golf tournament: the story had to be explained (ratings, qualifying, a form) before anything could be funny, and the jokes were breaks from a list of facts.
 - Stories have to be far simpler and still sound absurd: one picture, one line.
 - The humor has to be better: one comic idea that gets worse, about somebody we are on the side of, as familiar as a text to a friend.
-- First episode written that way: the raccoon in the liquor store (`worker/src/news/samples/episode-raccoon.json`). The owner has not judged it yet.
+- First episode written that way: the raccoon in the liquor store (`worker/src/news/samples/episode-raccoon.json`). The owner: "it's good, the humor is pretty good, could be funnier but okay for now". He wants more jokes played with timing (the cut-off and such), so every script now has one.
