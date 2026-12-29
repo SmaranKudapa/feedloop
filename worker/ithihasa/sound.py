@@ -38,6 +38,9 @@ def bubble(p=500): t = tt(.09); return np.sin(TAU * np.cumsum(p * (1 + 1.4 * (t 
 def crunch(d=.14): t = tt(d); return bp(noise(d)[:len(t)], 700, 4200) * np.exp(-t * 26) * (.4 + .6 * (np.sin(TAU * 60 * t) > 0))
 def rumble(d): x = lp(noise(d), 130, 3); return x / np.abs(x).max() * env(len(x), .3 * d, .15 * d)
 def burp(d=.85): t = tt(d); fr = 92 * (1 - .25 * t / d) * (1 + .10 * np.sin(TAU * 13 * t)); ph = np.cumsum(fr) / SR; x = (2 * (ph % 1) - 1) * (.6 + .4 * np.sign(np.sin(TAU * 31 * t))); return (bp(x, 260, 520) * 1.6 + bp(x, 800, 1300) * .8 + lp(x, 200) * .5) * env(len(t), .03, .25)
+def trumpet(d=.9, p=330):
+    """An elephant calling."""
+    t = tt(d); u = t / d; fr = p * (1 + .75 * np.sin(np.pi * np.clip(u * 1.25, 0, 1)) ** .8) * (1 + .02 * np.sin(TAU * 27 * t)); ph = np.cumsum(fr) / SR; x = np.tanh(3 * np.sin(TAU * ph)) + .6 * np.sin(2 * TAU * ph) + .5 * np.sin(3 * TAU * ph + 1.5 * np.sin(TAU * 31 * t)) + .25 * rng.normal(size=len(t)); return bp(x, 420, 3400) * env(len(t), .06, .30)
 def verb(x, d, g): m = int(d * SR); ir = rng.normal(size=(m, 2)) * np.exp(-np.arange(m) / SR * 6.8 / d)[:, None]; ir[:int(.02 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); return x + g * np.stack([fftconvolve(x[:, i], ir[:, i])[:len(x)] for i in (0, 1)], 1)
 def finish(M, voicedir, places, out):
     """Mix music, noises and the narrator. places: when each spoken line starts. The music steps back while he speaks."""

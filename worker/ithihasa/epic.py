@@ -67,6 +67,7 @@ class Epic(Toon):
             k = smooth([at(-.85, -.40), at(-.2, -.62), at(.45, -.62), at(.78, -.30), at(.80, .28), at(.48, .58), at(-.2, .54), at(-.85, .38)]); pen.shape(k, col, lw, z * .25); [pen.stroke([at(.80, y), at(.40, y + .02)], lw * 1.2, dk, a=.8) for y in (-.30, .0, .29)]; pen.shape(rib(curve([at(-.35, -.52), at(.12, -.42), at(.34, -.02)], 5), np.linspace(.20, .16, 11) * z), col, lw, 0)
         else:
             sp, l, bn = dict(open=(.20, 1.0, .0), flat=(.05, .95, .05), relax=(.07, .85, .45), claw=(.18, .95, .95), point=(.0, 1.0, 0)).get(g, (.07, .85, .45)); ys = (-.40, -.135, .135, .40); ls = (.90, 1.02, .96, .76); fs = [fing(sp * (i - 1.5), y, l * q * (1 if g != 'point' or i == 0 else .35), .165, bn) for i, (y, q) in enumerate(zip(ys, ls))]; th = rib(curve([at(-.35, -.42), at(.05, -.78 - .12 * (g == 'open')), at(.40, -1.02 if g == 'open' else -.80)], 5), np.linspace(.21, .15, 11) * z); [pen.shape(q, col, lw, 0) for q in fs]; pen.shape(th, col, lw, 0); pen.shape(palm, col, 0, z * .2)
+            if g in ('open', 'flat') and p.get('palm' + sd, g == 'open'): pen.c.drawPath(smooth([at(-.45, -.30), at(.1, -.40), at(.42, -.36), at(.48, .36), at(.05, .36), at(-.45, .26)]), paint(lite(col, .45, '#ffd8c0'), .55, blur=max(.8, z * .08))); [pen.stroke(q, max(1, z * .035), dk, a=.55) for q in ([at(.30, -.40), at(.12, -.05), at(-.35, .02)], [at(.36, .34), at(.20, .10), at(.24, -.18)])]
     def fingers(s, pen, cam, J, sd, spec):
         h = J['P' + sd][-1]; z = s.hand * J['S']; ln = spec[3] if isinstance(spec[0], str) and len(spec) > 3 else .95; w = V(float(spec[1]), float(spec[2])) if isinstance(spec[0], str) else cam(spec)[:2] - h; w = uni(w); n = perp(w); d = uni(h - J['P' + sd][-4]); c = h + d * z * .45; ln *= 1.25
         for y, k in ((-.48, .86), (-.16, 1.), (.16, .97), (.48, .82)): q = c + n * z * y; pen.shape(rib(curve([q - w * z * .35, q + w * z * ln * .35 * k, q + w * z * ln * k], 5), np.linspace(.185, .150, 11) * z), s.skin, J['lw'] * 1.2, z * .10)
@@ -90,7 +91,7 @@ class Epic(Toon):
             q = on(k * .43, -.01); sq = max(.42, math.cos(k * .43 + yw) ** .8); a = r * .235 * sq; ang = -k * (.10 + .10 * max(0, f['ba'])) ; ex = x * math.cos(ang) + u * -math.sin(ang) * -1 * 0 + x * 0; e_ = lambda dx, dy: q + x * dx * k + u * (dy + dx / max(a, 1) * r * (.022 + .035 * max(0, f['ba']) - .03 * max(0, -f['ba']))); B.append((k, sq))
             if L < .06: pen.stroke([e_(-a, 0), e_(-a * .2, -r * .055), e_(a * .6, -r * .035), e_(a * 1.1, r * .01)], lw * 2.4 + r * .012, INKC); pen.stroke([e_(-a * .8, r * .07), e_(0, r * .05), e_(a * .9, r * .075)], lw, dk, a=.35); continue
             hi = r * .20 * min(1.35, L) * (1 - .22 * max(0, f['ba'])); lo = r * .115 * (1 - .75 * f['low']) * (1 + .5 * max(0, L - 1)); E = skia.Path(); E.moveTo(*map(float, e_(-a, -r * .02))); E.cubicTo(*map(float, e_(-a * .55, hi * .95)), *map(float, e_(a * .45, hi * 1.05)), *map(float, e_(a, r * .015))); E.cubicTo(*map(float, e_(a * .5, -lo)), *map(float, e_(-a * .5, -lo)), *map(float, e_(-a, -r * .02))); E.close()
-            c.drawPath(E, paint('#fbf5ea')); c.save(); c.clipPath(E, True); ir = r * .118 * (.75 + .25 * f['iris']); g = q + x * (sy * .28 + f['px'] + look[0]) * a * .75 + u * ((f['py'] + look[1]) * r * .08 + (hi * .75 - lo * .75) * .28); pen.dot(g, ir, mix(s.iris, '#0a0406', .35)); pen.dot(g, ir * .82, s.iris); pen.dot(g, ir * .45, '#0d0806'); pen.dot(g + V(-.38, -.40) * ir, ir * .27, '#ffffff', .95); c.drawPath(smooth([e_(-a * 1.1, hi), e_(0, hi * .92), e_(a * 1.1, hi), e_(a * 1.1, hi * 1.6), e_(-a * 1.1, hi * 1.6)]), paint('#2a0f18', .35, blur=r * .03)); c.restore()
+            c.drawPath(E, paint('#fbf5ea')); c.save(); c.clipPath(E, True); ir = r * .118 * (.75 + .25 * f['iris']); g = q + x * (sy * .28 + f['px'] + look[0]) * a * .75 + u * ((f['py'] + look[1]) * r * .08 + (hi * .75 - lo * .75) * .28); pen.dot(g, ir, mix(s.iris, '#0a0406', .35)); pen.dot(g, ir * .82, s.iris); (pen.c.drawPath(oval(g, ir * .20, ir * .95), paint('#0d0806')) if s.slit else pen.dot(g, ir * .45, '#0d0806')); pen.dot(g + V(-.38, -.40) * ir, ir * .27, '#ffffff', .95); c.drawPath(smooth([e_(-a * 1.1, hi), e_(0, hi * .92), e_(a * 1.1, hi), e_(a * 1.1, hi * 1.6), e_(-a * 1.1, hi * 1.6)]), paint('#2a0f18', .35, blur=r * .03)); c.restore()
             pen.c.drawPath(rib(curve([e_(-a * 1.03, -r * .02), e_(-a * .5, hi * .66), e_(a * .35, hi * .76), e_(a * 1.02, r * .02), e_(a * 1.30, r * .05)], 5), np.interp(np.linspace(0, 1, 21), [0, .5, .85, 1], [.008, .024, .026, .004]) * r + .5), paint(INKC)); pen.stroke([e_(-a * .8, -lo * .55), e_(0, -lo * .78), e_(a * .85, -lo * .42)], max(1, r * .012), dk, a=.7); pen.stroke([e_(-a * .75, hi * .95 + r * .015), e_(a * .1, hi * 1.08 + r * .03), e_(a * .95, hi * .55 + r * .05)], max(1, r * .013), dk, a=.45)
             if s.old: pen.stroke([e_(-a * .7, -lo - r * .07), e_(0, -lo - r * .10), e_(a * .8, -lo - r * .05)], max(1, r * .012), dk, a=.4)
         for k, sq in B:
@@ -99,7 +100,7 @@ class Epic(Toon):
         if s.stache:
             q = on(0, -.475) + x * sy * r * .10; w = r * .40 * s.stache * (1 - .18 * abs(sy)); cu = r * (.02 + .05 * f['mc'])
             for k in (1, -1): kk = 1 - .35 * max(0, k * sy); pen.shape(lockpath([q + x * k * r * .01 + u * r * .02, q + x * k * w * .5 * kk + u * r * .045, q + x * k * w * .98 * kk - u * r * .02 + u * cu, q + x * k * w * 1.18 * kk + u * r * .10, q + x * k * w * 1.08 * kk + u * r * .19][:5 if s.curl else 3]), s.hair, 0, 0) if False else c.drawPath(lockpath([q + x * k * r * .01 + u * r * .02, q + x * k * w * .5 * kk + u * r * .045, q + x * k * w * .98 * kk - u * r * .03 + u * cu] + ([q + x * k * w * 1.20 * kk + u * r * .08, q + x * k * w * 1.06 * kk + u * r * .18] if s.curl else []), r * .062, r * .012), paint(s.hair))
-    curl = False
+    curl = False; slit = False
     def nose_(s, pen, G, on):
         r, sy, x, u = G['r'], G['sy'], G['x'], G['u']; dk = mix(s.skin, '#1a0a10', .62); q = on(0, -.34)
         if abs(sy) > .30:
@@ -155,14 +156,36 @@ class Epic(Toon):
     scarf = False; sashlen = .62
 class NagaE(Epic, Cobra):
     """A naga as the old temples carve them: a man to the waist, a serpent below, a cobra's hood spread behind the head."""
-    collared = False
-    def tubetop(s, J): return [J['hip'] + J['T'] @ V(0, .10, 0), J['hip'] + J['T'] @ V(0, .02, 0)]
-    def tubeprof(s, h): return [0, .10, .22, .62, .9, 1], [.96, 1.06, 1.0, .72, .34, .05]
+    collared = False; slit = True; heads = 1; glowc = '#8affe0'
+    def scales_(s, c, at, S, n, m, t, a=.55):
+        """Little rows of scales and living lights. at(u, v): u along 0..1, v across -1..1."""
+        for i in range(n):
+            for j in range(m): v = -1 + 2 * (j + .5 * (i % 2) + .25) / m; q = at((i + .5) / n, v); w = S * .016; c.drawPath(smooth([q + V(-w, 0), q + V(0, w * .9), q + V(w, 0)], False), paint(mix(s.skin, s.spot, .75), a, stroke=S * .0045))
+    def body(s, pen, cam, J, p, t):
+        Epic.body(s, pen, cam, J, p, t); S = J['S']; c = pen.c
+        if abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) > 1.7: return
+        lp = lambda x, y, z=1.: cam(J['hip'] + J['T'] @ V(x * s.waist[0], y * s.torso, z * s.waist[1]))[:2]; pt = lambda x, y, z=1.: cam(J['chest'] + J['TT'] @ V(x * s.chest[0], y * s.torso, z * s.chest[1]))[:2]; c.save(); c.clipPath(J['bodypath'], True)
+        for k in (-1, 1): s.scales_(c, lambda u, v, k=k: lp(k * (.62 + .22 * v), .12 + .38 * u, .8), S, 6, 3, t)
+        for i, (x, y) in enumerate(((0, .02), (.34, .08), (-.34, .08), (.62, .15), (-.62, .15))): q = pt(x, y - .16, 1.); g = .55 + .45 * math.sin(t * 2.4 + i); s.armor or (glow(c, q, S * .035, s.glowc, .7 * g), c.drawPath(poly([q + V(0, -.011) * S, q + V(.007, 0) * S, q + V(0, .011) * S, q + V(-.007, 0) * S]), paint(lite(s.glowc, .5), .9)))
+        c.restore()
+    def arm(s, pen, cam, J, sd, p, front=True):
+        Epic.arm(s, pen, cam, J, sd, p, front); P = J['P' + sd]; S = J['S']; n = perp(uni(P[-1] - P[0])); s.scales_(pen.c, lambda u, v: P[int(4 + u * 5)] + n * v * S * .030, S, 4, 2, t=0, a=.5); s.scales_(pen.c, lambda u, v: P[int(12 + u * 5)] + n * v * S * .024, S, 4, 2, t=0, a=.5)
+    def blush(s, c, G):
+        if G['back']: return
+        F, r, sy, t = G['F'], G['r'], G['sy'], G['t']; [c.drawPath(oval(F(k * .32 + sy * .62, .02), r * .30, r * .17), paint(mix(s.spot, '#0a0a20', .3), .42, blur=r * .05)) for k in (1, -1)]
+        for k in (1, -1):
+            if k * sy < .7: [c.drawPath(smooth([F(k * (.50 + .12 * i) + sy * .5 - .05, -.22 - .13 * i + .02 * j), F(k * (.50 + .12 * i) + sy * .5, -.27 - .13 * i), F(k * (.50 + .12 * i) + sy * .5 + .05, -.22 - .13 * i)], False), paint(s.spot, .6, stroke=r * .025)) for i in range(3) for j in (0,)]
+        for i, (x, y) in enumerate(((0, .44), (.16, .38), (-.16, .38))): q = F(x + sy * .75, y); g = .6 + .4 * math.sin(t * 2.4 + i); glow(c, q, r * .16, s.glowc, .8 * g); c.drawCircle(float(q[0]), float(q[1]), float(r * .035), paint(lite(s.glowc, .6)))
+    def tubetop(s, J): return [J['hip'] + J['T'] @ V(0, .035, 0), J['hip'] + J['T'] @ V(0, .0, 0)]
+    def tubeprof(s, h): return [0, .10, .22, .62, .9, 1], [.92, 1.04, 1.0, .72, .34, .05]
     def trunk(s, pen, cam, J, p, t):
         sk = s.skin; s.__dict__['skin'] = s.scale; Cobra.trunk(s, pen, cam, J, p, t); s.__dict__['skin'] = sk; Epic.body(s, pen, cam, J, p, t); S = J['S']; N, Ct, B, H_, L, wc, ww, wh, sv, cv = s.spine(cam, J, p); up = uni(B - L); n = perp(up); q0 = H_ + up * S * .03
         path = smooth([q0 + n * wh * S * 1.06 + up * S * .012, q0 - n * wh * S * 1.06 + up * S * .012, H_ - n * wh * S * 1.12 - up * S * .06, H_ - n * wh * S * .45 - up * S * .13, H_ - up * S * .085, H_ + n * wh * S * .45 - up * S * .13, H_ + n * wh * S * 1.12 - up * S * .06], True, .5); pen.shape(path, s.wear, J['lw'], S * .02, lambda c: [c.drawPath(smooth([q0 + n * wh * S * k * .8, H_ + n * wh * S * k - up * S * .10], False), paint('#1a0a14', .3, stroke=S * .005)) for k in (-.8, -.4, 0, .4, .8)]); h = S * .017; pen.shape(smooth([q0 - n * wh * S * 1.08 + up * h * 1.3, q0 + up * h * .7, q0 + n * wh * S * 1.08 + up * h * 1.3, q0 + n * wh * S * 1.08 - up * h * .8, q0 - up * h * 1.3, q0 - n * wh * S * 1.08 - up * h * .8], True, .5), GOLDC, J['lw'], S * .01); q = q0 + V(sv * wh * S * .6, 0); pen.dot(q, h, s.gem)
     def behind(s, pen, G):
         F, r, sy, t, p, lw = (G[k] for k in ('F', 'r', 'sy', 't', 'p', 'lw')); o = .86 + .22 * p.get('flare', .5) + .02 * math.sin(t * 2.2); x0 = -sy * .45; q = [(x0 + a * o, y) for a, y in ((-.55, -2.1), (-1.35, -1.35), (-1.95, -.25), (-1.80, .85), (-1.10, 1.62), (0, 1.90), (1.10, 1.62), (1.80, .85), (1.95, -.25), (1.35, -1.35), (.55, -2.1))]
+        if s.heads > 1:  # a canopy of serpent heads
+            for i in (0, 4, 1, 3, 2)[:s.heads]:
+                a = (i - 2) * .52 + .05 * math.sin(t * 1.7 + i); e = F(x0 + math.sin(a) * 2.75, .55 + math.cos(a) * 2.35 + .06 * math.sin(t * 2 + i)); nk = curve([F(x0 + math.sin(a) * .7, .1), F(x0 + math.sin(a) * 1.9, .35 + math.cos(a) * 1.35), e], 7); pen.shape(rib(nk, np.linspace(.50, .30, 15) * r), mix(s.scale, '#3a1408', .12), lw, r * .08); ux = uni(nk[-1] - nk[-4]); vx = perp(ux); H_ = lambda m, n: e + ux * m * r + vx * n * r; pen.shape(smooth([H_(-.55, .22), H_(-.25, .62), H_(.25, .66), H_(.62, .34), H_(.78, 0), H_(.62, -.34), H_(.25, -.66), H_(-.25, -.62), H_(-.55, -.22)]), s.scale, lw, r * .10, lambda c: c.drawPath(smooth([H_(-.55, .12), H_(0, .40), H_(.45, .20), H_(.55, 0), H_(.45, -.20), H_(0, -.40), H_(-.55, -.12)]), paint(s.belly_, .9))); [(glow(pen.c, H_(.30, k * .24), r * .22, s.glowc, .7), pen.shape(oval(H_(.30, k * .24), r * .075, r * .075), '#fff0a0', lw)) for k in (-1, 1)]; pen.shape(poly([H_(.62, .13), H_(.98, 0), H_(.62, -.13)]), GOLDC, lw); pen.dot(H_(.70, 0), r * .05, s.gem)
         def inner(c):
             c.drawPath(smooth([F(x0 + (a - x0) * .76, y * .84 - .05) for a, y in q]), paint(shader=lin(F(0, 1.7), F(0, -2), (0, lite(s.belly_, .1)), (1, mix(s.belly_, '#5a2a1a', .35))))); [c.drawPath(smooth([F(x0 - 1.5 * o, y), F(x0, y - .20), F(x0 + 1.5 * o, y)], False), paint(mix(s.belly_, '#5a2a1a', .5), .6, stroke=r * .022)) for y in (1.1, .8, .5, .2, -.1, -.4, -.7, -1.0, -1.3, -1.6)]
             [c.drawPath(smooth([F(x0 + (a - x0) * .88 + .05 * math.cos(i), y * .92), F(x0 + (a - x0) * .93, y * .96)], False), paint(s.spot, .7, stroke=r * .09)) for i, (a, y) in enumerate(q)]
@@ -173,8 +196,10 @@ B_ = dict(skin='#a8703f', wear='#b8331f', sash='#eaa62e', crown='band', knot=Tru
 BHIM = Epic(**{**B_, 'head': .135, 'torso': .47, 'chest': (.190, .130), 'waist': (.142, .110), 'hip': (.150, .125), 'sw': .222, 'hw': .080, 'ua': .270, 'fa': .250, 'th': .355, 'sh': .345, 'ra': (.076, .082, .062, .067, .043), 'rl': (.100, .094, .064, .074, .044), 'hand': .062, 'foot': .108, 'neckr': .064, 'brow': .072, 'hairlen': .72, 'headw': .83})
 DURY = Epic(skin='#bd8354', wear='#5f1f38', sash='#dfa23a', armor=GOLDC, crown='sun', stache=.80, hairlen=.95, iris='#3a3a1a', brow=.060); DURY.curl = True; DURY.scarf = True
 def nagae(scale, belly, spot, skin, wear, **k): return NagaE(**{**dict(legs=False, tube=.135, scale=scale, belly_=belly, spot=spot, skin=skin, wear=wear, crown='crest', hairlen=.95, ears=True), **k})
-NAGAS = [nagae('#1f8a72', '#f0d69a', '#0f4a4a', '#b07a50', '#c8922e'), nagae('#c8502e', '#f6d8a0', '#6a1a22', '#c08a5c', '#7a2436', stache=.95), nagae('#2f62b0', '#cfe2f0', '#152a66', '#9c6a46', '#d8c08a'), nagae('#c8962a', '#fbeab8', '#7a3a14', '#a8744a', '#8a2f2a', stache=.9), nagae('#a83a52', '#f6d0b8', '#4f1230', '#c89468', '#2f4a7a'), nagae('#5a8a34', '#eaeaa8', '#1f4a24', '#a06e48', '#b8662a')]
+def jewel(scale, belly, spot, skin, wear, glowc, **k): n = nagae(scale, belly, spot, skin, wear, **k); n.glowc = glowc; return n
+NAGAS = [jewel('#0fa07c', '#d8ffd8', '#06544e', '#3fc49c', '#e8a82e', '#c8ffb0', iris='#ffd23a', lips='#0f6a5a', hair='#06302e'), jewel('#e2542a', '#ffe0a0', '#8a1a1e', '#f0784a', '#7a1a3a', '#ffe06a', stache=.95, iris='#ffe23a', lips='#a02a1a', hair='#3a0c12'), jewel('#2a5fd8', '#c8ecff', '#122a84', '#5a90f0', '#e8d8a0', '#8af0ff', iris='#7affea', lips='#1f3a9a', hair='#0a1440'), jewel('#e0a01e', '#fff4c0', '#8a4a10', '#f4c04a', '#9a2a2a', '#fff6b0', stache=.9, iris='#2ae0b0', lips='#a85a1a', hair='#3a1c0a'), jewel('#c22a4a', '#ffd0c0', '#5a0a2a', '#e25468', '#1f5a8a', '#ffb0a0', iris='#ffe06a', lips='#7a1030', hair='#2a0818'), jewel('#6aaa2a', '#f4ffb8', '#2a5a14', '#9ad04a', '#c8561e', '#f0ff8a', iris='#ff9a2a', lips='#3a6a1a', hair='#16300c')]
 NAGAS[1].curl = True
-ARYAKA = nagae('#2f7a80', '#f4e2b4', '#134450', '#d2a27a', '#e8dcc0', hair='#f1eee6', browc='#f1eee6', beard=2.35, crown='silver', old=True, sash='#c8a24a', hairlen=1.05, head=.132)
-VASUKI = nagae('#d8962a', '#fff0b8', '#8a3a14', '#b57c4c', '#8a1f2a', crown='tall', stache=1.05, armor=GOLDC, sw=.235, chest=(.185, .125), waist=(.135, .105), hip=(.150, .12), tube=.155, ra=(.070, .075, .057, .062, .040), neckr=.060, crownh=1.15)
-VASUKI.curl = True
+ARYAKA = jewel('#1f8fa0', '#e8fff0', '#0c4a62', '#62b8c0', '#f0e6cc', '#b0fff4', hair='#f6f4ee', browc='#f6f4ee', beard=2.35, crown='silver', old=True, sash='#d8b04a', hairlen=1.05, head=.132, iris='#ffd86a', lips='#2a6a78')
+VASUKI = jewel('#f0a01e', '#fff6c8', '#a8401a', '#ffc85a', '#8a1f2a', '#fffbd0', crown='tall', stache=1.05, armor=GOLDC, sw=.235, chest=(.185, .125), waist=(.135, .105), hip=(.150, .12), tube=.155, ra=(.070, .075, .057, .062, .040), neckr=.060, crownh=1.15, iris='#ff4a2a', lips='#a8501a', hair='#3a1208')
+VASUKI.curl = True; VASUKI.heads = 5
+WARRIOR = Epic(**{**BHIM.__dict__, 'stache': 1.05, 'knot': False, 'hairlen': 1.0, 'sw': .245, 'chest': (.205, .14), 'ra': (.084, .090, .068, .072, .046), 'head': .122})

@@ -59,12 +59,12 @@ def coil(c, x, y, s, w, h, col, bel, t=0, seed=0, face=True):
         r = w * .19; q = lambda a, b: (x + a * r, yy - (b + 1.1) * r); flat(c, smooth([q(-.5, -1.4), q(-1.3, -.4), q(-1.35, .7), q(-.7, 1.45), q(0, 1.6), q(.7, 1.45), q(1.35, .7), q(1.3, -.4), q(.5, -1.4)]), col, lw, L2); c.drawPath(smooth([q(-.35, -1.3), q(-.9, -.3), q(-.95, .6), q(0, 1.1), q(.95, .6), q(.9, -.3), q(.35, -1.3)]), paint(bel)); flat(c, smooth([q(-.55, .75), q(-.72, .1), q(-.45, -.45), q(0, -.62), q(.45, -.45), q(.72, .1), q(.55, .75), q(0, .95)]), col, lw, L2); [c.drawPath(oval(q(k * .30, .22), r * .15, r * .19), paint('#ffe06a')) for k in (-1, 1)]; c.drawCircle(*map(float, q(0, 1.95)), r * .24, paint('#fff6c8')); glow(c, q(0, 1.95), r * 1.6, '#ffe06a', .55)
 CITY = [(x, z, w, h, s) for x, z, w, h, s in ((-10.5, -36, 6, 21, 0), (11, -35, 6.4, 23, 1), (-16, -31, 5, 15, 1), (16.5, -31, 5, 16, 0), (-6.3, -29, 3.8, 12.5, 2), (6.6, -28, 4., 13.5, 3), (-10.4, -23, 3.4, 9, 1), (10.6, -22, 3.4, 10, 0), (-4.6, -20, 2.4, 6.4, 0), (4.9, -19, 2.4, 6.8, 3))]
 PAL = [('#ef6a48', '#ffd9a0'), ('#f0b030', '#fff0b8'), ('#2aa890', '#d8f8d0'), ('#f4e2b8', '#fff8e0')]
-def gate(c, cam, t, y0):
+def gate(c, cam, t, y0, eye=1., look=0.):
     """The palace: a stone cobra as tall as a mountain, a lit doorway under its hood."""
     p = cam((0, y0, -40)); s = float(p[2]); x, y = float(p[0]), float(p[1]); q = lambda a, b: (x + a * s, y - b * s); lw = max(2, s * .10); col, bel = '#18907e', '#ffe2a0'
     flat(c, smooth([q(-3.4, -1), q(-3.6, 8), q(-9.2, 13), q(-10.2, 21), q(-6.5, 27.5), q(0, 29.4), q(6.5, 27.5), q(10.2, 21), q(9.2, 13), q(3.6, 8), q(3.4, -1)]), col, lw, L2); c.drawPath(smooth([q(-2.0, 5), q(-6.8, 13.5), q(-7.6, 20.5), q(0, 26.6), q(7.6, 20.5), q(6.8, 13.5), q(2.0, 5)]), paint(bel)); [c.drawPath(smooth([q(-a, b), q(0, b - 1.1), q(a, b)], False), paint('#d8a050', stroke=lw * .8)) for a, b in ((3.4, 7.6), (4.8, 10), (6.2, 12.4))]
     for k in (-1, 1): [c.drawCircle(*q(k * 5.3, 21), r * s, paint(cc)) for r, cc in ((1.7, '#18907e'), (1.05, '#ffe2a0'), (.55, '#e8432e'))]
-    flat(c, smooth([q(-3.3, 23.6), q(-4.1, 19.6), q(-2.7, 16.2), q(0, 14.9), q(2.7, 16.2), q(4.1, 19.6), q(3.3, 23.6), q(0, 24.8)]), col, lw, L2); [(flat(c, oval(q(k * 1.75, 20.4), .95 * s, 1.15 * s), '#fff3a8', lw * .7, L2), c.drawPath(oval(q(k * 1.75, 20.4), .24 * s, .95 * s), paint(L2)), glow(c, q(k * 1.75, 20.4), 3.6 * s, '#ffe06a', .55 + .15 * math.sin(t * 2))) for k in (-1, 1)]; flat(c, poly([q(-.55, 25.8), q(0, 29.0), q(.55, 25.8), q(0, 24.4)]), '#e8432e', lw * .6, L2)
+    flat(c, smooth([q(-3.3, 23.6), q(-4.1, 19.6), q(-2.7, 16.2), q(0, 14.9), q(2.7, 16.2), q(4.1, 19.6), q(3.3, 23.6), q(0, 24.8)]), col, lw, L2); [(flat(c, oval(q(k * 1.75, 20.4), .95 * s, max(.06, 1.15 * eye) * s), '#fff3a8' if eye > .1 else '#0c4a44', lw * .7, L2), eye > .1 and (c.drawPath(oval(q(k * 1.75 + look * .5, 20.4), .24 * s, .95 * s * eye), paint(L2)), glow(c, q(k * 1.75, 20.4), (3.6 + 3 * max(0, eye - 1)) * s, '#ffe06a', (.55 + .15 * math.sin(t * 2)) * min(1, eye)))) for k in (-1, 1)]; flat(c, poly([q(-.55, 25.8), q(0, 29.0), q(.55, 25.8), q(0, 24.4)]), '#e8432e', lw * .6, L2)
     d = skia.Path(); d.moveTo(*q(-2.2, -.5)); d.lineTo(*q(-2.2, 4.4)); d.quadTo(*q(0, 9.0), *q(2.2, 4.4)); d.lineTo(*q(2.2, -.5)); d.close(); flat(c, d, '#ffe58a', lw, L2); glow(c, q(0, 3), 9 * s, '#ffd35c', .6)
 def lotus(c, cam, p, r, t, i=0, col='#ff8f6a'):
     p = cam(p); s = float(p[2]) * r; x, y = float(p[0]), float(p[1]); lw = max(1.2, s * .05)
@@ -73,7 +73,7 @@ def lotus(c, cam, p, r, t, i=0, col='#ff8f6a'):
 def weed(c, cam, p, h, col, t, n=5, w=.06, seed=0):
     q = np.random.default_rng(seed); b = np.asarray(p, float)
     for i in range(n): x0 = (i - n / 2) * w * 2.6; hh = h * q.uniform(.55, 1.1); S = cam.many(curve([b + V(x0 + .30 * u * u * math.sin(t * 1.3 + i * .7 + u * 2.5) * h * .5, hh * u, .05 * i) for u in np.linspace(0, 1, 6)], 5)); k = np.linspace(0, 1, len(S)); s = float(S[0, 2]); flat(c, rib(S[:, :2], w * (1.1 - k) * (1 + .35 * np.sin(k * 16)) * s + 1), (col, lite(col, .22))[i % 2], max(1.2, s * .008), L2)
-def nagaloka(c, cam, t, y0=0., city=True, floor=True):
+def nagaloka(c, cam, t, y0=0., city=True, floor=True, eye=1., look=0.):
     """The serpents' kingdom at the bottom of the river: coiled towers, the cobra palace, lotus lamps."""
     hz = horizon(cam); m = cam((0, 13, -60)); bands(c, m, ['#ffe9a0', '#f8c86a', '#7cc49a', '#2f9f98', '#1a7a88', '#125a74', '#0d4060', '#0a2c4c'], 9 * m[2], 5.2 * m[2]); ray(c, m, 2600, 16, '#fff2b0', .08, t * .04)
     if floor:
@@ -81,7 +81,7 @@ def nagaloka(c, cam, t, y0=0., city=True, floor=True):
         for z, col in ((-26, '#13707a'), (-13, '#178488'), (-6, '#1c958f'), (-2.6, '#23a596')): P = [cam((x, y0, z + .5 * math.sin(x * .8 + z))) for x in np.linspace(-26, 26, 41)]; c.drawPath(poly([p[:2] for p in P] + [(W + 900, H + 2500), (-900, H + 2500)]), paint(col))
         for i in range(34): p = cam((((i * 47) % 100) / 9 - 5.5, y0, -11 + ((i * 31) % 100) / 8.2)); s = float(p[2]); p[3] > 4.2 and c.drawPath(oval(p[:2], s * .16, s * .16 * min(.5, abs(cam.p[1] - y0) / p[3])), paint(('#0f7a80', '#7ed8b8')[i % 2], .55))
     if city:
-        gate(c, cam, t, y0)
+        gate(c, cam, t, y0, eye, look)
         for x, z, w, h, s in CITY:
             p = cam((x, y0, z))
             if p[3] > 1: a, b = PAL[(s + int(abs(x))) % 4]; f = cl((-z - 15) / 26) * .42; coil(c, float(p[0]), float(p[1]), float(p[2]), w * 1.25, h, mix(a, '#4fae9c', f), mix(b, '#a8d8b0', f), t, s)
