@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { engineOf, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { engineOf, EPIC_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
@@ -19,6 +19,13 @@ import { clipOf } from '../render/clip.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
+  epic_alive: { min: 0.8, problem: 'Somebody stood still when a shot ended', rule: 'Every action is still going when the cut comes', fix_in: 'plan' },
+  epic_clear: { min: 0.93, problem: 'Characters covered each other\'s faces', rule: 'In a group everybody is seen', fix_in: 'plan' },
+  epic_framed: { min: 0.85, problem: 'The main figure\'s face was outside the picture', rule: 'The face of whoever a shot is about is in the picture', fix_in: 'plan' },
+  epic_drawn: { min: 0.95, problem: 'Part of the film is an empty picture', rule: 'Every shot shows something', fix_in: 'plan' },
+  epic_words: { min: 1, problem: 'Words that are not the title, a name or a sound are on screen', rule: 'The only words are the title, names and drawn sounds', fix_in: 'plan' },
+  epic_beat: { min: 0.95, problem: 'Drum strokes were off the beat', rule: 'Every stroke and note is on the beat grid' },
+  epic_steady: { min: 0.8, problem: 'The rhythm changed during the film', rule: 'One groove from start to end' },
   news_framed: { min: 0.85, problem: 'Who a shot is about was not in the picture', rule: 'Every shot shows the people and things it is about', fix_in: 'plan' },
   news_clear: { min: 0.85, problem: 'Characters stood inside each other', rule: 'People and animals never overlap', fix_in: 'plan' },
   news_pace: { min: 0.68, problem: 'Too much of the video is silent', rule: 'At most two short pauses for a joke; the rest plays while the narrator talks', fix_in: 'plan' },
@@ -54,7 +61,7 @@ export interface Verdict { pass: boolean; score: number; summary: string; issues
 function contactSheet(videoPath: string, duration: number, dir: string, n = 12) {
   const out = join(dir, 'review-sheet.png');
   // story videos get 24 frames (6x4) so a hidden character, a popping prop or a bad camera cut is not missed
-  const tile = n === 24 ? '4x6' : '4x3';
+  const tile = n === 48 ? '8x6' : n === 24 ? '4x6' : '4x3'; // films cut every two seconds, so they get 48
   // 360px-wide frames so flags, labels and small marbles are actually legible to the reviewer
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=360:-1,tile=${tile}:padding=6:color=white`, '-frames:v', '1', out]);
   const last = join(dir, 'review-end.png');
@@ -129,7 +136,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: ${[STORY_FAMILY, NEWS_FAMILY].includes(fam.id) ? 24 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
+Image 1: ${[STORY_FAMILY, NEWS_FAMILY].includes(fam.id) ? 24 : fam.id === EPIC_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
@@ -167,16 +174,16 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = getFormat(spec.template)?.family === NEWS_FAMILY;
-  const images = contactSheet(args.videoPath, args.duration, args.dir, isStory || isNews ? 24 : 12);
-  const cuts = isStory || isNews ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = getFormat(spec.template)?.family === NEWS_FAMILY, isEpic = getFormat(spec.template)?.family === EPIC_FAMILY;
+  const images = contactSheet(args.videoPath, args.duration, args.dir, isEpic ? 48 : isStory || isNews ? 24 : 12);
+  const cuts = isStory || isNews || isEpic ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
   if (cutImg) images.push(cutImg);
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
     reviewPrompt(channel, { ...args, lessons, allows, strictness, cuts: cutImg ? cuts : [] }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
-    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(isStory || isNews ? { model: config.storyModel } : {}) },
+    2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(isStory || isNews || isEpic ? { model: config.storyModel } : {}) },
   );
   const issues = Array.isArray(v.issues) ? v.issues : [];
   const blockers = issues.filter((i) => i.severity === 'blocker');

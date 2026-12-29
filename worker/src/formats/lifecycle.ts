@@ -71,7 +71,8 @@ export async function resolveFamily(channel: Channel, askAI = true): Promise<Cha
     }
     if (!pick || pick === stored) return channel;
     const { data: fresh } = await db.from('channels').select('style').eq('id', channel.id).single();
-    const next = { ...((fresh as any)?.style ?? style), format_family: pick };
+    const now = ((fresh as any)?.style ?? style) as Record<string, any>, starter = FAMILIES[pick]?.starterRules, blank = !stored && starter && !now.instructions?.house?.length;
+    const next = { ...now, format_family: pick, ...(blank ? { instructions: { ...(now.instructions ?? {}), house: starter, updated_at: new Date().toISOString() } } : {}) };
     await db.from('channels').update({ style: next }).eq('id', channel.id);
     console.log(`format family for ${channel.name}: ${stored ?? '(none)'} -> ${pick}`);
     return { ...channel, style: next } as Channel;

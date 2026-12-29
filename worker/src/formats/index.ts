@@ -15,6 +15,7 @@ import { renderStory } from '../render/story/render.js';
 import { renderClip } from '../render/clip.js';
 import { PICTURES } from '../render/creative.js';
 import { NEWS_VERSION, renderNews } from '../render/news/render.js';
+import { EPIC_VERSION, renderEpic } from '../render/epic/render.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
 
@@ -96,7 +97,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
 export const STORY_VERSION = 'story-22'; // story-22 (Dec 26 2026): weapons only in beats that arm them, strikes that land, planned shots and sides kept, arrows that leave the picture or stay lodged, one stream of blessing light; story-21 (Dec 25 2026): fire behind people or in its altar, everyone whole in the frame, nobody inside somebody else, real babies; story-20 (Dec 25 2026): no sound on scene changes; story-19 (Dec 24 2026): finished narration, quiet score under it, names in Hindi sounds; // story-18 (Dec 24 2026): sprung motion, planted walks, trailing cloth, free paths, riding and coils, redrawn creatures, lit characters, cuts inside long beats, new colours; // story-17 (Dec 22 2026): videos kept under 60 s, title only for the first ~2.5 s, the opening shot moves at once, smaller files
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
-const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
+const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, epic_film: EPIC_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ({ [STORY_FAMILY]: STORY_VERSION, [CRUSH_FAMILY]: CRUSH_VERSION }[getFormat(template)?.family ?? ''] ?? ENDING_VERSION);
 /** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
@@ -194,7 +195,19 @@ const clip = (d: Pick<FormatDef, 'id' | 'label' | 'pitch' | 'guide' | 'design'>)
  */
 export const NEWS_FAMILY = 'news';
 
+/**
+ * Epic films (family 'epic', engine render/epic/, planning epic/store.ts): old Indian tales as one-minute films without narration, in the style of
+ * Hanuman's Leap, the film made with the owner on Dec 28 and 29 2026. One format; what varies is the tale and everything drawn for it.
+ */
+export const EPIC_FAMILY = 'epic';
+
 export const FORMATS: FormatDef[] = [
+  {
+    id: 'epic_film', label: 'Epic film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', kind: 'builtin', family: EPIC_FAMILY, tags: ['v1', 'epic'], locked: true, minCompetitors: 0, maxCompetitors: 0,
+    guide: 'One tale from the epics or the Puranas, told only in pictures: one hero who wants one thing, the wrong seen in the first seconds, three very different obstacles, one moment so big people talk about it, and a warm end with everybody in it. 45 to 65 seconds, 24 to 34 shots on the beat. At least as good as Hanuman\'s Leap.',
+    design: 'A film without narration or captions, on purpose: the pictures tell the story, and the only words are the title over the first shot, characters\' names as part of the picture, and big drawn sounds (DHOOOM!!). Very fast cuts are the style. On the film\'s real hits a new shot starts with a few frames in pure black, white and red: those are impact frames, never a glitch. A shot can lose nearly all its colour, or keep only its reds, because the story is dark there, and a black flash under half a second before the biggest hit is a held breath. Figures grow to the size of mountains, fly and jump across oceans when the tale says so. Characters keep a light rim around their outline.',
+    render: (spec, dir, opts) => renderEpic(spec, dir, opts),
+  },
   clip({
     id: 'clip_clutch', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.',
     guide: 'Someone nearly loses and makes it. Start where the trouble is clear and end just after the win. The title says what is at stake, not that it works out.',

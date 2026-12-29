@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, CONCEPT_TAG, CLIP_FAMILY, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
+import { allFormats, CONCEPT_TAG, CLIP_FAMILY, CRUSH_FAMILY, SCENE_STYLE, MATH_FAMILY, NEWS_FAMILY, EPIC_FAMILY, STORY_FAMILY, FORMATS, fromRow, loadRegistry, type FormatDef, type FormatRow } from '../formats/index.js';
 import { channelFamily, channelFormats, needsConcept } from '../formats/lifecycle.js';
 import { renderGenerated, sampleGenerated, simulateGenerated } from '../formats/generated.js';
 import { askJSON } from '../llm.js';
@@ -208,6 +208,7 @@ export async function inventFormat(channel: Channel, reason: string, playbook?: 
   if (channelFamily(channel) === MATH_FAMILY) return false;
   if (channelFamily(channel) === CLIP_FAMILY) return false; // clips are cut from footage: there is no engine to invent
   if (channelFamily(channel) === NEWS_FAMILY) return false; // one fixed format: what varies is the story and its jokes (news/store.ts)
+  if (channelFamily(channel) === EPIC_FAMILY) return false; // one fixed format: what varies is the tale and what is drawn for it (epic/store.ts)
   const run = await Run.start('inventor', channel.id, null, `Inventing a new format (${reason})`);
   const dir = join(config.workDir, `lab-${Date.now()}`);
   try {
