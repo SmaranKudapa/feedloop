@@ -12,59 +12,97 @@ MOODS = {  # sky rings from the sun outwards, sun, far hills, near hills, light 
     'storm': (['#c8d8dc', '#8aa4b0', '#64808e', '#4a6474', '#364c5e', '#26384a', '#182636'], '#dce8ec', '#3a4c5c', '#26343f', .4),
     'fire': (['#fff4b0', '#ffc04a', '#ff8a2a', '#e0501e', '#a82a1e', '#661424', '#2e0a20'], '#fff0b0', '#6a1a28', '#3a0e20', .3)}
 def shade(mood, col): k = MOODS[mood][4]; return mix(col, dict(dusk='#4a1f58', night='#14235a', storm='#1f3040', fire='#4a1020').get(mood, '#ffffff'), k) if k else col
+# ---- the places go all the way round: look from any side, circle, stand anywhere near the middle; everything keeps its spot on the ground
+def heading(cam): return math.atan2(float(cam.f[0]), float(cam.f[2]))
+def around(cam, n=60, wide=1.45): return np.linspace(heading(cam) - wide, heading(cam) + wide, n)
+def polar(a, r, y=0.): return V(math.sin(a) * r, y, math.cos(a) * r)
+def in_the_way(cam, x, z, room=2.4):
+    """Something tall at (x, z) between us and the middle of the stage, or right in front of the lens."""
+    d = V(x - cam.p[0], z - cam.p[2]); f = V(cam.f[0], cam.f[2]); f = f / (np.linalg.norm(f) + 1e-9); a = d @ f; b = abs(d @ V(-f[1], f[0])); return a < 1.2 or (a < math.hypot(cam.p[0], cam.p[2]) + 1.5 and b < room)
+def floor(c, cam, col, P): q = cam.poly(P); q and c.drawPath(q, paint(col))
+def disc(r, seed=0, wob=.08, y=0., n=72, x=0., z=0.): return [V(x, 0, z) + polar(a, r * (1 + wob * math.sin(a * 3 + seed) + wob * .6 * math.sin(a * 7 + seed * 2.3)), y) for a in np.linspace(0, TAU, n, endpoint=False)]
 def sky(c, cam, t, mood='day', sun=(6., 22., -120), rays=True, clouds=6, stars=True, seed=0):
     """The sky alone (also the whole background of a flying shot)."""
-    cols, sc, _, _, k = MOODS[mood]; s = cam(sun); z = max(30., float(s[2])); r = z * (5.5 if mood != 'night' else 4.); bands(c, s, cols, r * 1.1, r * 1.65); q = np.random.default_rng(seed + 5)
+    cols, sc, _, _, k = MOODS[mood]; D = np.asarray(sun, float); far = float(np.linalg.norm(D)); u = D / far; q3 = cam.dir(u); fr = -q3[2]; an = math.acos(cl(fr, -1, 1)); m = V(q3[0], q3[1]); m = m / (np.linalg.norm(m) + 1e-9); s = V(W / 2, H / 2) + m * cam.k * (math.tan(an) if an < 1.2 else math.tan(1.2) + (an - 1.2) * 7); s = V(s[0], s[1], cam.k / far, far); z = max(30., cam.k / far); r = z * (5.5 if mood != 'night' else 4.); bands(c, s, cols, r * 1.1, r * 1.65); q = np.random.default_rng(seed + 5)
     if mood == 'night' and stars:
-        for i in range(90): p = cam(V(q.uniform(-140, 140), q.uniform(4, 130), -150)); a = .35 + .5 * abs(math.sin(t * 1.3 + i)); c.drawCircle(float(p[0]), float(p[1]), 1.2 + 2.2 * q.uniform(), paint('#f4f8ff', a))
-    rays and mood not in ('storm', 'night') and ray(c, s, 3200, 14, sc, .11, t * .04); glow(c, s, r * 2.0, sc, .7); mood != 'storm' and c.drawCircle(float(s[0]), float(s[1]), float(r * .72), paint(sc))
+        for i in range(260): p = cam(polar(q.uniform(0, TAU), 190, 0) + V(0, 4 + 170 * q.uniform() ** 1.5, 0)); a = .35 + .5 * abs(math.sin(t * 1.3 + i)); p[3] > 20 and c.drawCircle(float(p[0]), float(p[1]), 1.2 + 2.2 * q.uniform(), paint('#f4f8ff', a))
+    rays and fr > -.2 and mood not in ('storm', 'night') and ray(c, s, 9000, 14, sc, .11, t * .04); glow(c, s, r * 2.0, sc, .7); mood != 'storm' and c.drawCircle(float(s[0]), float(s[1]), float(r * .72), paint(sc))
     hi, lo = (lite(cols[1], .35), mix(cols[3], cols[2], .4)) if mood != 'storm' else ('#6a7f8c', '#3f5260')
-    for i in range(clouds): x = ((q.uniform(-1, 1) * 70 + t * (.8 + .5 * (i % 3)) + 80) % 160) - 80; p = cam((x, 14 + q.uniform(0, 44), -130 + i * 3)); puff(c, float(p[0]), float(p[1]), float((7 + 6 * q.uniform()) * p[2]), lo, hi, 0, i + seed)
+    for i in range(clouds * 3): p = cam(polar((i + q.uniform(-.35, .35)) / max(1, clouds * 3) * TAU + t * .004 * (1 + i % 3), 135, 14 + q.uniform(0, 44))); p[3] > 25 and puff(c, float(p[0]), float(p[1]), float((7 + 6 * q.uniform()) * p[2]), lo, hi, 0, i + seed)
 def cloudsea(c, cam, t, mood='day', y=-6, speed=0., n=26, seed=2):
     """Clouds to fly over: they stream past at speed (m/s)."""
     n = n * 2 if WIDE else n; cols = MOODS[mood][0]; q = np.random.default_rng(seed); L = []
     for i in range(n): x, z = q.uniform(-42, 42) * (1.9 if WIDE else 1), -(((q.uniform(0, 90) - speed * t) % 90) + 4); L.append((z, x, q.uniform(2.5, 6), i))
     for z, x, r, i in sorted(L): p = cam((x, y + r * .15, z)); (p[3] > 3.5) and puff(c, float(p[0]), float(p[1]), float(r * p[2]), mix(cols[2], cols[4], .35), lite(cols[1], .4), 0, i, False)
 def hills(c, cam, mood='day', seed=0, far=-85, near=-60, h=(9, 6)):
-    hz = horizon(cam); _, _, a, b, _ = MOODS[mood]
-    for z, col, k, hh in ((far, a, seed, h[0]), (near, b, seed + 3, h[1])): P = [cam((x, hh * (.55 + .30 * math.sin(x * .11 + k) + .22 * math.sin(x * .27 + k * 2)), z)) for x in range(*((-170, 171, 4) if WIDE else (-90, 91, 4)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, hz + 8), (-1500, hz + 8)]), paint(col))
+    _, _, a, b, _ = MOODS[mood]; A = around(cam, 90)
+    for z, col, k, hh in ((far, a, seed, h[0]), (near, b, seed + 3, h[1])):
+        P = np.array([polar(q, -z, hh * (.55 + .30 * math.sin(q * 9 + k) + .22 * math.sin(q * 22 + k * 2))) for q in A]); B = np.array([polar(q, -z, -.6) for q in A]); c.drawPath(poly([p[:2] for p in cam.many(P)] + [p[:2] for p in cam.many(B)[::-1]]), paint(col))
 def peaks(c, cam, mood='day', seed=0, z=-95, h=34, n=6, snow=True):
     """Himalaya."""
-    n = n + 5 if WIDE else n; q = np.random.default_rng(seed); hz = horizon(cam); a = mix(MOODS[mood][2], '#5a6ab8', .55)
-    for i in range(n):
-        x = (i - (n - 1) / 2) * 26 + q.uniform(-6, 6); H_ = h * q.uniform(.65, 1.1); w = H_ * .85; at = lambda u, v: cam((x + u * w, v * H_, z + i % 2 * 8))[:2]; col = mix(a, '#ffffff', .12 * (i % 2)); top = at(0, 1); c.drawPath(poly([at(-1, 0), at(-.45, .52), at(-.30, .60), top, at(.22, .70), at(.42, .50), at(1, 0)]), paint(col)); c.drawPath(poly([top, at(.22, .70), at(.42, .50), at(1, 0), at(.18, 0), at(.06, .45)]), paint(mix(col, '#1a1a4a', .22)))
+    N = round(TAU * -z / 26); q = np.random.default_rng(seed); a = mix(MOODS[mood][2], '#5a6ab8', .55)
+    for i in range(N):
+        an = math.pi + (i - (n - 1) / 2) * TAU / N + q.uniform(-.06, .06); H_ = h * q.uniform(.65, 1.1); w = H_ * .85; R_ = -z - i % 2 * 8; m = polar(an, R_); sd = V(-math.cos(an), 0, math.sin(an))
+        if cam(m)[3] < 12: continue
+        at = lambda u, v: cam(m + sd * (u * w) + V(0, v * H_, 0))[:2]; col = mix(a, '#ffffff', .12 * (i % 2)); top = at(0, 1); c.drawPath(poly([at(-1, 0), at(-.45, .52), at(-.30, .60), top, at(.22, .70), at(.42, .50), at(1, 0)]), paint(col)); c.drawPath(poly([top, at(.22, .70), at(.42, .50), at(1, 0), at(.18, 0), at(.06, .45)]), paint(mix(col, '#1a1a4a', .22)))
         snow and (c.drawPath(poly([top, at(.17, .78), at(.10, .72), at(.02, .80), at(-.06, .70), at(-.13, .78), at(-.18, .74)]), paint('#ffffff', .95)), c.drawPath(poly([top, at(.17, .78), at(.10, .72), at(.04, .78)]), paint('#b8cce8', .9)))
 def ground(c, cam, cols, seed=0, x=90 if WIDE else 30):
     """Rolling bands of earth or grass, far to near."""
-    hz = horizon(cam); c.drawRect(skia.Rect.MakeLTRB(-1500, hz - 1, W + 1500, H + 3000), paint(cols[0]))
-    for i, col in enumerate(cols): z = (-40, -20, -10, -5, -2.2)[i % 5] if i else -58; P = [cam((q, .0, z + .35 * math.sin(q * .9 + i * 2 + seed) * (1 + abs(z) * .03))) for q in np.linspace(-x - 20, x + 20, 141 if WIDE else 61)]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(col))
+    floor(c, cam, cols[0], disc(900, 0, 0)); [floor(c, cam, col, disc(R, seed + i * 2, .10)) for i, (col, R) in enumerate(zip(cols[1:], (46, 24, 13, 6.6)))]
 def tufts(c, cam, t, n=60, col='#3f7d3c', flower='#fff6dc', seed=0, wide=5.):
-    q = np.random.default_rng(seed); n, wide = (n * 2, wide * 2) if WIDE else (n, wide)
-    for i in range(n):
-        p = cam((q.uniform(-wide, wide), 0, q.uniform(-8, .8))); g = float(p[2]) * .055
-        if p[3] > .8: x, y = map(float, p[:2]); b = math.sin(t * 2 + i) * g * .25; [c.drawLine(x + k * g * .35, y, x + k * g * .9 + b, y - g * (1.5 - abs(k) * .4), paint(col, stroke=max(2, g * .22))) for k in (-1, 0, 1)]; flower and i % 6 == 0 and (c.drawCircle(x + b, y - g * 1.7, g * .42, paint(flower)), c.drawCircle(x + b, y - g * 1.7, g * .17, paint('#ffb52a')))
+    q = np.random.default_rng(seed)
+    for i in range(n * 4):
+        p = cam(polar(q.uniform(0, TAU), 1.3 + 11 * q.uniform() ** .6)); g = float(p[2]) * .055
+        if p[3] > 1.0 and -60 < p[0] < W + 60: x, y = map(float, p[:2]); b = math.sin(t * 2 + i) * g * .25; [c.drawLine(x + k * g * .35, y, x + k * g * .9 + b, y - g * (1.5 - abs(k) * .4), paint(col, stroke=max(2, g * .22))) for k in (-1, 0, 1)]; flower and i % 6 == 0 and (c.drawCircle(x + b, y - g * 1.7, g * .42, paint(flower)), c.drawCircle(x + b, y - g * 1.7, g * .17, paint('#ffb52a')))
 def bigtree(c, cam, p, h, t, mood='day', seed=0, col='#2a8a5a', hi='#5cc478', trunk='#8a5232', roots=True):
     """An old banyan-like tree."""
     q = np.random.default_rng(seed); b = cam(p); s = float(b[2]) * h; b = b[:2]; lw = max(1.4, s * .004); col, hi, trunk = (shade(mood, k) for k in (col, hi, trunk)); sw = s * .008 * math.sin(t * .9 + seed); at = lambda x, y: b + V(x * s + sw * y, -y * s)
-    flat(c, union(rib(curve([at(-.02, -.03), at(.03, .22), at(-.02, .50), at(.04, .66)], 6), np.interp(np.linspace(0, 1, 19), [0, .15, 1], [.085, .050, .030]) * s), rib(curve([at(0, .34), at(.16, .50), at(.30, .60)], 6), np.linspace(.030, .014, 13) * s), rib(curve([at(0, .38), at(-.17, .54), at(-.32, .60)], 6), np.linspace(.030, .014, 13) * s)), trunk, lw); [c.drawPath(smooth([at(o, .02), at(o + .012, .2), at(o * .6, .42)], False), paint(mix(trunk, '#1a0a14', .4), .6, stroke=lw * 2)) for o in (-.03, .01, .04)]
+    roots_(c, cam, p, .15 * h, trunk, lw, seed); flat(c, union(rib(curve([at(-.02, .0), at(.03, .22), at(-.02, .50), at(.04, .66)], 6), np.interp(np.linspace(0, 1, 19), [0, .15, 1], [.085, .050, .030]) * s, False, True), rib(curve([at(0, .34), at(.16, .50), at(.30, .60)], 6), np.linspace(.030, .014, 13) * s), rib(curve([at(0, .38), at(-.17, .54), at(-.32, .60)], 6), np.linspace(.030, .014, 13) * s)), trunk, lw); [c.drawPath(smooth([at(o, .02), at(o + .012, .2), at(o * .6, .42)], False), paint(mix(trunk, '#1a0a14', .4), .6, stroke=lw * 2)) for o in (-.03, .01, .04)]
     if roots: [c.drawPath(smooth([at(o, .62), at(o + .01 * math.sin(t + i), .4), at(o + .015 * math.sin(t + i), .22 + .05 * (i % 3))], False), paint(mix(trunk, hi, .2), .8, stroke=lw * 2)) for i, o in enumerate((-.30, -.22, .20, .28, .36))]
     for i, (x, y, r) in enumerate(((-.36, .64, .20), (.38, .64, .20), (-.16, .70, .22), (.18, .72, .23), (-.30, .84, .19), (.30, .85, .20), (0, .92, .25))): e = at(x, y); puff(c, float(e[0]), float(e[1]), s * r, mix(col, '#0a2a2a', .16 * (i < 2)), hi, lw, seed * 9 + i, False)
-def forest(c, cam, t, mood='day', dense=1., seed=0, path=True):
-    """Deep in the woods: tall trunks at many distances, light falling through, ferns."""
-    sky(c, cam, t, mood, clouds=0); hills(c, cam, mood, seed); g = [shade(mood, k) for k in ('#2f7a52', '#3f8e52', '#57a052', '#6eb054', '#84bc5a')]; ground(c, cam, g, seed); q = np.random.default_rng(seed + 11); L = [(z, q.uniform(-1, 1)) for z in np.linspace(-34, -5.5, int((40 if WIDE else 18) * dense))]; fog = MOODS[mood][0][2]
-    for i, (z, u) in enumerate(L):
-        x = u * (4 - z * (1.15 if WIDE else .55)); x += (2.6 if x > 0 else -2.6) * (abs(x) < 2.6); d = cl((-z - 5) / 30); p = cam((x, 0, z)); s = float(p[2]); h = 6.9; b = p[:2]
-        if p[3] < 2: continue
-        col = mix(shade(mood, ('#6a4430', '#7a4e34', '#5a3c34')[i % 3]), fog, .62 * d); w = s * q.uniform(.28, .5); flat(c, rib(curve([b + V(0, s * .1), b + V(w * .1, -s * 3), b + V(-w * .1, -s * h)], 5), np.interp(np.linspace(0, 1, 11), [0, .12, 1], [w * .85, w * .5, w * .4])), col, max(1.2, s * .012)); lf = mix(shade(mood, ('#1f7a52', '#2f9058', '#3f9e4e')[i % 3]), fog, .5 * d); [puff(c, float(b[0] + o * s * 1.6), float(b[1] - s * hh), s * 1.9, lf, lite(lf, .22), 0, i * 3 + int(hh), False) for o, hh in ((-1, 6.2), (1, 6.6), (0, 7.8))]; z > -16 and fern(c, cam, (x + .8, 0, z + .4), 1.1, t + i, shade(mood, '#2f8a4e'))
-    s = cam((5, 24, -80)); mood not in ('storm', 'night') and [c.drawPath(poly([s[:2] + V(o * 60, 0), s[:2] + V(o * 60 + 50, 0), V(540 + o * 420 + 160, 2300), V(540 + o * 420 - 60, 2300)]), paint('#fff6c8', .08, mode='Screen')) for o in (-1.6, -.7, .2, 1.1)]; tufts(c, cam, t, 46, shade(mood, '#2f6f3a'), None if mood in ('night', 'storm') else '#fff0c8', seed)
+def roots_(c, cam, p, w, col, lw, seed=0, sh=.22):
+    """The foot of a trunk: a shadow on the ground and roots that spread into it, so a tree stands instead of hanging. w: trunk width in metres."""
+    p = np.asarray(p, float); b = cam(p); S = float(b[2]); o = b[:2]; fl = max(.12, min(.5, abs(cam.p[1] - p[1]) / max(b[3], .1))); up = cam(p + V(0, max(.3, w * 1.6), 0))[:2] - o; up = up / (np.linalg.norm(up) + 1e-6); sd = V(-up[1], up[0]); gr = V(cam.r[0], -cam.r[1]); at = lambda x, y: o + (sd * x + up * y) * w * S  # the foot leans with its trunk when we look up or down at it
+    c.drawPath(oval(o + gr * w * S * .4, w * S * 2.1, w * S * 2.1 * fl, math.atan2(gr[1], gr[0])), paint('#10281e', sh)); ps = []
+    for k in np.linspace(-1, 1, 5): ps.append(rib(curve([at(k * .25, 1.5), at(k * .62, .45), at(k * 1.55, -(1 - abs(k)) * .55 * fl - .05)], 5), np.linspace(.34, .05, 11) * w * S))
+    ps.append(poly([at(-.5, 1.6), at(.5, 1.6), at(.95, -.05), at(0, -.16 * fl), at(-.95, -.05)])); flat(c, union(*ps), col, lw)
+def tall(c, cam, p, h, t, i=0, mood='day', far=0., r=.30, crown=1.):
+    """One forest tree at p (on the ground), h metres high; far 0..1 fades it into the air."""
+    p = np.asarray(p, float); q = np.random.default_rng(i + 31); fog = MOODS[mood][0][2]; col = mix(shade(mood, ('#6a4430', '#7a4e34', '#5a3c34')[i % 3]), fog, .62 * far); lf = mix(shade(mood, ('#1f7a52', '#2f9058', '#3f9e4e')[i % 3]), fog, .5 * far); hi = lite(lf, .22); b = cam(p); S = float(b[2]); lw = max(1.1, S * .010); ln = q.uniform(-.25, .25); at = lambda x, y: cam(p + cam.r * x + V(0, y, 0))[:2]
+    roots_(c, cam, p, r * 1.5, col, lw, i, .22 * (1 - far)); T_ = [at(0, .02), at(ln * .3, h * .33), at(ln, h * .74), at(ln * 1.2, h * .98)]; flat(c, rib(curve(T_, 6), np.interp(np.linspace(0, 1, 19), [0, .15, 1], [r * .75, r * .52, r * .34]) * S, False, True), col, lw); sw = .05 * math.sin(t * .9 + i)
+    [puff(c, *map(float, at(ln + (x + sw * (y > .95)) * crown, h * y)), rr * h * .27 * S * crown, lf, hi, 0, i * 3 + k, False) for k, (x, y, rr) in enumerate(((-1.15, .88, .95), (1.2, .92, 1.0), (0, 1.08, 1.15)))]
+def perchtree(c, cam, p, tip, t, h=7., mood='day', seed=0):
+    """A big tree at p with one long bough reaching to the point tip (metres), for whoever sits or hangs there. The bough grows out of the trunk."""
+    p, tip = np.asarray(p, float), np.asarray(tip, float); b = cam(p); S = float(b[2]); col, lf, hi = shade(mood, '#7a4a30'), shade(mood, '#1f8a5e'), shade(mood, '#4fbf74'); lw = max(1.4, S * .010); d = tip - p; j = p + V(d[0] * .04, tip[1] * .74, d[2] * .04); at = lambda q: cam(q)[:2]; sc = lambda q: float(cam(q)[2])
+    puffs = [(p + V(x, y, z), r) for x, y, z, r in ((-.9, h * .86, -.3, 1.55), (1.0, h * .84, -.3, 1.6), (0, h * 1.02, -.4, 1.8))]; roots_(c, cam, p, .62, col, lw, seed)
+    [puff(c, *map(float, at(q)), r * sc(q), mix(lf, '#0a2a2a', .15), hi, lw, seed + i, False) for i, (q, r) in enumerate(puffs[:2])]
+    T_ = [p + V(0, .02, 0), p + V(-.05, h * .3, 0), p + V(.03, h * .62, 0), p + V(0, h * .92, 0)]; Q = curve(T_, 6); trunk = rib([at(q) for q in Q], [r * sc(q) for q, r in zip(Q, np.interp(np.linspace(0, 1, 19), [0, .14, 1], [.44, .31, .20]))], False, True); e = tip + (tip - j) / np.linalg.norm(tip - j) * .75; B = curve([p + V(d[0] * .0, tip[1] * .60, 0), j + d * V(.14, 0, .14), lerp(j, tip, .55) + V(0, .10, 0), tip + V(0, -.05, 0), e + V(0, .10, 0)], 7)
+    limb = rib([at(q) for q in B], [r * sc(q) for q, r in zip(B, np.interp(np.linspace(0, 1, len(B)), [0, .2, .8, 1], [.24, .15, .065, .02]))]); flat(c, union(trunk, limb), col, lw); [puff(c, *map(float, at(q)), r * sc(q), lf, hi, lw, seed + i + 5, False) for i, (q, r) in enumerate(((puffs[2][0], puffs[2][1]), (e + V(0, .08, 0), .24), (lerp(j, tip, .42) + V(0, .30, -.1), .34)))]
+def forest(c, cam, t, mood='day', dense=1., seed=0, path=True, clear=(), backdrop=True):
+    """Deep in the woods, all round us: a clearing of about 6 metres in the middle, trees at every distance. clear: [(x, z, r)] spots without trees."""
+    if backdrop: sky(c, cam, t, mood, clouds=0); hills(c, cam, mood, seed); ground(c, cam, [shade(mood, k) for k in ('#2f7a52', '#3f8e52', '#57a052', '#6eb054', '#84bc5a')], seed)
+    q = np.random.default_rng(seed + 11); n = int(74 * dense); L = []
+    for i in range(n): r = 6.6 + 30 * (i / n) ** 1.25; p = polar((i * 2.399963 + q.uniform(-.25, .25)) % TAU, r); L.append((p, i, r))
+    L = [(float((p - cam.p) @ cam.f), p, i, r) for p, i, r in L if not any(math.hypot(p[0] - x, p[2] - z) < rr for x, z, rr in clear)]
+    for d, p, i, r in sorted(L, key=lambda k: -k[0]):
+        if d < 2.2 or in_the_way(cam, p[0], p[2]): continue
+        u = float(cam(p)[0]); S = float(cam(p)[2])
+        if u < -4 * S or u > W + 4 * S: continue
+        tall(c, cam, p, 6.4 + (i * 37 % 10) * .16, t, i, mood, cl((d - 6) / 30)); d < 15 and i % 2 == 0 and fern(c, cam, p + V(.7, 0, .5), 1.0, t + i, shade(mood, '#2f8a4e'))
+    tufts(c, cam, t, 46, shade(mood, '#2f6f3a'), None if mood in ('night', 'storm') else '#fff0c8', seed)
 def fern(c, cam, p, h, t, col): b = cam(p); s = float(b[2]) * h; [c.drawPath(smooth([b[:2], b[:2] + V(math.sin(a) * s * .35, -s * .42), b[:2] + V(math.sin(a) * s * .8 + s * .02 * math.sin(t * 1.5), -s * (.50 - abs(a) * .22))], False), paint(col if i % 2 else lite(col, .15), stroke=max(2, s * .05))) for i, a in enumerate(np.linspace(-1.3, 1.3, 7))]
 def hut(c, cam, p, w, t, mood='day', smoke=True):
     """A hermit's hut of clay and thatch."""
     b = cam(p); s = float(b[2]) * w; at = lambda x, y: b[:2] + V(x * s, -y * s); lw = max(1.4, s * .006); wall, th = shade(mood, '#d89a62'), shade(mood, '#c8923a'); flat(c, poly([at(-.42, 0), at(-.40, .48), at(.40, .48), at(.42, 0)]), wall, lw); flat(c, smooth([at(-.11, 0), at(-.12, .28), at(0, .38), at(.12, .28), at(.11, 0)], True, .5), shade(mood, '#4a2418'), lw); [c.drawCircle(*map(float, at(x, .40)), s * .012, paint('#fff0d0')) for x in np.linspace(-.36, .36, 11)]; flat(c, smooth([at(-.62, .36), at(-.30, .74), at(0, 1.02), at(.30, .74), at(.62, .36), at(0, .47)], True, .3), th, lw); [c.drawLine(*map(float, at(x * .12, .95 - abs(x) * .03)), *map(float, at(x, .42)), paint(mix(th, '#4a2a10', .5), .6, stroke=lw)) for x in np.linspace(-.55, .55, 12)]
     if smoke: [c.drawCircle(*map(float, at(.1 + .12 * math.sin(u * 4 + t * .5), 1.0 + u * .7)), s * (.03 + .07 * u), paint('#f4f0e8', .35 * (1 - u))) for u in (((t * .16 + i / 6) % 1) for i in range(6))]
 def ashram(c, cam, t, mood='day', seed=0):
-    """A hermitage in a clearing: huts, a sacred fire, a banyan."""
-    sky(c, cam, t, mood); hills(c, cam, mood, seed); ground(c, cam, [shade(mood, k) for k in ('#4a9a5a', '#62aa58', '#7cb85a', '#98c462', '#b8c874')], seed); [bigtree(c, cam, (x, 0, z), h, t, mood, i) for i, (x, z, h) in enumerate((((-34, -30, 12), (-23, -27, 11), (31, -29, 12), (21, -25, 11), (-15.5, -17, 9), (15.5, -15, 8.6)) if WIDE else ()) + ((-9, -24, 11), (10, -22, 12), (-5.6, -13, 8.5), (6.8, -11.5, 8)))]; WIDE and [hut(c, cam, (x, 0, z), 3., t + x, mood) for x, z in ((-10.5, -14), (11, -13))]; hut(c, cam, (-2.7, 0, -8.5), 2.9, t, mood); hut(c, cam, (3.5, 0, -10), 3., t + 3, mood); tufts(c, cam, t, 50, shade(mood, '#4a8a3c'), seed=seed)
+    """A hermitage in a clearing: huts and old banyans on every side of it."""
+    sky(c, cam, t, mood); hills(c, cam, mood, seed); ground(c, cam, [shade(mood, k) for k in ('#4a9a5a', '#62aa58', '#7cb85a', '#98c462', '#b8c874')], seed)
+    T_ = [(-34, -30, 12), (-23, -27, 11), (31, -29, 12), (21, -25, 11), (-15.5, -17, 9), (15.5, -15, 8.6), (-9, -24, 11), (10, -22, 12), (-5.6, -13, 8.5), (6.8, -11.5, 8), (-17, 3, 9), (18, 5, 9.5), (-12, 17, 10), (3, 21, 11), (15, 18, 9)]; U_ = [(-10.5, -14, 3.), (11, -13, 3.), (-2.7, -8.5, 2.9), (3.5, -10, 3.), (-13, 9, 3.), (12, 11, 3.)]
+    L = [(float((V(x, 0, z) - cam.p) @ cam.f), 0, x, z, h, i) for i, (x, z, h) in enumerate(T_)] + [(float((V(x, 0, z) - cam.p) @ cam.f), 1, x, z, h, i) for i, (x, z, h) in enumerate(U_)]
+    for d, k, x, z, h, i in sorted(L, reverse=True):
+        if d > 2.5 and not in_the_way(cam, x, z, 3.): hut(c, cam, (x, 0, z), h, t + i, mood) if k else bigtree(c, cam, (x, 0, z), h, t, mood, i)
+    tufts(c, cam, t, 50, shade(mood, '#4a8a3c'), seed=seed)
 def pillar(c, x0, y0, y1, w, col, lw=2, band=GOLD if False else '#e8b84a'):
     """x centre, floor y, top y (screen)."""
     h = y0 - y1; c.drawPath(poly([(x0 - w * .5, y0), (x0 - w * .42, y1), (x0 + w * .42, y1), (x0 + w * .5, y0)]), paint(shader=lin((x0 - w * .5, 0), (x0 + w * .5, 0), (0, lite(col, .30)), (.45, col), (1, mix(col, '#1a0a24', .45))))); [c.drawRect(skia.Rect.MakeLTRB(x0 - w * ww, y0 - h * a, x0 + w * ww, y0 - h * b), paint(shader=lin((x0 - w * ww, 0), (x0 + w * ww, 0), (0, '#ffe9a8'), (.4, band), (1, '#8a6020')))) for a, b, ww in ((.04, 0, .72), (.075, .05, .60), (.36, .335, .52), (.70, .675, .50), (.93, .90, .56), (1.0, .945, .74))]; [c.drawPath(oval((x0 - w * .08, y0 - h * v), w * .17, w * .22), paint(lite(col, .35), .5)) for v in (.52,)]
@@ -103,23 +141,30 @@ def battlefield(c, cam, t, mood='dusk', armies=True, seed=0, dustk=1., banners=8
     """Kurukshetra, or the plain before Lanka: two dark armies on the horizon, spears, banners, drifting dust."""
     sky(c, cam, t, mood, clouds=7, seed=seed); hills(c, cam, mood, seed, h=(5, 3)); ground(c, cam, [shade(mood, k) for k in ('#a86a44', '#b8784a', '#c48a54', '#d09a60', '#dcaa6c')], seed); q = np.random.default_rng(seed + 9)
     if armies:
-        for r, z in enumerate((-34, -29, -25)):
-            col = mix(shade(mood, '#4a2434'), MOODS[mood][0][3], .42 - .14 * r)
-            for i in range(110 if WIDE else 46): x = (i - (54.5 if WIDE else 22.5)) * 1.25 + q.uniform(-.3, .3) + .15 * math.sin(t * 1.4 + i); p = cam((x, 0, z)); s = float(p[2]); b = p[:2]; u = .05 * math.sin(t * 2.2 + i * 1.7); c.drawPath(smooth([b + V(-.32, 0) * s, b + V(-.30, -1.3 - u) * s, b + V(-.13, -1.45 - u) * s, b + V(0, -1.85 - u) * s, b + V(.13, -1.45 - u) * s, b + V(.30, -1.3 - u) * s, b + V(.32, 0) * s]), paint(col)); i % 2 == 0 and c.drawLine(*map(float, b + V(.35, -.2) * s), *map(float, b + V(.42 + .04 * math.sin(t + i), -3.0) * s), paint(col, stroke=max(1.5, s * .06)))
-            for i in range(banners * 2 if WIDE else banners): banner(c, cam, ((i - ((banners * 2 if WIDE else banners) - 1) / 2) * 6.4 + r * 2, 0, z + .3), 5.6, t + i, ('#c8321e', '#e8a82e', '#2f6fb0', '#e8e0c8')[(i + r) % 4], mood)
-    for i in range(int(12 * dustk)): u = (t * .06 + q.uniform()) % 1; p = cam((q.uniform(-16, 16) + 6 * u, .6 + 1.8 * q.uniform(), q.uniform(-24, -7))); c.drawCircle(float(p[0]), float(p[1]), float(p[2] * q.uniform(1.4, 3.)), paint(MOODS[mood][0][2], .16 * math.sin(math.pi * u), blur=float(p[2]) * .5))
+        for r, R_ in enumerate((34, 29, 25)):
+            col = mix(shade(mood, '#4a2434'), MOODS[mood][0][3], .42 - .14 * r); N = int(TAU * R_ / 1.25); M_ = max(6, round(TAU * R_ / 6.4))
+            for i in range(N):
+                j1, j2 = q.uniform(-.3, .3), i; p = cam(polar((i + j1) / N * TAU + .15 * math.sin(t * 1.4 + i) / R_, R_)); s = float(p[2]); b = p[:2]; u = .05 * math.sin(t * 2.2 + i * 1.7)
+                if p[3] < 3 or not -80 < b[0] < W + 80: continue
+                c.drawPath(smooth([b + V(-.32, 0) * s, b + V(-.30, -1.3 - u) * s, b + V(-.13, -1.45 - u) * s, b + V(0, -1.85 - u) * s, b + V(.13, -1.45 - u) * s, b + V(.30, -1.3 - u) * s, b + V(.32, 0) * s]), paint(col)); i % 2 == 0 and c.drawLine(*map(float, b + V(.35, -.2) * s), *map(float, b + V(.42 + .04 * math.sin(t + i), -3.0) * s), paint(col, stroke=max(1.5, s * .06)))
+            for i in range(M_ if banners else 0): g = polar((i + r * .3) / M_ * TAU, R_ - .3); cam(g)[3] > 3 and banner(c, cam, g, 5.6, t + i, ('#c8321e', '#e8a82e', '#2f6fb0', '#e8e0c8')[(i + r) % 4], mood)
+    for i in range(int(12 * dustk)): u = (t * .06 + q.uniform()) % 1; p = cam(polar(q.uniform(0, TAU) + u * .3, q.uniform(8, 24), .6 + 1.8 * q.uniform())); p[3] > 4 and c.drawCircle(float(p[0]), float(p[1]), float(p[2] * q.uniform(1.4, 3.)), paint(MOODS[mood][0][2], .16 * math.sin(math.pi * u), blur=float(p[2]) * .5))
 def banner(c, cam, p, h, t, col='#c8321e', mood='day'): b = cam(p); s = float(b[2]); a = b[:2]; T_ = a + V(0, -h * s); c.drawLine(*map(float, a), *map(float, T_), paint(shade(mood, '#5a3018'), stroke=max(1.5, s * .08))); f = [T_ + V(u * 1.9, .12 * math.sin(t * 5 - u * 5) * u) * s for u in np.linspace(0, 1, 7)]; flat(c, poly(f + [f[-1] * .5 + f[3] * .5 + V(0, .45) * s] + [q + V(0, .9 * (1 - .15 * i / 6)) * s for i, q in list(enumerate(f))[::-1]]), shade(mood, col), max(1, s * .02))
 def sea(c, cam, t, mood='day', waves=1., y=0., x=130 if WIDE else 60, front=None):
     """Open ocean from the horizon to the camera; y = its level. Something coming out of the water at depth z: draw sea(), the thing, then sea(front=z) for the water before it."""
-    hz = horizon(cam); a, b = {'day': ('#3fc0c8', '#0f6a94'), 'dawn': ('#d890a0', '#5a4a90'), 'gold': ('#f0a858', '#a85a4a'), 'dusk': ('#b8506a', '#34205a'), 'night': ('#3a5aa4', '#0c1a48'), 'storm': ('#4a6a78', '#14283a'), 'fire': ('#d84a22', '#3a0e24')}[mood]; front is None and c.drawRect(skia.Rect.MakeLTRB(-1500, hz - 1, W + 1500, H + 3000), paint(a)); s = cam((6, 0, -120)); front is None and c.drawPath(poly([(s[0] - 60, hz), (s[0] + 60, hz), (s[0] + 420, H + 400), (s[0] - 420, H + 400)]), paint(MOODS[mood][1], .20, blur=26))
-    for i, z in enumerate((-90, -60, -42, -30, -21, -15, -10.5, -7, -4.4, -2.4, -.9)):
-        if cam.p[2] - z < 1. or (front is not None and z <= front): continue
-        k = i / 10; A = waves * (.10 + .16 * (1 - k) + .12); P = [cam((q, y + A * (math.sin(q * (1.1 - .5 * (1 - k)) + t * 1.5 + i * 1.9) + .4 * math.sin(q * 2.3 - t * 2 + i)), z)) for q in np.linspace(-x * (1 - k * .75), x * (1 - k * .75), 180 if WIDE else 90)]; pts = [p[:2] for p in P]; c.drawPath(poly(pts + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(mix(a, b, .15 + k * .85))); c.drawPath(poly(pts, False), paint('#ffffff', .22 + .30 * k, stroke=max(1.5, float(P[0][2]) * .035 * waves)))
+    a, b = {'day': ('#3fc0c8', '#0f6a94'), 'dawn': ('#d890a0', '#5a4a90'), 'gold': ('#f0a858', '#a85a4a'), 'dusk': ('#b8506a', '#34205a'), 'night': ('#3a5aa4', '#0c1a48'), 'storm': ('#4a6a78', '#14283a'), 'fire': ('#d84a22', '#3a0e24')}[mood]; f = V(cam.f[0], 0, cam.f[2]); f = f / (np.linalg.norm(f) + 1e-9); g = V(-f[2], 0, f[0]); o = V(cam.p[0], 0, cam.p[2])
+    if front is None:
+        floor(c, cam, a, [p + V(0, y, 0) for p in disc(1500, 0, 0)]); s_ = cam.poly([V(0, y, 0) + o + polar(math.atan2(6, -120) + k, r) for k, r in ((-.008, 1400), (.008, 1400), (.16, 14), (-.16, 14))]); s_ and c.drawPath(s_, paint(MOODS[mood][1], .20, blur=26))
+    for i, dd in enumerate((94, 64, 46, 34, 25, 19, 14.5, 11, 8.4, 6.4, 4.9)):
+        k = i / 10; A = waves * (.10 + .16 * (1 - k) + .12); m = o + f * dd
+        if front is not None and m[2] <= front: continue
+        w_ = dd * 1.25 + 6; U = np.linspace(-w_, w_, 170); X = m[0] + g[0] * U; Z = m[2] + g[2] * U; Y = y + A * (np.sin(X * (1.1 - .5 * (1 - k)) + Z * .7 + t * 1.5 + i * 1.9) + .4 * np.sin(X * 2.3 + Z * 1.1 - t * 2 + i)); P = cam.many(np.stack([X, Y, Z], 1)); dn = V(-cam.u[1] * 0 + cam.r[1], 1.) ; dn = dn / np.linalg.norm(dn) * 4000; pts = [p[:2] for p in P]; c.drawPath(poly(pts + [pts[-1] + dn, pts[0] + dn]), paint(mix(a, b, .15 + k * .85))); c.drawPath(poly(pts, False), paint('#ffffff', .22 + .30 * k, stroke=max(1.5, float(P[85][2]) * .035 * waves)))
 def shore(c, cam, t, mood='day', waves=1.):
     """A beach looking out over the ocean; dry sand from z=-3 to the camera."""
     sky(c, cam, t, mood); sea(c, cam, t, mood, waves, -.12); w = .5 * math.sin(t * .9); col = shade(mood, '#f4d08a')
-    for o, cc, a in ((-.5, '#ffffff', .85), (-.15, mix(col, '#8a5a3a', .35), 1.), (.35, col, 1.)): P = [cam((q, -.05, -3 + o + (w if o < 0 else w * .5) * .5 + .35 * math.sin(q * .8 + 1))) for q in np.linspace(*((-34, 34, 110) if WIDE else (-14, 14, 50)))]; c.drawPath(poly([p[:2] for p in P] + [(W + 1500, H + 3000), (-1500, H + 3000)]), paint(cc, a))
-    for i in range(52 if WIDE else 26): q = np.random.default_rng(i); p = cam((q.uniform(-4, 4) * (2 if WIDE else 1), -.05, q.uniform(-2.2, .8))); p[3] > .8 and c.drawPath(oval(p[:2], float(p[2]) * .035, float(p[2]) * .015), paint(mix(col, '#8a4a2a', .4), .5))
+    for o, cc, a in ((-.5, '#ffffff', .85), (-.15, mix(col, '#8a5a3a', .35), 1.), (.35, col, 1.)):
+        E = [V(q, -.05, -3 + o + (w if o < 0 else w * .5) * .5 + .35 * math.sin(q * .8 + 1)) for q in np.linspace(-70, 70, 200)]; g = cam.poly(E + [V(300, -.05, 60), V(300, -.05, 400), V(-300, -.05, 400), V(-300, -.05, 60)]); g and c.drawPath(g, paint(cc, a))
+    for i in range(60): q = np.random.default_rng(i); p = cam((q.uniform(-9, 9), -.05, q.uniform(-2.2, 7))); p[3] > .9 and c.drawPath(oval(p[:2], float(p[2]) * .035, float(p[2]) * .015), paint(mix(col, '#8a4a2a', .4), .5))
 def city(c, cam, t, mood='night', z=-46, base=0., gold=True, lights=True, seed=0, k=1.):
     """A great city on its hill: domes, towers, flags. gold=True is Lanka; False is Ayodhya or Hastinapur in cream and coral. k: scale."""
     q = np.random.default_rng(seed + 21); P1 = [('#e8a82e', '#ffd86a'), ('#d8882a', '#ffc24a'), ('#f0bc4a', '#ffe9a0')] if gold else [('#f0dcb4', '#fff4d8'), ('#e8a88a', '#ffd4b8'), ('#e0c49a', '#fff0d0')]; L = []

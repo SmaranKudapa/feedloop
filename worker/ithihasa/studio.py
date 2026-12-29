@@ -58,14 +58,14 @@ def scaled(c, cam, p, k, draw):
 def fade(c, k, col='#0a0610'): k > 0 and c.drawPaint(paint(col, cl(k)))
 def flash(c, k, col='#fffbe8'): k > 0 and c.drawPaint(paint(col, cl(k)))
 # ------------------------------------------------ measuring: every figure and every animal reports where it is
-REC = dict(on=False, people=[], movers=[])
+REC = dict(on=False, people=[], movers=[], place=None)
 _name = lambda s: getattr(s, 'info', None) and s.info.get('name') or next((k for k, w in WHO.items() if w is s or w.skin == s.skin and w.wear == s.wear), 'someone')
 _draw = _T.Toon.draw
 def _spy(s, pen, cam, p, t=0.):
     J = _draw(s, pen, cam, p, t)
     if REC['on']:
         h = cam(J['head']); sc = pen.c.getTotalMatrix(); z = sc.getScaleX(); tr = (sc.getTranslateX(), sc.getTranslateY()); q = lambda P: (float(P[0]) * z + tr[0], float(P[1]) * z + tr[1])
-        REC['people'].append(dict(who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
+        REC['people'].append(dict(cam=cam, place=REC['place'], canvas=(round(sc.getScaleX(), 3), round(sc.getTranslateX()), round(sc.getTranslateY())), far=float((np.asarray(p['hip'], float) - cam.p) @ cam.f), who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
     return J
 _T.Toon.draw = _spy
 def _mv(fn, kind, ix, isz=None):
@@ -74,6 +74,13 @@ def _mv(fn, kind, ix, isz=None):
             import inspect; b = inspect.signature(fn).bind(*a, **k); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x), float(v['s']), v.get('d', 1)))
         return fn(*a, **k)
     g.__doc__ = fn.__doc__; g.__name__ = fn.__name__; return g
+def _pl(fn, front=False):
+    """Remembers with which camera a place was drawn, to compare it with the people standing in it."""
+    def g(c, cam, *a, **k):
+        if REC['on']: REC['place'] = (fn.__name__, cam, front)
+        return fn(c, cam, *a, **k)
+    g.__doc__ = fn.__doc__; g.__name__ = fn.__name__; g.__wrapped__ = fn; return g
+forest, ashram, battlefield, himalaya, shore, sea, ground = (_pl(f_) for f_ in (forest, ashram, battlefield, himalaya, shore, sea, ground)); palace, bank, nagaloka, cave, lanka, city = (_pl(f_, True) for f_ in (palace, bank, nagaloka, cave, lanka, city))
 horse, deer, elephant, chariot = _mv(_B.horse, 'horse', 2), _mv(_B.deer, 'deer', 2), _mv(_K.elephant, 'elephant', 2), _mv(_B.chariot, 'chariot', 2)
 # ------------------------------------------------ the film
 class Film:
@@ -116,12 +123,13 @@ def check(film, out):
     for q in L:  # one odd frame in a fast fall is not a fault; the approved Bhim film sets the bar
         if q['kind'] in ('slides',) and (q['times'] < 3 or q['worst'] < .010): q['must'] = False
         if q['kind'] == 'reach' and q['times'] < 3: q['must'] = False
+        if q['kind'] == 'floats' and q['times'] >= 6: q['must'] = True  # a jump is short; this is somebody left in the air
         q['times'] = int(q['times'])
     r = dict(seconds=round(film.T, 2), shots=[dict(name=n, at=round(float(film.start[i]), 2), seconds=film.shots[i][0]) for i, n in enumerate(film.names)], findings=sorted(L, key=lambda q: (not q['must'], q['shot'])), measured={k: round(a / b, 4) if b else 1. for k, (a, b) in N.items()}, spoken=round(sum(e - a for a, e, _ in film.said), 1)); json.dump(r, open(out, 'w'), indent=1, ensure_ascii=False); return r
 def check_shot(film, only, step=1 / 6):
     F = {}; N = dict(ground=[0, 0], grips=[0, 0], faces=[0, 0], life=[0, 0], pops=[0, 0]); dt = 1 / FPS; nul = skia.MakeNullCanvas() if hasattr(skia, 'MakeNullCanvas') else skia.Surface(8, 8).getCanvas()
     def add(k, t, kind, who, text, v=1., bad=True): q = F.setdefault((film.names[k], kind, who), dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=0, worst=0, must=bad)); q['times'] += 1; (v > q['worst']) and q.update(worst=float(v), at=round(t - film.start[k], 2), text=text)
-    def shot_at(t): REC.update(on=True, people=[], movers=[]); film.frame(nul, t, False); REC['on'] = False; return REC['people'], REC['movers']
+    def shot_at(t): REC.update(on=True, people=[], movers=[], place=None); film.frame(nul, t, False); REC['on'] = False; return REC['people'], REC['movers']
     def key(ps): n = {}; r = {}; [(n.__setitem__(q['who'], n.get(q['who'], -1) + 1), r.__setitem__((q['who'], n[q['who']]), q)) for q in ps]; return r
     for k, (d, fn, _) in [(only, film.shots[only])]:
         hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}
@@ -129,6 +137,16 @@ def check_shot(film, only, step=1 / 6):
             t = float(film.start[k] + u); A, Am = shot_at(t); B, Bm = shot_at(t + dt); a, b = key(A), key(B)
             for (kd, x0, s0, dr), (_, x1, s1, _) in zip(Am, Bm):
                 N['ground'][1] += 1; e = abs(abs(x1 - x0) - abs(s1 - s0)); ok = e < .012 + .15 * abs(x1 - x0); N['ground'][0] += ok; ok or add(k, t, 'slides', kd, f'the {kd} moves {abs(x1 - x0) * FPS:.1f} m/s but its legs run at {abs(s1 - s0) * FPS:.1f} m/s (s must grow by the metres it moves)', e)
+            Q_ = list(a.items())
+            for i, (w, q) in enumerate(Q_):  # one place, one camera; the nearer one in front
+                pl = q['place']; cm = q['cam']
+                if pl and q['size'] > 0:
+                    d_ = float(np.linalg.norm(pl[1].p - cm.p)); an_ = float(np.degrees(np.arccos(cl(float(pl[1].f @ cm.f), -1, 1)))); kr = abs(pl[1].k / cm.k - 1); (d_ > .04 or an_ > .8 or kr > .02 or np.linalg.norm(pl[1].u - cm.u) > .03) and add(k, t, 'two cameras', w[0], f'{w[0]} and the {pl[0]} are drawn with different cameras, so people slide over the ground when the camera moves: use the same cam for both', d_ + an_)
+                    hd = abs((math.atan2(cm.f[0], -cm.f[2]))); pl[2] and hd > .6 and add(k, t, 'one side', pl[0], f'the {pl[0]} is only painted from the front and the camera looks {math.degrees(hd):.0f} degrees sideways: its edges show', hd)
+                for w2, q2 in Q_[i + 1:]:
+                    if w2 != w and q2['canvas'] == q['canvas'] and np.allclose(q2['cam'].p, cm.p, atol=.01) and q2['far'] > q['far'] + .30:
+                        (cx, cy), (hx_, hy_), bw = q['body']; (dx, dy), (ex, ey), bw2 = q2['body']; ov = min(abs(cx - dx), abs(hx_ - ex)) < (bw + bw2) * .9 and max(cy, dy) < min(hy_ + (hy_ - cy) * 1.4, ey + (ey - dy) * 1.4); ov and add(k, t, 'order', w2[0], f"{w2[0]} stands {q2['far'] - q['far']:.1f} m behind {w[0]} but is drawn over them: draw whoever is farther away first (together() does it)", q2['far'] - q['far'])
+                y_ = min(q['J']['foL'][1], q['J']['foR'][1]); (q['legs'] and pl and pl[0] not in ('sea', 'nagaloka') and not q['p'].get('ride') and q['p'].get('tilt') is None and .10 < y_ < 1.2 and abs(float(q['J']['hip'][1] - y_) - .70) < .12) and add(k, t, 'floats', w[0], f'{w[0]} stands in the air, feet {y_ * 100:.0f} cm above the ground (ride=True if something carries them)', y_, False)
             for i, (w, q) in enumerate(a.items()):
                 r = b.get(w); who = w[0]; J = q['J']
                 for sd in 'LR':

@@ -21,8 +21,12 @@ def behind(p, toward, back=1.1, side=.38, up=.12, lens=1.15):
     """Over somebody's shoulder: p = the head we look past, toward = what they look at."""
     p, q = np.asarray(p, float), np.asarray(toward, float); f = q - p; f[1] = 0; f = f / (np.linalg.norm(f) + 1e-9); r = np.cross(f, V(0, 1, 0)); return Cam(p - f * back + r * side + V(0, up, 0), q, lens)
 def stage(cam, pan=7.):
-    """The camera to draw the WORLD with when cam looks from the side or goes round somebody (the painted places face front). People use cam, the place uses stage(cam): forest(c, stage(cam), t)."""
-    f = cam.f; a = math.atan2(-f[0], -f[2]); h = math.hypot(f[0], f[2]); q = Cam(cam.p, cam.p + f, 1.); D = cam.p[1] / max(.05, -f[1]) * h if f[1] < -.05 else 3.; D = min(D, 6.); q = Cam((a * pan, cam.p[1], D), (a * pan, cam.p[1] + f[1], D - h), cam.k * 2 / H, 0.); q.r, q.u = q.r, q.u; ro = math.atan2(-float(cam.r[1]), float(cam.u[1])) if abs(cam.r[1]) > 1e-6 else 0.; return Cam(q.p, q.p + q.f, cam.k * 2 / H, -ro)
+    """Not needed any more: forest, ashram, battlefield, himalaya, sea and shore go all the way round. Draw the place and the people with the SAME camera, always."""
+    return cam
+def together(pen, c, cam, L, t, y=0., shade_=True):
+    """Everybody in the right order: whoever stands farther from us is drawn first. L: [(who, pose), ...]; each gets a shadow on the ground (y)."""
+    from cast import WHO
+    for i, (w, p) in sorted(enumerate(L), key=lambda q: -float((np.asarray(q[1][1]['hip'], float) - cam.p) @ cam.f)): shade_ and shadow(c, cam, p['hip'][0], p['hip'][2], y=y); (WHO[w] if isinstance(w, str) else w).draw(pen, cam, p, t + i)
 # ------------------------------------------------ pictures in the picture
 def clipped(c, path, draw, at=(0., 0.), k=1.):
     """draw() only inside path, moved so that the middle of its picture sits at `at` (pixels) and scaled by k."""

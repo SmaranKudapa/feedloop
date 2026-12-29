@@ -77,6 +77,15 @@ class Cam:
         """-> screen x, y, pixels per metre there, distance"""
         d = np.asarray(p, float) - s.p; z = max(d @ s.f, .05); return np.array([W / 2 + (d @ s.r) * s.k / z, H / 2 - (d @ s.u) * s.k / z, s.k / z, z])
     def many(s, P): d = np.asarray(P, float) - s.p; z = np.maximum(d @ s.f, .05); return np.stack([W / 2 + (d @ s.r) * s.k / z, H / 2 - (d @ s.u) * s.k / z, s.k / z, z], 1)
+    def poly(s, P, near=.12):
+        """A flat shape in space (points in metres) as we see it, cut off where it passes behind us: floors, carpets, pools, shadows. None if nothing of it is in front."""
+        D = np.asarray(P, float) - s.p; z = D @ s.f; out = []; n = len(D)
+        for i in range(n):
+            a, b, za, zb = D[i], D[(i + 1) % n], z[i], z[(i + 1) % n]
+            if za >= near: out.append(a)
+            if (za >= near) != (zb >= near): k = (near - za) / (zb - za); out.append(a + (b - a) * k)
+        if len(out) < 3: return None
+        o = np.array(out); zz = np.maximum(o @ s.f, near); return poly(list(np.stack([W / 2 + (o @ s.r) * s.k / zz, H / 2 - (o @ s.u) * s.k / zz], 1)))
     def dir(s, v): v = np.asarray(v, float); return V(v @ s.r, -(v @ s.u), -(v @ s.f))  # screen x, screen y (down), towards us
 
 class Ink:

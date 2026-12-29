@@ -23,7 +23,7 @@ class Epic(Toon):
     # ---- body
     def body(s, pen, cam, J, p, t):
         S = J['S']; N, Ct, B, H_, L, wc, ww, wh, sv, cv = s.spine(cam, J, p); n1 = perp(uni(N - Ct)); n2 = perp(uni(Ct - B)); n3 = perp(uni(B - H_)); r = s.neckr * S; f = cam.dir(J['TT'] @ V(0, 0, 1))[:2] * S; sh = [cam(J['sh' + k])[:2] for k in 'LR']; tw = max(wc * S * .9, abs((sh[0] - sh[1]) @ n1) / 2 * .98); md = (sh[0] + sh[1]) / 2; pr = abs(sv)
-        side = lambda k: [N + n1 * k * r * .95, lerp(Ct, N, .80) + n1 * k * (r * 1.25 + tw * .18), md + n1 * k * tw + V(0, 0), Ct + n2 * k * (wc * S * 1.04 + 0) - uni(Ct - B) * S * .02 + f * .02 * pr, lerp(Ct, B, .55) + n2 * k * lerp(wc, ww, .72) * S, B - uni(B - H_) * S * .01 + n2 * k * ww * S, H_ + n3 * k * wh * S, L + n3 * k * wh * S * .8]
+        side = lambda k: [N + n1 * k * r * .95, lerp(Ct, N, .80) + n1 * k * (r * 1.25 + tw * .18), md + n1 * k * tw + V(0, 0), Ct + n2 * k * (wc * S * (1.04 - .07 * pr)) - uni(Ct - B) * S * (.02 + .025 * pr) + f * .008 * pr, lerp(Ct, B, .55) + n2 * k * lerp(wc, ww, .72) * S, B - uni(B - H_) * S * .01 + n2 * k * ww * S, H_ + n3 * k * wh * S, L + n3 * k * wh * S * .8]
         a, b = side(1), side(-1); path = smooth(a + b[::-1], True, .5); hd = cam(J['head'])[:2]; path = union(path, rib([lerp(Ct, N, .5), N, lerp(N, hd, .55)], [r * 1.05, r, r * .92])); J['bodypath'] = path; front = abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) < 1.75; dk = mix(s.skin, '#2a0f18', .55); pt = lambda x, y, z=1.: cam(J['chest'] + J['TT'] @ V(x * s.chest[0], y * s.torso, z * s.chest[1]))[:2]; lp = lambda x, y, z=1.: cam(J['hip'] + J['T'] @ V(x * s.waist[0], y * s.torso, z * s.waist[1]))[:2]
         def inner(c):
             c.drawPath(smooth([N + n1 * r * 1.2, N + uni(Ct - N) * S * .035, N - n1 * r * 1.2, N - n1 * r * 1.2 + uni(N - Ct) * S * .12, N + n1 * r * 1.2 + uni(N - Ct) * S * .12]), paint('#2a0f18', .30, blur=S * .008))
@@ -35,8 +35,21 @@ class Epic(Toon):
             q = smooth([pt(-.80, .12, .75), pt(-.35, .05, 1.1), pt(0, .03, 1.15), pt(.35, .05, 1.1), pt(.80, .12, .75), pt(.78, -.18, .85), pt(.45, -.36, 1.1), pt(0, -.42, 1.15), pt(-.45, -.36, 1.1), pt(-.78, -.18, .85)], True, .5); q = skia.Op(q, path, skia.PathOp.kIntersect_PathOp) or q; pen.shape(q, s.armor, J['lw'] * 1.4, S * .02, lambda c: [c.drawPath(smooth([pt(-.78, y, .8), pt(0, y - .11, 1.15), pt(.78, y, .8)], False), paint(GOLDD, .6, stroke=S * .005)) for y in (-.02, -.12, -.22)]); m = pt(0, -.12, 1.2); pen.c.save(); pen.c.clipPath(q, True); pen.dot(m, S * .015, s.gem); pen.dot(m - V(1, 1) * S * .004, S * .004, '#ffd0c8'); pen.c.restore()
         if front: pen.c.save(); pen.c.clipPath(path, True); s.necklace_(pen, pt, S); pen.c.restore()
         if s.sash:
-            k = 1 if front else -1; P = curve([pt(-.98 * 1, .26, .1 * k), pt(-.62, .10, .95 * k), pt(-.05, -.16, 1.15 * k), pt(.42, -.42, 1.05 * k), lp(.98, .16, .45 * k), lp(1.30, -.02, .1 * k)], 6); w = S * .034; cl_ = skia.Op(path, rib([H_ + n3 * S, H_ - n3 * S], [S * .02] * 2), skia.PathOp.kDifference_PathOp) or path; rb = skia.Op(rib(P, np.full(len(P), w), False, False), cl_, skia.PathOp.kIntersect_PathOp)
-            rb and pen.shape(rb, s.sash, J['lw'], S * .02, lambda c: [c.drawPath(smooth(P + perp(uni(P[-1] - P[0])) * w * o, False), paint(cc, al, stroke=S * ww_)) for o, cc, al, ww_ in ((-.86, GOLDL, .9, .006), (.86, GOLDC, .9, .006), (-.25, '#2a0f18', .22, .004), (.3, '#2a0f18', .22, .004))])
+            # one real loop of silk round the body: over the right shoulder, down across the chest, round the left hip and up the back. We draw what faces us, so it is right from every side
+            T3, TT, n = J['T'], J['TT'], 72; A = np.linspace(0, TAU, n, endpoint=False); L3, vis, out_ = [], [], []
+            for a_ in A:
+                x_, z_ = math.sin(a_), math.cos(a_); g = (1 + x_) / 2; up_ = J['chest'] + TT @ V(x_ * s.chest[0] * 1.0, s.torso * .28, z_ * s.chest[1] * 1.10); lo_ = J['hip'] + T3 @ V(x_ * s.waist[0] * 1.12, s.torso * .02, z_ * s.waist[1] * 1.22); L3.append(lerp(up_, lo_, g)); nn = lerp(TT, T3, g) @ V(x_ / s.chest[0], 0, z_ / s.chest[1]); fc = cam.dir(nn / np.linalg.norm(nn)); vis.append(float(fc[2]) > -.42); out_.append(fc[:2] * max(0., .22 - float(fc[2])) * S * .17)  # where it turns away from us it runs off the edge of the body
+            w = S * .034; cl_ = skia.Op(path, rib([H_ + n3 * S, H_ - n3 * S], [S * .02] * 2), skia.PathOp.kDifference_PathOp) or path; Q3 = cam.many(L3)[:, :2] + np.array(out_); runs = []
+            if any(vis) and not all(vis):
+                st = next(q for q in range(n) if vis[q] and not vis[q - 1]); cur = []
+                for q in range(n):
+                    if vis[(st + q) % n]: cur.append((st + q) % n)
+                    elif cur: runs.append(cur); cur = []
+                cur and runs.append(cur)
+            for q in runs:
+                if len(q) < 4: continue
+                P = curve(Q3[q][::3] if len(q) > 12 else Q3[q], 5); rb = rib(P, np.full(len(P), w), False, False); T2 = np.gradient(P, axis=0); T2 = T2 / (np.linalg.norm(T2, axis=1)[:, None] + 1e-6); N2 = np.stack([-T2[:, 1], T2[:, 0]], 1) * (1 if P[-1][0] >= P[0][0] else -1)
+                pen.c.save(); pen.c.clipPath(cl_, True); pen.shape(rb, s.sash, J['lw'], S * .02, lambda c, P=P, N2=N2: [c.drawPath(poly(list(P + N2 * w * o), False), paint(cc, al, stroke=S * ww_)) for o, cc, al, ww_ in ((-.86, GOLDL, .9, .006), (.86, GOLDC, .9, .006), (-.25, '#2a0f18', .22, .004), (.3, '#2a0f18', .22, .004))]); pen.c.restore()
     def necklace_(s, pen, pt, S):
         q = curve([pt(-.34, .315, .10), pt(-.30, .19, .72), pt(0, .075, 1.1), pt(.30, .19, .72), pt(.34, .315, .10)], 6); pen.stroke(poly(q, False), S * .021, GOLDD); pen.stroke(poly(q, False), S * .016, GOLDC); pen.stroke(poly(q - V(0, S * .003), False), S * .005, GOLDL); [pen.dot(q[i] + V(0, S * .014), S * .0062, s.gem) for i in range(5, 21, 3)]; m = q[len(q) // 2] + V(0, S * .020); pen.shape(poly([m + V(-.016, 0) * S, m + V(.016, 0) * S, m + V(0, .034) * S]), GOLDC, 1.4)
     def cloth(s, pen, cam, J, p, t):
@@ -172,13 +185,16 @@ class Epic(Toon):
     # ---- a length of silk behind the shoulders
     def extra(s, pen, cam, J, p, t, when):
         if when == 'back': s.behind(pen, s.headinfo(cam, J, p, t))
-        if when != 'back' or not s.sash: return
+        if when != ('body' if away(p) else 'back') or not s.sash: return
         S = J['S']; w = np.asarray(p.get('wind', (.12, 0, -.1)), float); g = p.get('gravity', 1.); LR = 1
         for side in ((-1, 1) if s.scarf else (-1,)):
             a = J['chest'] + J['TT'] @ V(side * s.sw * .66, s.torso * .09, -.07); P = [a]; n = 10
             for i in range(1, n): q = i / (n - 1); f = J['TT'] @ V(side * .25, -.3, -1) * (1 - q) ** 2 + V(0, -1 * g, 0) + w * 1.5 + V(math.sin(t * 3.4 - q * 5 + side), 0, 0) * .24 * q; P.append(P[-1] + uni(f) * s.sashlen / (n - 1))
             Q = cam.many(P)[:, :2]; W_ = np.interp(np.linspace(0, 1, n), [0, .2, 1], [.030, .048, .062]) * S * (1 + .10 * np.sin(np.linspace(0, 6, n) - t * 3)); Q2 = curve(Q, 4); R = rib(Q2, np.interp(np.linspace(0, 1, len(Q2)), np.linspace(0, 1, n), W_), True, False); d = uni(Q[-1] - Q[-2]); e = Q[-1]; m = perp(d); pen.shape(R, mix(s.sash, '#2a0f18', .12), J['lw'], S * .02, lambda c: (c.drawPath(smooth([q_ + perp(uni(Q[-1] - Q[0])) * w_ * .2 for q_, w_ in zip(Q, W_)], False), paint('#2a0f18', .22, stroke=S * .006)), c.drawPath(poly([e - m * S - d * S * .022, e + m * S - d * S * .022, e + m * S + d * S * .05, e - m * S + d * S * .05]), paint(GOLDC))))
     scarf = False; sashlen = .62
+def away(p, lim=1.75):
+    """True when we look at the person's back: then what is worn on the back lies over the body, not behind it."""
+    return abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) > lim
 class NagaE(Epic, Cobra):
     """A naga as the old temples carve them: a man to the waist, a serpent below, a cobra's hood spread behind the head."""
     collared = False; slit = True; heads = 1; glowc = '#8affe0'
@@ -205,17 +221,27 @@ class NagaE(Epic, Cobra):
     def tubeprof(s, h): return [0, .10, .22, .62, .9, 1], [.92, 1.04, 1.0, .72, .34, .05]
     def trunk(s, pen, cam, J, p, t):
         sk = s.skin; s.__dict__['skin'] = s.scale; Cobra.trunk(s, pen, cam, J, p, t); s.__dict__['skin'] = sk; Epic.body(s, pen, cam, J, p, t); S = J['S']; N, Ct, B, H_, L, wc, ww, wh, sv, cv = s.spine(cam, J, p); up = uni(B - L); n = perp(up); q0 = H_ + up * S * .03
-        path = smooth([q0 + n * wh * S * 1.06 + up * S * .012, q0 - n * wh * S * 1.06 + up * S * .012, H_ - n * wh * S * 1.12 - up * S * .06, H_ - n * wh * S * .45 - up * S * .13, H_ - up * S * .085, H_ + n * wh * S * .45 - up * S * .13, H_ + n * wh * S * 1.12 - up * S * .06], True, .5); pen.shape(path, s.wear, J['lw'], S * .02, lambda c: [c.drawPath(smooth([q0 + n * wh * S * k * .8, H_ + n * wh * S * k - up * S * .10], False), paint('#1a0a14', .3, stroke=S * .005)) for k in (-.8, -.4, 0, .4, .8)]); h = S * .017; pen.shape(smooth([q0 - n * wh * S * 1.08 + up * h * 1.3, q0 + up * h * .7, q0 + n * wh * S * 1.08 + up * h * 1.3, q0 + n * wh * S * 1.08 - up * h * .8, q0 - up * h * 1.3, q0 - n * wh * S * 1.08 - up * h * .8], True, .5), GOLDC, J['lw'], S * .01); q = q0 + V(sv * wh * S * .6, 0); pen.dot(q, h, s.gem)
+        path = smooth([q0 + n * wh * S * 1.06 + up * S * .012, q0 - n * wh * S * 1.06 + up * S * .012, H_ - n * wh * S * 1.12 - up * S * .06, H_ - n * wh * S * .45 - up * S * .13, H_ - up * S * .085, H_ + n * wh * S * .45 - up * S * .13, H_ + n * wh * S * 1.12 - up * S * .06], True, .5); pen.shape(path, s.wear, J['lw'], S * .02, lambda c: [c.drawPath(smooth([q0 + n * wh * S * k * .8, H_ + n * wh * S * k - up * S * .10], False), paint('#1a0a14', .3, stroke=S * .005)) for k in (-.8, -.4, 0, .4, .8)]); h = S * .017; pen.shape(smooth([q0 - n * wh * S * 1.08 + up * h * 1.3, q0 + up * h * .7, q0 + n * wh * S * 1.08 + up * h * 1.3, q0 + n * wh * S * 1.08 - up * h * .8, q0 - up * h * 1.3, q0 - n * wh * S * 1.08 - up * h * .8], True, .5), GOLDC, J['lw'], S * .01); away(p) or pen.dot(q0 + V(sv * wh * S * .6, 0), h, s.gem)
     def behind(s, pen, G):
-        F, r, sy, t, p, lw = (G[k] for k in ('F', 'r', 'sy', 't', 'p', 'lw')); o = .86 + .22 * p.get('flare', .5) + .02 * math.sin(t * 2.2); x0 = -sy * .45; q = [(x0 + a * o, y) for a, y in ((-.55, -2.1), (-1.35, -1.35), (-1.95, -.25), (-1.80, .85), (-1.10, 1.62), (0, 1.90), (1.10, 1.62), (1.80, .85), (1.95, -.25), (1.35, -1.35), (.55, -2.1))]
+        # the hood is a sheet of skin behind the head: seen from behind it covers the head, seen from the side it is narrow
+        if G['back']: Epic.behind(s, pen, G)
+        else: s.canopy(pen, G); Epic.behind(s, pen, G)
+    def above(s, pen, G):
+        Epic.above(s, pen, G)
+        if G['back']: s.canopy(pen, G)
+    def canopy(s, pen, G):
+        F, r, sy, t, p, lw, bk = (G[k] for k in ('F', 'r', 'sy', 't', 'p', 'lw', 'back')); sy = math.sin(p.get('head', (0,))[0] - p['camyaw']) if bk else sy; o = (.86 + .22 * p.get('flare', .5) + .02 * math.sin(t * 2.2)) * (1 - .42 * abs(sy) ** 3); x0 = -sy * (.45 + .35 * abs(sy)); q = [(x0 + a * o, y) for a, y in ((-.55, -2.1), (-1.35, -1.35), (-1.95, -.25), (-1.80, .85), (-1.10, 1.62), (0, 1.90), (1.10, 1.62), (1.80, .85), (1.95, -.25), (1.35, -1.35), (.55, -2.1))]
         if s.heads > 1:  # a canopy of serpent heads
             for i in (0, 4, 1, 3, 2)[:s.heads]:
-                a = (i - 2) * .52 + .05 * math.sin(t * 1.7 + i); e = F(x0 + math.sin(a) * 2.75, .55 + math.cos(a) * 2.35 + .06 * math.sin(t * 2 + i)); nk = curve([F(x0 + math.sin(a) * .7, .1), F(x0 + math.sin(a) * 1.9, .35 + math.cos(a) * 1.35), e], 7); pen.shape(rib(nk, np.linspace(.50, .30, 15) * r), mix(s.scale, '#3a1408', .12), lw, r * .08); ux = uni(nk[-1] - nk[-4]); vx = perp(ux); H_ = lambda m, n: e + ux * m * r + vx * n * r; pen.shape(smooth([H_(-.55, .22), H_(-.25, .62), H_(.25, .66), H_(.62, .34), H_(.78, 0), H_(.62, -.34), H_(.25, -.66), H_(-.25, -.62), H_(-.55, -.22)]), s.scale, lw, r * .10, lambda c: c.drawPath(smooth([H_(-.55, .12), H_(0, .40), H_(.45, .20), H_(.55, 0), H_(.45, -.20), H_(0, -.40), H_(-.55, -.12)]), paint(s.belly_, .9))); [(glow(pen.c, H_(.30, k * .24), r * .22, s.glowc, .7), pen.shape(oval(H_(.30, k * .24), r * .075, r * .075), '#fff0a0', lw)) for k in (-1, 1)]; pen.shape(poly([H_(.62, .13), H_(.98, 0), H_(.62, -.13)]), GOLDC, lw); pen.dot(H_(.70, 0), r * .05, s.gem)
+                a = (i - 2) * .52 + .05 * math.sin(t * 1.7 + i); e = F(x0 + math.sin(a) * 2.75, .55 + math.cos(a) * 2.35 + .06 * math.sin(t * 2 + i)); nk = curve([F(x0 + math.sin(a) * .7, .1), F(x0 + math.sin(a) * 1.9, .35 + math.cos(a) * 1.35), e], 7); pen.shape(rib(nk, np.linspace(.50, .30, 15) * r), mix(s.scale, '#3a1408', .12), lw, r * .08); ux = uni(nk[-1] - nk[-4]); vx = perp(ux); H_ = lambda m, n: e + ux * m * r + vx * n * r; pen.shape(smooth([H_(-.55, .22), H_(-.25, .62), H_(.25, .66), H_(.62, .34), H_(.78, 0), H_(.62, -.34), H_(.25, -.66), H_(-.25, -.62), H_(-.55, -.22)]), s.scale, lw, r * .10, lambda c: bk or c.drawPath(smooth([H_(-.55, .12), H_(0, .40), H_(.45, .20), H_(.55, 0), H_(.45, -.20), H_(0, -.40), H_(-.55, -.12)]), paint(s.belly_, .9))); bk or [(glow(pen.c, H_(.30, k * .24), r * .22, s.glowc, .7), pen.shape(oval(H_(.30, k * .24), r * .075, r * .075), '#fff0a0', lw)) for k in (-1, 1)]; pen.shape(poly([H_(.62, .13), H_(.98, 0), H_(.62, -.13)]), GOLDC, lw); pen.dot(H_(.70, 0), r * .05, s.gem)
         def inner(c):
+            if bk:  # the back of a hood: scales, and the cobra's mark
+                [c.drawPath(smooth([F(x0 + x_ * o - .09, y_ + .05), F(x0 + x_ * o, y_ - .06), F(x0 + x_ * o + .09, y_ + .05)], False), paint(mix(s.scale, '#1a0a14', .4), .55, stroke=r * .025)) for j in range(13) for i in range(-6, 7) for x_, y_ in ((i * .28 + .14 * (j % 2), 1.6 - j * .27),)]
+                [c.drawPath(smooth([F(x0 - ww_ * o, y_ + .42), F(x0 - ww_ * .5 * o, y_ + .06), F(x0, y_ - .16), F(x0 + ww_ * .5 * o, y_ + .06), F(x0 + ww_ * o, y_ + .42)], False), paint(cc, stroke=r * .17)) for ww_, y_, cc in ((1.15, .72, s.spot), (1.25, .28, mix(s.belly_, s.scale, .35)), (1.10, -.16, s.spot), (.85, -.60, mix(s.belly_, s.scale, .35)))]; return
             c.drawPath(smooth([F(x0 + (a - x0) * .76, y * .84 - .05) for a, y in q]), paint(shader=lin(F(0, 1.7), F(0, -2), (0, lite(s.belly_, .1)), (1, mix(s.belly_, '#5a2a1a', .35))))); [c.drawPath(smooth([F(x0 - 1.5 * o, y), F(x0, y - .20), F(x0 + 1.5 * o, y)], False), paint(mix(s.belly_, '#5a2a1a', .5), .6, stroke=r * .022)) for y in (1.1, .8, .5, .2, -.1, -.4, -.7, -1.0, -1.3, -1.6)]
             [c.drawPath(smooth([F(x0 + (a - x0) * .88 + .05 * math.cos(i), y * .92), F(x0 + (a - x0) * .93, y * .96)], False), paint(s.spot, .7, stroke=r * .09)) for i, (a, y) in enumerate(q)]
             for k in (-1, 1): e = F(x0 + k * 1.28 * o, .55); c.drawCircle(*map(float, e), float(r * .24), paint(s.spot)); c.drawCircle(*map(float, e), float(r * .15), paint(GOLDC)); c.drawCircle(*map(float, e), float(r * .07), paint(INKC))
-        pen.shape(smooth([F(*w) for w in q]), s.scale, lw, r * .18, inner); Epic.behind(s, pen, G)
+        pen.shape(smooth([F(*w) for w in q]), s.scale, lw, r * .18, inner)
     def teethline(s, *a): pass
 B_ = dict(skin='#a8703f', wear='#b8331f', sash='#eaa62e', crown='band', knot=True, pants=.60, flare=1.75, hair='#17100e')
 BHIM = Epic(**{**B_, 'head': .135, 'torso': .47, 'chest': (.190, .130), 'waist': (.142, .110), 'hip': (.150, .125), 'sw': .222, 'hw': .080, 'ua': .270, 'fa': .250, 'th': .355, 'sh': .345, 'ra': (.076, .082, .062, .067, .043), 'rl': (.100, .094, .064, .074, .044), 'hand': .062, 'foot': .108, 'neckr': .064, 'brow': .072, 'hairlen': .72, 'headw': .83})

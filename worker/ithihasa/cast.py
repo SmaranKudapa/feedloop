@@ -14,10 +14,13 @@ class Hero(Epic):
         if when == 'back':
             h = cam(J['head']); r = s.head * h[2]
             if s.halo and p.get('halo', 1): a = p.get('halo', 1); glow(pen.c, h, r * 3.4, s.halo, .55 * a); pen.c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(s.halo, .30 * a)); pen.c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(lite(s.halo, .5), .85 * a, stroke=max(2, r * .05))); [pen.c.drawPath(poly([h[:2] + V(math.cos(o), math.sin(o)) * r * 1.85, h[:2] + V(math.cos(o + .06), math.sin(o + .06)) * r * (2.25 + .1 * (i % 2)), h[:2] + V(math.cos(o + .12), math.sin(o + .12)) * r * 1.85]), paint(s.halo, .5 * a)) for i in range(24) for o in (i / 24 * TAU + t * .08,)]
-            if s.quiver and p.get('quiver', 1): s.quiver_(pen, cam, J)
+            if s.quiver and p.get('quiver', 1) and not away(p): s.quiver_(pen, cam, J)
             if s.manyheads and p.get('heads', 1): s.sideheads(pen, cam, J, p, t, p.get('heads', 1))
-            if s.arms4: s.upperarms(pen, cam, J, p, t)
+            if s.arms4 and not away(p): s.upperarms(pen, cam, J, p, t)
         super().extra(pen, cam, J, p, t, when)
+        if away(p):  # seen from behind: what is worn on the back lies over it
+            if when == 'body' and s.arms4: s.upperarms(pen, cam, J, p, t)
+            if when == 'head' and s.quiver and p.get('quiver', 1): s.quiver_(pen, cam, J)
         if when == 'body' and s.snake_: s.neckserpent(pen, cam, J, t)
     def quiver_(s, pen, cam, J):
         S = J['S']; pt = lambda x, y, z=-1.3: cam(J['chest'] + J['TT'] @ V(x * s.chest[0], y * s.torso, z * s.chest[1]))[:2]; a, b = pt(.35, -.45), pt(-1.05, .52); d = uni(b - a); n = perp(d)
@@ -26,7 +29,7 @@ class Hero(Epic):
     def sideheads(s, pen, cam, J, p, t, k):
         q = copy.copy(s); q.__dict__.update(manyheads=0, halo=None, quiver=False, sash=None, arms4=None, crownh=.5); n = s.manyheads; f = p.get('face', 'calm'); L = [((i // 2 + 1) * (1 if i % 2 else -1)) for i in range(n)]; moods = ('angry', 'sly', 'smug', 'roar', 'angry', 'calm')
         for i in sorted(L, key=lambda i: -abs(i)):
-            z = 1 - .055 * abs(i); q.__dict__['head'] = s.head * z; J2 = dict(J); J2['head'] = J['head'] + cam.r * s.head * 1.40 * (i * (1 - .035 * abs(i))) * k + cam.u * (-.012 * abs(i)) - cam.f * -.05 * abs(i); J2['neck'] = J['neck']; p2 = {**p, 'head': (p.get('head', (0, 0, 0))[0] * .3 + .20 * i * .5 + .06 * math.sin(t * 1.3 + i), 0, 0), 'face': f if f in ('roar', 'shock') else moods[abs(i) % 6]}
+            z = 1 - .055 * abs(i); q.__dict__['head'] = s.head * z; J2 = dict(J); J2['head'] = J['head'] + cam.r * s.head * 1.40 * (i * (1 - .035 * abs(i))) * k + cam.u * (-.012 * abs(i)) - cam.f * -.05 * abs(i); J2['neck'] = J['neck']; hy = (p.get('head', (0, 0, 0))[0] - p['camyaw'] + math.pi) % TAU - math.pi; p2 = {**p, 'head': (p['camyaw'] + hy * (.3 + .7 * ease(abs(hy), 1.0, 1.9)) + .10 * i * (1 if abs(hy) < 1.9 else 0) + .06 * math.sin(t * 1.3 + i), 0, 0), 'face': f if f in ('roar', 'shock') else moods[abs(i) % 6]}
             a, b = cam(J2['head'])[:2], cam(J['chest'])[:2]; r = q.head * cam(J2['head'])[2]; pen.shape(rib(curve([b + V(i * r * .35, -r * .6), lerp(b, a, .5) + V(i * r * .25, 0), a], 6), np.full(13, r * .42)), mix(s.skin, '#2a0f18', .18), J['lw'], r * .1); Epic.behind(q, pen, q.headinfo(cam, J2, p2, t)); q.head_(pen, cam, J2, p2, t)
     def upperarms(s, pen, cam, J, p, t):
         for sd, k in (('L', 1), ('R', -1)):
@@ -113,10 +116,12 @@ class Vanara(Hero):
     """The forest people: a man's body, a monkey's (or bear's) face and tail. fur: colour of the ruff; muzzle: colour of the snout."""
     fur = '#b8702e'; muzzle = '#f4c08a'; kind = 'monkey'; tail2 = True
     def extra(s, pen, cam, J, p, t, when):
-        if when == 'back' and s.tail2:
+        if s.tail2 and when in ('back', 'body'):
+            # the tail is a real thing in space: it grows from the back of the hips, swings out to the left and up. Painted behind the body or over it by its distance
             S = J['S']; b = J['hip'] + J['B'] @ V(0, .02, -s.hip[1]); T = p.get('tailpts')
-            if T is None: k = 1 if (cam.dir(J['B'] @ V(0, 0, 1))[0] <= .05) else -1; r = cam.r * k; w = math.sin(t * 1.9); T = [b + r * .16 - V(0, .10, 0), b + r * .42 - V(0, .06 - .02 * w, 0), b + r * (.58 + .02 * w) + V(0, .26, 0), b + r * (.50 + .05 * w) + V(0, .60, 0), b + r * (.62 + .08 * w) + V(0, .86, 0), b + r * (.80 + .08 * w) + V(0, .84 + .03 * w, 0)]
-            Q = cam.many(curve([b] + [np.asarray(q, float) for q in T], 8)); u = np.linspace(0, 1, len(Q)); R = np.interp(u, [0, .7, .92, 1], [.034, .028, .046, .012]) * Q[:, 2]; pen.shape(rib(Q[:, :2], R), s.fur, J['lw'], S * .015, lambda c: c.drawPath(rib(Q[int(len(Q) * .82):, :2], R[int(len(Q) * .82):] * 1.1), paint(mix(s.fur, '#3a1408', .45))))
+            if T is None: r = J['B'] @ uni(V(.80, 0, -.60)); w = math.sin(t * 1.9); T = [b + r * .16 - V(0, .10, 0), b + r * .42 - V(0, .06 - .02 * w, 0), b + r * (.58 + .02 * w) + V(0, .26, 0), b + r * (.50 + .05 * w) + V(0, .60, 0), b + r * (.62 + .08 * w) + V(0, .86, 0), b + r * (.80 + .08 * w) + V(0, .84 + .03 * w, 0)]
+            if when == ('body' if cam(b)[3] < cam(J['hip'])[3] else 'back'):
+              Q = cam.many(curve([b] + [np.asarray(q, float) for q in T], 8)); u = np.linspace(0, 1, len(Q)); R = np.interp(u, [0, .7, .92, 1], [.034, .028, .046, .012]) * Q[:, 2]; pen.shape(rib(Q[:, :2], R), s.fur, J['lw'], S * .015, lambda c: c.drawPath(rib(Q[int(len(Q) * .82):, :2], R[int(len(Q) * .82):] * 1.1), paint(mix(s.fur, '#3a1408', .45))))
         super().extra(pen, cam, J, p, t, when)
     def ruff(s, F, sy, k=1., seed=0, t=0.):
         """A soft furry edge round the face."""
