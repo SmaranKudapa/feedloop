@@ -40,6 +40,12 @@ gap = lambda s: np.zeros(int(s * sr), np.float32); x = []
 for i, a in enumerate(w):
     a = trim(a); a = a / max(1e-6, np.sqrt((a ** 2).mean())) * 0.09; sf.write(f'{out}/{who}-{i:02d}.wav', a, sr); x += [a, gap(.75 if i in (4, 7) else .3)]
 x = np.clip(np.concatenate(x), -.98, .98); sf.write(f'{out}/{who}.wav', x, sr)
-from faster_whisper import WhisperModel
-seg, _ = WhisperModel('small.en', device='cpu', compute_type='int8').transcribe(f'{out}/{who}.wav')
-r = dict(who=who, sec=round(len(x) / sr, 1), made=round(made), heard=' '.join(s.text.strip() for s in seg)); json.dump(r, open(f'{out}/{who}.json', 'w')); print(r)
+r = dict(who=who, sec=round(len(x) / sr, 1), made=round(made), lines=[])
+try:
+    from faster_whisper import WhisperModel
+    wm = WhisperModel('small.en', device='cpu', compute_type='int8')
+    for i, (text, _) in enumerate(L):
+        a, r0 = sf.read(f'{out}/{who}-{i:02d}.wav'); seg = list(wm.transcribe(f'{out}/{who}-{i:02d}.wav', word_timestamps=True, initial_prompt=text)[0])
+        r['lines'].append(dict(text=text, dur=round(len(a) / r0, 3), heard=' '.join(q.text.strip() for q in seg), words=[[w.word.strip(), round(float(w.start), 3), round(float(w.end), 3)] for q in seg for w in q.words]))
+except Exception as e: r['error'] = str(e)
+json.dump(r, open(f'{out}/{who}.json', 'w')); print(r)
