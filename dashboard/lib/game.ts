@@ -2,8 +2,8 @@ import type { AgentRun, Post } from './types';
 
 /** Small derived stats for the channel header and agent cards. */
 export const views = (p: Post) => (p.publications ?? []).reduce((s, x) => s + (x.views ?? 0), 0);
-/** Overall score from the strategist (reach + viewer reaction); before it has run, plain views. */
-export const best = (p: Post) => p.perf?.score ?? Math.log10(1 + views(p));
+/** The strategist's score (what viewers did). Videos it couldn't judge come after every judged one, most viewed first. */
+export const best = (p: Post) => (p.perf && (p.perf.verdict ?? 'judged') === 'judged' ? p.perf.score : -100 + Math.log10(1 + views(p)));
 
 const SIG: Record<string, [string, (v: number) => string]> = {
   retention: ['watched', (v) => `${Math.round(v * 100)}%`],
@@ -17,7 +17,7 @@ const SIG: Record<string, [string, (v: number) => string]> = {
 export function reaction(p: Post): { text: string; title: string } | null {
   const s = p.perf?.signals;
   if (!s || !Object.keys(s).length) return null;
-  const order = ['retention', 'shares', 'subs', 'likes', 'stayed', 'comments'].filter((k) => s[k]);
+  const order = ['stayed', 'retention', 'shares', 'subs', 'likes', 'comments'].filter((k) => s[k]);
   const fmt = (k: string) => `${SIG[k][1](s[k].value)} ${SIG[k][0]}`;
   const title = order.map((k) => `${fmt(k)} (${(2 ** s[k].vs).toFixed(1)}x typical)`).join(' · ');
   return { text: order.slice(0, 2).map(fmt).join(' · '), title: `Per view, vs this channel's typical video: ${title}` };

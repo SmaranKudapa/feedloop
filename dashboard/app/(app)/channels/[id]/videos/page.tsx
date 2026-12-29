@@ -20,7 +20,7 @@ export default async function Videos({ params, searchParams }: { params: Promise
     <section aria-label={`${published.length} videos posted`}>
       <nav className="filters" aria-label="Sort videos">
         {([[undefined, 'Newest'], ['best', 'Best'], ['top', 'Most viewed'], ...(gems ? [['potential', `Potential ${gems}`]] : [])] as [string | undefined, string][]).map(([k, label]) => (
-          <Link key={label} href={k ? `?sort=${k}` : '?'} scroll={false} className={sort === k ? 'on' : ''} aria-current={sort === k ? 'true' : undefined} title={k === 'best' ? 'Views plus how viewers reacted' : undefined}>{label}</Link>
+          <Link key={label} href={k ? `?sort=${k}` : '?'} scroll={false} className={sort === k ? 'on' : ''} aria-current={sort === k ? 'true' : undefined} title={k === 'best' ? 'How viewers reacted, not how many there were' : undefined}>{label}</Link>
         ))}
       </nav>
       <div className="vgrid">{list.map((p) => <VideoCard key={p.id} p={p} rank={rankOf.get(p.id)} />)}</div>

@@ -96,18 +96,21 @@ async function context(channel: Channel, recent: Recent[] = []) {
   const [{ data: refs }, { data: past }] = await Promise.all([
     db.from('refs').select('source,platform,url,title,notes,views,velocity,score,pinned').eq('channel_id', channel.id).eq('active', true)
       .order('pinned', { ascending: false }).order('score', { ascending: false, nullsFirst: false }).limit(40),
-    db.from('posts').select('id,title,hook,spec,origin,status,publications(platform,views,likes,comments,shares)')
+    db.from('posts').select('id,title,hook,spec,origin,status,perf,publications(platform,views,likes,comments,shares)')
       .eq('channel_id', channel.id).in('status', ['published', 'scheduled', 'awaiting_approval']).order('created_at', { ascending: false }).limit(20),
   ]);
   const userRefs = (refs ?? []).filter((r: any) => r.source === 'user' || r.pinned);
   const agentRefs = (refs ?? []).filter((r: any) => r.source === 'agent' && !r.pinned).slice(0, 20);
   const fmtRef = (r: any) => `- "${r.title ?? r.url}" ${r.views ? `${Number(r.views).toLocaleString()} views` : ''} ${r.velocity ? `${r.velocity}/hr` : ''} ${r.score ? `score ${r.score}` : ''}${r.notes ? `\n  owner's note: ${r.notes}` : ''}`;
+  // what viewers did, not views: a video YouTube barely showed, or a new one, is no reason to drop its idea (scoring.ts)
+  const result = (p: any, views: number) => p.perf?.verdict === 'judged' ? `${Math.round((p.perf.signals?.stayed?.value ?? 0) * 100)}% didn't swipe away, ${Math.round((p.perf.signals?.retention?.value ?? 0) * 100)}% watched${p.perf.beats != null ? `; better than ${p.perf.beats}% of our videos` : ''} (${views.toLocaleString()} views)`
+    : p.perf?.verdict === 'not_shown' ? 'YouTube barely showed it: says nothing about the idea' : 'too new to judge';
   const fmtPast = (p: any) => {
     const views = (p.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0);
     // titles often hide the subject ("Mystery Country"), so name it here or the model can't see a repeat
     const subject = p.spec?.outline?.country ? ` (shape: ${shortName(p.spec.outline.country)})`
       : (p.spec?.competitors ?? []).length ? ` (${(p.spec.competitors as any[]).map((c) => c.label).filter(Boolean).slice(0, 8).join(', ')})` : '';
-    return `- [${p.spec?.template ?? '?'}] "${p.title}"${subject} -> ${p.status === 'published' ? `${views.toLocaleString()} views` : p.status}`;
+    return `- [${p.spec?.template ?? '?'}] "${p.title}"${subject} -> ${p.status === 'published' ? result(p, views) : p.status}`;
   };
   // Crush Labs: trending names for hero taglines / team names, and the ones we used lately (don't repeat)
   const hi = heroIdeas(channel);
@@ -124,7 +127,7 @@ ${userRefs.map(fmtRef).join('\n') || '(none)'}
 TRENDING NOW (found by the scout, ranked by viral-potential score):
 ${agentRefs.map(fmtRef).join('\n') || '(none yet)'}
 
-OUR RECENT POSTS (avoid repeating; double down on what got views):
+OUR RECENT POSTS (avoid repeating; double down on what viewers stayed for):
 ${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}${math}${story}`;
 }
 
