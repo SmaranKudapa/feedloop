@@ -14,7 +14,7 @@ import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-8';
+export const NEWS_VERSION = 'news-9';
 export const NEWS_VOICE = 'am_puck';
 
 /** Chrome: on GitHub's runner it is already installed; CHROME_PATH points anywhere else. */

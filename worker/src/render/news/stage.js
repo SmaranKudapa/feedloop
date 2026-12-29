@@ -263,6 +263,8 @@ function beast(o, s, t, n, v, f) {
 }
 const l0 = (a) => a;
 const thing = (id) => actors[id] ?? props[id];
+/** Where the bottom of the people may come down to, as a share of the picture height from the top: the caption starts just below it. */
+const FLOOR = 0.66;
 /** Where the camera stands: far enough to fit everything it is about, whatever its size, with room for the caption below. */
 function aim(c, shot, st, t) {
   const k = cl((t - shot.t0) / (shot.t1 - shot.t0)), box3 = new T.Box3();
@@ -273,10 +275,11 @@ function aim(c, shot, st, t) {
   if (c.live) for (const id of ids) if (props[id]) { props[id].updateMatrixWorld(true); box3.union(new T.Box3().setFromObject(props[id])); }
   if (box3.isEmpty()) { const p = Array.isArray(c.on) && typeof c.on[0] === 'number' ? c.on : [0, 1.6, 0]; box3.expandByPoint(V(p[0] - 1.6, p[1] - 1.4, p[2])); box3.expandByPoint(V(p[0] + 1.6, p[1] + 1.4, p[2])); }
   const size = box3.getSize(V(0, 0, 0)), mid = box3.getCenter(V(0, 0, 0)), fov = c.size === 'wide' ? 52 : 46, tan = Math.tan((fov * Math.PI) / 360), pad = { wide: 1.42, medium: 1.3, close: 1.22, extreme: 1.05 }[c.size] ?? 1.3;
-  let d = Math.max((size.y * pad) / (2 * tan * 0.62), (size.x * (c.size === 'wide' ? 1.12 : 1.12)) / (2 * tan * (W / H))) + size.z / 2 + 0.6; if (c.size === 'wide') d = Math.max(d, 7.5);
+  let d = Math.max((size.y * pad) / (2 * tan * 0.62), (size.x * (c.size === 'wide' ? 1.04 : 1.1)) / (2 * tan * (W / H))) + size.z / 2 + 0.6; if (c.size === 'wide') d = Math.max(d, 6.8);
   const m = { push: mix(1.12, 0.94, eo(k)), pull: mix(0.92, 1.16, eo(k)), snap: k < 0.12 ? 1.25 : 0.86, zoom: mix(1.15, 0.6, ss(k)) }[c.move] ?? mix(1.03, 0.99, k); d *= m;
   const a = { front: [0.1, 0.12], left: [-0.62, 0.12], right: [0.62, 0.12], low: [0.12, -0.12], high: [0.1, 0.62], top: [0.02, 1.25], behind: [Math.PI - 0.3, 0.22] }[c.from] ?? [0.1, 0.12]; let [ya, pi] = a; if (c.move === 'slide') ya += mix(-0.22, 0.22, k);
-  const y = mid.y - (2 * tan * d) * 0.055, pos = V(mid.x + Math.sin(ya) * Math.cos(pi) * d, Math.max(0.55, y + Math.sin(pi) * d), mid.z + Math.cos(ya) * Math.cos(pi) * d);
+  // the bottom of what it is about sits just above the caption (FLOOR of the picture height from the top), so the people fill the frame instead of the floor
+  const y = Math.max(mid.y - (2 * tan * d) * 0.055, box3.min.y + (FLOOR - 0.5) * 2 * tan * d), pos = V(mid.x + Math.sin(ya) * Math.cos(pi) * d, Math.max(0.55, y + Math.sin(pi) * d), mid.z + Math.cos(ya) * Math.cos(pi) * d);
   const g = sets[shot.set]; if (g.indoor) { pos.x = cl(pos.x, -7.4, 7.4); pos.y = Math.min(pos.y, 8.9); }
   return { pos, look: V(mid.x, y, mid.z), fov };
 }
@@ -354,11 +357,26 @@ function render3d(t) {
   if (paper) { paper.visible = !!shot.paper; if (shot.paper) { const u = t - shot.t0, z = eo(u / 0.45), D = 6.2, hh = D * Math.tan((cam.fov * Math.PI) / 360); paper.position.set(0, hh * 0.13, -D); paper.scale.setScalar(((hh * 2 * (W / H) * 0.86) / 3.62) * mix(0.1, 1, z)); paper.rotation.set(mix(0.8, 0.03 * Math.sin(t * 1.8), z), mix(-6.28, -0.05 + 0.08 * Math.sin(t * 1.4), z), 0); } }
   R.render(S, cam); return { shot, st };
 }
+/** The words of a line in short groups (up to 3, a group ends at a comma or full stop), so a viewer reads a phrase, not one flashing word. */
+const CHUNK = 3;
+function chunks(l) {
+  if (l.chunks) return l.chunks; const out = []; let cur = [];
+  l.words.forEach((q, i) => { cur.push(i); const stop = /[.,!?;:]$/.test(l.raw?.[i] ?? ''); if (cur.length >= CHUNK || stop || i === l.words.length - 1) { out.push(cur); cur = []; } });
+  return (l.chunks = out);
+}
 function caption(t) {
   for (const l of P.lines) {
-    if (t < l.t0 || t > l.t1) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue; const { w, t: s, big } = l.words[n], a = cl((t - s) / 0.1), z = a < 0.6 ? mix(0.72, 1.08, a / 0.6) : mix(1.08, 1, (a - 0.6) / 0.4);
-    g2.save(); g2.translate(W / 2, P.shots.some((s) => s.paper && t >= s.t0 && t < s.t1) ? 1535 : 1400); // under the newspaper, not on it
-    g2.font = (big ? 138 : 92) + 'px Cap'; const fit = Math.min(1, 960 / g2.measureText(w).width); g2.scale(z * fit, z * fit); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = big ? 28 : 22; g2.strokeStyle = '#12101c'; g2.strokeText(w, 0, 5); g2.fillStyle = big ? '#ffe14a' : '#fff'; g2.fillText(w, 0, 0); g2.restore();
+    if (t < l.t0 || t > l.t1) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue;
+    const group = chunks(l).find((c) => c.includes(n)), y = P.shots.some((s) => s.paper && t >= s.t0 && t < s.t1) ? 1535 : 1440; // under the newspaper, not on it
+    g2.save(); g2.textBaseline = 'middle'; g2.lineJoin = 'round';
+    const size = (q) => (q.big ? 112 : 88), widths = group.map((i) => { const q = l.words[i]; g2.font = size(q) + 'px Cap'; return g2.measureText(q.w).width; }), gap = 26, total = widths.reduce((a, b) => a + b, 0) + gap * (group.length - 1), fit = Math.min(1, 980 / total);
+    let x = W / 2 - (total * fit) / 2;
+    group.forEach((i, k) => {
+      const q = l.words[i], said = t >= q.t, a = cl((t - q.t) / 0.1), z = !said ? 1 : a < 0.6 ? mix(0.8, 1.1, a / 0.6) : mix(1.1, 1, (a - 0.6) / 0.4), w = widths[k] * fit;
+      g2.save(); g2.translate(x + w / 2, y); g2.scale(z * fit, z * fit); g2.font = size(q) + 'px Cap'; g2.textAlign = 'center'; g2.globalAlpha = said ? 1 : 0.55;
+      g2.lineWidth = q.big ? 24 : 20; g2.strokeStyle = '#12101c'; g2.strokeText(q.w, 0, 5); g2.fillStyle = q.big ? '#ffe14a' : '#fff'; g2.fillText(q.w, 0, 0); g2.restore(); x += w + gap * fit;
+    });
+    g2.restore();
   }
 }
 window.frame = (t, q = 0.93) => {
