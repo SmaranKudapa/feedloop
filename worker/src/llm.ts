@@ -51,7 +51,7 @@ export async function askJSON<T>(prompt: string, schema: Record<string, unknown>
 }
 
 async function ask<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, maxTokens: number, meta: CostMeta | undefined, opts: AskOpts, model: string): Promise<T> {
-  if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images, opts.web);
+  if (config.llmProvider === 'claude-code') return askClaudeCode<T>(prompt, schema, system, meta, model, opts.images, opts.web, maxTokens);
   if (config.llmProvider === 'openai') return askOpenAI<T>(prompt, schema, system, maxTokens, meta, model, opts.images);
   if (!config.anthropicKey) throw new Error('No LLM key: set OPENAI_API_KEY (or ANTHROPIC_API_KEY)');
   anthropic ??= new Anthropic({ apiKey: config.anthropicKey });
@@ -100,12 +100,12 @@ async function askOpenAI<T>(prompt: string, schema: Record<string, unknown>, sys
  * Uses your plan's usage limits instead of API credits. Runs with no tools (or only Read, to look
  * at QA frames, or only web search and fetch) in an empty folder, and returns the schema-validated structured output.
  */
-async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, meta: CostMeta | undefined, model: string, images?: string[], web = false): Promise<T> {
+async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>, system: string | undefined, meta: CostMeta | undefined, model: string, images?: string[], web = false, maxTokens = 0): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'feedloop-cc-'));
   try {
     let text = prompt;
     if (images?.length) {
-      const paths = images.map((u, i) => { const p = join(dir, `frame-${i}.png`); writeFileSync(p, Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')); return p; });
+      const paths = images.map((u, i) => { const p = join(dir, `frame-${i}.${u.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`); writeFileSync(p, Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')); return p; });
       text = `Look at these image files first (use the Read tool on each):\n${paths.join('\n')}\n\n${prompt}`;
     }
     const tools = [...(images?.length ? ['Read'] : []), ...(web ? ['WebSearch', 'WebFetch'] : [])].join(',');
@@ -113,6 +113,7 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
       '--tools', tools, ...(tools ? ['--allowedTools', tools] : []), '--max-turns', web ? '40' : images?.length ? '10' : '4'];
     if (system) args.push('--system-prompt', `${system}\nAnswer only through the structured output. Do not ask questions.`);
     const env = { ...process.env };
+    const long = maxTokens > 20000; if (long) env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = '64000'; // a whole episode's plan is a long answer
     delete env.ANTHROPIC_API_KEY; // never let the CLI fall back to paid API billing
     let lastErr = '', resetsAt: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -121,7 +122,7 @@ async function askClaudeCode<T>(prompt: string, schema: Record<string, unknown>,
         let o = '', e = '';
         p.stdout.on('data', (d) => { o += d; });
         p.stderr.on('data', (d) => { e = (e + d).slice(-3000); });
-        const timer = setTimeout(() => { p.kill('SIGKILL'); rej(new Error('Claude Code timed out after 15 min')); }, 15 * 60_000);
+        const timer = setTimeout(() => { p.kill('SIGKILL'); rej(new Error(`Claude Code timed out after ${long ? 35 : 15} min`)); }, (long ? 35 : 15) * 60_000);
         p.on('error', (err) => { clearTimeout(timer); rej(new Error(`Could not start Claude Code (is it installed? npm i -g @anthropic-ai/claude-code): ${err.message}`)); });
         p.on('close', (c) => { clearTimeout(timer); c === 0 || o.trim().startsWith('{') ? res(o) : rej(new Error(`Claude Code exited ${c}: ${(e || o).slice(-800)}`)); });
         p.stdin.end(text);

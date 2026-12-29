@@ -73,6 +73,10 @@ export async function cleanupStorage(force = false) {
     ]);
     for (const r of [...(posts.data ?? []), ...(iters.data ?? [])] as any[]) for (const k of [keyOf(r.video_url), keyOf(r.thumbnail_url)]) if (k) used.add(k);
     for (const r of (formats.data ?? []) as any[]) { const k = keyOf(r.sample_url); if (k) used.add(k); }
+    // unfinished Ithihasa films go on from their saved work (films/): keep it until the film is posted
+    const films = await db.from('posts').select('state:spec->custom->ithihasa').in('status', ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing', 'failed']).not('spec->custom->ithihasa', 'is', null);
+    if (films.error) throw new Error('Could not read which unfinished films are saved; skipped deleting leftovers.');
+    for (const r of (films.data ?? []) as any[]) for (const u of [r.state?.resume, ...((r.state?.chapters ?? []) as any[]).flatMap((c) => [c.resume, c.thumb])]) { const k = keyOf(u); if (k) used.add(k); }
     if (posts.error || iters.error || formats.error) throw new Error('Could not read which files are in use; skipped deleting leftovers.');
     const objects = await allObjects();
     const sizes = new Map(objects.map((o) => [o.name, Number(o.bytes)]));

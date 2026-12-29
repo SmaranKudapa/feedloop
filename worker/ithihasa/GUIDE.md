@@ -5,6 +5,7 @@ You write one Python file, `film.py`. It stages every shot, from the first frame
 ## The file
 ```python
 from studio import *          # everything: camera, cast, places, props, animals, text, helpers
+import music as mu           # sound, only used in score()
 
 def meet(c, t, d):            # c: canvas, t: seconds into this shot, d: its length
     k = ease(t, 0, d)
@@ -19,15 +20,14 @@ def meet(c, t, d):            # c: canvas, t: seconds into this shot, d: its len
 SHOTS = [(3.2, meet, [(0, .2)]), ...]     # (seconds, function, [(spoken line number, seconds into the shot), ...])
 
 def score(m, S, L):           # m: mixer, S['meet']: when that shot starts, L[i]: (start, end) of spoken line i
-    from music import *
-    bed(m, S['meet'], S['fight'], 'wonder')
-    sting(m, S['fight'] + .8, 'big'); m.fx(twang(), S['fight'] + .8, .6)
+    mu.bed(m, S['meet'], S['fight'], 'wonder')
+    mu.sting(m, S['fight'] + .8, 'big'); m.fx(mu.twang(), S['fight'] + .8, .6)
 ```
 `FIX = {'Ram': 'Shri Ram'}` (optional) changes how a word is written in the captions.
 
 ## Space
-Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is 1080x1920: `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
-Captions sit at y 1600. Keep faces and hands above y 1480. Fill the frame: a figure's head-to-knee usually takes half the height. Titles go at y 270-330.
+Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is `W` x `H`: 1080x1920 for a Short, 1920x1080 for a chapter of a weekly episode (always use W and H, never the numbers): `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
+In a Short, captions sit at y 1600: keep faces and hands above y 1480. In a wide chapter they sit at y 965: keep faces above y 880. Fill the frame: a figure's head-to-knee usually takes half the height or more; in the wide picture that means the camera stands 1.0 to 2.3 m from the people who matter. Titles and names place themselves.
 Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 
 ## People
@@ -50,10 +50,29 @@ An arm reaches .53 m from the shoulder (y 1.11, x ±.2; a child .37 m from .82),
 - Every figure in frame is alive: breath, weight shift, looks, blinking is automatic. Nobody stands still in a list.
 - Faces react. Cut to the reaction.
 
+`alive(pose, t, i)` around any standing or sitting pose gives breath, weight and small looks (another i for each person). Use it for everybody who only waits or watches.
+
 ## Places, animals, effects (all take `c, cam, t`)
 worlds.py: `forest ashram palace battlefield shore sea lanka city himalaya cave sky cloudsea` with mood dawn day gold dusk night storm fire; `ground hills peaks tufts bigtree hut thron courtier crowd banner rain petals speedlines`. places.py: `bank` (river camp), `deep` (under water), `nagaloka`, `garden`, `tent`, `fishes`, `bubbles`, `motes`, `glow`, `ray`, `burst`, `splash`, `dust`, `shadow`, `laddu`, `fruit`, `plate`, `pot`. props.py: `item bow arrow flame fire lightning`. beasts.py: `bird` (Jatayu, Garuda: acts with mood, look, neck; carries things with hold and inbeak) `tortoise horse deer chariot chariot_front seabeast arrows`; creatures.py: `elephant herd spirit eyeslit`.
 Look at a function's signature before you use it. Draw back to front. You may write your own drawing functions in film.py for anything missing (a bridge of stones, a mountain in a palm, a ring): use `pen.shape(path, colour, linewidth, size)` with `smooth([...])`, `rib(points, radii)`, `oval`, `poly`, so it matches.
 Helpers: `ease back eout ein keys lerp blend shake seen(c, a, draw) scaled(c, cam, p, k, draw) fade flash tint noise1`.
+
+## Ways of looking (cine.py; `films/eye.py` shows most of them in use)
+Every shot is a choice of how to look. A `draw` is a function without arguments that paints.
+- Cameras: `move(t, (0, pos, at, lens, roll), (2., ...))` travels between places. `orbit(at, r, angle, h, lens)` circles. `dollyzoom(at, r0, r1, k)` stretches the world behind somebody. `above(x, z, h)` looks down, `below(x, z, d)` looks up from the ground, `behind(p, toward)` looks past a shoulder. When a camera looks from the side or circles, draw the PLACE with `stage(cam)` and the people with `cam`.
+- Several pictures: `panels(c, [draw, draw, draw], t)` cuts the frame with slanted lines, each picture sliding in (zoom=(i, k) lets one take over). `inset(c, (x, y, w, h), draw)` frames a far place or a memory. `through(c, path, draw)` looks through a hole, leaves, a ring.
+- Eyes: `eyes(c, open)` is seeing through somebody's eyelids. `into(c, point, k)` falls into a point (an eye, a jewel, a drop). `iris(c, p, r)` closes on one thing. `bars(c, k)` narrows the picture before a face-off.
+- How a layer looks: `soft(c, draw, r)` out of focus, `silhouette(c, draw)` a black shape, `tone(c, draw, col, k)` one colour (memory, dream, dread), `mirror(c, y, draw, a, t=t)` the reflection in water, `trail(draw_at, t)` speed.
+- Told on something: `scroll(c, draw, k)` an old painted scroll that unrolls, `route(c, points, k)` a journey on a map.
+- Into the next shot: `brush(c, k)` a sweep of paint, `whip(c, k, draw)` a whip pan; or match a shape, a movement or a colour across the cut.
+These are a start, not a list to tick off. Think of what the moment IS and find the view that makes it felt: the world from inside a conch, an army as ants round a giant's toes, a duel only in shadows on a tent wall, time running backwards, a letter whose words become the battle, a whole journey in one unbroken shot. Build what you need.
+
+## The wide picture (chapters of a weekly episode)
+- Use the width. Put the hero on one third and what he faces on the other two. Let a thing cross the whole frame. Show cause and effect, or two places, at the same time. Give the grand scene real distance: tiny people, a horizon, things close to us rushing past.
+- Never leave somebody small in the middle of an empty field. Come close, or make the emptiness the point and fill the rest with sky, crowd, weather or light.
+- At least five clearly different ways of looking in every chapter, one of them your own invention.
+- Most of it has no words: every action must be readable without the narrator. Set up, act, react. Give the great moments 5 to 9 seconds.
+- Music carries it: change the mood with the story, leave near silence before the biggest moment, and let the last sound ring; it runs on into the next chapter.
 
 ## What makes it good
 1. The first second shows the most amazing thing in the story, already moving.

@@ -14,6 +14,8 @@ import { scriptText } from '../src/ithihasa/plan.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
 const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief, plan = brief.plan;
+const CH = brief.chapter, WIDE = !!CH, REF = WIDE ? 'reference-wide.jpg' : 'reference.jpg'; // a chapter of a weekly episode is wide and has its own bar
+if (brief.recut) { mkdirSync(outDir, { recursive: true }); writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ok: true })); console.log('Nothing to film: the finished chapters are cut together next.'); process.exit(0); }
 const HOME_KIT = resolve('ithihasa'), T0 = Date.now(), min = () => (Date.now() - T0) / 60_000;
 const DIRECT_UNTIL = Number(process.env.DIRECT_UNTIL_MIN || 255), LOOKS = Number(process.env.MAX_LOOKS || 12), BAR = 8;
 const desk = join(tmpdir(), 'desk'), pub = join(tmpdir(), 'stage'); // desk: what the director sees; stage: where the film runs
@@ -24,7 +26,7 @@ const notes: string[] = [], usage: any[] = [], note = (s: string) => { const l =
 
 // ---- running the film's code, locked away
 function run(cmd: string[], timeoutMin: number, cwd = pub): Promise<{ ok: boolean; text: string }> {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
+  const env: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
   const full = process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
   return new Promise((done) => { const p = spawn(full[0], full.slice(1), { cwd, env, timeout: timeoutMin * 60_000 }); let text = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text = (text + d).slice(-6000); }); p.on('error', (e) => done({ ok: false, text: String(e) })); p.on('close', (c) => done({ ok: c === 0, text: text.split('\n').filter((l) => !/fontconfig/i.test(l)).join('\n') || (c === null ? 'took too long' : '') })); });
 }
@@ -66,8 +68,14 @@ const said = (L: Look) => L.findings.length ? `MEASURED (exact; "must" ones are 
 // ================================================================= the film
 try {
   // 1. the desk
-  cpSync(KIT, join(desk, 'kit'), { recursive: true, filter: (p) => !/__pycache__|\.ttf$|voice\.ts$|_score\.py$/.test(p) }); for (const f of ['GUIDE.md', 'reference.jpg']) copyFileSync(join(KIT, f), join(desk, f)); writeFileSync(join(desk, 'plan.json'), JSON.stringify(plan, null, 1));
+  cpSync(KIT, join(desk, 'kit'), { recursive: true, filter: (p) => !/__pycache__|\.ttf$|voice\.ts$|_score\.py$/.test(p) }); for (const f of ['GUIDE.md', 'reference.jpg', ...(WIDE ? ['reference-wide.jpg'] : [])]) copyFileSync(join(KIT, f), join(desk, f)); writeFileSync(join(desk, 'plan.json'), JSON.stringify(plan, null, 1));
   if (brief.resume) try { execFileSync('curl', ['-sSfL', '-o', join(tmpdir(), 'resume.tgz'), brief.resume]); execFileSync('tar', ['-xzf', join(tmpdir(), 'resume.tgz'), '-C', desk]); note('Going on from the last try.'); } catch (e) { note(`Could not fetch the last try: ${e}`); }
+  // the finished chapters of this episode: their code (ch1.py, ...) can be imported, their pictures show how everybody looks
+  const earlier: string[] = [];
+  for (const b of CH?.before ?? []) try {
+    const d = join(tmpdir(), `ch${b.i + 1}`), n = `ch${b.i + 1}`; mkdirSync(d, { recursive: true }); execFileSync('curl', ['-sSfL', '-o', join(d, 's.tgz'), b.state]); execFileSync('tar', ['-xzf', join(d, 's.tgz'), '-C', d]);
+    for (const to of [desk, pub]) { copyFileSync(join(d, 'film.py'), join(to, `${n}.py`)); chmodSync(join(to, `${n}.py`), 0o644); } if (existsSync(join(d, 'sheet.jpg'))) copyFileSync(join(d, 'sheet.jpg'), join(desk, `${n}.jpg`)); earlier.push(n);
+  } catch (e) { note(`Could not fetch chapter ${b.i + 1}: ${e}`); }
   // 2. the narrator (slow: 20 to 75 minutes for the gentle voice), while the director already starts on the pictures? No: shot lengths follow the voice.
   const say = join(desk, 'say');
   if (!existsSync(join(say, 'say.json'))) {
@@ -77,8 +85,18 @@ try {
   }
   cpSync(say, join(pub, 'say'), { recursive: true }); const spoken = JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')).lines as { text: string; dur: number }[]; note(`Narration: ${spoken.reduce((m, l) => m + l.dur, 0).toFixed(1)}s in ${spoken.length} lines.`);
   // 3. the director
-  const dir0 = `You direct one film for "${brief.channel}": "${brief.title}". Your desk is this folder. Read GUIDE.md completely, look at reference.jpg, read kit/films/bhim.py (the film the owner loved) and look things up in kit/*.py as you need them (signatures!). kit/ is read-only: everything you make goes into film.py.
-
+  const dir0 = `You direct one film for "${brief.channel}": "${brief.title}". Your desk is this folder. Read GUIDE.md completely, look at ${WIDE ? 'reference-wide.jpg and reference.jpg, read kit/films/eye.py (the wide sample) and kit/films/bhim.py' : 'reference.jpg, read kit/films/bhim.py'} (the film the owner loved) and look things up in kit/*.py as you need them (signatures!). kit/ is read-only: everything you make goes into film.py.
+${CH ? `
+THIS IS CHAPTER ${CH.i + 1} OF ${CH.n} OF A WEEKLY EPISODE, IN WIDE PICTURE (1920x1080): "${CH.title}"
+The whole episode:
+${CH.outline}
+Where: ${CH.where}. What changes for the hero: ${CH.change}. The question that keeps people watching: ${CH.question}
+This chapter's own bold way of looking: ${CH.view}
+Colours and light of the episode: ${CH.look}. The object that keeps returning: ${CH.motif}. The running joke: ${CH.joke}. The grand scene: ${CH.set_piece}
+It runs 50 to 80 seconds, and most of it is action without words: the pictures tell it. ${CH.i ? 'No title in this chapter; begin right on the picture the last one ended on, or on its opposite.' : 'Chapter 1 opens in the middle of something astonishing and carries the title.'} ${CH.i === CH.n - 1 ? 'It ends the episode: pay off the object, the joke and the lesson, then let the last picture breathe for a few seconds.' : 'It ends on its question: no fade to black, no goodbye.'}
+${earlier.length ? `Chapters already made: ${earlier.map((x) => `${x}.py and ${x}.jpg`).join(', ')}. Look at their pictures and read their code first. The same people wear the same things, the same places look the same, and whatever they drew specially (a prop, a creature, a costume, a place) you import instead of drawing it again: from ch1 import mask. Do not repeat a view, a joke or a composition they used.` : 'You set the look for the chapters after you: put every special prop, person or place into its own function or constant at the top of film.py, so they can import it.'}
+Never restrict yourself. The wide picture can hold two events at once, a tiny person in an enormous place, a journey from one side to the other, several pictures side by side. Use at least five clearly different ways of looking in this chapter (GUIDE.md, "The wide picture"), invent at least one that is in neither sample, and never look the same way twice in a row.
+` : ''}
 THE FILM
 ${plan.story}
 Hero: ${plan.hero}. Wants: ${plan.wants}. At stake: ${plan.stakes}.
@@ -100,7 +118,7 @@ THE CHANNEL'S RULES AND WHAT THE REVIEWER WILL CHECK
 ${brief.rules}
 ${brief.lessons.length ? `\nLEARNED FROM EARLIER FILMS:\n${brief.lessons.map((l) => `- ${l}`).join('\n')}` : ''}${brief.problems?.length ? `\nTHE LAST VERSION WAS TURNED DOWN FOR (fix these first):\n${brief.problems.map((l) => `- ${l}`).join('\n')}` : ''}
 
-You have no shell: I run film.py for you and show you every shot. The bar: every single shot at least as rich, clear and alive as the ones in reference.jpg.`;
+You have no shell: I run film.py for you and show you every shot. The bar: every single shot at least as rich, clear and alive as the ones in ${REF}.`;
   const boss = 'You are a brilliant animation director and Python programmer who draws with code. You never settle: you look at your own pictures like a stranger would and fix what is weak.';
   let S: string | undefined, a: Answer, prompt = existsSync(join(desk, 'film.py')) ? `${dir0}\n\nfilm.py from the last try is here. Read it, fix what was wrong, then answer.` : `${dir0}\n\nWrite the complete film.py now: every shot staged in full, SHOTS, and score(). Take your time with each shot; 30 to 60 lines for the big ones. Then answer.`;
   let L: Look = { sheets: [], findings: [] }, best: Verdict | null = null, bestCode = '', broken = 0, looks = 0, critics = 0, thumb = '';
@@ -115,20 +133,20 @@ You have no shell: I run film.py for you and show you every shot. The bar: every
       const V = await critic(L); critics++; note(`Critic: ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
       if (!best || V.score > best.score || (V.score === best.score && V.must_fix.length < best.must_fix.length)) { best = V; bestCode = readFileSync(join(desk, 'film.py'), 'utf8'); }
       if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 4) break;
-      a = await director(`A critic who has never met you compared the film with reference.jpg and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do.`); continue;
+      a = await director(`A critic who has never met you compared the film with ${REF} and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do.`); continue;
     }
-    a = await director(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is it as rich and alive as reference.jpg? Is it beautiful? Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);
+    a = await director(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is it as rich and alive as ${REF}? Is it beautiful?${WIDE ? ' Is the whole width used, or is something small lost in the middle? Would a cleverer angle tell it better?' : ''} Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);
   }
   async function critic(L: Look): Promise<Verdict> {
-    const d = join(tmpdir(), `critic${round}`); mkdirSync(d); copyFileSync(join(KIT, 'reference.jpg'), join(d, 'reference.jpg')); const x = join(pub, `look${round}`, 'all.jpg'); await studio(['sheet', x, '24', '8'], 10); copyFileSync(x, join(d, 'film.jpg')); await studio(['shots', join(pub, `look${round}`, 'full')], 25); cpSync(join(pub, `look${round}`, 'full'), join(d, 'shots'), { recursive: true });
-    return (await claude<Verdict>({ cwd: d, tools: 'Read', schema: verdict, system: 'You are a feared, fair film critic and animation supervisor. You judge only what you see.', prompt: `reference.jpg shows a film the channel's owner loved (every video must be at least this good). film.jpg shows the new one, and shots/ has a sheet per shot (${readdirSync(join(d, 'shots')).sort().join(', ')}). Read all of them.\n\nWHAT IT TELLS:\n${scriptText(plan)}\nThe funny moment: ${plan.comedy}\n\nTHE CHANNEL'S RULES\n${brief.rules}\n\n${said(L)}\n\nCompare shot by shot with the reference: staging, scale, colour, light, poses, faces, variety of cameras, spectacle, comedy, clarity. Then hunt for faults: hands that don't touch what they hold, broken or crossing limbs, jewellery or cloth layered over the wrong limb, floating or cut-off people, hidden faces, emptiness, flat dull shots, two shots that look the same, anything that doesn't match the words or is wrong for the characters.` })).out;
+    const d = join(tmpdir(), `critic${round}`); mkdirSync(d); copyFileSync(join(KIT, REF), join(d, 'reference.jpg')); for (const n of WIDE ? readdirSync(desk).filter((f) => /^ch\d\.jpg$/.test(f)) : []) copyFileSync(join(desk, n), join(d, n)); const x = join(pub, `look${round}`, 'all.jpg'); await studio(['sheet', x, '24', WIDE ? '4' : '8'], 10); copyFileSync(x, join(d, 'film.jpg')); await studio(['shots', join(pub, `look${round}`, 'full')], 25); cpSync(join(pub, `look${round}`, 'full'), join(d, 'shots'), { recursive: true });
+    return (await claude<Verdict>({ cwd: d, tools: 'Read', schema: verdict, system: 'You are a feared, fair film critic and animation supervisor. You judge only what you see.', prompt: `reference.jpg shows a film the channel's owner loved (every video must be at least this good). film.jpg shows the new one, and shots/ has a sheet per shot (${readdirSync(join(d, 'shots')).sort().join(', ')}). Read all of them.\n\nWHAT IT TELLS:\n${scriptText(plan)}\nThe funny moment: ${plan.comedy}\n\nTHE CHANNEL'S RULES\n${brief.rules}\n\n${said(L)}\n\n${CH ? `This is chapter ${CH.i + 1} of ${CH.n} of an episode in wide picture. ch1.jpg and so on, if there are any, show the chapters before it: people, clothes, places and props must match them, and it must not repeat their views. Its own bold way of looking should be: ${CH.view}. Also judge: is the wide picture really used, are there at least five different ways of looking, does it build, is every important moment big enough on screen?\n\n` : ''}Compare shot by shot with the reference: staging, scale, colour, light, poses, faces, variety of cameras, spectacle, comedy, clarity. Then hunt for faults: hands that don't touch what they hold, broken or crossing limbs, jewellery or cloth layered over the wrong limb, floating or cut-off people, hidden faces, emptiness, flat dull shots, two shots that look the same, anything that doesn't match the words or is wrong for the characters.` })).out;
   }
   // 4. the real thing
   if (bestCode) writeFileSync(join(desk, 'film.py'), bestCode); copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); chmodSync(join(pub, 'film.py'), 0o644); note('Drawing the real frames.');
   const fr = join(pub, 'frames'), n = cpus().length, parts = await Promise.all(Array.from({ length: n }, (_, i) => studio(['frames', fr, String(i), String(n)], 70))); const no = parts.find((p) => !p.ok); if (no) throw new Error(`Drawing failed: ${no.text.slice(-500)}`);
   const snd = await studio(['score', join(pub, 'score.wav')], 15); if (!snd.ok) { note(`The music fails: ${snd.text.slice(-300)}`); await director(`score() fails:\n${snd.text.slice(-2500)}\nFix only score().`); copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); const again = await studio(['score', join(pub, 'score.wav')], 15); if (!again.ok) throw new Error(`The music failed: ${again.text.slice(-300)}`); }
   const video = join(outDir, 'film.mp4'); execFileSync('bash', [join(KIT, 'finish.sh'), fr, join(pub, 'score.wav'), video], { stdio: 'inherit' });
-  const t = thumb && /^\w+:[\d.]+$/.test(thumb) ? thumb : `${plan.shots[0].name}:1`; const th = await studio(['still', join(pub, 'thumb.png'), t], 5); if (!th.ok) await studio(['still', join(pub, 'thumb.png'), '1'], 5); copyFileSync(join(pub, 'thumb.png'), join(outDir, 'thumb.png')); await studio(['sheet', join(pub, 'sheet.jpg'), '24', '8'], 10); copyFileSync(join(pub, 'sheet.jpg'), join(outDir, 'sheet.jpg'));
+  const t = thumb && /^\w+:[\d.]+$/.test(thumb) ? thumb : `${plan.shots[0].name}:1`; const th = await studio(['still', join(pub, 'thumb.png'), t], 5); if (!th.ok) await studio(['still', join(pub, 'thumb.png'), '1'], 5); copyFileSync(join(pub, 'thumb.png'), join(outDir, 'thumb.png')); await studio(['sheet', join(pub, 'sheet.jpg'), '24', WIDE ? '4' : '8'], 10); copyFileSync(join(pub, 'sheet.jpg'), join(outDir, 'sheet.jpg')); copyFileSync(join(pub, 'sheet.jpg'), join(desk, 'sheet.jpg')); if (WIDE) copyFileSync(join(pub, 'score.wav'), join(outDir, 'score.wav'));
   await studio(['check', join(pub, 'final.json')], 30); const final = JSON.parse(readFileSync(join(pub, 'final.json'), 'utf8'));
   save({ ok: true, seconds: final.seconds, measured: final.measured, must: final.findings.filter((f: any) => f.must).map((f: any) => `[${f.shot} ${f.at}s] ${f.text}`), critic: best, looks, minutes: Math.round(min()) }); note(`Done: ${final.seconds}s, critic ${best?.score}/10.`);
 } catch (e) {
@@ -136,7 +154,7 @@ You have no shell: I run film.py for you and show you every shot. The bar: every
 }
 /** The result, and everything needed to go on from here next time. */
 function save(r: object) {
-  writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ...r }, null, 1)); const keep = ['film.py', 'say'].filter((f) => existsSync(join(desk, f))); if (keep.length) execFileSync('tar', ['-czf', join(outDir, 'state.tgz'), '-C', desk, ...keep]); if (existsSync(join(desk, 'film.py'))) copyFileSync(join(desk, 'film.py'), join(outDir, 'film.py'));
+  writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ...r }, null, 1)); const keep = ['film.py', 'say', 'sheet.jpg'].filter((f) => existsSync(join(desk, f))); if (keep.length) execFileSync('tar', ['-czf', join(outDir, 'state.tgz'), '-C', desk, ...keep]); if (existsSync(join(desk, 'film.py'))) copyFileSync(join(desk, 'film.py'), join(outDir, 'film.py'));
   const secret = process.env.CLAUDE_CODE_OAUTH_TOKEN; if (secret) for (const f of ['film.py', 'log.md', 'result.json']) if (existsSync(join(outDir, f)) && readFileSync(join(outDir, f), 'utf8').includes(secret)) { rmSync(outDir, { recursive: true }); throw new Error('the result contains a key'); }
 }
 process.exit(0);

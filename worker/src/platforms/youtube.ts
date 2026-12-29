@@ -23,7 +23,8 @@ export async function checkYouTube(acct: PlatformAccount): Promise<boolean> {
 export async function publishYouTube(acct: PlatformAccount, post: Post, file: string): Promise<PublishResult> {
   const yt = client(acct);
   const tags = (post.hashtags ?? []).map((h) => h.replace(/^#/, ''));
-  const title = `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
+  const episode = !!(post.spec?.custom as any)?.ithihasa?.master, at = (post as { publish_at?: string }).publish_at; // a weekly episode is a normal wide video; at = goes public then
+  const title = episode ? `${post.title ?? 'Episode'}`.slice(0, 100) : `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
   const description = `${post.caption ?? ''}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
   // paid clips: YouTube's own "includes paid promotion" label. It goes in with the upload itself, because changing a video
   // afterwards (videos.update) needs a wider permission than the channels' sign-ins have (Dec 29 2026).
@@ -33,7 +34,7 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     requestBody: {
       snippet: { title, description, tags, categoryId: '24' },
       // Note: API projects that haven't passed Google's audit can only upload as private.
-      status: { privacyStatus: (acct.privacy as any) || 'public', selfDeclaredMadeForKids: false },
+      status: at ? { privacyStatus: 'private', publishAt: at, selfDeclaredMadeForKids: false } : { privacyStatus: (acct.privacy as any) || 'public', selfDeclaredMadeForKids: false },
       ...(label ? { paidProductPlacementDetails: { hasPaidProductPlacement: true } } : {}),
     },
     media: { body: createReadStream(file) },
@@ -46,10 +47,10 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
   });
   const id = res.data.id!;
   // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
-  if (post.spec?.custom?.series && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
+  if ((post.spec?.custom?.series || episode) && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
   // YouTube's answer says whether the label stuck; the video is up either way, so a missing one is only reported
   const note = paid && !res.data.paidProductPlacementDetails?.hasPaidProductPlacement ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
-  return { externalId: id, url: `https://youtube.com/shorts/${id}`, note };
+  return { externalId: id, url: episode ? `https://www.youtube.com/watch?v=${id}` : `https://youtube.com/shorts/${id}`, note };
 }
 
 /** Custom thumbnail for a Short: YouTube applies it only after processing has finished, so wait for that first
@@ -64,7 +65,7 @@ async function setThumbnail(yt: ReturnType<typeof client>, id: string, url: stri
   const r = await fetch(url);
   if (!r.ok) throw new Error(`couldn't fetch the thumbnail (${r.status})`);
   const { Readable } = await import('node:stream');
-  await yt.thumbnails.set({ videoId: id, media: { mimeType: 'image/png', body: Readable.from(Buffer.from(await r.arrayBuffer())) } });
+  await yt.thumbnails.set({ videoId: id, media: { mimeType: /\.jpe?g(\?|$)/.test(url) ? 'image/jpeg' : 'image/png', body: Readable.from(Buffer.from(await r.arrayBuffer())) } });
 }
 
 export async function statsYouTube(acct: PlatformAccount, videoIds: string[]): Promise<StatsResult> {

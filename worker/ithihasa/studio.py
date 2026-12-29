@@ -7,7 +7,7 @@
 SAY=folder with say.json and the narration."""
 import sys, os, json, copy, importlib.util
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *
+from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
 import creatures as _K, beasts as _B, toon as _T, text as _X
 from text import title, name
 FPS = 24; UP = ('dir', 0, -1, .28)
@@ -15,6 +15,11 @@ FPS = 24; UP = ('dir', 0, -1, .28)
 def stand(x=0., z=0., yaw=0., h=.75, w=.10, bob=0., y=0., **k):
     """Someone standing at (x, z). Children: h=.56."""
     r = rotY(yaw); return {**dict(hip=V(x, y + h - bob, z), yaw=yaw, footL=V(x, y + .05, z) + r @ V(w, 0, .02), footR=V(x, y + .05, z) + r @ V(-w, 0, .02), head=(yaw, 0, 0)), **k}
+def alive(p, t, i=0., k=1.):
+    """Life for somebody who waits or watches: weight from leg to leg, breath, small looks. Wrap any standing or sitting pose: alive(stand(...), t, i) with another i for each person. k: how restless."""
+    w = math.sin(t * 1.15 + i * 2.1); b = math.sin(t * 2.3 + i * 1.3); n = noise1(t * .7 + i * 9.7, i); r = rotY(p.get('yaw', 0.)); q = dict(p); q['hip'] = np.asarray(p['hip'], float) + r @ V(.030 * w * k, -.010 + .008 * b, 0); l = p.get('lean', (0, 0)); q['lean'] = (l[0] - .045 * w * k, l[1] + .018 * b); h = p.get('head', (p.get('yaw', 0.), 0, 0)); q['head'] = (h[0] + .16 * n * k, h[1] + .035 * b, h[2] + .04 * w * k); q.setdefault('look', (.35 * n, 0))
+    for sd, s in (('L', 1), ('R', -1)): 'hand' + sd in p or q.update({'hand' + sd: ('rel', s * (.16 + .05 * w * s), -.93 + .03 * b, .16 + .06 * n)})
+    return q
 def steps(a, b, k, lift=.09):
     """From one stance to another in two real steps. a, b: dicts with footL, footR; k 0..1."""
     u, v = ease(k, 0, .52), ease(k, .46, 1); q = {}
@@ -35,8 +40,9 @@ def fly(p, d=1, pitch=1.15, t=0., reach_=1., **k):
     """Flying flat out to screen right (d=1) or left: body stretched, one fist ahead. p: the chest's place."""
     R = rotZ(-pitch * d); y = .95 * d; w = math.sin(t * 5) * .03; hip = np.asarray(p, float) - R @ V(0, .34, 0); f = R @ V(0, 1, 0); return {**dict(hip=hip, yaw=y, tilt=R, head=(y * .9, -.1, 0), handR=np.asarray(p, float) + f * .72 * reach_ + V(0, .02 + w, .18), handL=hip + R @ V(.05, .05, 0) + V(0, -.12, -.12), gripR='fist', gripL='fist', footL=hip - f * .74 + V(0, .05 + w, .05), footR=hip - f * .66 + V(0, -.10 - w, -.05), wind=(-1.1 * d, .1, 0), hairwind=(-.7 * d, .1)), **k}
 def archer(pen, x=0., z=0., yaw=1.2, pull=1., up=0., k=.85, bowhand=None, y=0., h=.75, nocked=True, fire=False, t=0., **q):
-    """Drawing a bow, aimed where he faces: arms, elbow, grips and the bow itself. pull 0..1; up tilts the aim. The bow is held in the farther hand, so the face stays free. Release: pull=0 and nocked=False."""
-    far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if near == 'L' else -1; r = rotY(yaw); S_ = V(x, y + h + .40, z); f = r @ V(0, math.sin(up), math.cos(up)); side = r @ V(s_, 0, 0); a = S_ - side * .10 + f * .60; b = S_ - side * .02 + f * lerp(.44, .10, pull) + V(0, .05, 0)
+    """Drawing a bow, aimed where he faces: arms, elbow, grips and the bow itself. pull 0..1; up tilts the aim. The bow is held in the farther hand, so the face stays free. Release: pull=0 and nocked=False (the hand flies back past the ear)."""
+    far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if near == 'L' else -1; r = rotY(yaw); S_ = V(x, y + h + .40, z); f = r @ V(0, math.sin(up), math.cos(up)); side = r @ V(s_, 0, 0); a = S_ - side * .16 + f * .47; b = S_ - side * .02 + f * lerp(.40, .10, pull) + V(0, .03 - .10 * max(0, up), 0)
+    if not nocked and pull <= 0: b = S_ + side * .06 - f * .10 + V(0, .02, 0)  # just released: the hand has flown back past the ear
     return {**stand(x, z, yaw, h, y=y, w=.15), 'hand' + far: a, 'hand' + near: b, 'elbow' + near: (s_ * .55, -.12, -1), 'elbow' + far: (-s_ * .3, -1, 0), 'gripL': 'fist', 'gripR': 'fist', 'head': (yaw * .92, -.05 - up * .4, 0), 'held': held(lambda J: bow(pen, J, far, near, k=k, nocked=nocked, fire=fire, t=t), **{far: ('dir', math.copysign(1, math.sin(yaw) or 1) * .2, .1, .5), near: ('dir', -math.copysign(1, math.sin(yaw) or 1) * .5, .3, .4)}), **q}
 def onhand(J, sd, who, r):
     """Where a round thing of radius r (pixels) sits on an upturned palm."""
@@ -72,6 +78,7 @@ horse, deer, elephant, chariot = _mv(_B.horse, 'horse', 2), _mv(_B.deer, 'deer',
 # ------------------------------------------------ the film
 class Film:
     def __init__(s, path):
+        sys.path.append(os.path.dirname(os.path.abspath(path)))  # chapters may use each other's drawings: from ch1 import ...
         sp = importlib.util.spec_from_file_location('film', path); s.m = importlib.util.module_from_spec(sp); sys.modules['film'] = s.m; sp.loader.exec_module(s.m); s.shots = [(float(q[0]), q[1], list(q[2]) if len(q) > 2 else []) for q in s.m.SHOTS]; s.start = np.cumsum([0] + [q[0] for q in s.shots]); s.T = float(s.start[-1]); s.fix = getattr(s.m, 'FIX', {}); s.names = [q[1].__name__ for q in s.shots]; vo = os.environ.get('SAY', ''); s.vo = vo; f_ = f'{vo}/say.json'; s.L = json.load(open(f_))['lines'] if vo and os.path.exists(f_) else []
         s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
         for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))

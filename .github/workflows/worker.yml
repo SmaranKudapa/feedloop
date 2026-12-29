@@ -117,8 +117,8 @@ jobs:
     needs: [run, film]
     if: always() && needs.run.outputs.film == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions: { contents: read }
+    timeout-minutes: 60
+    permissions: { contents: write }   # finished chapters are kept in a draft GitHub release (src/ithihasa/masters.ts)
     defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4

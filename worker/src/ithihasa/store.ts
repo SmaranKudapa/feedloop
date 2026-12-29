@@ -14,18 +14,22 @@ import { isPlanLimit } from '../limits.js';
 import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, episodesOf, startSeries } from '../series.js';
-import { FORMAT_SHORT, planSchema, problems, scriptText, words, type IthihasaPlan } from './plan.js';
+import { CHAPTER, FORMAT_EPISODE, FORMAT_SHORT, episodeProblems, episodeSchema, episodeSeconds, episodeText, isEpisode, planSchema, problems, scriptText, words, type IthihasaEpisode, type IthihasaPlan } from './plan.js';
 
-/** Channel settings (channels.style.ithihasa): the narrator and the weekly series. day: 0 = Sunday. */
-export interface IthihasaSettings { voice?: string; speed?: number; series?: { title: string; day: number; about?: string }[] }
+/** Channel settings (channels.style.ithihasa): the narrator and the weekly series. day: 0 = Sunday. long: its parts are 5-6 minute episodes that go out
+ *  at episode_time besides the daily Short; otherwise a part takes that day's Short. episodes: false = none are made. */
+export interface IthihasaSettings { voice?: string; speed?: number; episodes?: boolean; episode_time?: string; series?: { title: string; day: number; about?: string; long?: boolean }[] }
 export const settingsOf = (c: Pick<Channel, 'style'>): IthihasaSettings => ((c.style as any)?.ithihasa ?? {}) as IthihasaSettings;
 export const planOf = (spec: any): IthihasaPlan | null => spec?.custom?.ithihasa?.plan ?? null;
+export const episodeOf = (spec: any): IthihasaEpisode | null => { const p = spec?.custom?.ithihasa?.plan; return isEpisode(p) ? p : null; };
+/** A post that is (or will be) a weekly episode, also before it is written. */
+export const isEpisodePost = (spec: any): boolean => !!spec?.custom?.ithihasa?.episode;
 type Draft = { title: string; hook: string; caption: string; hashtags: string[]; why_viral: string; predicted_score: number; plan: IthihasaPlan };
 const weekday = (at: Date, tz: string) => new Date(`${localDay(at, tz)}T12:00:00Z`).getUTCDay();
 
 /** Which weekly series has its day when this post would go out (null = a Short of its own). */
 async function dueSeries(channel: Channel, post: Post) {
-  const s = settingsOf(channel).series ?? []; if (!s.length || post.origin === 'user') return null;
+  const s = (settingsOf(channel).series ?? []).filter((x) => !x.long); if (!s.length || post.origin === 'user') return null;
   const today = s.find((x) => x.day === weekday(new Date(Date.now()), channel.timezone)), slot = await nextSlot(channel, post), due = s.find((x) => x.day === weekday(slot, channel.timezone)) ?? null;
   if (!due || (today && due !== today && +slot - Date.now() > 2 * 86400_000)) return null;
   const open = (await activeSeries(channel)).find((x) => x.kind === 'ithihasa' && x.title === due.title), eps = open ? await episodesOf(open.id) : [];
@@ -37,6 +41,7 @@ async function history(channel: Channel, postId: string) {
 }
 
 export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+  if (isEpisodePost(post.spec)) return planEpisode(channel, post, run);
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
   const fmt = getFormat(FORMAT_SHORT), meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, system = `You are the head writer of "${channel.name}" (${channel.niche}). You know the epics from the inside, you check everything, and you write like a great storyteller talking to one friend.`;
   const learned = (channel.style as any)?.strategy?.playbook, rules = `${instructionsFor('ideator', channel, { format: fmt, family: ITHIHASA_FAMILY })}\n\nLEARNED - LESSONS FROM PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT_SHORT))}${learned ? `\n\nLEARNED - PLAYBOOK:\n- Do: ${(learned.do ?? []).join(' | ')}\n- Avoid: ${(learned.dont ?? []).join(' | ')}` : ''}`;
@@ -77,5 +82,68 @@ export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?
   const set = settingsOf(channel), plan: IthihasaPlan = { ...d.plan, series: part }, note = plan.sources.some((s) => s.status === 'later telling') ? '\nSome details come from later tellings.' : '';
   const idea = { title: part ? `${d.title} | ${part.title} ${part.part}`.slice(0, 95) : d.title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${note}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
   const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, ithihasa: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75 } } } as unknown as SimSpec;
+  return { idea: { ...idea, spec } as Idea, spec };
+}
+
+/** What a post carries before its episode is written. */
+export const episodeSeed = (series: string) => ({ template: FORMAT_EPISODE, hook: '', durationSec: 330, competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: 1, custom: { ithihasa: { episode: true, series } } });
+/**
+ * Weekly episodes run on their own track, so the daily Short never waits for them: as soon as the last part of a long series is out (or uploaded),
+ * the next part is put in line. Its chapters are filmed one by one whenever the studio is free.
+ */
+export async function startEpisodes(channel: Channel): Promise<number> {
+  const set = settingsOf(channel); if (set.episodes === false || !channel.autopilot || (channel as any).status !== 'active') return 0; let n = 0;
+  for (const s of (set.series ?? []).filter((x) => x.long)) {
+    const open = (await activeSeries(channel)).find((x) => x.kind === 'ithihasa' && x.title === s.title), eps = open ? await episodesOf(open.id) : [];
+    if (eps.some((e) => e.status !== 'published')) continue;
+    // a part that is written but not linked yet, or waiting to be written
+    const { data } = await db.from('posts').select('id,spec').eq('channel_id', channel.id).in('status', ['queued', 'ideating', 'rendering', 'scheduled', 'publishing']); if ((data ?? []).some((p: any) => isEpisodePost(p.spec) && p.spec.custom.ithihasa.series === s.title)) continue;
+    await db.from('posts').insert({ channel_id: channel.id, origin: 'agent', priority: -1, title: `${s.title}: next episode`, spec: episodeSeed(s.title) }); n++;
+  }
+  return n;
+}
+
+/** Writes one weekly episode: what happens next in the series, read in the texts, broken into chapters, written chapter by chapter, checked, and sharpened. */
+async function planEpisode(channel: Channel, post: Post, run: Run): Promise<{ idea: Idea; spec: SimSpec }> {
+  if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
+  const want = (post.spec as any).custom.ithihasa as { series: string }, set = settingsOf(channel), s = (set.series ?? []).find((x) => x.title === want.series); if (!s) throw new Error(`The series "${want.series}" is not in the channel's settings any more.`);
+  const open = (await activeSeries(channel)).find((x) => x.kind === 'ithihasa' && x.title === s.title), eps = open ? await episodesOf(open.id) : [], told = await history(channel, post.id);
+  const { data: lastRow } = eps.length ? await db.from('posts').select('spec').eq('id', eps[eps.length - 1].id).maybeSingle() : { data: null }, last = episodeOf((lastRow as any)?.spec);
+  const fmt = getFormat(FORMAT_EPISODE), meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, opus = { model: config.storyModel }, system = `You are the showrunner of "${channel.name}", a weekly animated series that tells the epics grandly, truly and with humour. You know the texts from the inside, you check everything, and you think in pictures first and words last.`;
+  const rules = `${instructionsFor('ideator', channel, { format: fmt, family: ITHIHASA_FAMILY })}\n\nLEARNED - LESSONS FROM PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT_EPISODE))}`;
+  // 1. what this episode is about, read in the text
+  const f = await askJSON<{ span: string; why: string; hero: string; facts: { fact: string; where: string; url: string; status: string }[]; wrong_popular: string[]; details: string[]; visuals: string[] }>(
+    `${rules}\n\nWRITE THE NEXT EPISODE OF THE WEEKLY SERIES "${s.title}"${s.about ? ` (${s.about})` : ''}.\nParts so far: ${eps.map((e) => `${e.episode}. ${e.title}`).join(' | ') || 'none: this is episode 1. Begin where the story truly begins, but with a scene that grabs somebody who knows nothing.'}${last ? `\nThe last one ended on: ${last.ends_on}. It promised: ${last.next}` : ''}\nALREADY TOLD IN SHORTS (may be touched, never retold the same way):\n${told.slice(0, 40).join('\n') || '(nothing yet)'}\n\nDecide which stretch of the story this episode covers: the very next one in order, small enough to be told grandly in 5 to 6 minutes, with one hero who wants one thing, trouble that keeps growing, and one scene that deserves to be enormous. It has to work for somebody who saw no other part.\nThen read that stretch yourself in translations of the source text (Valmiki Ramayana: valmikiramayan.net or sacred-texts; Mahabharata: sacred-texts Ganguli): open the pages. List 16 to 30 facts with book and chapter and the page you opened: what happens in which order, what is said, held, worn, eaten, how many, how long. Mark each original or later telling (which one). List what is usually told wrong, the odd, human or funny details worth showing, and pictures in the text itself that nobody has ever animated.`,
+    { type: 'object', required: ['span', 'why', 'hero', 'facts', 'wrong_popular', 'details', 'visuals'], properties: { span: { type: 'string' }, why: { type: 'string' }, hero: { type: 'string' }, facts: { type: 'array', items: { type: 'object', required: ['fact', 'where', 'url', 'status'], properties: { fact: { type: 'string' }, where: { type: 'string' }, url: { type: 'string' }, status: { type: 'string', enum: ['original', 'later telling'] } } } }, wrong_popular: { type: 'array', items: { type: 'string' } }, details: { type: 'array', items: { type: 'string' } }, visuals: { type: 'array', items: { type: 'string' } } } }, system, 9000, meta, { ...opus, web: true });
+  if (f.facts.length < 10) throw new Error('Not enough checked facts for an episode came back.');
+  await run.log(`Episode: ${f.span}`.slice(0, 400), 'info', { facts: f.facts });
+  const story = `THIS EPISODE COVERS: ${f.span}\nHERO: ${f.hero}\nCHECKED FACTS (nothing said or shown may contradict these; claims must come from here):\n${f.facts.map((x) => `- ${x.fact} [${x.where}; ${x.status}; ${x.url}]`).join('\n')}\nUSUALLY TOLD WRONG: ${f.wrong_popular.join(' | ') || '-'}\nDETAILS WORTH SHOWING: ${f.details.join(' | ') || '-'}\nPICTURES IN THE TEXT: ${f.visuals.join(' | ') || '-'}`;
+  // 2. three ways to build it; the best is made better
+  const v = await askJSON<{ versions: { angle: string; cold_open: string; chapters: { title: string; happens: string; view: string; ends: string }[]; set_piece: string; comedy: string; motif: string; lesson: string }[]; best: number; why: string; sharpen: string[] }>(
+    `${rules}\n\n${story}\n\nBuild 3 very different versions of this episode, each with ${CHAPTER.count[0]} or ${CHAPTER.count[1]} chapters of about a minute. Another way in, another running joke, another returning object, another grand scene, another bold way of looking for each chapter (the picture is wide: use it).\nThe shape: a cold open in the middle of something astonishing; then who and why; trouble that grows and turns at least twice; a quiet moment before the storm; the grand scene, longer and larger than anything before it; and an end that pays off the object, the joke and the lesson. Every chapter ends on a question that makes stopping impossible.\nThen judge them as somebody who clicked by accident and leaves at the first dull moment: which one could they not leave, where would they still leave, and what would fix it?`,
+    { type: 'object', required: ['versions', 'best', 'why', 'sharpen'], properties: { versions: { type: 'array', items: { type: 'object', required: ['angle', 'cold_open', 'chapters', 'set_piece', 'comedy', 'motif', 'lesson'], properties: { angle: { type: 'string' }, cold_open: { type: 'string' }, chapters: { type: 'array', items: { type: 'object', required: ['title', 'happens', 'view', 'ends'], properties: { title: { type: 'string' }, happens: { type: 'string' }, view: { type: 'string' }, ends: { type: 'string' } } } }, set_piece: { type: 'string' }, comedy: { type: 'string' }, motif: { type: 'string' }, lesson: { type: 'string' } } } }, best: { type: 'number' }, why: { type: 'string' }, sharpen: { type: 'array', items: { type: 'string' } } } }, system, 14000, meta, opus);
+  const b = v.versions[Math.min(v.versions.length, Math.max(1, Math.round(v.best || 1))) - 1]; await run.log(`Version: ${b.angle}. ${v.why}`.slice(0, 400), 'info', { versions: v.versions });
+  // 3. the whole plan, every shot
+  type EDraft = Omit<Draft, 'plan'> & { plan: IthihasaEpisode }; const tag = (d: EDraft) => { d.plan.kind = 'episode'; return d; };
+  const limits = `Per chapter: ${CHAPTER.shots[0]}-${CHAPTER.shots[1]} shots, ${CHAPTER.lines[0]}-${CHAPTER.lines[1]} spoken lines, ${CHAPTER.words[0]}-${CHAPTER.words[1]} words; lines are numbered from 0 inside each chapter. Over the whole episode the narrator speaks at most ${CHAPTER.count[0] * CHAPTER.sec * CHAPTER.talk * 2.6} words for ${CHAPTER.count[0]} chapters (${CHAPTER.count[1] * CHAPTER.sec * CHAPTER.talk * 2.6} for ${CHAPTER.count[1]}): he opens the episode, bridges what pictures cannot tell, and says the lesson once near the end. The great moments have no words at all. "hook" is the job of the first shot of chapter 1, "ending" of the last shot of the last.`;
+  let d = tag(await askJSON<EDraft>(`${rules}\n\n${story}\n\nTHE VERSION THAT WON:\n${JSON.stringify(b)}\nMAKE IT BETTER: ${v.sharpen.join(' | ')}\n\nWrite the full plan: every chapter, every line, every shot as a director would need it. ${limits}`, episodeSchema, system, 32000, meta, opus));
+  // 4. a scholar checks it, a stranger watches it once, the showrunner fixes it
+  for (let round = 0; round < 3; round++) {
+    const p = d.plan, bad = episodeProblems(p); let notes: string[] = [];
+    if (round < 2) {
+      const r = await askJSON<{ wrong: { what: string; truth: string; url: string; serious: boolean }[] }>(`Check this script against the source texts. Open the pages (the ones listed and others) with WebFetch and read the passages.\n\n${episodeText(p)}\nLESSON: ${p.lesson}\nSOURCES GIVEN:\n${p.sources.map((x) => `- ${x.claim} [${x.where}; ${x.status}; ${x.url}]`).join('\n')}\n\nList everything that contradicts the text, is invented but told as fact, puts words in the text's mouth, happens in the wrong order, or is a later telling without saying so. Pictures may dramatise (light, scale, camera, a small gag by an onlooker): that is staging, not an error. serious = a devotee or a scholar would be right to complain.`,
+        { type: 'object', required: ['wrong'], properties: { wrong: { type: 'array', items: { type: 'object', required: ['what', 'truth', 'url', 'serious'], properties: { what: { type: 'string' }, truth: { type: 'string' }, url: { type: 'string' }, serious: { type: 'boolean' } } } } } }, 'You are a scholar of the epics. You check, you never guess, and you say when a text is silent.', 5000, meta, { ...opus, web: true });
+      const l = await askJSON<{ retell: string; lost: string[]; laughed: string[]; left: { chapter: number; why: string }[]; same: string[]; lesson: string }>(`You know nothing about Hinduism and clicked on this by accident. You watch it once; pictures are described after the spoken words.\n\n${episodeText(p)}\n\nRetell it in four plain sentences. Where did you get lost, or did a name come from nowhere? What made you really laugh (empty if nothing)? In which chapters would you have left, and why (empty if none)? Which two shots or views felt like the same thing twice? What did it teach you?`,
+        { type: 'object', required: ['retell', 'lost', 'laughed', 'left', 'same', 'lesson'], properties: { retell: { type: 'string' }, lost: { type: 'array', items: { type: 'string' } }, laughed: { type: 'array', items: { type: 'string' } }, left: { type: 'array', items: { type: 'object', required: ['chapter', 'why'], properties: { chapter: { type: 'number' }, why: { type: 'string' } } } }, same: { type: 'array', items: { type: 'string' } }, lesson: { type: 'string' } } }, 'You are an honest, easily bored viewer.', 2500, meta);
+      const serious = r.wrong.filter((x) => x.serious); notes = [...r.wrong.map((x) => `${x.serious ? 'WRONG' : 'loose'}: ${x.what}. The text: ${x.truth} (${x.url})`), ...l.lost.map((x) => `a first-time viewer got lost: ${x}`), ...(l.laughed.length ? [] : ['a first-time viewer never laughed: the comedy needs clearer setups and stronger turns']), ...l.left.map((x) => `they would have left in chapter ${x.chapter}: ${x.why}`), ...l.same.map((x) => `felt the same twice: ${x}`)];
+      await run.log(`Fact check: ${serious.length ? `${serious.length} wrong` : 'nothing wrong'}. A first-time viewer: ${l.retell}`.slice(0, 500), serious.length ? 'warn' : 'info', { wrong: r.wrong, viewer: l });
+      if (!serious.length && !bad.length && !l.lost.length && l.laughed.length && !l.left.length) break;
+    } else { if (bad.length) throw new Error(`The episode's plan still has problems: ${bad.join('; ')}`); break; }
+    d = tag(await askJSON<EDraft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(d)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${[...bad, ...notes].join('\n- ')}\n\n${limits}\n\nReturn the whole plan.`, episodeSchema, system, 32000, meta, opus));
+  }
+  const id = open?.id ?? (await startSeries(channel, { kind: 'ithihasa', title: s.title, format_id: FORMAT_EPISODE })).id, part = await attachEpisode(post.id, id), plan: IthihasaEpisode = { ...d.plan, kind: 'episode', series: { title: s.title, part } };
+  const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = `${d.title} | ${s.title} Ep. ${part}`.slice(0, 98);
+  const idea = { title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${later}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
+  const spec = { template: FORMAT_EPISODE, hook: d.hook, durationSec: Math.round(episodeSeconds(plan)), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title, ithihasa: { episode: true, series: s.title, plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, chapters: plan.chapters.map(() => ({})) } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
 }

@@ -3,18 +3,21 @@
  * Good enough: the Reviewer watches it, then it is uploaded and scheduled. Not good enough or unfinished: it goes back in line with
  * what was wrong (its narration and code are kept), up to MAX_TRIES times.   usage: tsx scripts/ithihasa-deliver.ts <brief.json> <film dir>
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { recordLlm, recordRender } from '../src/costs.js';
 import { db, must, Run, type Channel, type Post } from '../src/db.js';
 import { LOCK, MAX_TRIES, type FilmBrief } from '../src/ithihasa/film.js';
-import { settingsOf, planOf } from '../src/ithihasa/store.js';
+import { describe, editor, join_, thumbnail, type ChapterState } from '../src/ithihasa/cut.js';
+import { dropMasters, getMaster, putMaster } from '../src/ithihasa/masters.js';
+import { chapterPlan } from '../src/ithihasa/plan.js';
+import { episodeOf, settingsOf, planOf } from '../src/ithihasa/store.js';
 import { report } from '../src/health.js';
 import { recordLessons } from '../src/lessons.js';
 import { captionFor, upload } from '../src/agents/producer.js';
 import { pause, resetTime } from '../src/limits.js';
 import { reviewerOn, reviewVideo } from '../src/agents/reviewer.js';
-import { nextSlot, localDay } from '../src/agents/schedule.js';
+import { nextSlot, localDay, localToUtc } from '../src/agents/schedule.js';
 
 const [briefPath, dir] = process.argv.slice(2).map((p) => resolve(p)), brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief;
 const post = must(await db.from('posts').select('*').eq('id', brief.post).single()) as Post & { locked_by: string | null; series_id: string | null };
@@ -34,12 +37,14 @@ async function again(run: Run, why: string, problems: string[], free = false) {
   if (last) void report(`film:${channel.id}`, 'Video quality', 'warn', `${channel.name}: "${title}" was not good enough after ${tries} tries, so it won't be posted.`, 'Nothing to do: the next story is on its way.', channel.id);
 }
 if (r.limit) await pause(resetTime(String(r.error))); // everyone waits until the plan resets
+if (brief.recut) { mkdirSync(dir, { recursive: true }); await finalCut(episodeOf(post.spec)!, epic.chapters); process.exit(0); }
+if (brief.chapter) { await chapter(brief.chapter.i); process.exit(0); }
 const run = await Run.start('reviewer', channel.id, post.id, `The film "${title}" is back from the studio`);
 try {
   const video = join(dir, 'film.mp4');
   if (!r.ok || !existsSync(video)) await again(run, r.limit ? 'the Claude plan limit was reached; it goes on where it stopped' : String(r.error ?? 'no film').slice(0, 300), r.limit ? epic.problems ?? [] : [String(r.error ?? '').slice(0, 600)], !!r.limit);
   else {
-    const m = r.measured ?? {}, score = Number(r.critic?.score ?? 0), qa = [{ key: 'ithihasa_grounded', label: 'Feet and hooves stay on the ground', value: m.ground ?? 1 }, { key: 'ithihasa_faces', label: 'Faces not covered', value: m.faces ?? 1 }, { key: 'ithihasa_reach', label: 'Hands reach what they hold', value: m.grips ?? 1 }, { key: 'ithihasa_alive', label: 'Everyone moves', value: m.life ?? 1 }, { key: 'ithihasa_critic', label: "The studio critic's score against the Bhim film", value: score / 10 }];
+    const m = r.measured ?? {}, score = Number(r.critic?.score ?? 0), qa = qaOf(m, score);
     const caption = captionFor(String(post.caption ?? ''), post.spec), v = !reviewerOn(channel) ? null : await reviewVideo(channel, { videoPath: video, dir, duration: r.seconds, winner: null, qa: qa as any, spec: post.spec, title, caption, postId: post.id });
     const ivid = await upload(video, `${v && !v.pass ? `iterations/${post.id}/${stamp}` : `${channel.id}/${post.id}-${stamp}`}.mp4`, 'video/mp4', meta), thumb = await upload(join(dir, 'thumb.png'), `${v && !v.pass ? `iterations/${post.id}/${stamp}` : `${channel.id}/${post.id}-${stamp}`}.png`, 'image/png', meta);
     if (v) await recordLessons(channel, post.spec.template, v.violated, v.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: 'plan' as const, severity: i.severity })));
@@ -54,6 +59,58 @@ try {
 } catch (e) {
   await run.fail(e); await again(run, 'the review was not possible; it is made again from its saved state', epic.problems ?? [], true); // e.g. out of plan
 }
+/** One chapter of a weekly episode is back: reviewed, kept, and the next one put in line. After the last one the episode is cut together. */
+async function chapter(i: number) {
+  const ep = episodeOf(post.spec)!, st: ChapterState[] = epic.chapters ?? [], c = ep.chapters[i], n = ep.chapters.length, me = `chapter ${i + 1} of ${n}, "${c.title}"`;
+  const back = async (run: Run, why: string, problems: string[], free = false) => {
+    const tries = Number(st[i]?.tries ?? 1), last = !free && tries >= MAX_TRIES; let resume = st[i]?.resume; if (existsSync(join(dir, 'state.tgz'))) resume = await upload(join(dir, 'state.tgz'), `films/${post.id}-ch${i + 1}-${stamp}.tgz`, 'application/gzip', meta);
+    st[i] = { ...st[i], done: false, resume, problems, tries: free ? tries - 1 : tries };
+    // an episode is a week's work: a weak chapter waits for the owner instead of throwing the other chapters away
+    must(await db.from('posts').update({ status: last ? 'failed' : 'queued', priority: -1, locked_by: null, error: last ? `Chapter ${i + 1} ("${c.title}") didn't pass review after ${tries} tries: ${why}. The other chapters are kept; press Retry to try it again.`.slice(0, 900) : null, spec: spec({ chapters: last ? st.map((x, k) => (k === i ? { ...x, tries: 0 } : x)) : st }) }).eq('id', post.id));
+    await run.ok(`${last ? 'Stopped at' : 'Back to the studio:'} ${me}: ${why}`, { problems, log: existsSync(join(dir, 'log.md')) ? readFileSync(join(dir, 'log.md'), 'utf8').slice(-4000) : undefined });
+    if (last) void report(`film:${channel.id}`, 'Video quality', 'warn', `${channel.name}: ${me} of this week's episode "${title}" was not good enough after ${tries} tries.`, 'The finished chapters are kept. Open the post in the Queue and press Retry, or ask Claude to look at it.', channel.id);
+  };
+  const run = await Run.start('reviewer', channel.id, post.id, `${me[0].toUpperCase()}${me.slice(1)} of "${title}" is back from the studio`), video = join(dir, 'film.mp4');
+  try {
+    if (!r.ok || !existsSync(video)) return void await back(run, r.limit ? 'the Claude plan limit was reached; it goes on where it stopped' : String(r.error ?? 'no film').slice(0, 300), r.limit ? st[i]?.problems ?? [] : [String(r.error ?? '').slice(0, 600)], !!r.limit);
+    const m = r.measured ?? {}, score = Number(r.critic?.score ?? 0), one = { ...post.spec, custom: { ...post.spec.custom, ithihasa: { ...epic, plan: chapterPlan(ep, i) } } } as typeof post.spec;
+    const v = !reviewerOn(channel) ? null : await reviewVideo(channel, { videoPath: video, dir, duration: r.seconds, winner: null, qa: qaOf(m, score) as any, spec: one, title: `${title} (${me})`, caption: '', postId: post.id });
+    if (v) await recordLessons(channel, post.spec.template, v.violated, v.issues.map((x) => ({ rule: x.rule, applies_to: x.applies_to, example: x.problem, fix_in: 'plan' as const, severity: x.severity })));
+    if (v && !v.pass) return void await back(run, `${v.score}/10: ${v.summary}`, [...v.issues.map((x) => `${x.severity}: ${x.problem}`), ...(r.critic?.must_fix ?? []).map((x: any) => `[${x.shot} ${x.at}s] ${x.what}`), v.fix].filter(Boolean));
+    await dropMasters([st[i]?.film, st[i]?.score]); const key = `${post.id.slice(0, 8)}-ch${i + 1}-${stamp}`;
+    const [film, sc, state, th] = await Promise.all([putMaster(video, `${key}.mp4`, 'video/mp4'), putMaster(join(dir, 'score.wav'), `${key}.wav`, 'audio/wav'), upload(join(dir, 'state.tgz'), `films/${post.id}-ch${i + 1}-${stamp}.tgz`, 'application/gzip', meta), upload(join(dir, 'thumb.png'), `films/${post.id}-ch${i + 1}-${stamp}.png`, 'image/png', meta)]);
+    st[i] = { done: true, tries: st[i]?.tries, resume: state, film, score: sc, thumb: th, seconds: r.seconds, critic: score, review: v?.score }; epic.chapters = st; const left = st.filter((x) => !x.done).length + Math.max(0, n - st.length);
+    // saved before anything else can go wrong
+    must(await db.from('posts').update({ spec: spec({ chapters: st }), updated_at: new Date().toISOString(), ...(left ? { status: 'queued', priority: -1, locked_by: null, error: null } : {}) }).eq('id', post.id));
+    await run.ok(`${me[0].toUpperCase()}${me.slice(1)} is finished (critic ${score}/10${v ? `, reviewer ${v.score}/10` : ''}). ${left ? `${left} to go.` : 'All chapters are done; cutting the episode together.'}`, { critic: r.critic });
+  } catch (e) { await run.fail(e); return void await back(run, 'the review was not possible; it is made again from its saved state', st[i]?.problems ?? [], true); }
+  if (st.length === n && st.every((x) => x.done)) await finalCut(ep, st);
+}
+async function finalCut(ep: NonNullable<ReturnType<typeof episodeOf>>, st: ChapterState[]) {
+  const run = await Run.start('reviewer', channel.id, post.id, `Cutting "${title}" together`);
+  try {
+    const films: string[] = [], scores: string[] = [], thumbs: string[] = [];
+    for (const [k, c] of st.entries()) { films.push(await getMaster(c.film!, join(dir, `c${k}.mp4`))); scores.push(await getMaster(c.score!, join(dir, `c${k}.wav`))); const t = join(dir, `t${k}.png`); writeFileSync(t, Buffer.from(await (await fetch(c.thumb!)).arrayBuffer())); thumbs.push(t); }
+    const cut = join_(films, scores, dir), v = await editor(channel, { id: post.id, title }, ep, cut.video, cut.starts, cut.seconds, thumbs, dir), rounds = Number(epic.cuts ?? 0) + 1, redo = v.redo.filter((x) => st[x.chapter - 1] && x.problems.length);
+    if (redo.length && v.score < 8 && rounds <= 2) {
+      for (const x of redo) st[x.chapter - 1] = { ...st[x.chapter - 1], done: false, tries: 0, problems: x.problems };
+      must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null, error: null, spec: spec({ chapters: st, cuts: rounds }) }).eq('id', post.id)); return void await run.ok(`The whole episode gets ${v.score}/10: ${v.summary} Made again: chapter ${redo.map((x) => x.chapter).join(', ')}.`, { editor: v });
+    }
+    const jpg = thumbnail(thumbs[Math.min(thumbs.length, Math.max(1, Math.round(v.thumb || 1))) - 1], join(dir, 'thumb.jpg')), key = `${channel.id}/${post.id}-${stamp}`;
+    const [master, video_url, thumbnail_url] = await Promise.all([putMaster(cut.video, `${post.id.slice(0, 8)}-episode-${stamp}.mp4`, 'video/mp4'), upload(cut.preview, `${key}.mp4`, 'video/mp4', meta), upload(jpg, `${key}.jpg`, 'image/jpeg', meta)]), at = await episodeSlot();
+    must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url, thumbnail_url, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: { score: v.score, summary: v.summary, minor: v.redo.flatMap((x) => x.problems), attempts: rounds }, caption: describe(String(post.caption ?? ''), ep, cut.starts), spec: spec({ chapters: st.map((c) => ({ done: true, seconds: c.seconds, critic: c.critic, review: c.review })), master, cuts: rounds }) }).eq('id', post.id));
+    await dropMasters(st.flatMap((c) => [c.film, c.score])); await run.ok(`The episode is finished: ${Math.floor(cut.seconds / 60)}:${String(Math.round(cut.seconds % 60)).padStart(2, '0')}, ${v.score}/10. ${v.summary} It goes out ${at.toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: video_url, editor: v });
+  } catch (e) {
+    await run.fail(e); must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null, spec: spec({ chapters: st}) }).eq('id', post.id)); // every chapter is kept; the next run cuts it again
+  }
+}
+/** The series' own weekday at the episode time, at least a day and a half ahead so it can be uploaded and set as a Premiere first. */
+async function episodeSlot(): Promise<Date> {
+  const set = settingsOf(channel), day = set.series?.find((x) => x.title === episodeOf(post.spec)?.series?.title)?.day ?? 0, [hh, mm] = (set.episode_time ?? '09:00').split(':').map(Number);
+  for (let k = 0; k < 15; k++) { const [y, mo, d] = localDay(Date.now() + k * 86400_000, channel.timezone).split('-').map(Number), at = localToUtc(y, mo, d, hh, mm, channel.timezone); if (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() === day && +at - Date.now() > 36 * 3600_000) return at; }
+  return nextSlot(channel, { id: post.id, series_id: post.series_id });
+}
+function qaOf(m: any, score: number) { return [{ key: 'ithihasa_grounded', label: 'Feet and hooves stay on the ground', value: m.ground ?? 1 }, { key: 'ithihasa_faces', label: 'Faces not covered', value: m.faces ?? 1 }, { key: 'ithihasa_reach', label: 'Hands reach what they hold', value: m.grips ?? 1 }, { key: 'ithihasa_alive', label: 'Everyone moves', value: m.life ?? 1 }, { key: 'ithihasa_critic', label: "The studio critic's score against the film the owner approved", value: score / 10 }]; }
 /** Parts of a weekly series only go out on their own weekday. */
 async function slot(): Promise<Date> {
   const s = await nextSlot(channel, { id: post.id, series_id: post.series_id }), name = planOf(post.spec)?.series?.title, day = settingsOf(channel).series?.find((x) => x.title === name)?.day; if (post.post_now) return new Date(); if (day == null) return s;

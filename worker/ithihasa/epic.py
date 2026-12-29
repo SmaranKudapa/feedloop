@@ -49,6 +49,8 @@ class Epic(Toon):
             def inner(c):
                 e = Q[-1]; m = perp(d); [c.drawPath(smooth([Q[int(len(Q) * a0)] + perp(uni(Q[1] - Q[0])) * w[2] * k * .5, lerp(Q[len(Q) // 2], e, .3) + m * w[-1] * k * .55, e + m * w[-1] * k * .8], False), paint(dk, .55, stroke=max(1.4, S * .0045))) for k, a0 in ((-.75, .1), (-.2, .25), (.35, .12), (.8, .2))]; c.drawPath(poly([e - m * S * .4 - d * S * .018, e + m * S * .4 - d * S * .018, e + m * S * .4 + d * S * .05, e - m * S * .4 + d * S * .05]), paint(shader=lin(e - m * w[-1], e + m * w[-1], (0, GOLDL), (.4, GOLDC), (1, GOLDD))))
             pen.shape(skia.Op(tb, box, skia.PathOp.kDifference_PathOp) or tb, s.wear, J['lw'], S * .02, inner)
+        A_, B_ = (T_[k][2][int((len(T_[k][2]) - 1) * (.50 if s.pants > .8 else .42))] for k in (0, 1))  # the cloth hangs from thigh to thigh: no gap between legs that stand apart
+        pen.shape(smooth([H_ - n * wh * S * .8, A_, lerp(A_, B_, .5) - up * S * .035, B_, H_ + n * wh * S * .8] if (A_ - B_) @ n < 0 else [H_ - n * wh * S * .8, B_, lerp(A_, B_, .5) - up * S * .035, A_, H_ + n * wh * S * .8], True, .35), mix(s.wear, '#1a0a14', .16), J['lw'], 0)
         leg_(T_[0]); pel = skia.Op(parts[0], box, skia.PathOp.kDifference_PathOp) or parts[0]; pen.shape(pel, s.wear, 0, 0); leg_(T_[1]); pen.shape(pel, s.wear, 0, 0) if cv > .75 and abs(T_[0][0] - T_[1][0]) < .04 else None
         kn, ft = [cam(J[k])[:2] for k in ('knL', 'knR')], [cam(J[k])[:2] for k in ('foL', 'foR')]; gap = abs((ft[0] - ft[1]) @ n) / S
         if cv > .5 and gap < .34 and abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) < 1.3:

@@ -4,7 +4,7 @@ import { db, lastRunAt, must, Run, type Channel, type Post } from './db.js';
 import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
 import { refreshEndings } from './agents/refresh.js';
-import { publish } from './agents/publisher.js';
+import { publish, uploadAhead } from './agents/publisher.js';
 import { awake, nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
@@ -34,6 +34,7 @@ import { finishOverseers, oversee, overseerCommand } from './overseers/index.js'
 import { syncPortraits } from './story/portraits.js';
 import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
 import { filmBusy } from './ithihasa/film.js';
+import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -64,7 +65,9 @@ async function plan(channel: Channel) {
     void report(`footage:${channel.id}`, 'Footage', h.status, h.message, h.fix, channel.id);
     if (!f.left) return;
   }
-  const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
+  let { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
+  // weekly episodes come on top of the daily Shorts, on their own track
+  if (channelFamily(channel) === ITHIHASA_FAMILY) { await startEpisodes(channel); const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).in('status', PIPELINE); count = (data ?? []).filter((p: any) => !isEpisodePost(p.spec)).length; }
   const missing = channel.posts_per_day - (count ?? 0);
   if (missing <= 0) return;
   const run = await Run.start('planner', channel.id);
@@ -151,6 +154,10 @@ async function tick(): Promise<boolean> {
     if (!(await episodeReady(ch, p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString(), post_now: false }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
   }
+
+  // weekly episodes are uploaded as soon as they are finished, set to go public at their time (publisher.ts)
+  const { data: ahead } = await db.from('posts').select('*').eq('status', 'scheduled').gt('scheduled_for', new Date(Date.now() + 30 * 60_000).toISOString()).not('spec->custom->ithihasa->master', 'is', null);
+  for (const p of (ahead ?? []) as Post[]) { const ch = byId.get(p.channel_id); if (ch) try { busy = (await uploadAhead(ch, p)) || busy; } catch (e) { console.error('episode upload failed', e); } }
 
   // a platform that failed on an already-published video (e.g. a setting since fixed) gets retried: one video per run, 3 tries, 2 days
   try {

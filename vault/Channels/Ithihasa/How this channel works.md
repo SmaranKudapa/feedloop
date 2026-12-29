@@ -10,4 +10,12 @@ tags: ["how-it-works"]
 3. **Delivery** (`worker/scripts/ithihasa-deliver.ts`). The Reviewer watches it. Approved films are scheduled; others go back with the list of problems, three tries at most, and are then dropped.
 
 One film is made at a time. If the Claude plan limit is reached, the film keeps its state and goes on later.
-Long weekly episodes (wide picture, Premieres) are not built yet: until then the series parts are Shorts.
+## Weekly episodes
+Series marked `long` in the settings (Mahabharata on Thursday, Ramayana on Sunday) get a 5 to 6 minute episode in wide picture, on top of the daily Short. Hanuman Chalisa parts take Tuesday's Short.
+
+1. **Written as a whole** (`planEpisode` in `store.ts`): what happens next in the texts, three ways to build it, then 5 or 6 chapters with every shot. The narrator may speak through at most half of it. Checked against the source by a second agent and watched once by a first-time viewer.
+2. **Filmed chapter by chapter.** Each chapter is its own film job with the same narrator, director and critic as a Short, compared with `reference-wide.jpg` (the sample scene `films/eye.py`). Later chapters see and reuse what earlier ones drew. A chapter that isn't good enough is made again without touching the others.
+3. **Cut together** (`cut.ts`): sound runs on from chapter to chapter, an editor watches the whole and can send single chapters back, then the thumbnail and the YouTube chapter list are made.
+4. **Uploaded early**, set to go public at the episode's time. YouTube has no setting for Premieres in its API, so the owner gets a message with the link to tick "Set as Premiere".
+
+Finished files are kept in a draft GitHub release (`masters.ts`) until YouTube has them; Feedloop's storage only holds a small preview.

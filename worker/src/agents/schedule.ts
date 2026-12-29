@@ -8,7 +8,7 @@ function tzOffset(at: number, tz: string) {
   return asUtc - at;
 }
 
-function localToUtc(y: number, m: number, d: number, hh: number, mm: number, tz: string) {
+export function localToUtc(y: number, m: number, d: number, hh: number, mm: number, tz: string) {
   const guess = Date.UTC(y, m, d, hh, mm);
   return new Date(guess - tzOffset(guess - tzOffset(guess, tz), tz));
 }

@@ -10,10 +10,15 @@ import { getFormat } from '../formats/index.js';
 import { instructionsFor } from '../instructions.js';
 import { lessonsFor } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
-import { planOf } from './store.js';
+import type { ChapterState } from './cut.js';
+import { chapterPlan } from './plan.js';
+import { episodeOf, planOf } from './store.js';
 
 export const LOCK = 'film', MAX_TRIES = 3, STALE_H = 9;
-export interface FilmBrief { post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[] }
+export interface FilmBrief { post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[];
+  /** a chapter of a weekly episode (wide picture); before: the finished chapters' code and pictures, so people, places and props stay the same */
+  chapter?: { i: number; n: number; title: string; question: string; where: string; change: string; view: string; look: string; motif: string; set_piece: string; joke: string; outline: string; before: { i: number; state: string }[] };
+  /** every chapter is finished and only the final cut is missing */ recut?: boolean }
 /** One film at a time: the director uses a lot of the owner's Claude plan. */
 export async function filmBusy(): Promise<boolean> {
   if (process.env.FILM_BRIEF && existsSync(process.env.FILM_BRIEF)) return true; // already handed one over in this run
@@ -23,10 +28,29 @@ export async function filmBusy(): Promise<boolean> {
 }
 export async function handOver(channel: Channel, post: Post, title: string, spec: SimSpec): Promise<boolean> {
   const file = process.env.FILM_BRIEF, out = process.env.GITHUB_OUTPUT; if (!file || !out) throw new Error('Ithihasa films are made in their own GitHub job; this worker is running somewhere else.');
-  const e = (spec.custom as any).ithihasa, plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
+  const e = (spec.custom as any).ithihasa, ep = episodeOf(spec);
+  if (ep) return handChapter(channel, post, title, spec);
+  const plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
   const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems };
   must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, tries } } } }).eq('id', post.id));
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(out, 'film=true\n');
   const run = await Run.start('renderer', channel.id, post.id, `Sending "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`);
   await run.ok('The narrator, the director and the critic are at work. A film takes a few hours.'); return true;
+}
+
+/** The next unfinished chapter of a weekly episode. The studio makes one at a time; deliver puts the episode back in line for the next. */
+async function handChapter(channel: Channel, post: Post, title: string, spec: SimSpec): Promise<boolean> {
+  const e = (spec.custom as any).ithihasa, ep = episodeOf(spec)!, st = (e.chapters ?? ep.chapters.map(() => ({}))) as ChapterState[], i = st.findIndex((c) => !c.done);
+  if (i < 0) { const n = Number(e.recuts ?? 0) + 1; if (n > 3) throw new Error('Cutting the finished chapters together failed three times. The chapters are kept.'); return give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, recuts: n } } } as SimSpec, { post: post.id, channel: channel.name, title, try: n, plan: null, voice: e.voice, speed: e.speed, rules: '', lessons: [], recut: true }); }
+  const c = ep.chapters[i], tries = Number(st[i].tries ?? 0) + 1;
+  const brief: FilmBrief = {
+    post: post.id, channel: channel.name, title, try: tries, plan: chapterPlan(ep, i), voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: st[i].resume, problems: st[i].problems,
+    chapter: { i, n: ep.chapters.length, title: c.title, question: c.question, where: c.where, change: c.change, view: c.view, look: ep.look, motif: ep.motif, set_piece: ep.set_piece, joke: ep.comedy, outline: ep.chapters.map((x, k) => `${k + 1}. ${x.title}: ${x.purpose} (${x.where}; its own view: ${x.view}) Ends on: ${x.ends_on}`).join('\n'), before: st.flatMap((x, k) => (x.done && x.resume && k !== i ? [{ i: k, state: x.resume }] : [])) },
+  };
+  st[i] = { ...st[i], tries }; await give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, chapters: st } } } as SimSpec, brief);
+  const run = await Run.start('renderer', channel.id, post.id, `Sending chapter ${i + 1} of ${ep.chapters.length} of "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`); await run.ok(`"${c.title}": the narrator, the director and the critic are at work.`); return true;
+}
+async function give(post: Post, spec: SimSpec, brief: FilmBrief): Promise<boolean> {
+  must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec }).eq('id', post.id));
+  const file = process.env.FILM_BRIEF!; mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(process.env.GITHUB_OUTPUT!, 'film=true\n'); return true;
 }
