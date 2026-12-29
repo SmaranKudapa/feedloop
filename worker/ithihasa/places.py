@@ -1,7 +1,7 @@
 """Painted places, flat and bold: hard-edged colour, thin lines, layers standing at real distances so every camera move slides them apart."""
 from toon import *
 L2 = '#1a2030'
-def flat(c, path, col, lw=0, line=LINE, a=1.): lw and c.drawPath(path, paint(line, a, stroke=lw * 2)); c.drawPath(path, paint(col, a))
+def flat(c, path, col, lw=0, line=LINE, a=1.): lw and c.drawPath(path, paint(mix(col, line, .62), a, stroke=max(1.2, lw * .8))); c.drawPath(path, paint(col, a))
 def horizon(cam): return float(cam(cam.p + V(cam.f[0], 0, cam.f[2]) * 500)[1])
 def bands(c, q, cols, r0, dr): c.drawPaint(paint(cols[-1])); [c.drawCircle(float(q[0]), float(q[1]), float(r0 + dr * i), paint(cols[i])) for i in range(len(cols) - 2, -1, -1)]
 def puff(c, x, y, r, col, hi, lw=0, seed=0, flatb=True, line=LINE):
@@ -118,10 +118,10 @@ def splash(c, p, r, k, seed=0, n=30):
 def burst(c, p, r, k, col='#fff0a0', n=12, seed=0, line=0):
     """A cartoon hit: a spiky flash, then flying lines."""
     if not 0 < k < 1: return
-    q = np.random.default_rng(seed); k < .45 and (star(c, p, r * (.55 + .9 * k), '#ff7a2a', n, .55, seed, line), star(c, p, r * (.38 + .7 * k), col, n, .55, seed + .1))
-    for i in range(n): a = i / n * TAU + q.uniform(-.12, .12); l0, l1 = r * (.45 + 1.2 * eout(k)), r * (.7 + 1.5 * eout(k)); d = V(math.cos(a), math.sin(a)); w = r * .05 * (1 - k); m = perp(d); c.drawPath(poly([p[:2] + d * l0 + m * w, p[:2] + d * l1, p[:2] + d * l0 - m * w]), paint(col, 1 - k * .5))
+    q = np.random.default_rng(seed); k < .6 and (glow(c, p, r * (1.1 + 1.6 * k), '#ffb04a', .9 * (1 - k / .6)), glow(c, p, r * (.6 + .8 * k), '#fffbe0', 1 - k / .6))
+    for i in range(n): a = i / n * TAU + q.uniform(-.12, .12); l0, l1 = r * (.45 + 1.2 * eout(k)), r * (.7 + 1.5 * eout(k)); d = V(math.cos(a), math.sin(a)); w = r * .028 * (1 - k); m = perp(d); c.drawPath(poly([p[:2] + d * l0 + m * w, p[:2] + d * l1, p[:2] + d * l0 - m * w]), paint(col, 1 - k * .5))
 def dust(c, p, r, k, n=4):
     if not 0 < k < 1: return
     for s in (-1, 1):
-        for i in range(n): x = float(p[0] + s * r * (.5 + 1.5 * eout(k) * (1 - i * .16))); y = float(p[1] - r * .25 * i * k); flat(c, oval((x, y), r * .30 * (1 - k * .8), r * .26 * (1 - k * .8)), '#fff0cc', r * .02, LINE)
+        for i in range(n): x = float(p[0] + s * r * (.5 + 1.5 * eout(k) * (1 - i * .16))); y = float(p[1] - r * .25 * i * k); flat(c, oval((x, y), r * .30 * (1 - k * .8), r * .26 * (1 - k * .8)), '#f4e2c0', 0, LINE, .55 * (1 - k))
 def shadow(c, cam, x, z, r=.30, y=0., a=.28, col='#1a2a30'): p = cam((x, y, z)); c.drawPath(oval(p[:2], r * p[2], r * p[2] * .20), paint(col, a))

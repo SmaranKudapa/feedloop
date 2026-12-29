@@ -165,8 +165,11 @@ class Dury(Toon):
         b = curve([F(-.93, .50), F(sy * .3, .74), F(.93, .50)], 9); pen.stroke(poly(b, False), r * .27 + lw * 2); pen.stroke(poly(b, False), r * .27, s.gold); [(pen.dot(b[i], r * .085 + lw * .7, pen.line), pen.dot(b[i], r * .085, g)) for i, g in ((4, '#12b8a0'), (9, '#e8283c'), (14, '#12b8a0'))]
 class Cobra(Toon):
     """Serpent people: one long body from neck to tail tip, a hood that opens with their temper, two very human arms."""
+    collared = True
+    def tubetop(s, J): return [J['neck'] + J['TT'] @ V(0, .06, 0), J['chest'], J['hip']]
+    def tubeprof(s, h): return [0, h, h * 1.9, .62, .9, 1], [.72, 1.12, 1.0, .74, .36, .05]
     def trunk(s, pen, cam, J, p, t):
-        P = p.get('tail') or [J['hip'] + V(0, -.3, 0), J['hip'] + V(.1, -.62, .1), J['hip'] + V(.5, -.7, .1), J['hip'] + V(.9, -.55, 0)]; Q = curve([J['neck'] + J['TT'] @ V(0, .06, 0), J['chest'], J['hip']] + [np.asarray(q, float) for q in P], 12); n = len(Q); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); u = L / L[-1]; h = .42 / L[-1] * s.torso / .5; S = cam.many(Q); R = s.tube * np.interp(u, [0, h, h * 1.9, .62, .9, 1], [.72, 1.12, 1.0, .74, .36, .05]) * S[:, 2]; T = np.gradient(S[:, :2], axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-6; N = np.stack([-T[:, 1], T[:, 0]], 1); f = cam.dir(J['B'] @ V(0, 0, 1))[:2]; fr = cl(abs(math.cos(p.get('yaw', 0) - p['camyaw']))); k0 = np.sign(N[6] @ f) if abs(N[6] @ f) > .15 else 0; lw = J['lw']; c = pen.c
+        P = p.get('tail') or [J['hip'] + V(0, -.3, 0), J['hip'] + V(.1, -.62, .1), J['hip'] + V(.5, -.7, .1), J['hip'] + V(.9, -.55, 0)]; Q = curve(s.tubetop(J) + [np.asarray(q, float) for q in P], 12); n = len(Q); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); u = L / L[-1]; h = .42 / L[-1] * s.torso / .5; S = cam.many(Q); R = s.tube * np.interp(u, *s.tubeprof(h)) * S[:, 2]; T = np.gradient(S[:, :2], axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-6; N = np.stack([-T[:, 1], T[:, 0]], 1); f = cam.dir(J['B'] @ V(0, 0, 1))[:2]; fr = cl(abs(math.cos(p.get('yaw', 0) - p['camyaw']))); k0 = np.sign(N[6] @ f) if abs(N[6] @ f) > .15 else 0; lw = J['lw']; c = pen.c
         mid = np.interp(u, [0, h * 1.6, h * 2.6], [k0 * .45, k0 * .45, -.55 if (N[:, 1] * R).sum() < 0 else .55]); bw = np.interp(u, [0, h * 1.6, h * 2.6, 1], [.58, .56, .42, .42])
         SD = N * (-1 if ((N @ pen.L) * R).sum() > 0 else 1)
         def seg(a, b):
@@ -183,6 +186,7 @@ class Cobra(Toon):
             if False: q = rib(S[a - 2:a + 3, :2], R[a - 2:a + 3], False, False); near = [w for w in blocks if w[1] != a and w[0] < S[a, 3] - .05 and np.min(np.linalg.norm(S[w[1]:w[2], :2] - S[a, :2], axis=1)) < R[a] * 1.7 and abs(w[1] - a) > m]; not near and s.patch(pen, S, N, T, R, mid, bw, a, lw)
         J['bodypath'] = rib(S[:26, :2], R[:26])
         if cross: seg(0, 27)
+        if not s.collared: return
         i = int(np.searchsorted(u, h * .95)); q = S[max(3, i // 3), :2]; e = N[max(3, i // 3)]; w = R[max(3, i // 3)]; d = T[max(3, i // 3)]; col = curve([q - e * w * 1.02 - d * w * .3, q + d * w * .5, q + e * w * 1.02 - d * w * .3], 6); pen.stroke(poly(col, False), w * .42 + lw * 2); pen.stroke(poly(col, False), w * .42, s.gold); pen.dot(q + d * w * .55, w * .22 + lw, pen.line); pen.dot(q + d * w * .55, w * .22, '#e8283c')
     def patch(s, pen, S, N, T, R, mid, bw, i, lw):
         """Hides the little end-line where two blocks of body meet."""
@@ -225,4 +229,4 @@ def snake(pen, cam, P, col, belly='#ffe9a8', w=.045, mouth=0., t=0., lw=None, mo
     else: up = d
     q = h; pen.shape(smooth([q - d * r * .85 + n * r * .45, q - d * r * .1 + n * r * .80, q + up * r * .75 + n * r * .45, q + up * r * 1.35 + n * r * .02, q + up * r * .7 - n * r * (.12 if mouth > .06 else .42), q - d * r * .6 - n * r * (.1 if mouth > .06 else .5)]), col, lw, r * .15)
     if mouth > .06: [pen.shape(poly([q + up * r * k + n * r * -.02, q + up * r * (k - .2) + n * r * .0, q + up * r * (k - .1) - n * r * .42]), '#fffdf4', lw * .5) for k in (1.12, .75)]
-    e = q + up * r * .15 + n * r * .62; pen.dot(e, r * .40 + lw, pen.line); pen.dot(e, r * .40, '#fffdf4'); pen.dot(e + up * r * .14, r * .19, '#160a14'); mood == 'angry' and pen.stroke([e - up * r * .45 + n * r * .48, e + up * r * .45 + n * r * .12], lw * 1.8)
+    e = q + up * r * .15 + n * r * .62; e = q + up * r * .25 + n * r * .40; pen.dot(e, r * .20 + 1, pen.line); pen.dot(e, r * .20, '#f0c040'); pen.stroke([e + n * r * .13, e - n * r * .13], r * .08, '#160a14'); pen.stroke([e - up * r * .30 + n * r * .24, e + up * r * .32 + n * r * .16], r * .07)
