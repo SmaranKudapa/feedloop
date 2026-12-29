@@ -1,0 +1,1578 @@
+{
+"rama": {
+"name": "Shri Ram",
+"from": "Ramayana",
+"about": "Seventh avatar of Vishnu, prince of Ayodhya, the ideal king; blue skin, tall crown, bow",
+"skin": "#5b7fc9",
+"face": {
+"eyes": "calm",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#17131c"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#f2b632",
+"sash": "#c4462f",
+"top": "bare"
+},
+"jewelry": {
+"necklace": "garland",
+"earrings": true,
+"armbands": true,
+"janeu": true
+},
+"extras": {
+"quiver": true,
+"halo": "#ffd77a"
+},
+"hold": {
+"l": "bow"
+}
+},
+"lakshmana": {
+"name": "Lakshman",
+"from": "Ramayana",
+"about": "Ram's loyal younger brother; fair skin, smaller crown, bow, fierce protector",
+"skin": "#e9be8c",
+"face": {
+"eyes": "almond",
+"tilak": "vaishnava",
+"brows": "bold"
+},
+"hair": {
+"style": "long",
+"color": "#1c1410"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#d9612e",
+"sash": "#3f7a5a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true,
+"janeu": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"sita": {
+"name": "Mata Sita",
+"from": "Ramayana",
+"about": "Ram's wife, daughter of King Janak and of the Earth; red saree, gentle and strong",
+"build": "female",
+"skin": "#efc49a",
+"face": {
+"eyes": "almond",
+"tilak": "bindi"
+},
+"hair": {
+"style": "braid",
+"color": "#18110d"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#c0283c",
+"length": "saree",
+"top": "blouse",
+"topColor": "#a01f33",
+"border": "#e8b84a",
+"sash": "#e2a33a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+}
+},
+"hanuman": {
+"name": "Hanuman ji",
+"from": "Ramayana",
+"about": "Vanara devotee of Ram, son of the wind god, strongest and wisest; golden-orange fur, red dhoti, gada",
+"head": "vanara",
+"build": "broad",
+"skin": "#e0954a",
+"fur": "#d9853a",
+"muzzle": "#f6dcb0",
+"face": {
+"eyes": "round",
+"tilak": "vaishnava"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#c8352b",
+"length": "knee",
+"sash": "#f0b23a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true,
+"janeu": true
+},
+"extras": {
+"tail": true,
+"halo": "#ffcf6a"
+},
+"hold": {
+"r": "gada"
+}
+},
+"ravana": {
+"name": "Ravan",
+"from": "Ramayana",
+"about": "Ten-headed king of Lanka, great scholar and Shiva devotee, kidnapped Sita; dark skin, spiky gold crowns",
+"head": "human",
+"build": "broad",
+"height": 1.1,
+"skin": "#6c5a78",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"mustache": "curled",
+"fangs": false,
+"tilak": "shaiva"
+},
+"hair": {
+"style": "long",
+"color": "#140f16"
+},
+"crown": {
+"type": "wide"
+},
+"outfit": {
+"lower": "#4b2a5e",
+"sash": "#9c2b2b",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"heads": 10
+},
+"hold": {
+"r": "sword"
+}
+},
+"kumbhakarna": {
+"name": "Kumbhakarna",
+"from": "Ramayana",
+"about": "Ravan's giant brother who slept six months at a time; huge, dark, wild hair",
+"build": "broad",
+"height": 1.55,
+"skin": "#4f4a62",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"mustache": "full",
+"fangs": true
+},
+"hair": {
+"style": "wild",
+"color": "#0f0d12"
+},
+"crown": {
+"type": "spiky",
+"color": "#151217"
+},
+"outfit": {
+"lower": "#3a2d3f",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"hold": {
+"r": "spear"
+}
+},
+"indrajit": {
+"name": "Indrajit",
+"from": "Ramayana",
+"about": "Ravan's son who defeated Indra; master of illusion who fought invisible from the clouds",
+"build": "regular",
+"skin": "#5f566e",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"mustache": "thin"
+},
+"hair": {
+"style": "long",
+"color": "#120e14"
+},
+"crown": {
+"type": "wide"
+},
+"outfit": {
+"lower": "#33283d",
+"armor": "#e8b84a",
+"sash": "#7a2a2a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"vibhishana": {
+"name": "Vibhishan",
+"from": "Ramayana",
+"about": "Ravan's righteous brother who left Lanka to join Ram; white dhoti, calm",
+"skin": "#6a6175",
+"face": {
+"eyes": "calm",
+"mustache": "thin",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#17121a"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#ece6da",
+"sash": "#4a78a8"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true,
+"armbands": true
+}
+},
+"sugriva": {
+"name": "Sugriv",
+"from": "Ramayana",
+"about": "Vanara king of Kishkindha, Ram's ally, Vali's younger brother; brown fur",
+"head": "vanara",
+"build": "regular",
+"skin": "#a8743f",
+"fur": "#9b6a39",
+"muzzle": "#e8cfa6",
+"face": {
+"eyes": "round"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#5b6e9e",
+"length": "knee",
+"sash": "#c99a3a"
+},
+"jewelry": {
+"necklace": "collar",
+"armbands": true
+},
+"extras": {
+"tail": true
+}
+},
+"vali": {
+"name": "Vali",
+"from": "Ramayana",
+"about": "Mighty vanara king, son of Indra, who held Ravan under his arm; golden fur, golden necklace",
+"head": "vanara",
+"build": "broad",
+"skin": "#c99545",
+"fur": "#c48b3a",
+"muzzle": "#f3dcb3",
+"face": {
+"eyes": "fierce",
+"brows": "bold"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#7b2f2f",
+"length": "knee",
+"sash": "#e8c25a"
+},
+"jewelry": {
+"necklace": "collar",
+"armbands": true
+},
+"extras": {
+"tail": true
+},
+"hold": {
+"r": "gada"
+}
+},
+"angada": {
+"name": "Angad",
+"from": "Ramayana",
+"about": "Vali's son, a young vanara prince and Ram's envoy to Ravan",
+"head": "vanara",
+"build": "slim",
+"skin": "#c7924b",
+"fur": "#bd8543",
+"muzzle": "#f2dab4",
+"face": {
+"eyes": "round"
+},
+"crown": {
+"type": "band"
+},
+"outfit": {
+"lower": "#2f6b5b",
+"length": "knee"
+},
+"jewelry": {
+"necklace": "collar",
+"armbands": true
+},
+"extras": {
+"tail": true
+}
+},
+"dasharatha": {
+"name": "King Dashrath",
+"from": "Ramayana",
+"about": "King of Ayodhya, Ram's father, bound by his promise to Kaikeyi",
+"build": "old",
+"skin": "#e0b182",
+"face": {
+"eyes": "wise",
+"mustache": "full",
+"beard": "short",
+"beardColor": "#e8e4dc",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#dedad2"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#8a2d4a",
+"sash": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+}
+},
+"kaikeyi": {
+"name": "Kaikeyi",
+"from": "Ramayana",
+"about": "Queen who asked for Ram's exile and Bharat's crowning",
+"build": "female",
+"skin": "#e8b98d",
+"face": {
+"eyes": "almond",
+"brows": "angry",
+"tilak": "bindi"
+},
+"hair": {
+"style": "bun",
+"color": "#140f0c"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#5b2a7a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#47205f",
+"border": "#e8b84a",
+"sash": "#d9a43a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+}
+},
+"bharata": {
+"name": "Bharat",
+"from": "Ramayana",
+"about": "Ram's brother who ruled Ayodhya with Ram's sandals on the throne",
+"skin": "#d9a97c",
+"face": {
+"eyes": "calm",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#1a1310"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#e9d9b4",
+"sash": "#b5622f"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true,
+"armbands": true
+}
+},
+"shabari": {
+"name": "Shabari",
+"from": "Ramayana",
+"about": "Old devotee who waited years for Ram and offered him berries she had tasted",
+"build": "female",
+"skin": "#a8754f",
+"face": {
+"eyes": "wise",
+"tilak": "dot"
+},
+"hair": {
+"style": "bun",
+"color": "#d8d4cc"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#b98a52",
+"length": "saree",
+"top": "blouse",
+"topColor": "#a5793f",
+"border": "#7a5130"
+},
+"jewelry": {
+"necklace": "mala"
+}
+},
+"vishwamitra": {
+"name": "Vishwamitra",
+"from": "Ramayana",
+"about": "Great sage, once a king, who trained Ram and Lakshman in divine weapons",
+"build": "old",
+"skin": "#d6a57a",
+"face": {
+"eyes": "wise",
+"beard": "long",
+"beardColor": "#eeeae2",
+"mustache": "full",
+"tilak": "shaiva"
+},
+"hair": {
+"style": "jata",
+"color": "#e6e2da"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#e07b2a",
+"length": "robe",
+"sash": "#c9662a"
+},
+"jewelry": {
+"necklace": "rudraksha"
+},
+"hold": {
+"l": "kamandalu"
+}
+},
+"valmiki": {
+"name": "Maharishi Valmiki",
+"from": "Ramayana",
+"about": "The first poet, who wrote the Ramayana",
+"build": "old",
+"skin": "#c9966d",
+"face": {
+"eyes": "wise",
+"beard": "long",
+"beardColor": "#f0ece4",
+"mustache": "full",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "jata",
+"color": "#ece8e0"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#f0e6cf",
+"length": "robe",
+"sash": "#e2a14a"
+},
+"jewelry": {
+"necklace": "rudraksha"
+},
+"hold": {
+"l": "book"
+}
+},
+"mandodari": {
+"name": "Mandodari",
+"from": "Ramayana",
+"about": "Ravan's wise queen who begged him to return Sita",
+"build": "female",
+"skin": "#d9a985",
+"face": {
+"eyes": "almond",
+"tilak": "bindi"
+},
+"hair": {
+"style": "bun",
+"color": "#120d0b"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#1f5f6b",
+"length": "saree",
+"top": "blouse",
+"topColor": "#174a54",
+"border": "#e8b84a",
+"sash": "#d6a23a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+}
+},
+"shurpanakha": {
+"name": "Shurpanakha",
+"from": "Ramayana",
+"about": "Ravan's sister whose humiliation started the war",
+"build": "female",
+"skin": "#7a6680",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"fangs": true,
+"tilak": "bindi"
+},
+"hair": {
+"style": "wild",
+"color": "#140f15"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#6b1f3a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#55182e",
+"border": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true
+}
+},
+"bal_hanuman": {
+"name": "Bal Hanuman",
+"from": "Ramayana",
+"about": "Hanuman as a child, who leapt at the sun thinking it was a fruit",
+"head": "vanara",
+"build": "child",
+"skin": "#e0954a",
+"fur": "#d9853a",
+"muzzle": "#f6dcb0",
+"face": {
+"eyes": "round",
+"tilak": "vaishnava"
+},
+"crown": {
+"type": "band"
+},
+"outfit": {
+"lower": "#c8352b",
+"length": "knee"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": false,
+"armbands": true
+},
+"extras": {
+"tail": true
+}
+},
+"jambavan": {
+"name": "Jambavan",
+"from": "Ramayana",
+"about": "The wise old bear king who reminded Hanuman of his forgotten powers",
+"head": "bear",
+"build": "broad",
+"skin": "#5a4636",
+"fur": "#4a3a30",
+"muzzle": "#c9b49a",
+"face": {
+"eyes": "wise",
+"beard": "none"
+},
+"crown": {
+"type": "mukut",
+"color": "#c9a24a"
+},
+"outfit": {
+"lower": "#6a4a8a",
+"length": "knee",
+"sash": "#c99a3a"
+},
+"jewelry": {
+"necklace": "rudraksha",
+"armbands": true
+},
+"hold": {
+"r": "gada"
+}
+},
+"vayu": {
+"name": "Vayu Dev",
+"from": "Deity",
+"about": "The wind god, father of Hanuman and Bhim",
+"skin": "#a9c4dc",
+"face": {
+"eyes": "calm",
+"mustache": "thin",
+"tilak": "dot"
+},
+"hair": {
+"style": "long",
+"color": "#2a3a52"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#dfeaf2",
+"sash": "#8ab8e0"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"halo": "#d8ecff",
+"aura": "#d8ecff"
+}
+},
+"krishna": {
+"name": "Shri Krishna",
+"from": "Mahabharata",
+"about": "Eighth avatar of Vishnu, Arjuna's charioteer who spoke the Gita; dark blue, peacock feather, flute",
+"skin": "#3f5fae",
+"face": {
+"eyes": "calm",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#120f18"
+},
+"crown": {
+"type": "peacock"
+},
+"outfit": {
+"lower": "#f4c430",
+"sash": "#e86a8a"
+},
+"jewelry": {
+"necklace": "garland",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"halo": "#ffe08a"
+},
+"hold": {
+"r": "flute"
+}
+},
+"arjuna": {
+"name": "Arjun",
+"from": "Mahabharata",
+"about": "The greatest archer, third Pandava, Krishna's friend; Gandiva bow",
+"skin": "#b07d55",
+"face": {
+"eyes": "almond",
+"brows": "bold",
+"mustache": "thin",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#15100d"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#ecdcb0",
+"sash": "#3d6fa8",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"karna": {
+"name": "Karna",
+"from": "Mahabharata",
+"about": "Son of Surya born with golden armour and earrings, the most generous warrior, raised by a charioteer",
+"skin": "#c99062",
+"face": {
+"eyes": "almond",
+"brows": "bold",
+"mustache": "thin"
+},
+"hair": {
+"style": "long",
+"color": "#1a120c"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#7a2a2a",
+"top": "armor",
+"armor": "#f2c14e",
+"sash": "#e8a33a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"quiver": true,
+"halo": "#ffcc55"
+},
+"hold": {
+"l": "bow"
+}
+},
+"bhishma": {
+"name": "Bhishma Pitamah",
+"from": "Mahabharata",
+"about": "Grandsire of the Kurus who vowed lifelong celibacy and could choose the moment of his death; white beard",
+"build": "old",
+"height": 1.05,
+"skin": "#e3b78e",
+"face": {
+"eyes": "wise",
+"beard": "long",
+"beardColor": "#f4f2ee",
+"mustache": "full",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#f0eee8"
+},
+"crown": {
+"type": "mukut",
+"color": "#e8e2d2"
+},
+"outfit": {
+"lower": "#f3efe4",
+"sash": "#c9a14a",
+"armor": "#d9d4c4"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true,
+"armbands": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"drona": {
+"name": "Dronacharya",
+"from": "Mahabharata",
+"about": "Teacher of the Kauravas and Pandavas, a brahmin warrior",
+"build": "old",
+"skin": "#cf9e72",
+"face": {
+"eyes": "wise",
+"beard": "pointed",
+"beardColor": "#d8d6d0",
+"mustache": "full",
+"tilak": "shaiva"
+},
+"hair": {
+"style": "tuft",
+"color": "#cfccc5"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#e9e2cf",
+"sash": "#d07a2e"
+},
+"jewelry": {
+"necklace": "rudraksha",
+"janeu": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"yudhishthira": {
+"name": "Yudhishthir",
+"from": "Mahabharata",
+"about": "Eldest Pandava, son of Dharma, who never lied, and lost everything at dice",
+"skin": "#c49268",
+"face": {
+"eyes": "calm",
+"mustache": "thin",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#17110d"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#f2e6c4",
+"sash": "#6a4aa8"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true,
+"armbands": true
+},
+"hold": {
+"r": "spear"
+}
+},
+"draupadi": {
+"name": "Draupadi",
+"from": "Mahabharata",
+"about": "Queen of the Pandavas, born from fire; Krishna saved her honour in the court",
+"build": "female",
+"skin": "#a7714e",
+"face": {
+"eyes": "almond",
+"brows": "bold",
+"tilak": "bindi"
+},
+"hair": {
+"style": "long",
+"color": "#0f0b09"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#a5163a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#86112f",
+"border": "#e8b84a",
+"sash": "#e8a33a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+}
+},
+"kunti": {
+"name": "Kunti",
+"from": "Mahabharata",
+"about": "Mother of the Pandavas and, in secret, of Karna",
+"build": "female",
+"skin": "#d9a982",
+"face": {
+"eyes": "wise",
+"tilak": "bindi"
+},
+"hair": {
+"style": "bun",
+"color": "#6a625c"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#ede6d6",
+"length": "saree",
+"top": "blouse",
+"topColor": "#d9cfb8",
+"border": "#b88a3a"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true
+}
+},
+"abhimanyu": {
+"name": "Abhimanyu",
+"from": "Mahabharata",
+"about": "Arjuna's teenage son who broke into the Chakravyuha but could not get out",
+"build": "slim",
+"height": 0.92,
+"skin": "#c08b5f",
+"face": {
+"eyes": "almond",
+"brows": "bold"
+},
+"hair": {
+"style": "long",
+"color": "#17100c"
+},
+"crown": {
+"type": "band"
+},
+"outfit": {
+"lower": "#d9b45a",
+"sash": "#3a6ea0",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"hold": {
+"r": "sword",
+"l": "shield"
+}
+},
+"ashwatthama": {
+"name": "Ashwatthama",
+"from": "Mahabharata",
+"about": "Drona's son, born with a gem in his forehead, cursed to wander forever",
+"skin": "#b58560",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"mustache": "thin",
+"tilak": "dot"
+},
+"hair": {
+"style": "long",
+"color": "#140f0b"
+},
+"crown": {
+"type": "band"
+},
+"outfit": {
+"lower": "#3d3a4a",
+"sash": "#9c3a2a",
+"armor": "#a8a8b0"
+},
+"jewelry": {
+"necklace": "rudraksha",
+"armbands": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"shakuni": {
+"name": "Shakuni",
+"from": "Mahabharata",
+"about": "Kaurava uncle and master of loaded dice, the mind behind the dice game",
+"build": "slim",
+"skin": "#a37b5c",
+"face": {
+"eyes": "fierce",
+"brows": "angry",
+"mustache": "curled",
+"beard": "pointed",
+"beardColor": "#2a221d"
+},
+"hair": {
+"style": "long",
+"color": "#2a221d"
+},
+"crown": {
+"type": "turban",
+"color": "#4a3a6a"
+},
+"outfit": {
+"lower": "#3a2f52",
+"sash": "#6b8a3a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true
+}
+},
+"dhritarashtra": {
+"name": "Dhritarashtra",
+"from": "Mahabharata",
+"about": "The blind Kuru king, father of the hundred Kauravas",
+"build": "old",
+"skin": "#d0a17a",
+"face": {
+"eyes": "calm",
+"mustache": "full",
+"beard": "short",
+"beardColor": "#cfcac0"
+},
+"hair": {
+"style": "long",
+"color": "#cfcac0"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#6a2a3a",
+"sash": "#d9a03a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true
+}
+},
+"gandhari": {
+"name": "Gandhari",
+"from": "Mahabharata",
+"about": "Mother of the Kauravas who blindfolded herself for life",
+"build": "female",
+"skin": "#e2b590",
+"face": {
+"eyes": "calm",
+"tilak": "bindi"
+},
+"hair": {
+"style": "bun",
+"color": "#2a221e"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#6a5a8a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#574a74",
+"border": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true
+}
+},
+"ekalavya": {
+"name": "Ekalavya",
+"from": "Mahabharata",
+"about": "Tribal archer who taught himself before a clay statue of Drona and gave his thumb as fee",
+"build": "slim",
+"skin": "#8a5a3a",
+"face": {
+"eyes": "almond"
+},
+"hair": {
+"style": "long",
+"color": "#130e0b"
+},
+"crown": {
+"type": "band",
+"color": "#6b8a3a"
+},
+"outfit": {
+"lower": "#6a5235",
+"length": "knee"
+},
+"jewelry": {
+"necklace": "mala"
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"barbarik": {
+"name": "Barbarik",
+"from": "Mahabharata (folk)",
+"about": "Bhima's grandson with three unstoppable arrows, who gave his head to Krishna (from later folk tradition)",
+"build": "broad",
+"skin": "#8f6243",
+"face": {
+"eyes": "calm",
+"brows": "bold",
+"mustache": "thin"
+},
+"hair": {
+"style": "long",
+"color": "#110c09"
+},
+"crown": {
+"type": "mukut"
+},
+"outfit": {
+"lower": "#2f5a8a",
+"sash": "#d9a23a"
+},
+"jewelry": {
+"necklace": "collar",
+"armbands": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"l": "bow"
+}
+},
+"shiva": {
+"name": "Mahadev",
+"from": "Deity",
+"about": "The destroyer and the great yogi of Kailash; ash-blue skin, matted hair with the moon, snake, trishul, damaru",
+"skin": "#8fa6c2",
+"face": {
+"eyes": "calm",
+"thirdEye": true,
+"tilak": "shaiva"
+},
+"hair": {
+"style": "jata",
+"color": "#1d1a24"
+},
+"crown": {
+"type": "jata_moon"
+},
+"outfit": {
+"lower": "#d8a24a",
+"pattern": "tiger",
+"sash": ""
+},
+"jewelry": {
+"necklace": "rudraksha",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"snake": true,
+"halo": "#cfe4ff"
+},
+"hold": {
+"r": "trishul",
+"l": "damaru"
+}
+},
+"vishnu": {
+"name": "Shri Vishnu",
+"from": "Deity",
+"about": "The preserver, four arms with chakra, conch, mace and lotus; avatars Ram, Krishna and more",
+"skin": "#4c6fc0",
+"face": {
+"eyes": "calm",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#100d16"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#f4c430",
+"sash": "#d9472f"
+},
+"jewelry": {
+"necklace": "garland",
+"earrings": true,
+"armbands": true,
+"janeu": true
+},
+"extras": {
+"arms": 4,
+"halo": "#ffe08a"
+},
+"hold": {
+"ur": "chakra",
+"ul": "conch",
+"r": "gada",
+"l": "lotus"
+}
+},
+"brahma": {
+"name": "Brahma",
+"from": "Deity",
+"about": "The creator, four faces and four arms, holding the Vedas",
+"build": "old",
+"skin": "#e7b77d",
+"face": {
+"eyes": "wise",
+"beard": "long",
+"beardColor": "#f2efe8",
+"mustache": "full",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "long",
+"color": "#efece4"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#e9e2cf",
+"length": "robe",
+"sash": "#e08a2e"
+},
+"jewelry": {
+"necklace": "mala",
+"earrings": true
+},
+"extras": {
+"arms": 4,
+"heads": 3,
+"halo": "#ffe3a0"
+},
+"hold": {
+"ur": "mala",
+"ul": "kamandalu",
+"r": "lotus",
+"l": "book"
+}
+},
+"parvati": {
+"name": "Mata Parvati",
+"from": "Deity",
+"about": "Shiva's wife, daughter of the Himalaya, mother of Ganesh and Kartikeya",
+"build": "female",
+"skin": "#e8b88c",
+"face": {
+"eyes": "almond",
+"tilak": "bindi"
+},
+"hair": {
+"style": "long",
+"color": "#120d0a"
+},
+"crown": {
+"type": "tiara"
+},
+"outfit": {
+"lower": "#2e8a5a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#23704a",
+"border": "#e8b84a",
+"sash": "#e2a33a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"halo": "#ffe3a0"
+},
+"hold": {
+"r": "lotus"
+}
+},
+"lakshmi": {
+"name": "Mata Lakshmi",
+"from": "Deity",
+"about": "Goddess of fortune, Vishnu's consort, seated on a lotus",
+"build": "female",
+"skin": "#f0c49a",
+"face": {
+"eyes": "almond",
+"tilak": "bindi"
+},
+"hair": {
+"style": "long",
+"color": "#140e0b"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#c8203a",
+"length": "saree",
+"top": "blouse",
+"topColor": "#a5182f",
+"border": "#e8b84a",
+"sash": "#f0b23a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"arms": 4,
+"halo": "#ffe08a"
+},
+"hold": {
+"ur": "lotus",
+"ul": "lotus",
+"r": "none",
+"l": "kamandalu"
+}
+},
+"durga": {
+"name": "Maa Durga",
+"from": "Deity",
+"about": "The warrior goddess who killed Mahishasura, riding a lion, many weapons",
+"build": "female",
+"skin": "#efb989",
+"face": {
+"eyes": "fierce",
+"brows": "bold",
+"tilak": "bindi",
+"thirdEye": true
+},
+"hair": {
+"style": "long",
+"color": "#0f0b09"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#c41e2f",
+"length": "saree",
+"top": "blouse",
+"topColor": "#a01828",
+"border": "#e8b84a",
+"sash": "#f0b23a"
+},
+"jewelry": {
+"necklace": "garland",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"arms": 4,
+"halo": "#ffcf6a"
+},
+"hold": {
+"ur": "chakra",
+"ul": "sword",
+"r": "trishul",
+"l": "conch"
+}
+},
+"indra": {
+"name": "Indra",
+"from": "Deity",
+"about": "King of the gods, lord of storms, wielding the vajra, rides the elephant Airavat",
+"skin": "#e2b47e",
+"face": {
+"eyes": "almond",
+"mustache": "thin",
+"tilak": "dot"
+},
+"hair": {
+"style": "long",
+"color": "#1a120c"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#3a6ec0",
+"sash": "#e8c25a",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"halo": "#cfe4ff"
+},
+"hold": {
+"r": "vajra"
+}
+},
+"surya": {
+"name": "Surya Dev",
+"from": "Deity",
+"about": "The sun god, father of Karna and Shani, riding a seven-horse chariot",
+"skin": "#f0a24a",
+"face": {
+"eyes": "calm",
+"mustache": "thin",
+"tilak": "dot"
+},
+"hair": {
+"style": "long",
+"color": "#3a1f0c"
+},
+"crown": {
+"type": "tall"
+},
+"outfit": {
+"lower": "#e8542a",
+"sash": "#ffd24a",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"extras": {
+"halo": "#ffb43a",
+"aura": "#ffcf4a"
+},
+"hold": {
+"r": "lotus",
+"l": "lotus"
+}
+},
+"yama": {
+"name": "Yamraj",
+"from": "Deity",
+"about": "God of death and justice, rides a buffalo, carries a noose",
+"build": "broad",
+"skin": "#3d4a5a",
+"face": {
+"eyes": "fierce",
+"brows": "bold",
+"mustache": "curled"
+},
+"hair": {
+"style": "long",
+"color": "#0c0c10"
+},
+"crown": {
+"type": "wide"
+},
+"outfit": {
+"lower": "#5a1a2a",
+"sash": "#c9a14a",
+"armor": "#e8b84a"
+},
+"jewelry": {
+"necklace": "collar",
+"earrings": true,
+"armbands": true
+},
+"hold": {
+"r": "gada",
+"l": "noose"
+}
+},
+"narada": {
+"name": "Narad Muni",
+"from": "Puranas",
+"about": "Wandering sage who travels the three worlds singing \"Narayan Narayan\", carrying news",
+"build": "slim",
+"skin": "#e8be92",
+"face": {
+"eyes": "calm",
+"beard": "short",
+"beardColor": "#f2efe8",
+"tilak": "vaishnava"
+},
+"hair": {
+"style": "tuft",
+"color": "#ece8e0"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#f2e0b8",
+"length": "robe",
+"sash": "#e2a14a"
+},
+"jewelry": {
+"necklace": "mala"
+},
+"hold": {
+"r": "veena"
+}
+},
+"parshuram": {
+"name": "Bhagwan Parshuram",
+"from": "Puranas",
+"about": "Sixth avatar of Vishnu, a brahmin warrior with Shiva's axe who cleared the earth of tyrant kings",
+"build": "broad",
+"skin": "#c99366",
+"face": {
+"eyes": "fierce",
+"brows": "bold",
+"beard": "short",
+"beardColor": "#2a1f18",
+"mustache": "full",
+"tilak": "shaiva"
+},
+"hair": {
+"style": "jata",
+"color": "#24180f"
+},
+"crown": {
+"type": "none"
+},
+"outfit": {
+"lower": "#e9e0c8",
+"sash": "#d0702e"
+},
+"jewelry": {
+"necklace": "rudraksha",
+"janeu": true,
+"armbands": true
+},
+"extras": {
+"quiver": true
+},
+"hold": {
+"r": "axe",
+"l": "bow"
+}
+}
+}
