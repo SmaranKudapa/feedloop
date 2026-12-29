@@ -1,27 +1,27 @@
 /**
- * Plans a film (family 'epic') the way Hanuman's Leap was made with the owner: pick a tale, draw up the shots on the beat grid, have a second
+ * Plans a film (family 'katha') the way Hanuman's Leap was made with the owner: pick a tale, draw up the shots on the beat grid, have a second
  * director tear that apart, design who and what is new, write the shots a few at a time and LOOK at every one, fix what is wrong, then
- * watch the whole as a stranger would. What can be measured is measured (render/epic/child.cjs); the rest is judged from the pictures.
+ * watch the whole as a stranger would. What can be measured is measured (render/katha/child.cjs); the rest is judged from the pictures.
  *
- * It takes longer than one worker run should be busy with one video, so every finished step is saved (worker_state "epic:post:<id>") and a
- * film goes on in the next run where it stopped. Drawings of approved films are kept for the channel (worker_state "epic:lib:<channel>").
+ * It takes longer than one worker run should be busy with one video, so every finished step is saved (worker_state "katha:post:<id>") and a
+ * film goes on in the next run where it stopped. Drawings of approved films are kept for the channel (worker_state "katha:lib:<channel>").
  */
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Idea } from '../agents/ideator.js';
 import { config } from '../config.js';
 import { db, type Channel, type Post, type Run } from '../db.js';
-import { EPIC_FAMILY, getFormat } from '../formats/index.js';
+import { KATHA_FAMILY, getFormat } from '../formats/index.js';
 import { instructionsFor } from '../instructions.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { isPlanLimit } from '../limits.js';
 import { askJSON } from '../llm.js';
-import { GROOVES, RAGAS, REFERENCE, SECONDS, tidy, wholeFilm, type Film, type FilmShot, type ShotReport } from '../render/epic/film.js';
-import { look } from '../render/epic/sandbox.js';
+import { GROOVES, RAGAS, REFERENCE, SECONDS, tidy, wholeFilm, type Film, type FilmShot, type ShotReport } from '../render/katha/film.js';
+import { look } from '../render/katha/sandbox.js';
 import type { SimSpec } from '../render/types.js';
 import { CRAFT, tools } from './craft.js';
 
-const FORMAT = 'epic_film';
+const FORMAT = 'katha_film';
 /** Minutes one run spends on planning a film before it makes room for the other channels. */
 export const SLICE_MIN = 35;
 /** Shots written and looked at together: few enough that each one gets real attention. */
@@ -37,7 +37,7 @@ interface Drawing { name: string; about: string; how: string; code: string; test
 interface Library { drawings: Drawing[]; people: Record<string, { about: string; look: Record<string, unknown> }> }
 interface State { tale?: Tale; board?: Board; directed?: boolean; drawings?: Drawing[]; people?: Library['people']; shots?: Record<string, Partial<FilmShot>>; seen?: string[]; watched?: number; at?: string }
 
-const key = (post: Post) => `epic:post:${post.id}`, libKey = (ch: Channel) => `epic:lib:${ch.id}`;
+const key = (post: Post) => `katha:post:${post.id}`, libKey = (ch: Channel) => `katha:lib:${ch.id}`;
 const read = async <T,>(k: string): Promise<T | null> => ((await db.from('worker_state').select('value').eq('key', k).maybeSingle()).data as any)?.value ?? null;
 const write = async (k: string, value: unknown) => { const { error } = await db.from('worker_state').upsert({ key: k, value, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't save the film's progress: ${error.message}`); };
 const library = async (ch: Channel): Promise<Library> => { const l = await read<Library>(libKey(ch)); return { drawings: l?.drawings ?? [], people: l?.people ?? {} }; };
@@ -47,7 +47,7 @@ const taleSchema = { type: 'object', required: ['tale', 'hero', 'wants', 'line',
 const boardSchema = { type: 'object', required: ['title', 'beats', 'raga', 'groove', 'names', 'impacts', 'shots', 'video_title', 'caption', 'hashtags', 'concept', 'why_viral', 'predicted_score', 'needs', 'people'], properties: {
   title: { ...str, description: 'drawn over the first shot, max 24 letters' }, subtitle: { ...str, description: 'what the story is about, max 30 letters' }, beats: { type: 'number', description: '0.4 s each: 120 to 160' }, raga: { type: 'string', enum: RAGAS }, groove: { type: 'string', enum: GROOVES }, names: { ...strs, description: 'every name that is written in the picture, in English letters' },
   uses: { ...strs, description: 'drawings from THE CHANNEL\'S OWN DRAWINGS this film uses, by name' }, needs: { type: 'array', items: { type: 'object', required: ['name', 'what'], properties: { name: { ...str, description: 'a function name: garuda, amritaPot' }, what: { ...str, description: 'what it is, how it looks, how it moves, in which shots' } } }, description: 'animals, creatures, chariots, weapons, places the engine does not have. At most 7, the few the film is about' }, people: { type: 'array', items: { type: 'object', required: ['key', 'what'], properties: { key: str, what: { ...str, description: 'build, skin, clothes, crown, what makes them recognisable from far away' } } }, description: 'people who are not in the cast yet' },
-  impacts: { ...nums, description: 'beats of the real hits, each one the "at" of a shot' }, silence: { ...nums, description: '[from, to] in beats, under one beat, just before the biggest hit; or empty' }, bells: nums, conches: nums, thumb: { type: 'number', description: 'the beat with the best single picture' },
+  impacts: { ...nums, description: 'beats of the real hits: a cut, or the exact beat inside a shot when the blow lands' }, silence: { ...nums, description: '[from, to] in beats, under one beat, just before the biggest hit; or empty' }, bells: nums, conches: nums, thumb: { type: 'number', description: 'the beat with the best single picture' },
   shots: { type: 'array', items: { type: 'object', required: ['id', 'at', 'music', 'see', 'feel', 'frame', 'camera', 'colour', 'at_cut'], properties: { id: { ...str, description: 'one word' }, at: { type: 'number', description: 'the beat it starts on' }, music: { type: 'number', description: '1 to 4' }, see: { ...str, description: 'what happens, who does what to whom, where; concrete enough to draw' }, feel: str, frame: { type: 'string', enum: ['tiny figures in a huge place', 'wide', 'full body', 'waist up', 'close'] }, camera: { ...str, description: 'where it is and where it goes' }, colour: str, at_cut: { ...str, description: 'what is still moving when the shot ends' }, words: { ...str, description: 'a name and how it lives in the picture' }, sound: { ...str, description: 'a drawn sound and the beat it lands on' }, swells: { type: 'array', items: { type: 'object', required: ['beat', 'kind'], properties: { beat: { type: 'number', description: 'beats into this shot' }, kind: { type: 'string', enum: ['grow', 'rise', 'fall', 'tension'] }, beats: { type: 'number' }, from: { type: 'number', description: 'pitch in Hz, 45 to 260' }, to: { type: 'number' }, gain: { type: 'number', description: '0.5 to 0.9' } } } } } } },
   video_title: { ...str, description: 'max 70 characters, makes people curious' }, caption: { ...str, description: '1 to 2 lines, no hashtags' }, hashtags: strs, concept: str, why_viral: str, predicted_score: { type: 'number', description: '0 to 100, calibrated' },
 } };
@@ -61,8 +61,15 @@ const BANNED = /\b(require|import|process|globalThis|global|eval|Function|fetch|
 const clean = (code: unknown) => String(code ?? '').replace(/^```\w*\n?|```$/g, '').trim();
 const banned = (code: string) => BANNED.exec(code)?.[0];
 
+/** The channel's own drawings this film needs: asked for in the storyboard, or simply used in the code (or by another drawing it uses). */
+function fromLibrary(st: State, lib: Library): Drawing[] {
+  const own = new Set((st.drawings ?? []).map((d) => d.name)), asked = new Set([...(st.board!.uses ?? []), ...(st.board!.needs ?? []).map((n) => n.name)]), out: Drawing[] = [];
+  let code = [...Object.values(st.shots ?? {}).map((s) => s.code ?? ''), ...(st.drawings ?? []).map((d) => d.code)].join('\n');
+  for (let more = true; more; ) { more = false; for (const d of lib.drawings) if (!own.has(d.name) && !out.includes(d) && (asked.has(d.name) || new RegExp(`\\b${d.name}\\(`).test(code))) { out.push(d); code += d.code; more = true; } }
+  return out;
+}
 function assemble(st: State, lib: Library): { film: Film; problems: string[] } {
-  const b = st.board!, used = lib.drawings.filter((d) => (b.uses ?? []).includes(d.name) && !(st.drawings ?? []).some((x) => x.name === d.name)), people = { ...Object.fromEntries(Object.entries(lib.people).map(([k, v]) => [k, v.look])), ...Object.fromEntries(Object.entries(st.people ?? {}).map(([k, v]) => [k, v.look])) };
+  const b = st.board!, used = fromLibrary(st, lib), people = { ...Object.fromEntries(Object.entries(lib.people).map(([k, v]) => [k, v.look])), ...Object.fromEntries(Object.entries(st.people ?? {}).map(([k, v]) => [k, v.look])) };
   const levels: [number, number][] = []; for (const s of b.shots) { const l = Math.min(4, Math.max(1, Math.round(s.music))); if (!levels.length || levels.at(-1)![1] !== l) levels.push([Math.max(1, Math.round(s.at)), l]); }
   return tidy({ title: b.title, subtitle: b.subtitle, beats: b.beats, beatFrames: b.beatFrames ?? 12, impacts: b.impacts, names: b.names, thumb: b.thumb, pulseFrom: b.impacts?.length ? [...b.impacts].sort((x, y) => x - y)[Math.floor(b.impacts.length / 3)] : undefined, cast: people, helpers: [...used, ...(st.drawings ?? [])].map((d) => d.code).join('\n'), designs: [...used, ...(st.drawings ?? [])].map(({ name, about, how }) => ({ name, about, how })), people: Object.fromEntries(Object.entries(st.people ?? {}).map(([k, v]) => [k, v.about])), story: { tale: st.tale!.tale, source: st.tale!.source, url: st.tale!.url },
     score: { groove: b.groove, raga: b.raga, levels, silences: b.silence?.length === 2 ? [b.silence] : [], bells: b.bells, conches: b.conches, swells: b.shots.flatMap((s) => (s.swells ?? []).map((w) => ({ ...w, at: Number(s.at) + Number(w.beat ?? 0) }))) },
@@ -84,8 +91,8 @@ const EYES = `Look at every picture the way the owner does, frame by frame. He t
 - a drawing that looks like a rough sketch next to the characters: flat, without outline, shadow side and detail.`;
 
 export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
-  const meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, t0 = Date.now(), dir = join(config.workDir, `epic-${post.id}`), lib = await library(channel), o = { model: config.storyModel };
-  const rules = `${instructionsFor('ideator', channel, { format: getFormat(FORMAT), family: EPIC_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT))}`;
+  const meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, t0 = Date.now(), dir = join(config.workDir, `katha-${post.id}`), lib = await library(channel), o = { model: config.storyModel };
+  const rules = `${instructionsFor('ideator', channel, { format: getFormat(FORMAT), family: KATHA_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST FILMS:\n${lessonsText(await lessonsFor(channel, FORMAT))}`;
   const own = lib.drawings.length || Object.keys(lib.people).length ? `THE CHANNEL'S OWN DRAWINGS (made for earlier films, ready to use):\n${lib.drawings.map((d) => `- ${d.name}: ${d.about}. ${d.how}`).join('\n')}\n${Object.entries(lib.people).map(([k, v]) => `- ${k} (a person, for fig): ${v.about}`).join('\n')}` : '';
   const system = `You are the director and animator of "${channel.name}" (niche: ${channel.niche}). You make short films with no narration that people watch twice. You think in pictures, movement and rhythm, and you write clean, careful drawing code.`;
   const example = `HANUMAN'S LEAP, THE WHOLE FILM (this is the standard. Learn how the shots are built, lit, staged and timed. Never copy its pictures into another story)\n${readFileSync(REFERENCE, 'utf8')}`;
@@ -95,8 +102,8 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
 
   // ---- 1. the tale
   if (!st.tale) {
-    const { data } = await db.from('posts').select('title,spec,status,publications(views)').eq('channel_id', channel.id).neq('id', post.id).not('spec->custom->epic', 'is', null).order('created_at', { ascending: false }).limit(200);
-    const past = ((data ?? []) as any[]).map((r) => ({ t: r.spec?.custom?.epic?.story?.tale ?? r.title, v: (r.publications ?? []).reduce((m: number, p: any) => m + (p.views ?? 0), 0), s: r.status })), play = (channel.style as any)?.strategy?.playbook;
+    const { data } = await db.from('posts').select('title,spec,status,publications(views)').eq('channel_id', channel.id).neq('id', post.id).not('spec->custom->katha', 'is', null).order('created_at', { ascending: false }).limit(200);
+    const past = ((data ?? []) as any[]).map((r) => ({ t: r.spec?.custom?.katha?.story?.tale ?? r.title, v: (r.publications ?? []).reduce((m: number, p: any) => m + (p.views ?? 0), 0), s: r.status })), play = (channel.style as any)?.strategy?.playbook;
     const { data: pins } = await db.from('refs').select('title,url,notes').eq('channel_id', channel.id).eq('active', true).or('source.eq.user,pinned.eq.true').limit(10);
     st.tale = await askJSON<Tale>(`${rules}\n\n${CRAFT}\n\n${play ? `LEARNED - STRATEGIST PLAYBOOK:\n- Do: ${(play.do ?? []).join(' | ')}\n- Avoid: ${(play.dont ?? []).join(' | ')}\n\n` : ''}${(pins ?? []).length ? `WHAT THE OWNER PINNED:\n${(pins ?? []).map((r: any) => `- ${r.title ?? r.url}${r.notes ? `: ${r.notes}` : ''}`).join('\n')}\n\n` : ''}TALES WE ALREADY TOLD (never again): Hanuman's leap to Lanka; ${past.map((p) => `${p.t}${p.s === 'published' ? ` (${p.v.toLocaleString()} views)` : ''}`).join('; ') || 'nothing else yet'}\n\n${post.origin === 'user' && post.prompt ? `THE OWNER WANTS THIS FILM (follow it faithfully): """${post.prompt}"""\n` : 'Pick the next tale. Think of ten, then take the one that is strongest WITHOUT WORDS: a hero you understand from one picture, a want you can see, places and creatures that are a joy to draw, at least three very different obstacles or turns, one moment so big that people tell somebody about it, and a warm end. Different in kind and in place from the last ones. '}Then get it right: ${config.llmProvider === 'claude-code' ? 'open one or two reliable pages about it and' : ''} write down what happens as the source tells it, and what people usually get wrong.`, taleSchema, `You choose and check the tales for "${channel.name}". You know the sources and you never invent an event.`, 4000, meta, { ...o, web: config.llmProvider === 'claude-code' });
     await run.log(`Tale: ${st.tale.tale} (${st.tale.source})`, 'info', { tale: st.tale }); await save('the tale');
@@ -135,7 +142,7 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
 
   // ---- 4. the shots, a few at a time, each one looked at
   st.shots ??= {}; st.seen ??= []; const all = st.board!.shots;
-  const made = () => `THE DRAWINGS MADE FOR THIS FILM (in scope):\n${st.drawings!.map((d) => `- ${d.how || d.name}: ${d.about}`).join('\n') || '- none'}\nPEOPLE MADE FOR THIS FILM: ${Object.entries(st.people ?? {}).map(([k, v]) => `${k} (${v.about})`).join(', ') || 'none'}`;
+  const made = () => `THE DRAWINGS OF THIS FILM (in scope):\n${[...fromLibrary(st, lib), ...st.drawings!].map((d) => `- ${d.how || d.name}: ${d.about}`).join('\n') || '- none'}\nPEOPLE MADE FOR THIS FILM: ${Object.entries(st.people ?? {}).map(([k, v]) => `${k} (${v.about})`).join(', ') || 'none'}`;
   const boardText = () => all.map((s, i) => `${s.id} (beat ${s.at} to ${all[i + 1]?.at ?? st.board!.beats}${st.board!.impacts.includes(s.at) ? ', IMPACT' : ''}): ${s.see} | ${s.frame}; ${s.camera} | ${s.colour} | feel: ${s.feel} | at the cut: ${s.at_cut}${s.words ? ` | words: ${s.words}` : ''}${s.sound ? ` | sound: ${s.sound}` : ''}${s.swells?.length ? ` | urumi: ${s.swells.map((w) => `${w.kind} at +${w.beat}`).join(', ')}` : ''}`).join('\n');
   const take = (out: { shots?: any[]; drawings?: { name: string; code: string }[] }, ids: string[]) => {
     const bad: string[] = []; for (const s of out.shots ?? []) { if (!ids.includes(s.id)) continue; const code = clean(s.code), no = banned(`${code} ${s.cam ?? ''}`); if (no) { bad.push(`shot "${s.id}" uses "${no}", which isn't allowed`); continue; } const { id, ...rest } = s; st.shots![id] = { ...rest, code }; }
@@ -172,7 +179,7 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
 
   /** The reviewer turned it down: only the shots it is about change. */
   async function repair(r: NonNullable<typeof redo>): Promise<{ idea: Idea; spec: SimSpec }> {
-    const film = structuredClone((r.spec.custom as any).epic) as Film, ids = film.shots.map((s) => s.id); let notes: string[] = [], images: string[] = [], changed: string[] = [];
+    const film = structuredClone((r.spec.custom as any).katha) as Film, ids = film.shots.map((s) => s.id); let notes: string[] = [], images: string[] = [], changed: string[] = [];
     for (let round = 0; round < 2; round++) {
       const out = await askJSON<any>(`${rules}\n\n${CRAFT}\n\n${tools()}\n\nTHE FILM (drawings, then its shots)\n${film.helpers}\n${film.shots.map(({ code, ...s }) => `//# shot ${JSON.stringify(s)}\n${code}`).join('\n')}\n\nThe score: ${JSON.stringify(film.score)}\n\nIT WAS RENDERED AND TURNED DOWN: ${r.problems}\n${notes.length ? `AFTER YOUR LAST CHANGE:\n- ${notes.join('\n- ')}\n` : ''}${images.length ? 'The pictures show the shots you changed.\n' : ''}\n${EYES}\nFix every problem at its root and change nothing else: the timing, the framing and the shots that work stay as they are. Return only the shots you changed, whole.`, codeSchema(true), system, 16000, meta, { ...o, images });
       const was = structuredClone(film.shots); for (const s of out.shots ?? []) { const x = film.shots.find((q) => q.id === s.id); if (x && !banned(`${clean(s.code)} ${s.cam ?? ''}`)) { Object.assign(x, s, { id: x.id, at: x.at, code: clean(s.code) }); changed.push(x.id); } } for (const d of out.drawings ?? []) if (!banned(clean(d.code))) film.helpers = `${film.helpers ?? ''}\n${new RegExp(`^function ${d.name}\\b`, 'm').test(film.helpers ?? '') ? clean(d.code).replace(new RegExp(`^function ${d.name}\\b`), `${d.name} = function`) : clean(d.code)}`;
@@ -181,15 +188,15 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
     rmSync(dir, { recursive: true, force: true }); return pack(r.idea, film);
   }
 }
-const pack = (idea: Omit<Idea, 'spec'>, film: Film): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.min(SECONDS.max, (film.beats * film.beatFrames) / 30), hook: film.title, competitors: [], custom: { epic: film }, palette: { bg: '#07090c', fg: '#ebe5d8', accent: '#dca23a' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };
+const pack = (idea: Omit<Idea, 'spec'>, film: Film): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.min(SECONDS.max, (film.beats * film.beatFrames) / 30), hook: film.title, competitors: [], custom: { katha: film }, palette: { bg: '#07090c', fg: '#ebe5d8', accent: '#dca23a' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };
 
 /** After a film is approved, what was drawn for it belongs to the channel: the next film can use Garuda again, and he looks the same. */
 export async function keepDrawings(channel: Channel, spec: SimSpec) {
-  const film = (spec.custom as any)?.epic as Film | undefined; if (!film) return; const lib = await library(channel), known = new Set(lib.drawings.map((d) => d.name));
+  const film = (spec.custom as any)?.katha as Film | undefined; if (!film) return; const lib = await library(channel), known = new Set(lib.drawings.map((d) => d.name));
   for (const m of (film.helpers ?? '').matchAll(/^function (\w+)\(([^)]*)\) \{/gm)) { if (known.has(m[1])) continue; const from = m.index!, next = (film.helpers ?? '').slice(from + 1).search(/^(function |\w+ = function|const |let )/m), code = (film.helpers ?? '').slice(from, next < 0 ? undefined : from + 1 + next).trim(); const d = film.designs?.find((x) => x.name === m[1]); lib.drawings.push({ name: m[1], about: d?.about || `drawn for "${film.title}"`, how: d?.how || `${m[1]}(${m[2]})`, code }); }
   for (const [k, look] of Object.entries(film.cast ?? {})) lib.people[k] ??= { about: film.people?.[k] ?? `from "${film.title}"`, look };
   lib.drawings = lib.drawings.slice(-60); await write(libKey(channel), lib);
 }
 /** A post that is gone leaves no half-made film behind. */
-export async function forgetOldFilms() { const old = new Date(Date.now() - 10 * 86400_000).toISOString(); await db.from('worker_state').delete().like('key', 'epic:post:%').lt('updated_at', old); }
+export async function forgetOldFilms() { const old = new Date(Date.now() - 10 * 86400_000).toISOString(); await db.from('worker_state').delete().like('key', 'katha:post:%').lt('updated_at', old); }
 export const isPause = (e: unknown) => isFilmPause(e) || isPlanLimit(e);
