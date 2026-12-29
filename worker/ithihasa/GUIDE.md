@@ -26,7 +26,7 @@ def score(m, S, L):           # m: mixer, S['meet']: when that shot starts, L[i]
 `FIX = {'Ram': 'Shri Ram'}` (optional) changes how a word is written in the captions.
 
 ## Space
-Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. An adult is about 1.75 m to the crown (head centre near 1.5), a child 1.2. Feet are at y .05. The frame is 1080x1920: `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
+Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is 1080x1920: `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
 Captions sit at y 1600. Keep faces and hands above y 1480. Fill the frame: a figure's head-to-knee usually takes half the height. Titles go at y 270-330.
 Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 
@@ -41,7 +41,7 @@ Pose = a dict:
 - `held=held(lambda J: item(pen, J, 'R', 'gada', ang), R=GRIP('gada', ang))`, or a list of them. ANYTHING held goes through held(), so the fingers close over it. Two hands on one thing: `held(draw, R=..., L=...)`.
 - `upL/upR` place the upper pair of a four-armed god; `heads=0..1` spreads Ravan's other nine; `halo=0..1`; `tailpts=[places]` steers a monkey's tail; `ride=True` for someone standing on something that moves.
 Ready poses: `stand(x, z, yaw, h=.75)` (children h=.56), `walk(x0, z0, yaw, metres)`, `steps(a, b, k)`, `pivot(angle)`, `kneel()`, `sit()`, `fly(p, d)`. Merge: `{**stand(0, 0, .2), 'handR': V(...)}`.
-An arm reaches about .53 m from the shoulder (y about 1.35, x ±.2), a leg .72 m from the hip. Check reach before you place a hand.
+An arm reaches .53 m from the shoulder (y 1.11, x ±.2; a child .37 m from .82), a leg .72 m from the hip (a child .48). Check reach before you place a hand.
 
 ## Moving truthfully
 - Anything that travels along the ground uses `walk(...)` with s = speed * t (stroll .9 m/s, march 1.4, run 3.5 with `L=.9, lift=.22, arms=.4`), or `steps`. Never move `hip` with planted feet far away, never slide feet.
