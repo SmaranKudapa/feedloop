@@ -1,25 +1,22 @@
-# TEMPORARY (branch moo-voice only, never merged): the same script in several free voices, to pick Moo News's narrator by ear
+# TEMPORARY (branch moo-voice only, never merged): tries the new Moo News narrator on a clean runner, set up the way the worker does it
 name: moo-voice
-on: { push: { branches: [moo-voice], paths: ['voicetest/say.py'] } }
+on: { push: { branches: [moo-voice], paths: ['voicetest/**'] } }
 permissions: { contents: write }
 jobs:
   say:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { who: [qwen_ryan, qwen_aiden, vox_dry, vox_buddy, vox_doc] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
-      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q soundfile faster-whisper
-      - if: startsWith(matrix.who, 'qwen')
-        run: pip install -q qwen-tts==0.1.1
-      - if: startsWith(matrix.who, 'vox')
-        run: pip install -q voxcpm==2.0.3 torchcodec==0.7.0
-      - run: python voicetest/say.py ${{ matrix.who }} clips
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: |
+          python3 -m venv --clear ~/moo-venv
+          ~/moo-venv/bin/python -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          ~/moo-venv/bin/python -m pip install -q --no-cache-dir qwen-tts==0.1.1 faster-whisper soundfile
+      - run: python3 voicetest/job.py && mkdir -p clips && time HF_HOME=~/moo-models ~/moo-venv/bin/python voicetest/tts_moo.py job.json clips > clips/out.txt; df -h / | tail -1
       - run: |
           for f in clips/*.wav; do ffmpeg -v error -y -i $f -c:a flac ${f%.wav}.flac; done; rm clips/*.wav
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f clips && git commit -qm "clips ${{ matrix.who }} [skip ci]"
-          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 8 + 3)); done
+          git add -f clips && git commit -qm "clips [skip ci]" && git pull --rebase -q && git push -q
