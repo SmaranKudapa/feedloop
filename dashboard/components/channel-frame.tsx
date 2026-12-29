@@ -7,14 +7,15 @@ import { ChannelAvatar, Mascot } from '@/components/avatars';
 import { Delta, ModeFace, PlatformDots } from '@/components/game';
 import { Icon } from '@/components/icons';
 import { HeroShell, Tabs } from '@/components/nav';
-import { Roll } from '@/components/ui';
+import { RetireButton } from '@/components/client';
+import { Fold, Roll } from '@/components/ui';
 import { compact } from '@/lib/format';
 import { themeOf } from '@/lib/theme';
 import type { Brand, Platform } from '@/lib/types';
 
 /** What the dashboard already knows about every channel, so a tapped channel opens at once, before the server answers. */
 export interface Known {
-  id: string; name: string; brand: Brand; paused: boolean; autopilot: boolean;
+  id: string; name: string; brand: Brand; paused: boolean; retired: boolean; autopilot: boolean;
   followers: number; delta: number; views7d: number; published: number; platforms: Platform[];
   streak: React.ReactNode; fresh: React.ReactNode;
 }
@@ -70,8 +71,8 @@ export function ChannelFrame({ more, children }: { more: React.ReactNode; childr
 
 /** Home: the totals, system health and a card per channel. */
 export function ChannelCards() {
-  const { channels, health } = useOverview();
-  if (!channels.length) {
+  const { channels: all, health } = useOverview(), channels = all.filter((c) => !c.retired), retired = all.filter((c) => c.retired);
+  if (!all.length) {
     return (
       <div className="panel empty">
         <Mascot size={96} />
@@ -104,6 +105,18 @@ export function ChannelCards() {
         ))}
         <Link href="/channels/new" className="pcard new"><Icon name="plus" size={30} /><span>New channel</span></Link>
       </div>
+      {retired.length > 0 && (
+        <Fold title="Retired" icon="archive" meta={retired.length}>
+          <ul className="retired">
+            {retired.map((c) => (
+              <li key={c.id}>
+                <Link href={`/channels/${c.id}`} className="ret"><span className="ret-face"><ChannelAvatar brand={c.brand} size={40} /></span><b>{c.name}</b><span className="faint num">{compact(c.published)} videos</span></Link>
+                <RetireButton channelId={c.id} retired />
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
     </>
   );
 }
