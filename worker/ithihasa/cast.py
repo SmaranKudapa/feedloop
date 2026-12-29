@@ -71,7 +71,7 @@ class Naga(Person):
         def piece(a, b):
             q = ribbon(S[a:b, :2], R[a:b], a == 0, b == n)
             def inner(c):
-                T = np.gradient(S[:, :2], axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-6; N = np.stack([-T[:, 1], T[:, 0]], 1); sg = np.where(N[:, 1:2] > 0, 1, -1); N = N * sg; bl = [S[i, :2] + N[i] * R[i] * 1.1 for i in range(a, b)] + [S[i, :2] + N[i] * R[i] * .28 for i in range(b - 1, a - 1, -1)]; c.drawPath(poly(bl), paint(s.belly, .9))
+                T = np.gradient(S[:, :2], axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-6; N = np.stack([-T[:, 1], T[:, 0]], 1); N = N * (1 if (N[:, 1] * R).sum() > 0 else -1); bl = [S[i, :2] + N[i] * R[i] * 1.1 for i in range(a, b)] + [S[i, :2] + N[i] * R[i] * .28 for i in range(b - 1, a - 1, -1)]; c.drawPath(poly(bl), paint(s.belly, .9))
                 for i in range(a, b, 3): c.drawPath(poly([S[i, :2] + N[i] * R[i] * .28, S[i, :2] + N[i] * R[i] * 1.1 + T[i] * R[i] * .15], False), paint(mix(s.belly, '#5a2a4a', .4), .6, stroke=max(1, R[i] * .06)))
                 for i in range(a + 1, b, 4): e = S[i, :2] - N[i] * R[i] * .34; c.drawPath(smooth([e - T[i] * R[i] * .34, e - N[i] * R[i] * .26, e + T[i] * R[i] * .34, e + N[i] * R[i] * .26]), paint(lite(s.scale, .35), .75))
             def side(c, inner=inner):

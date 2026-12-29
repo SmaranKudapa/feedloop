@@ -37,8 +37,8 @@ def paint(col=None, a=1., blur=0, stroke=0, shader=None, mode=None, cap=True):
     if mode: p.setBlendMode(getattr(skia.BlendMode, 'k' + mode))
     return p
 def lin(p0, p1, *stops):
-    cs = [s[1] if len(s) > 1 else s for s in stops]; return skia.GradientShader.MakeLinear([skia.Point(*map(float, p0)), skia.Point(*map(float, p1))], [C(s[1], s[2] if len(s) > 2 else 1) for s in stops], [float(s[0]) for s in stops])
-def rad(c, r, *stops): return skia.GradientShader.MakeRadial(skia.Point(*map(float, c)), float(max(r, .01)), [C(s[1], s[2] if len(s) > 2 else 1) for s in stops], [float(s[0]) for s in stops])
+    cs = [s[1] if len(s) > 1 else s for s in stops]; return skia.GradientShader.MakeLinear([skia.Point(float(p0[0]), float(p0[1])), skia.Point(float(p1[0]), float(p1[1]))], [C(s[1], s[2] if len(s) > 2 else 1) for s in stops], [float(s[0]) for s in stops])
+def rad(c, r, *stops): return skia.GradientShader.MakeRadial(skia.Point(float(c[0]), float(c[1])), float(max(r, .01)), [C(s[1], s[2] if len(s) > 2 else 1) for s in stops], [float(s[0]) for s in stops])
 # ---- paths
 def smooth(pts, closed=True, k=.5):
     """A soft curve through points."""
