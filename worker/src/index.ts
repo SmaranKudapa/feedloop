@@ -32,7 +32,7 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, KATHA_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, MATH_FAMILY, NEWS_FAMILY, TOON_FAMILY } from './formats/index.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -118,7 +118,7 @@ async function tick(): Promise<boolean> {
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
     // Moo News and the katha films find their stories themselves (news/store.ts, katha/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, KATHA_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    if (![NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save

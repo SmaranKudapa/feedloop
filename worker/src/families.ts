@@ -1,6 +1,8 @@
 import { humorText } from './render/news/humor.js';
 import { STARTER_RULES } from './katha/craft.js';
 import type { Film } from './render/katha/film.js';
+import { STARTER_RULES as TOON_RULES } from './toon/craft.js';
+import type { Episode } from './render/toon/film.js';
 import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
 
@@ -130,6 +132,25 @@ No competitors; optional hero ball + tagline.`,
         sense: (Number((spec.custom as any)?.season) >= 2 ? 'each ball has exactly ONE attack, which it repeats (by design), and ' : '') + 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing',
         notRandom: 'The balls\' own moves are NOT random events: teleports, shrinking ε-zones, pulls and pushes, growing or shrinking balls, walls, minions, orbiting satellites, shields, beams and graph attacks are all abilities of the ball that casts them, and its move name shows when it fires.',
         text: `the fighter header${tourney ? ' with the stage chip' : ''} (icons, names, VS), HP bars with "hp/max" and short move explanations above them, attack-name chips above a ball while it casts, damage numbers, "FIGHT!" at the start and the winner screen with the record. There is no hook text on screen${Number((spec.custom as any)?.season) >= 2 ? '. Symbols are right on the balls, but a TITLE or CAPTION with a math symbol instead of words is a blocker (fix_in: plan)' : ''}`,
+      };
+    },
+  },
+  toon: {
+    id: 'toon', label: 'Comic TV', vaultGroup: 'Comic TV',
+    about: 'comedy shorts that flip through made-up TV channels, in a comic-book 3D look with drawn sound words, acted character voices, static and name cards between channels',
+    starterRules: TOON_RULES,
+    ideator: `- The plan is an episode (custom.toon) that the episode planner writes: bits, a script, voices described in words, and staging code for every shot (worker/src/toon/). competitors, palette, params, twist and sound are ignored.
+- The engine stages people, sets and props in 3D, inks and colours them like a comic, speaks every line with the voice described for that character, moves mouths with it, writes the captions, puts static and a name card at every channel change, and gives each channel its own music and lettering.`,
+    formatLab: 'This family has one fixed format; the Format Lab does not invent formats for it.',
+    review: (spec) => {
+      const e = (spec.custom as any)?.toon as Episode | undefined, line = (id: string) => { const l = e?.lines.find((x) => x.id === id); return l ? `${l.who}: "${l.text}"` : id; };
+      return {
+        lastFrame: 'the middle of the last action, cut off on purpose so the video loops into its first frame (no end card, no fade)',
+        sense: 'every channel is about one ordinary thing people know, and somebody who has never seen the channel gets each joke at once; the funny thing is big and readable in the picture when it is supposed to land; people sit on seats, hold what they hold, and stand on the ground; nobody is cut off or hidden behind letters. It has to be FUNNY: an episode where fewer than two of the three channels would make a stranger laugh is a blocker (fix_in: plan), and so is a joke that is only random',
+        notRandom: 'Jumping from one show to a completely different one is the format, and a character or thing from an earlier channel turning up in a later one is the planned callback. Printers, sofas or floors that talk or walk are characters.',
+        text: 'yellow caption boxes with the spoken words (2 to 5 at a time), one name card per channel (CH number + name), drawn sound words, and words that belong to the scene (a text message, a sign, a page)',
+        extra: `The channels, in order: ${(e?.channels ?? []).map((c) => `CH ${c.no} ${c.name}${c.premise ? ` (${c.premise})` : ''}`).join('; ')}. The style is flat, inked and dotted on purpose.`,
+        script: (e?.shots ?? []).map((s) => `${s.id} (CH ${s.ch}): ${s.see ?? ''}${s.say?.length ? ` | ${s.say.map(line).join(' ')}` : ''}`).join('\n'),
       };
     },
   },

@@ -16,6 +16,7 @@ import { renderClip } from '../render/clip.js';
 import { PICTURES } from '../render/creative.js';
 import { NEWS_VERSION, renderNews } from '../render/news/render.js';
 import { KATHA_VERSION, renderKatha } from '../render/katha/render.js';
+import { renderToon, TOON_VERSION } from '../render/toon/render.js';
 
 export interface RenderOpts { voicePath?: string; onProgress?: (pct: number) => void }
 
@@ -97,7 +98,7 @@ export const ENDING_VERSION = 'leaderboard-3'; // -2: shorter winner card + boar
 export const STORY_VERSION = 'story-22'; // story-22 (Dec 26 2026): weapons only in beats that arm them, strikes that land, planned shots and sides kept, arrows that leave the picture or stay lodged, one stream of blessing light; story-21 (Dec 25 2026): fire behind people or in its altar, everyone whole in the frame, nobody inside somebody else, real babies; story-20 (Dec 25 2026): no sound on scene changes; story-19 (Dec 24 2026): finished narration, quiet score under it, names in Hindi sounds; // story-18 (Dec 24 2026): sprung motion, planted walks, trailing cloth, free paths, riding and coils, redrawn creatures, lit characters, cuts inside long beats, new colours; // story-17 (Dec 22 2026): videos kept under 60 s, title only for the first ~2.5 s, the opening shot moves at once, smaller files
 /** Every built-in Crush Labs format and variant (invented engines, family 'generated', keep ENDING_VERSION: changing it would drop their live self-repair patches). look-1 (Dec 21 2026): each video has its own colours, backdrop, ball finish and ring. */
 export const CRUSH_VERSION = `${ENDING_VERSION}+look-1`;
-const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, katha_film: KATHA_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
+const RENDER_VERSIONS: Record<string, string> = { moo_news: NEWS_VERSION, katha_film: KATHA_VERSION, toon_tv: TOON_VERSION, story_tale: STORY_VERSION, story_why: STORY_VERSION, story_ranking: STORY_VERSION, story_myth: STORY_VERSION, chalisa_verse: STORY_VERSION, gita_verse: STORY_VERSION, story_festival: STORY_VERSION, story_origin: STORY_VERSION, ramayana_saga: STORY_VERSION, mahabharata_saga: STORY_VERSION, stat_arena: `${ENDING_VERSION}+cues-1+cam-2`, math_duel: `${ENDING_VERSION}+math-5`, math_boss: `${ENDING_VERSION}+math-5`, math_ffa: `${ENDING_VERSION}+math-5`, math_tournament: `${ENDING_VERSION}+math-5`, bracket_pistons: `${ENDING_VERSION}+look-1+bubble-2`, fit_outline: `${ENDING_VERSION}+shape-2` };
 /** The version of a format's engine as written in code (without any self-repair patch). */
 export const codeVersion = (template: string) => RENDER_VERSIONS[template] ?? ({ [STORY_FAMILY]: STORY_VERSION, [CRUSH_FAMILY]: CRUSH_VERSION }[getFormat(template)?.family ?? ''] ?? ENDING_VERSION);
 /** Queued videos of these formats are re-rendered from their saved spec when their render version changes (agents/refresh.ts). */
@@ -201,7 +202,19 @@ export const NEWS_FAMILY = 'news';
  */
 export const KATHA_FAMILY = 'katha';
 
+/**
+ * Comic TV (family 'toon', engine render/toon/ + scripts/toon, planning toon/store.ts): somebody flips through TV channels from other dimensions,
+ * and every channel plays an ordinary problem dead straight. The style was made with the owner on Dec 29 2026 (reference: scripts/toon/films/ep2.py).
+ */
+export const TOON_FAMILY = 'toon';
+
 export const FORMATS: FormatDef[] = [
+  {
+    id: 'toon_tv', label: 'Comic TV episode', pitch: 'Flipping through TV channels from other dimensions: three ordinary problems, each played dead straight as a different kind of show.', kind: 'builtin', family: TOON_FAMILY, tags: ['v1', 'toon'], locked: true, minCompetitors: 0, maxCompetitors: 0,
+    guide: 'Three TV channels, each a different kind of show with its own look and voices, and each about ONE thing everybody has lived through. Actual humor first, absurdity second. 30 to 42 seconds, 12 to 16 shots. The first second is a loud, readable action. Static and a name card at every channel change. Something from an early channel comes back in a later one, and the end leads into the start.',
+    design: 'A comic-book 3D look on purpose: thick ink outlines, printed dots, flat strong colours, drawn sound words (THWAP!, BLAH), yellow caption boxes with the spoken words, people with odd skin colours and sometimes one or three eyes. When the channel changes there is a burst of grey TV static with a glitch, then a name card (CH number + name) in that channel\'s own lettering for about two seconds: both are intended, never an error. The first name card comes after the opening action. Blurs over a cut are whip pans. A single frame in black and white or one flat colour on a hit is an impact frame. Fast cuts between unrelated shows are the format. The video ends abruptly, just before an action that its first frame finishes, so that it loops: that is the ending, not a cut-off. Everybody is dead serious; nobody explains the joke.',
+    render: (spec, dir, opts) => renderToon(spec, dir, opts),
+  },
   {
     id: 'katha_film', label: 'Katha film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', kind: 'builtin', family: KATHA_FAMILY, tags: ['v1', 'katha'], locked: true, minCompetitors: 0, maxCompetitors: 0,
     guide: 'One tale from the epics or the Puranas, told only in pictures: one hero who wants one thing, the wrong seen in the first seconds, three very different obstacles, one moment so big people talk about it, and a warm end with everybody in it. 45 to 65 seconds, 24 to 34 shots on the beat. At least as good as Hanuman\'s Leap.',

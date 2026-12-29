@@ -39,7 +39,7 @@ jobs:
       # Guru Tales narration: Kokoro TTS (free, open source) runs here; its model (~200 MB) is cached between runs
       # 3.10 too: the IndicF5 narrator voice gets its own virtualenv from it (AI4Bharat's package expects 3.10); 3.12 stays the default
       - uses: actions/setup-python@v5
-        with: { python-version: "3.10\n3.12" }
+        with: { python-version: "3.10\n3.13\n3.12" }
       - run: pip install -q kokoro-onnx==0.6.1 soundfile
       - uses: actions/cache@v4
         with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }

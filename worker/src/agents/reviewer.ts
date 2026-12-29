@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
@@ -19,6 +19,9 @@ import { clipOf } from '../render/clip.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
+  toon_words: { min: 0.93, problem: 'A character said the wrong words', rule: 'Every line is spoken word for word', fix_in: 'plan' },
+  toon_clear: { min: 0.8, problem: 'The music or effects were louder than the voices', rule: 'Every spoken line can be understood', fix_in: 'plan' },
+  toon_cards: { min: 1, problem: 'A channel had no name card of its own', rule: 'Static and a name card in its own lettering at every channel', fix_in: 'plan' },
   katha_alive: { min: 0.8, problem: 'Somebody stood still when a shot ended', rule: 'Every action is still going when the cut comes', fix_in: 'plan' },
   katha_clear: { min: 0.93, problem: 'Characters covered each other\'s faces', rule: 'In a group everybody is seen', fix_in: 'plan' },
   katha_framed: { min: 0.85, problem: 'The main figure\'s face was outside the picture', rule: 'The face of whoever a shot is about is in the picture', fix_in: 'plan' },
@@ -136,7 +139,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
   return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: ${[STORY_FAMILY, NEWS_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
+Image 1: ${[STORY_FAMILY, NEWS_FAMILY, TOON_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
@@ -174,7 +177,7 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = getFormat(spec.template)?.family === NEWS_FAMILY, isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = [NEWS_FAMILY, TOON_FAMILY].includes(getFormat(spec.template)?.family ?? ''), isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
   const images = contactSheet(args.videoPath, args.duration, args.dir, isKatha ? 48 : isStory || isNews ? 24 : 12);
   const cuts = isStory || isNews || isKatha ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
