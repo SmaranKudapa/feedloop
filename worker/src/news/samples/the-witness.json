@@ -47,6 +47,7 @@
   {
    "gag": "the_witness",
    "say": "Police questioned the suspect for *six* *hours.*",
+   "tone": "grave, a true crime narrator",
    "set": "police_room",
    "mood": "dim",
    "music": "tense",
@@ -104,6 +105,7 @@
   {
    "gag": "the_witness",
    "say": "They asked him where he was *last* *night.*",
+   "tone": "slow and grave, this is the question that matters",
    "cam": {
     "size": "close",
     "on": [
@@ -205,6 +207,7 @@
   {
    "gag": "the_witness",
    "say": "He wants a *lawyer.*",
+   "tone": "flat and official, writing it down",
    "music": "none",
    "cam": {
     "size": "wide",

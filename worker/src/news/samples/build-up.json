@@ -76,6 +76,7 @@
   {
    "gag": "build_up",
    "say": "This man can lift a *chair.*",
+   "tone": "mildly impressed, plain",
    "set": "street",
    "mood": "day",
    "music": "beat",
@@ -131,6 +132,7 @@
   {
    "gag": "build_up",
    "say": "This man can lift a *sofa.*",
+   "tone": "more impressed, warmer",
    "cam": {
     "size": "wide",
     "on": [
@@ -190,6 +192,7 @@
   {
    "gag": "build_up",
    "say": "This man can lift a *car.*",
+   "tone": "full of admiration, slow and proud",
    "cam": {
     "size": "wide",
     "on": [
@@ -252,6 +255,7 @@
   {
    "gag": "build_up",
    "say": "This man can *not* open a jar.",
+   "tone": "quiet and gentle, breaking bad news",
    "music": "none",
    "mood": "cozy",
    "set": "living_room",
@@ -318,6 +322,7 @@
   {
    "gag": "build_up",
    "say": "His *grandma* did it.",
+   "tone": "dry and quick, no comment",
    "music": "soft",
    "cam": {
     "size": "medium",

@@ -100,6 +100,7 @@
   {
    "gag": "quiet_exit",
    "say": "This man warmed up *fish* at his desk.",
+   "tone": "serious, naming a crime",
    "set": "office",
    "mood": "day",
    "music": "beat",
@@ -223,6 +224,7 @@
   {
    "gag": "quiet_exit",
    "say": "His team gave him some *space.*",
+   "tone": "polite and understanding",
    "mood": "dim",
    "music": "eerie",
    "cam": {
@@ -336,6 +338,7 @@
   {
    "gag": "quiet_exit",
    "say": "Then they gave him the whole *building.*",
+   "tone": "even more polite, a little strained",
    "cam": {
     "size": "wide",
     "on": [
@@ -408,6 +411,7 @@
   {
    "gag": "quiet_exit",
    "say": "He thinks he got a *promotion.*",
+   "tone": "happy for him, meaning it",
    "mood": "cozy",
    "music": "soft",
    "cam": {
