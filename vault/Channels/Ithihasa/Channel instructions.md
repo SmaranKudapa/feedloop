@@ -26,3 +26,4 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Nobody hides anybody else's face.
 - On-screen text and the narrator are the ones Guru Tales used last (the gentle voice at speed 0.75).
 - It doesn't have to be different from Guru Tales. It does have to be new every time: never the same story, script, shots or thumbnail as another video on either channel.
+- Weekly episodes are wide-screen and at least as creative as the Shorts: use the width, look at things from many different perspectives and angles, try bold new ways of showing them, and never hold back.
