@@ -38,3 +38,9 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - A smaller kid orbiting him: funny idea, but it did not follow from anything. Absurd only works when it makes sense in the story.
 - "No pumps. No cars.": the viewer did not get it. Say it straight.
 - Ending on the sign: not a joke.
+
+## The golf episode (owner, Dec 29 2026)
+- "Lowkey soulless." Nobody cares that some guy got into a pro golf tournament: the story had to be explained (ratings, qualifying, a form) before anything could be funny, and the jokes were breaks from a list of facts.
+- Stories have to be far simpler and still sound absurd: one picture, one line.
+- The humor has to be better: one comic idea that gets worse, about somebody we are on the side of, as familiar as a text to a friend.
+- First episode written that way: the raccoon in the liquor store (`worker/src/news/samples/episode-raccoon.json`). The owner has not judged it yet.
