@@ -1,0 +1,23 @@
+# Ithihasa: speaks a film's lines. Push a branch called ithihasa-voice; the sound lands on the branch ithihasa-out.
+name: ithihasa voice
+on: { push: { branches: [ithihasa-voice] } }
+permissions: { contents: write }
+concurrency: { group: ithihasa-voice, cancel-in-progress: true }
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile
+      - run: npm ci && npx tsx ithihasa/voice.ts ithihasa/films/eye_say.json ../out/say
+        working-directory: worker
+      - run: |
+          cd out && git init -q -b ithihasa-out && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add -A && git commit -qm "voice" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ithihasa-out
