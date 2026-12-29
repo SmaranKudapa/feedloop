@@ -67,7 +67,7 @@ def ribbon(P, R, capa=True, capb=True):
     if capb: a0 = math.atan2(N[-1][1], N[-1][0]); pts += [P[-1] + R[-1] * V(math.cos(a0 - a), math.sin(a0 - a)) for a in np.linspace(0, math.pi, 9)[1:-1]]
     pts += list(Q[::-1])
     if capa: a0 = math.atan2(-N[0][1], -N[0][0]); pts += [P[0] + R[0] * V(math.cos(a0 - a), math.sin(a0 - a)) for a in np.linspace(0, math.pi, 9)[1:-1]]
-    p = poly(pts); p.setFillType(skia.PathFillType.kWinding); return p
+    p = poly(pts); p.setFillType(skia.PathFillType.kWinding); return skia.Simplify(p) or p
 
 class Cam:
     """Where we look from. lens: how much we see (1 = natural, smaller = wider and more dramatic)."""
