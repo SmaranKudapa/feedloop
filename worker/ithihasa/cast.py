@@ -6,7 +6,7 @@ from props import item
 
 class Hero(Epic):
     """Epic plus: forehead mark, more crowns and hair, halo, quiver, four arms, extra heads, pointed or short beards, fangs, blindfold."""
-    tilak = None; halo = None; quiver = False; hairdo = 'long'; fangs = False; blindfold = None; third = False; manyheads = 0; arms4 = None; crowncol = None; beardkind = 'long'; moon = False; snake_ = False; hue = None
+    tilak = None; halo = None; quiver = False; hairdo = 'long'; fangs = False; blindfold = None; third = False; manyheads = 0; arms4 = None; crowncol = None; beardkind = 'long'; moon = False; snake_ = False; hue = None; feather = .35; featherlen = 1.05
     def draw(s, pen, cam, p, t=0.):
         p = dict(p); s.__dict__['_p'] = p; return super().draw(pen, cam, p, t)
     # behind everything: halo, quiver, upper arms, the other heads
@@ -64,7 +64,7 @@ class Hero(Epic):
             a = curve([F(-.80, .66), F(sy * .35, .86 if not G['back'] else .5), F(.80, .66)], 8); pen.shape(rib(a, np.full(len(a), r * .055)), col, lw, 0)
             if not G['back']: q = F(sy * .58, .80); x, u = G['x'], G['u']; pen.shape(smooth([q - x * r * .30, q - x * r * .12 + u * r * .16, q + u * r * .36, q + x * r * .12 + u * r * .16, q + x * r * .30, q - u * r * .04]), col, lw, r * .03); pen.dot(q + u * r * .12, r * .06, s.gem); pen.stroke([q, F(sy * .62, .56)], r * .02, GOLDC); pen.dot(F(sy * .64, .52), r * .05, s.gem)
         elif s.crown == 'peacock':
-            s.band_(pen, G, .58, .78, col); b = F(sy * .35 + .10, .92); d = uni(G['u'] * 1. + G['x'] * (.35 + .06 * math.sin(t * 1.8))); e = b + d * r * 1.05; n = perp(d); pen.stroke([b, e], r * .03, '#6a8a3a'); [pen.stroke([lerp(b, e, k), lerp(b, e, k) + (d * .5 + n * g) * r * .32], r * .022, '#4a9a5a') for k in np.linspace(.25, .95, 7) for g in (-1, 1)]; [pen.shape(oval(e + d * r * oo, r * a, r * a * 1.25, math.atan2(d[1], d[0]) + 1.57), cc, 1 if a > .25 else 0, 0) for a, cc, oo in ((.33, '#3f9a5a', 0), (.24, '#e8b84a', -.02), (.17, '#1f9ab0', -.04), (.10, '#1a2a7a', -.06))]
+            s.band_(pen, G, .58, .78, col); b = F(sy * .35 + .10, .92); d = uni(G['u'] * 1. + G['x'] * (s.feather + .06 * math.sin(t * 1.8))); e = b + d * r * s.featherlen; n = perp(d); pen.stroke([b, e], r * .03, '#6a8a3a'); [pen.stroke([lerp(b, e, k), lerp(b, e, k) + (d * .5 + n * g) * r * .32], r * .022, '#4a9a5a') for k in np.linspace(.25, .95, 7) for g in (-1, 1)]; [pen.shape(oval(e + d * r * oo, r * a, r * a * 1.25, math.atan2(d[1], d[0]) + 1.57), cc, 1 if a > .25 else 0, 0) for a, cc, oo in ((.33, '#3f9a5a', 0), (.24, '#e8b84a', -.02), (.17, '#1f9ab0', -.04), (.10, '#1a2a7a', -.06))]
         elif s.crown == 'turban':
             pen.shape(smooth([F(-.96 + o, .48), F(-1.06 + o, .92), F(-.55 + o, 1.36), F(.1 + o, 1.46), F(.72 + o, 1.28), F(1.08 + o, .88), F(.94 + o, .48), F(sy * .5, .66)]), col, lw, r * .12, lambda c: [c.drawPath(smooth([F(-1.05 + k * .35, .55), F(-.2 + k * .30, 1.05), F(.7 + k * .25, 1.42)], False), paint(mix(col, '#1a0a14', .4), .6, stroke=r * .03)) for k in range(5)]); q = F(sy * .5, .98); pen.shape(oval(q, r * .11, r * .14), GOLDC, lw, 0); pen.dot(q, r * .06, s.gem); pen.shape(smooth([q + V(0, -r * .1), q + V(-r * .12, -r * .5), q + V(r * .05, -r * .75), q + V(r * .12, -r * .4)]), '#f4ead0', lw, 0)
         elif s.crown == 'helmet':
