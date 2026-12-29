@@ -33,7 +33,7 @@ import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
 import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
-import { filmBusy } from './ithihasa/film.js';
+import { filmBusy, overBudget } from './ithihasa/film.js';
 import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
@@ -203,7 +203,7 @@ async function tick(): Promise<boolean> {
   const post = (claimed as Post[] | null)?.[0];
   if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
   // one Ithihasa film at a time: the next waits in line without holding up the others
-  else if (post && channelFamily(byId.get(post.channel_id) ?? ({ style: {} } as Channel)) === ITHIHASA_FAMILY && await filmBusy()) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+  else if (post && channelFamily(byId.get(post.channel_id) ?? ({ style: {} } as Channel)) === ITHIHASA_FAMILY && (await filmBusy() || await overBudget(byId.get(post.channel_id)!))) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
   else if (post) {
     busy = true;
     const ch = byId.get(post.channel_id);

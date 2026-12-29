@@ -17,7 +17,9 @@ const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief, plan = b
 const CH = brief.chapter, WIDE = !!CH, REF = WIDE ? 'reference-wide.jpg' : 'reference.jpg'; // a chapter of a weekly episode is wide and has its own bar
 if (brief.recut) { mkdirSync(outDir, { recursive: true }); writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ok: true })); console.log('Nothing to film: the finished chapters are cut together next.'); process.exit(0); }
 const HOME_KIT = resolve('ithihasa'), T0 = Date.now(), min = () => (Date.now() - T0) / 60_000;
-const DIRECT_UNTIL = Number(process.env.DIRECT_UNTIL_MIN || 255), LOOKS = Number(process.env.MAX_LOOKS || 12), BAR = 8;
+const DIRECT_UNTIL = Number(process.env.DIRECT_UNTIL_MIN || 255), LOOKS = Number(process.env.MAX_LOOKS || 14), BAR = 8;
+/** What a film may cost, in the CLI's own weight (a whole Moo News video is about 3.5). Past it, the film is finished with what it has; a second try starts from nearly finished work. */
+const BUDGET = Number(process.env.FILM_BUDGET || (brief.try > 1 ? 30 : 45)), sofar = new Map<string, number>(); let spent = 0;
 const desk = join(tmpdir(), 'desk'), pub = join(tmpdir(), 'stage'); // desk: what the director sees; stage: where the film runs
 for (const d of [outDir, desk, pub]) { mkdirSync(d, { recursive: true }); }
 chmodSync(pub, 0o777);
@@ -25,21 +27,27 @@ const KIT = join(pub, 'kit'); rmSync(KIT, { recursive: true, force: true }); cpS
 const notes: string[] = [], usage: any[] = [], note = (s: string) => { const l = `[${min().toFixed(0)} min] ${s}`; console.log(l); notes.push(l); writeFileSync(join(outDir, 'log.md'), notes.join('\n')); };
 
 // ---- running the film's code, locked away
+const ENV: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
+const locked = (cmd: string[]) => process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(ENV).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
 function run(cmd: string[], timeoutMin: number, cwd = pub): Promise<{ ok: boolean; text: string }> {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
-  const full = process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
+  const env = ENV, full = locked(cmd);
   return new Promise((done) => { const p = spawn(full[0], full.slice(1), { cwd, env, timeout: timeoutMin * 60_000 }); let text = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text = (text + d).slice(-6000); }); p.on('error', (e) => done({ ok: false, text: String(e) })); p.on('close', (c) => done({ ok: c === 0, text: text.split('\n').filter((l) => !/fontconfig/i.test(l)).join('\n') || (c === null ? 'took too long' : '') })); });
 }
 const studio = (args: string[], m = 20) => run(['python3', join(KIT, 'studio.py'), join(pub, 'film.py'), ...args], m);
 
 // ---- Claude
 class PlanLimit extends Error {}
-async function claude<T>(o: { prompt: string; schema: object; session?: string; tools: string; cwd: string; system?: string }): Promise<{ out: T; session: string }> {
-  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(o.schema), '--model', process.env.LLM_CODE_MODEL || 'opus', '--tools', o.tools, '--allowedTools', o.tools, '--max-turns', '120', ...(o.system && !o.session ? ['--append-system-prompt', o.system] : []), ...(o.session ? ['--resume', o.session] : [])];
+/** The director can look at any moment of its film while it works (scripts/ithihasa-see.mjs): two tools, no shell. */
+const EYES = join(tmpdir(), 'eyes.json'), SEE = 'mcp__studio__see,mcp__studio__check';
+writeFileSync(EYES, JSON.stringify({ mcpServers: { studio: { command: process.execPath, args: [resolve('scripts/ithihasa-see.mjs')], env: { PATH: process.env.PATH ?? '', SEE_DESK: desk, SEE_STAGE: pub, SEE_RUN: JSON.stringify(locked(['python3', join(KIT, 'studio.py')])), SEE_ENV: JSON.stringify(ENV) } } } }));
+async function claude<T>(o: { prompt: string; schema: object; session?: string; tools: string; cwd: string; system?: string; eyes?: boolean }): Promise<{ out: T; session: string }> {
+  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(o.schema), '--model', process.env.LLM_CODE_MODEL || 'opus', '--tools', o.tools, '--allowedTools', o.eyes ? `${o.tools},${SEE}` : o.tools, ...(o.eyes ? ['--mcp-config', EYES, '--strict-mcp-config'] : []), '--max-turns', o.eyes ? '260' : '120', ...(o.system && !o.session ? ['--append-system-prompt', o.system] : []), ...(o.session ? ['--resume', o.session] : [])];
   for (let go = 0; ; go++) {
-    const r = await new Promise<{ code: number | null; o: string; e: string }>((done) => { const p = spawn('claude', args, { cwd: o.cwd, env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000' }, timeout: 50 * 60_000 }); let a = '', b = ''; p.stdout.on('data', (d) => { a += d; }); p.stderr.on('data', (d) => { b = (b + d).slice(-3000); }); p.on('error', (e) => done({ code: 1, o: a, e: String(e) })); p.on('close', (code) => done({ code, o: a, e: b })); p.stdin.end(o.prompt); });
+    const r = await new Promise<{ code: number | null; o: string; e: string }>((done) => { const p = spawn('claude', args, { cwd: o.cwd, env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', MCP_TOOL_TIMEOUT: '780000', MAX_MCP_OUTPUT_TOKENS: '60000' }, timeout: Math.max(15, Math.min(o.eyes ? 100 : 50, DIRECT_UNTIL + 40 - min())) * 60_000 }); let a = '', b = ''; p.stdout.on('data', (d) => { a += d; }); p.stderr.on('data', (d) => { b = (b + d).slice(-3000); }); p.on('error', (e) => done({ code: 1, o: a, e: String(e) })); p.on('close', (code) => done({ code, o: a, e: b })); p.stdin.end(o.prompt); });
     let j: any = {}; try { const x = JSON.parse(r.o || '{}'); j = Array.isArray(x) ? x.find((q: any) => q.type === 'result') ?? {} : x; } catch { /* not json */ }
-    const said = String(j.result ?? r.e ?? '').slice(-600); if (j.usage) { usage.push({ in: j.usage.input_tokens, cached: j.usage.cache_read_input_tokens, wrote: j.usage.cache_creation_input_tokens, out: j.usage.output_tokens, equiv: j.total_cost_usd, turns: j.num_turns }); writeFileSync(join(outDir, 'usage.json'), JSON.stringify(usage)); }
+    const said = String(j.result ?? r.e ?? '').slice(-600); if (j.usage) {
+      // total_cost_usd is the running total of the whole session when it is resumed: count only what this call added
+      const id = String(j.session_id ?? o.session ?? go), total = Number(j.total_cost_usd ?? 0), had = sofar.get(id) ?? 0, added = total >= had ? total - had : total; sofar.set(id, total); spent += added; usage.push({ in: j.usage.input_tokens, cached: j.usage.cache_read_input_tokens, wrote: j.usage.cache_creation_input_tokens, out: j.usage.output_tokens, equiv: added, turns: j.num_turns }); writeFileSync(join(outDir, 'usage.json'), JSON.stringify(usage)); }
     if (/hit your .*limit|usage limit|rate limit|limit reached/i.test(said) && !j.structured_output) throw new PlanLimit(said);
     if (j.structured_output) return { out: j.structured_output, session: j.session_id ?? o.session! };
     if (go >= 1) throw new Error(`Claude: ${said || 'no answer'}`);
@@ -118,24 +126,26 @@ THE CHANNEL'S RULES AND WHAT THE REVIEWER WILL CHECK
 ${brief.rules}
 ${brief.lessons.length ? `\nLEARNED FROM EARLIER FILMS:\n${brief.lessons.map((l) => `- ${l}`).join('\n')}` : ''}${brief.problems?.length ? `\nTHE LAST VERSION WAS TURNED DOWN FOR (fix these first):\n${brief.problems.map((l) => `- ${l}`).join('\n')}` : ''}
 
-You have no shell: I run film.py for you and show you every shot. The bar: every single shot at least as rich, clear and alive as the ones in ${REF}.`;
+You have no shell, but you have eyes: the tool see draws any moments of film.py as it is right now ("climb:1.2"), and check measures it. Work like a painter: write one shot, look at 2 to 4 moments of it, fix it until you would be proud of it, then write the next. Never answer with a change you have not looked at. In between I also show you every shot of the whole film. The bar: every single shot at least as rich, clear and alive as the ones in ${REF}.`;
   const boss = 'You are a brilliant animation director and Python programmer who draws with code. You never settle: you look at your own pictures like a stranger would and fix what is weak.';
-  let S: string | undefined, a: Answer, prompt = existsSync(join(desk, 'film.py')) ? `${dir0}\n\nfilm.py from the last try is here. Read it, fix what was wrong, then answer.` : `${dir0}\n\nWrite the complete film.py now: every shot staged in full, SHOTS, and score(). Take your time with each shot; 30 to 60 lines for the big ones. Then answer.`;
+  let S: string | undefined, a: Answer, prompt = existsSync(join(desk, 'film.py')) ? `${dir0}\n\nfilm.py from the last try is here. Read it, fix what was wrong, then answer.` : `${dir0}\n\nMake the complete film.py now, shot by shot, looking at each one with see before you go on: every shot staged in full, SHOTS (add each shot as soon as it exists), and score(). Take your time with each shot; 30 to 60 lines for the big ones. Answer when the whole film is there and you have looked at all of it.`;
   let L: Look = { sheets: [], findings: [] }, best: Verdict | null = null, bestCode = '', broken = 0, looks = 0, critics = 0, thumb = '';
-  const director = async (p: string) => { const r = await claude<Answer>({ prompt: p, schema: answer, session: S, tools: 'Read,Edit,Write,Glob,Grep', cwd: desk, system: boss }); S = r.session; thumb = r.out.thumb || thumb; note(`Director: ${r.out.note}`); return r.out; };
+  const director = async (p: string) => { const r = await claude<Answer>({  prompt: p, schema: answer, session: S, tools: 'Read,Edit,Write,Glob,Grep', cwd: desk, system: boss, eyes: true }); S = r.session; thumb = r.out.thumb || thumb; note(`Director: ${r.out.note}`); return r.out; };
+  /** After the first version: an answer that never came must not throw the film away; what is on the desk counts. */
+  const improve = async (p: string): Promise<Answer> => { try { return await director(p); } catch (e) { if (e instanceof PlanLimit || !existsSync(join(desk, 'film.py'))) throw e; note(`The director did not answer (${e instanceof Error ? e.message.slice(0, 200) : e}); going on with what is on the desk.`); return { done: false, changed: [], look: [], thumb, note: '' }; } };
   a = await director(prompt); let all = true;
   for (;;) {
     if (!existsSync(join(desk, 'film.py'))) { if (++broken > 3) throw new Error('No film was written.'); a = await director('film.py does not exist yet. Write it.'); continue; }
     L = await look(all ? null : a.changed, a.look ?? []); all = false;
-    if (L.error) { if (++broken > 8) throw new Error(`The film's code keeps failing: ${L.error.slice(-400)}`); note('The code fails; the director fixes it.'); a = await director(`film.py fails:\n${L.error.slice(-3500)}\n\nFix it (check for the same mistake elsewhere).`); all = true; continue; }
-    looks++; const must = L.findings.filter((f: any) => f.must), late = min() > DIRECT_UNTIL || looks >= LOOKS;
+    if (L.error) { if (++broken > 8) throw new Error(`The film's code keeps failing: ${L.error.slice(-400)}`); note('The code fails; the director fixes it.'); a = await improve(`film.py fails:\n${L.error.slice(-3500)}\n\nFix it (check for the same mistake elsewhere).`); all = true; continue; }
+    looks++; const must = L.findings.filter((f: any) => f.must), late = min() > DIRECT_UNTIL || looks >= LOOKS || spent > BUDGET;
     if ((a.done && !must.length && looks > 2) || late) {
-      const V = await critic(L); critics++; note(`Critic: ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
+      const V = await critic(L); critics++; note(`Critic (spent ${spent.toFixed(0)} of ${BUDGET}): ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
       if (!best || V.score > best.score || (V.score === best.score && V.must_fix.length < best.must_fix.length)) { best = V; bestCode = readFileSync(join(desk, 'film.py'), 'utf8'); }
-      if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 4) break;
-      a = await director(`A critic who has never met you compared the film with ${REF} and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do.`); continue;
+      if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 7) break;
+      a = await improve(`A critic who has never met you compared the film with ${REF} and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do, and look at every fix with see before you answer.`); continue;
     }
-    a = await director(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is it as rich and alive as ${REF}? Is it beautiful?${WIDE ? ' Is the whole width used, or is something small lost in the middle? Would a cleverer angle tell it better?' : ''} Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);
+    a = await improve(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is it as rich and alive as ${REF}? Is it beautiful?${WIDE ? ' Is the whole width used, or is something small lost in the middle? Would a cleverer angle tell it better?' : ''} Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);
   }
   async function critic(L: Look): Promise<Verdict> {
     const d = join(tmpdir(), `critic${round}`); mkdirSync(d); copyFileSync(join(KIT, REF), join(d, 'reference.jpg')); for (const n of WIDE ? readdirSync(desk).filter((f) => /^ch\d\.jpg$/.test(f)) : []) copyFileSync(join(desk, n), join(d, n)); const x = join(pub, `look${round}`, 'all.jpg'); await studio(['sheet', x, '24', WIDE ? '4' : '8'], 10); copyFileSync(x, join(d, 'film.jpg')); await studio(['shots', join(pub, `look${round}`, 'full')], 25); cpSync(join(pub, `look${round}`, 'full'), join(d, 'shots'), { recursive: true });
@@ -148,7 +158,7 @@ You have no shell: I run film.py for you and show you every shot. The bar: every
   const video = join(outDir, 'film.mp4'); execFileSync('bash', [join(KIT, 'finish.sh'), fr, join(pub, 'score.wav'), video], { stdio: 'inherit' });
   const t = thumb && /^\w+:[\d.]+$/.test(thumb) ? thumb : `${plan.shots[0].name}:1`; const th = await studio(['still', join(pub, 'thumb.png'), t], 5); if (!th.ok) await studio(['still', join(pub, 'thumb.png'), '1'], 5); copyFileSync(join(pub, 'thumb.png'), join(outDir, 'thumb.png')); await studio(['sheet', join(pub, 'sheet.jpg'), '24', WIDE ? '4' : '8'], 10); copyFileSync(join(pub, 'sheet.jpg'), join(outDir, 'sheet.jpg')); copyFileSync(join(pub, 'sheet.jpg'), join(desk, 'sheet.jpg')); if (WIDE) copyFileSync(join(pub, 'score.wav'), join(outDir, 'score.wav'));
   await studio(['check', join(pub, 'final.json')], 30); const final = JSON.parse(readFileSync(join(pub, 'final.json'), 'utf8'));
-  save({ ok: true, seconds: final.seconds, measured: final.measured, must: final.findings.filter((f: any) => f.must).map((f: any) => `[${f.shot} ${f.at}s] ${f.text}`), critic: best, looks, minutes: Math.round(min()) }); note(`Done: ${final.seconds}s, critic ${best?.score}/10.`);
+  save({ ok: true, seconds: final.seconds, measured: final.measured, must: final.findings.filter((f: any) => f.must).map((f: any) => `[${f.shot} ${f.at}s] ${f.text}`), critic: best, looks, spent: Math.round(spent * 10) / 10, minutes: Math.round(min()) }); note(`Done: ${final.seconds}s, critic ${best?.score}/10.`);
 } catch (e) {
   const limit = e instanceof PlanLimit; note(`${limit ? 'Claude plan limit' : 'Failed'}: ${e instanceof Error ? e.message : e}`); save({ ok: false, limit, error: String(e instanceof Error ? e.message : e).slice(0, 800), minutes: Math.round(min()) });
 }

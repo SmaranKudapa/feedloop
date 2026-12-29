@@ -18,7 +18,7 @@ import { CHAPTER, FORMAT_EPISODE, FORMAT_SHORT, episodeProblems, episodeSchema, 
 
 /** Channel settings (channels.style.ithihasa): the narrator and the weekly series. day: 0 = Sunday. long: its parts are 5-6 minute episodes that go out
  *  at episode_time besides the daily Short; otherwise a part takes that day's Short. episodes: false = none are made. */
-export interface IthihasaSettings { voice?: string; speed?: number; episodes?: boolean; episode_time?: string; series?: { title: string; day: number; about?: string; long?: boolean }[] }
+export interface IthihasaSettings { voice?: string; speed?: number; episodes?: boolean; /** most this channel may use of the Claude plan in 7 days, in the CLI's weight; no new film starts past it */ week_budget?: number; episode_time?: string; series?: { title: string; day: number; about?: string; long?: boolean }[] }
 export const settingsOf = (c: Pick<Channel, 'style'>): IthihasaSettings => ((c.style as any)?.ithihasa ?? {}) as IthihasaSettings;
 export const planOf = (spec: any): IthihasaPlan | null => spec?.custom?.ithihasa?.plan ?? null;
 export const episodeOf = (spec: any): IthihasaEpisode | null => { const p = spec?.custom?.ithihasa?.plan; return isEpisode(p) ? p : null; };

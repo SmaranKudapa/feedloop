@@ -12,7 +12,8 @@ import { lessonsFor } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import type { ChapterState } from './cut.js';
 import { chapterPlan } from './plan.js';
-import { episodeOf, planOf } from './store.js';
+import { report } from '../health.js';
+import { episodeOf, planOf, settingsOf } from './store.js';
 
 export const LOCK = 'film', MAX_TRIES = 3, STALE_H = 9;
 export interface FilmBrief { post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[];
@@ -53,4 +54,11 @@ async function handChapter(channel: Channel, post: Post, title: string, spec: Si
 async function give(post: Post, spec: SimSpec, brief: FilmBrief): Promise<boolean> {
   must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec }).eq('id', post.id));
   const file = process.env.FILM_BRIEF!; mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(process.env.GITHUB_OUTPUT!, 'film=true\n'); return true;
+}
+
+/** Films use a lot of the owner's Claude plan, so a week has a limit (settings week_budget). True = no new film now; the posts keep their place in line. */
+export async function overBudget(channel: Channel): Promise<boolean> {
+  const max = settingsOf(channel).week_budget; if (!max) return false;
+  let sum = 0; for (let from = 0; ; from += 1000) { const { data } = await db.from('costs').select('meta').eq('channel_id', channel.id).gte('created_at', new Date(Date.now() - 7 * 86400_000).toISOString()).range(from, from + 999); for (const r of (data ?? []) as any[]) sum += Number(r.meta?.equiv ?? 0); if (!data || data.length < 1000) break; }
+  const over = sum >= max; void report(`film-budget:${channel.id}`, 'Claude plan', over ? 'warn' : 'ok', over ? `${channel.name} reached its weekly limit on your Claude plan (${Math.round(sum)} of ${max}), so its next film waits.` : `${channel.name} used ${Math.round(sum)} of ${max} of its weekly limit on your Claude plan.`, over ? 'It goes on by itself as older films drop out of the 7 days. To make more, raise the limit.' : undefined, channel.id); return over;
 }
