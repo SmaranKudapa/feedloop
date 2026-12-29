@@ -335,7 +335,7 @@ WHAT THIS ENGINE CAN DO (plan for it, a director stages every shot from your wor
     sense: 'someone who knows nothing of the epics understands who wants what, why, and how it ends; what is seen fits what is said at that moment; the lesson grows out of what happened; the funny moment is acted clearly',
     notRandom: 'Visions in golden light, see-through figures, elephants made of light, going inside a body, sudden scale, speed lines, flashes and dust are the director telling the story.',
     text: 'the title in the first shot, a name card when somebody important first appears, and the narration a few words at a time near y 1600 with the spoken word on a gold pill',
-    extra: 'By design: flat bright backgrounds, soft-lit figures without heavy outlines, blue or jewel-coloured skin for gods and nagas, simple figures in far crowds. Hold it to the best animated Shorts: a hand that does not touch what it holds, floating or sliding feet, a face hidden behind somebody, limbs through bodies, an empty half of the frame or a stiff figure is a blocker.',
+    extra: 'By design: flat bright backgrounds, soft-lit figures without heavy outlines, blue or jewel-coloured skin for gods and nagas, simple figures in far crowds. Hold it to the best animated Shorts: a hand that does not touch what it holds, floating or sliding feet, a face hidden behind somebody, limbs through bodies, jewellery or cloth over the wrong limb, an empty half of the frame or a stiff figure is a blocker.',
   }; },
 };
 

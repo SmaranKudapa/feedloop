@@ -63,7 +63,7 @@ Helpers: `ease back eout ein keys lerp blend shake seen(c, a, draw) scaled(c, ca
 5. Comedy is acted: set it up, hold it, pay it off with a face. Gods and saints are never the joke.
 6. Impact: hold still for 2 or 3 frames before a blow, then burst, shake, flash, dust.
 7. The climax is the longest, biggest shot. The last shot holds the lesson in one image, then something small and human or funny.
-8. Nothing broken: no hand near a thing it should hold, no feet floating, no faces behind other people, no limbs through bodies, no empty half of the frame, nobody cut off by accident, no plain background.
+8. Nothing broken: no hand near a thing it should hold, no feet floating, no faces behind other people, no limbs through bodies, no empty half of the frame, nobody cut off by accident, no plain background, no jewellery, cloth or weapon lying over the wrong limb.
 9. Every person who matters gets `name(...)` the first time, once. The title gets `title(c, ['Two short', 'lines'], a)` in the first shot.
 
 ## Sound

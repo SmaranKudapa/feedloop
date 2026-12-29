@@ -52,12 +52,16 @@ class Hero(Epic):
         k0 = s.knot; F, r, sy, lw, x, u, t = (G[k] for k in ('F', 'r', 'sy', 'lw', 'x', 'u', 't')); s.__dict__['knot'] = s.hairdo == 'bun' and s.crown is None
         a0 = abs(sy); G2 = {**G, 'F': lambda a, b: F(a * (1 - .22 * a0) - sy * .34 * a0, b)} if a0 > .3 and not G['back'] else G
         super().behind(pen, G2); s.__dict__['knot'] = k0
+        if s.hairdo == 'braid' and .02 < ease(sy, .12, .55) < .98: s.braid(pen, G)
         if s.hairdo == 'jata' or s.moon:
             k = F(-sy * .22, 1.42); pen.shape(smooth([F(-.52 - sy * .15, .85), F(-.40 - sy * .2, 1.35), k + x * r * -.30 + u * r * .28, k + u * r * .42, k + x * r * .30 + u * r * .28, F(.40 - sy * .2, 1.35), F(.52 - sy * .15, .85)]), s.hair, lw, r * .1, lambda c: [c.drawPath(smooth([F(-.5 + o, .85 + o * .1), F(-.05 + o * .4 - sy * .2, 1.25), F(.34 + o * .2 - sy * .2, 1.60)], False), paint(lite(s.hair, .28), .5, stroke=r * .035)) for o in (-.1, .15, .4)])
             [pen.dot(F(a - sy * .18, 1.05 + .03 * math.cos(a * 5)), r * .055, '#7a3a1e') for a in np.linspace(-.42, .42, 8)]
     def above(s, pen, G):
         super().above(pen, G)
-        if s.hairdo == 'braid' and not G['back']: F, r, t = G['F'], G['r'], G['t']; [pen.shape(oval(F(.92 + .10 * math.sin(i * .5 + t * 1.2), -.55 - i * .27), r * (.17 - i * .008), r * .17, (.4, -.4)[i % 2]), s.hair, G['lw'], r * .04) for i in range(7)]; e = F(.92 + .10 * math.sin(3.5 + t * 1.2), -.55 - 7 * .27); pen.dot(e, r * .09, GOLDC); pen.shape(smooth([e, e + V(-.09, .22) * r, e + V(0, .28) * r, e + V(.09, .22) * r]), s.hair, 1.2)
+        if s.hairdo == 'braid' and not G['back'] and not .02 < ease(G['sy'], .12, .55) < .98: s.braid(pen, G)
+    def braid(s, pen, G):
+        """Over one shoulder; when she turns that way it passes behind her neck to the other, never across her face."""
+        F, r, t = G['F'], G['r'], G['t']; x = lerp(.92, -.78, ease(G['sy'], .12, .55)); [pen.shape(oval(F(x + .10 * math.sin(i * .5 + t * 1.2), -.55 - i * .27), r * (.17 - i * .008), r * .17, (.4, -.4)[i % 2]), s.hair, G['lw'], r * .04) for i in range(7)]; e = F(x + .10 * math.sin(3.5 + t * 1.2), -.55 - 7 * .27); pen.dot(e, r * .09, GOLDC); pen.shape(smooth([e, e + V(-.09, .22) * r, e + V(0, .28) * r, e + V(.09, .22) * r]), s.hair, 1.2)
     def crown_(s, pen, G):
         F, r, sy, lw, t = (G[k] for k in ('F', 'r', 'sy', 'lw', 't')); col = s.crowncol or GOLDC; o = -sy * .12
         if s.crown == 'tiara':
@@ -87,9 +91,9 @@ class Lady(Hero):
         b = poly([pt(x, y, .8 * k) for x, y in neck] + [pt(1.5, .34, 0), pt(1.4, -.26, 0), pt(0, -.30, 1.1 * k), pt(-1.4, -.26, 0), pt(-1.5, .34, 0)]); b = skia.Op(b, path, skia.PathOp.kIntersect_PathOp) or b; pen.shape(b, s.blouse, J['lw'], S * .025, lambda c: (c.drawPath(smooth([pt(x, y, .8 * k) for x, y in neck], False), paint(s.border, stroke=S * .020)), c.drawPath(smooth([pt(-1.2, -.25, .4 * k), pt(0, -.285, 1.1 * k), pt(1.2, -.25, .4 * k)], False), paint(s.border, stroke=S * .018)), front and [c.drawPath(smooth([pt(q * .15, -.20, 1.1), pt(q * .50, -.235, 1.05), pt(q * .85, -.12, .7)], False), paint('#1a0a14', .22, stroke=S * .010, blur=S * .006)) for q in (-1, 1)]))
         if front: s.necklace_(pen, pt, S)
         P = curve([lp(-.95, .10, .6 * k), pt(-.55, -.34, 1.05 * k), pt(.10, -.08, 1.2 * k), pt(.72, .22, .75 * k), pt(.98, .33, -.1)], 6); w = np.interp(np.linspace(0, 1, len(P)), [0, .5, 1], [.085, .075, .052]) * S; rb = rib(P, w, False, False); d = perp(uni(P[-1] - P[0])); pen.shape(rb, s.wear, J['lw'], S * .02, lambda c: [c.drawPath(smooth(P + d * w[:, None] * o, False), paint(cc, al, stroke=S * ws)) for o, cc, al, ws in ((-.90, s.border, 1, .018), (.90, s.border, 1, .010), (-.35, '#1a0a14', .22, .004), (.10, '#1a0a14', .22, .004), (.5, '#1a0a14', .22, .004))])
-    def arm(s, pen, cam, J, sd, p, front=True):
-        super().arm(pen, cam, J, sd, p, front); P = J['P' + sd]; S = J['S']; n = max(3, int(len(P) * .20)); R = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(s.ra)), s.ra) * S * 1.12; pen.shape(rib(P[:n + 1], R[:n + 1], True, False), s.blouse, J['lw'], S * .015); pen.stroke([P[n] + perp(uni(P[n] - P[n - 1])) * R[n] * q for q in (-1, 1)], S * .016, s.border)
-        for i in range(3): q = lerp(P[-3], P[-2], i * .5) if len(P) > 4 else P[-2]; s.ring(pen, P[-2 - i * 1], perp(uni(P[-1] - P[-4])), R[-2] * .98, J, .13)
+    def upperwear(s, pen, cam, J, sd, p, P, R, d, dz):
+        n = max(3, int(len(P) * .55)); S = J['S']; e = P[n]; q = perp(d); r = R[n] * 1.16; pen.shape(rib(P[:n + 1], R[:n + 1] * 1.13, True, False), s.blouse, J['lw'], S * .015); u = np.linspace(0, math.pi, 9); pen.stroke(poly([e + q * math.cos(a) * r - d * math.copysign(1, dz) * math.sin(a) * r * abs(dz) for a in u], False), S * .016, s.border)
+    def lowerwear(s, pen, cam, J, sd, p, P, R, d, dz): [s.cuff(pen, lerp(P[int(k * (len(P) - 1))], P[min(len(P) - 1, int(k * (len(P) - 1)) + 1)], (k * (len(P) - 1)) % 1), d, R[-3], dz, J, .13) for k in (.62, .72, .82)]
     def cloth(s, pen, cam, J, p, t):
         S = J['S']; N, Ct, B, H_, L, wc, ww, wh, sv, cv = s.spine(cam, J, p); up = uni(B - L); n = perp(up); w = np.asarray(p.get('wind', (.1, 0, 0)), float); wx = float(cam.dir(w)[0]); ft = [cam(J['fo' + k])[:2] for k in 'LR']; kn = [cam(J['kn' + k])[:2] for k in 'LR']; sg = 1 if n[0] > 0 else -1
         a, b = sorted(ft, key=lambda q: q @ n); ka, kb = sorted(kn, key=lambda q: q @ n); bot = max(a[1], b[1]); hem = S * .10; sway = S * (.02 * math.sin(t * 2.1) + .10 * wx); ga, gb = a - n * hem + V(sway, S * .03), b + n * hem + V(sway, S * .03)

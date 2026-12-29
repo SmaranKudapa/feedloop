@@ -35,10 +35,10 @@ class Epic(Toon):
             q = smooth([pt(-.80, .12, .75), pt(-.35, .05, 1.1), pt(0, .03, 1.15), pt(.35, .05, 1.1), pt(.80, .12, .75), pt(.78, -.18, .85), pt(.45, -.36, 1.1), pt(0, -.42, 1.15), pt(-.45, -.36, 1.1), pt(-.78, -.18, .85)], True, .5); q = skia.Op(q, path, skia.PathOp.kIntersect_PathOp) or q; pen.shape(q, s.armor, J['lw'] * 1.4, S * .02, lambda c: [c.drawPath(smooth([pt(-.78, y, .8), pt(0, y - .11, 1.15), pt(.78, y, .8)], False), paint(GOLDD, .6, stroke=S * .005)) for y in (-.02, -.12, -.22)]); m = pt(0, -.12, 1.2); pen.dot(m, S * .015, s.gem); pen.dot(m - V(1, 1) * S * .004, S * .004, '#ffd0c8')
         if front: s.necklace_(pen, pt, S)
         if s.sash:
-            k = 1 if front else -1; P = curve([pt(-.98 * 1, .26, .1 * k), pt(-.62, .10, .95 * k), pt(-.05, -.16, 1.15 * k), pt(.42, -.42, 1.05 * k), lp(.92, .20, .55 * k)], 6); w = S * .034; cl_ = skia.Op(path, rib([H_ + n3 * S, H_ - n3 * S], [S * .02] * 2), skia.PathOp.kDifference_PathOp) or path; rb = skia.Op(rib(P, np.full(len(P), w), False, False), cl_, skia.PathOp.kIntersect_PathOp)
+            k = 1 if front else -1; P = curve([pt(-.98 * 1, .26, .1 * k), pt(-.62, .10, .95 * k), pt(-.05, -.16, 1.15 * k), pt(.42, -.42, 1.05 * k), lp(.98, .16, .45 * k), lp(1.30, -.02, .1 * k)], 6); w = S * .034; cl_ = skia.Op(path, rib([H_ + n3 * S, H_ - n3 * S], [S * .02] * 2), skia.PathOp.kDifference_PathOp) or path; rb = skia.Op(rib(P, np.full(len(P), w), False, False), cl_, skia.PathOp.kIntersect_PathOp)
             rb and pen.shape(rb, s.sash, J['lw'], S * .02, lambda c: [c.drawPath(smooth(P + perp(uni(P[-1] - P[0])) * w * o, False), paint(cc, al, stroke=S * ww_)) for o, cc, al, ww_ in ((-.86, GOLDL, .9, .006), (.86, GOLDC, .9, .006), (-.25, '#2a0f18', .22, .004), (.3, '#2a0f18', .22, .004))])
     def necklace_(s, pen, pt, S):
-        q = curve([pt(-.50, .235, .55), pt(-.30, .125, .95), pt(0, .075, 1.1), pt(.30, .125, .95), pt(.50, .235, .55)], 6); pen.stroke(poly(q, False), S * .021, GOLDD); pen.stroke(poly(q, False), S * .016, GOLDC); pen.stroke(poly(q - V(0, S * .003), False), S * .005, GOLDL); [pen.dot(q[i] + V(0, S * .014), S * .0062, s.gem) for i in range(5, 21, 3)]; m = q[len(q) // 2] + V(0, S * .020); pen.shape(poly([m + V(-.016, 0) * S, m + V(.016, 0) * S, m + V(0, .034) * S]), GOLDC, 1.4)
+        q = curve([pt(-.34, .315, .10), pt(-.30, .19, .72), pt(0, .075, 1.1), pt(.30, .19, .72), pt(.34, .315, .10)], 6); pen.stroke(poly(q, False), S * .021, GOLDD); pen.stroke(poly(q, False), S * .016, GOLDC); pen.stroke(poly(q - V(0, S * .003), False), S * .005, GOLDL); [pen.dot(q[i] + V(0, S * .014), S * .0062, s.gem) for i in range(5, 21, 3)]; m = q[len(q) // 2] + V(0, S * .020); pen.shape(poly([m + V(-.016, 0) * S, m + V(.016, 0) * S, m + V(0, .034) * S]), GOLDC, 1.4)
     def cloth(s, pen, cam, J, p, t):
         S = J['S']; N, Ct, B, H_, L, wc, ww, wh, sv, cv = s.spine(cam, J, p); up = uni(B - L); n = perp(up); parts = [smooth([H_ + n * wh * S * 1.0 + up * S * .05, H_ + up * S * .04, H_ - n * wh * S * 1.0 + up * S * .05, L - n * wh * S * 1.10, L - up * S * .05, L + n * wh * S * 1.10])]; T_ = []; dk = mix(s.wear, '#1a0a14', .5)
         for sd in 'LR':
@@ -56,7 +56,24 @@ class Epic(Toon):
         h = S * .017; a, b = H_ - n * wh * S * 1.05 + up * S * .045, H_ + n * wh * S * 1.05 + up * S * .045; q = H_ + up * S * .030 + V(sv * wh * S * .6, 0); mid = H_ + up * S * .030; pen.shape(smooth([a + up * h, mid + up * h * .7, b + up * h, b - up * h, mid - up * h * 1.3, a - up * h], True, .5), GOLDC, J['lw'], S * .01); pen.shape(poly([q + V(-.014, .012) * S, q + V(.014, .012) * S, q + V(0, .048) * S]), GOLDC, 1.4); pen.dot(q, h * .95, s.gem); pen.dot(q - V(h, h) * .3, h * .25, '#ffd0c8')
     def leg(s, pen, cam, J, sd, p):
         S = J['S']; a, b, c = (cam(J[n + sd])[:2] for n in ('th', 'kn', 'fo')); P, R = s.limbpath(a, b, c, s.rl, S); v0 = p.get('yaw', 0) - p['camyaw']; v = v0 + p.get('toe' + sd, 0) + (.55 if sd == 'L' else -.55) * (abs(math.sin(v0)) < .5); roll = p.get('footroll' + sd, J['roll']); x = V(math.cos(roll), math.sin(roll)); y = perp(x); f = s.foot * S; sx = math.sin(v); c0 = c + y * f * .10; d = 1 if sx >= 0 else -1; L_ = f * (.55 + 1.15 * abs(sx)); foot = smooth([c0 - x * d * f * .42 - y * f * .20, c0 + x * d * f * .10 - y * f * .42, c0 + x * d * L_ * .62 - y * f * .20, c0 + x * d * L_ + y * f * .06, c0 + x * d * L_ * .95 + y * f * .24, c0 + x * d * L_ * .3 + y * f * .27, c0 - x * d * f * .40 + y * f * .26, c0 - x * d * f * .50 + y * f * .04]); pen.shape(union(rib(P, R), foot), s.skin, J['lw'], S * .022)
-        if s.bangles: q = lerp(P[-2], P[-1], .1); n = perp(uni(P[-1] - P[-3])); s.ring(pen, q, n, R[-2], J, .22)
+        if s.bangles: D = J['fo' + sd] - J['kn' + sd]; s.cuff(pen, lerp(P[-2], P[-1], .1), uni(P[-1] - P[-3]), R[-2], float(np.clip(cam.dir(D / (np.linalg.norm(D) + 1e-9))[2], -1, 1)), J, .22)
+    # ---- arms: drawn bone by bone, the farther one first, each with what is worn on it, so nothing on the upper arm can lie over the forearm
+    def cuff(s, pen, q, d, r, dz, J, w=.24):
+        """A gold band round a limb at q. d: which way the limb runs on screen; dz: how much it points at us (-1..1). The band bends round the limb like a real ring."""
+        n = perp(d); f = math.sqrt(max(0, 1 - dz * dz)); u = np.linspace(0, math.pi, 13); A = np.array([q + n * math.cos(a) * r * 1.09 - d * math.copysign(1, dz) * math.sin(a) * r * max(.12, abs(dz)) for a in u]); h = r * w * max(.62, f); pen.shape(rib(A, np.full(13, h)), GOLDC, J['lw'], r * .12); pen.dot(A[6], h * .78, s.gem)
+    def upperwear(s, pen, cam, J, sd, p, P, R, d, dz):
+        if s.bangles and s.armlet: i = int(len(P) * .56); s.cuff(pen, P[i], d, R[i], dz, J, .22)
+    def lowerwear(s, pen, cam, J, sd, p, P, R, d, dz):
+        if s.bangles: i = int(len(P) * .74); s.cuff(pen, P[i], d, R[i], dz, J, .24)
+    def arm(s, pen, cam, J, sd, p, front=True):
+        S = J['S']; W3 = [J[n + sd] for n in ('sh', 'el', 'ha')]; Q = [cam(w) for w in W3]; a, b, c = (q[:2] for q in Q); P, R = s.limbpath(a, b, c, s.ra, S); J['P' + sd] = P; m = len(P) // 2; hold = sd in J['hold']; skip = None
+        if front and J.get('bodypath'): skip = skia.Op(oval(a, R[0] * 1.55, R[0] * 1.55), J['bodypath'], skia.PathOp.kIntersect_PathOp)
+        D = [W3[1] - W3[0], W3[2] - W3[1]]; D = [x / (np.linalg.norm(x) + 1e-9) for x in D]; dz = [float(np.clip(cam.dir(x)[2], -1, 1)) for x in D]; axis = [uni(P[m - 2] - P[1]) if np.linalg.norm(P[m - 2] - P[1]) > 1 else V(0, 1), uni(P[-2] - P[m + 2]) if np.linalg.norm(P[-2] - P[m + 2]) > 1 else V(0, 1)]; straight = axis[0] @ axis[1] > .55 and min(np.linalg.norm(b - a), np.linalg.norm(c - b)) > .55 * s.ua * S; joint = oval(P[m], R[m] * 1.02, R[m] * 1.02)
+        def upper(sk): (straight or pen.shape(rib(P[:m + 1], R[:m + 1]), s.skin, J['lw'], S * .028, None, sk)); s.upperwear(pen, cam, J, sd, p, P[:m + 1], R[:m + 1], axis[0], dz[0])
+        def lower(sk): (straight or pen.shape(rib(P[m:], R[m:]), s.skin, J['lw'], S * .028, None, sk)); s.lowerwear(pen, cam, J, sd, p, P[m:], R[m:], axis[1], dz[1]); s.hand_(pen, J, sd, p, P, hold)
+        if straight: pen.shape(rib(P, R), s.skin, J['lw'], S * .028, None, skip); upper(None); lower(None); return
+        if (Q[0][3] + Q[1][3]) >= (Q[1][3] + Q[2][3]) - .02: upper(skip); lower(joint)
+        else: lower(None); upper(union(skip, joint) if skip else joint)
     def ring(s, pen, q, n, r, J, w=.24): w = min(w, .26); d = perp(n); a, b = q - n * r * 1.10, q + n * r * 1.10; pen.shape(smooth([a - d * r * w, q - d * r * w * 1.3, b - d * r * w, b + d * r * w, q + d * r * w * .8, a + d * r * w], True, .4), GOLDC, J['lw'], r * .2); pen.dot(q, r * w * .62, s.gem)
     def hand_(s, pen, J, sd, p, P, hold):
         h = P[-1]; d = uni(P[-1] - P[-4]); z = s.hand * J['S']; g = p.get('grip' + sd, 'relax'); a = p.get('wrist' + sd, 0.); d = V(d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a)); n = perp(d) * (1 if (sd == 'L') == (abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) < 1.6) else -1) * p.get('flip' + sd, 1); c = h + d * z * .55; lw = J['lw']; at = lambda x, y: c + d * z * x + n * z * y; col = s.skin; dk = mix(col, '#2a0f18', .55)
@@ -79,14 +96,14 @@ class Epic(Toon):
         G = s.headinfo(cam, J, p, t); F, r, f, sy, yw, lw, back, x, u = (G[k] for k in ('F', 'r', 'f', 'sy', 'yw', 'lw', 'back', 'x', 'u')); jaw = max(0, f['mo']) * .17
         def ear(k): q = F(k * s.headw * math.cos(yw) * 1.02 - sy * .34, -.10); pen.shape(oval(q, r * .115 * (1 + .5 * abs(sy)), r * .23, math.atan2(x[1], x[0]) + k * .12), mix(s.skin, '#2a0f18', .10), lw, r * .05); pen.stroke([q + u * r * .12, q + x * k * r * .04, q - u * r * .08], lw * 1.2, mix(s.skin, '#2a0f18', .5)); e = q - u * r * .36; pen.shape(oval(e, r * .115, r * .115), GOLDC, lw, r * .05); pen.dot(e, r * .045, s.gem)
         [ear(k) for k in (1, -1) if k * sy > -.05 and k * sy < .5 and abs(sy) < .3]; prof = not back and abs(sy) > .22
-        pen.shape(s.skull(F, sy, jaw, s.headw, s.headh, f), s.skin, lw, r * .12, lambda c: s.blush(c, G)); [ear(k) for k in (1, -1) if abs(sy) >= .3 and k * sy < 0]
+        G['skull'] = s.skull(F, sy, jaw, s.headw, s.headh, f); pen.shape(G['skull'], s.skin, lw, r * .12, lambda c: s.blush(c, G)); [ear(k) for k in (1, -1) if abs(sy) >= .3 and k * sy < 0]
         if not back: s.face_(pen, G)
         s.above(pen, G)
     def blush(s, c, G):
         if G['back']: return
         F, r, sy, f = G['F'], G['r'], G['sy'], G['f']; [c.drawPath(oval(F(k * .46 + sy * .5, -.30), r * .20, r * .13), paint('#d8402a', .10 + .10 * f['cheek'], blur=r * .06)) for k in (1, -1) if k * sy < .7]; [c.drawPath(oval(F(k * .32 + sy * .62, .02), r * .27, r * .15), paint('#2a0f18', .16, blur=r * .05)) for k in (1, -1)]
     def face_(s, pen, G):
-        F, r, f, sy, yw, lw, t, p, x, u = (G[k] for k in ('F', 'r', 'f', 'sy', 'yw', 'lw', 't', 'p', 'x', 'u')); py = -G['pt'] * .7; c = pen.c; dk = mix(s.skin, '#1a0a10', .72); on = lambda lon, lat: F(math.sin(lon + yw) * .80 * s.headw / .8, lat + py); look = p.get('look', (0, 0)); blink = (t * .33 + s.head * 131 + len(s.skin) + ord(s.skin[2]) * .13) % 1. > .965 and f['lid'] > .3; L = 0. if blink else f['lid']; rot = math.atan2(x[1], x[0]); B = []
+        F, r, f, sy, yw, lw, t, p, x, u = (G[k] for k in ('F', 'r', 'f', 'sy', 'yw', 'lw', 't', 'p', 'x', 'u')); py = -G['pt'] * .7; c = pen.c; dk = mix(s.skin, '#1a0a10', .72); on = lambda lon, lat: F(math.sin(lon + yw) * .80 * s.headw / .8, lat + py); c.save(); c.clipPath(G['skull'], True); look = p.get('look', (0, 0)); blink = (t * .33 + s.head * 131 + len(s.skin) + ord(s.skin[2]) * .13) % 1. > .965 and f['lid'] > .3; L = 0. if blink else f['lid']; rot = math.atan2(x[1], x[0]); B = []
         for k in ((1, -1) if sy <= 0 else (-1, 1)):
             q = on(k * .43, -.01); sq = max(.42, math.cos(k * .43 + yw) ** .8); a = r * .235 * sq; ang = -k * (.10 + .10 * max(0, f['ba'])) ; ex = x * math.cos(ang) + u * -math.sin(ang) * -1 * 0 + x * 0; e_ = lambda dx, dy: q + x * dx * k + u * (dy + dx / max(a, 1) * r * (.022 + .035 * max(0, f['ba']) - .03 * max(0, -f['ba']))); B.append((k, sq))
             if L < .06: pen.stroke([e_(-a, 0), e_(-a * .2, -r * .055), e_(a * .6, -r * .035), e_(a * 1.1, r * .01)], lw * 2.4 + r * .012, INKC); pen.stroke([e_(-a * .8, r * .07), e_(0, r * .05), e_(a * .9, r * .075)], lw, dk, a=.35); continue
@@ -96,10 +113,12 @@ class Epic(Toon):
             if s.old: pen.stroke([e_(-a * .7, -lo - r * .07), e_(0, -lo - r * .10), e_(a * .8, -lo - r * .05)], max(1, r * .012), dk, a=.4)
         for k, sq in B:
             up = .25 + .13 * f['bh']; m = lambda lon, lat: on(k * lon, lat); i = m(.15, up - .085 * f['ba'] - .01); md = m(.45, up + .055 + .02 * f['bh']); o = m(.86, up - .02 + .055 * f['ba']); w = s.brow * r; c.drawPath(rib(curve([i, md, o], 6), np.interp(np.linspace(0, 1, 13), [0, .25, 1], [w * .75, w, w * .22])), paint(s.browc or s.hair)); f['ba'] > .6 and pen.stroke([m(.05, up - .16), m(.07, up - .02)], max(1, r * .016), dk, a=.5)
-        s.nose_(pen, G, on); s.mouth(pen, G, on)
+        c.restore(); s.nose_(pen, G, on); c.save(); c.clipPath(G['skull'], True); s.mouth(pen, G, on); c.restore()  # eyes and mouth stay on the face when it turns away
         if s.stache:
+            c.save(); m_ = skia.Path(G['skull']); m_.offset(float(x[0] * sy * r * .07), 0); c.clipPath(union(G['skull'], m_), True)
             q = on(0, -.475) + x * sy * r * .10; w = r * .40 * s.stache * (1 - .18 * abs(sy)); cu = r * (.02 + .05 * f['mc'])
             for k in (1, -1): kk = 1 - .35 * max(0, k * sy); pen.shape(lockpath([q + x * k * r * .01 + u * r * .02, q + x * k * w * .5 * kk + u * r * .045, q + x * k * w * .98 * kk - u * r * .02 + u * cu, q + x * k * w * 1.18 * kk + u * r * .10, q + x * k * w * 1.08 * kk + u * r * .19][:5 if s.curl else 3]), s.hair, 0, 0) if False else c.drawPath(lockpath([q + x * k * r * .01 + u * r * .02, q + x * k * w * .5 * kk + u * r * .045, q + x * k * w * .98 * kk - u * r * .03 + u * cu] + ([q + x * k * w * 1.20 * kk + u * r * .08, q + x * k * w * 1.06 * kk + u * r * .18] if s.curl else []), r * .062, r * .012), paint(s.hair))
+            c.restore()
     curl = False; slit = False
     def nose_(s, pen, G, on):
         r, sy, x, u = G['r'], G['sy'], G['x'], G['u']; dk = mix(s.skin, '#1a0a10', .62); q = on(0, -.34)
@@ -150,7 +169,7 @@ class Epic(Toon):
         if when != 'back' or not s.sash: return
         S = J['S']; w = np.asarray(p.get('wind', (.12, 0, -.1)), float); g = p.get('gravity', 1.); LR = 1
         for side in ((-1, 1) if s.scarf else (-1,)):
-            a = J['chest'] + J['TT'] @ V(side * s.sw * .72, s.torso * .20, -.05); P = [a]; n = 10
+            a = J['chest'] + J['TT'] @ V(side * s.sw * .66, s.torso * .09, -.07); P = [a]; n = 10
             for i in range(1, n): q = i / (n - 1); f = J['TT'] @ V(side * .25, -.3, -1) * (1 - q) ** 2 + V(0, -1 * g, 0) + w * 1.5 + V(math.sin(t * 3.4 - q * 5 + side), 0, 0) * .24 * q; P.append(P[-1] + uni(f) * s.sashlen / (n - 1))
             Q = cam.many(P)[:, :2]; W_ = np.interp(np.linspace(0, 1, n), [0, .2, 1], [.030, .048, .062]) * S * (1 + .10 * np.sin(np.linspace(0, 6, n) - t * 3)); Q2 = curve(Q, 4); R = rib(Q2, np.interp(np.linspace(0, 1, len(Q2)), np.linspace(0, 1, n), W_), True, False); d = uni(Q[-1] - Q[-2]); e = Q[-1]; m = perp(d); pen.shape(R, mix(s.sash, '#2a0f18', .12), J['lw'], S * .02, lambda c: (c.drawPath(smooth([q_ + perp(uni(Q[-1] - Q[0])) * w_ * .2 for q_, w_ in zip(Q, W_)], False), paint('#2a0f18', .22, stroke=S * .006)), c.drawPath(poly([e - m * S - d * S * .022, e + m * S - d * S * .022, e + m * S + d * S * .05, e - m * S + d * S * .05]), paint(GOLDC))))
     scarf = False; sashlen = .62
@@ -168,8 +187,8 @@ class NagaE(Epic, Cobra):
         for k in (-1, 1): s.scales_(c, lambda u, v, k=k: lp(k * (.62 + .22 * v), .12 + .38 * u, .8), S, 6, 3, t)
         for i, (x, y) in enumerate(((0, .02), (.34, .08), (-.34, .08), (.62, .15), (-.62, .15))): q = pt(x, y - .16, 1.); g = .55 + .45 * math.sin(t * 2.4 + i); s.armor or (glow(c, q, S * .035, s.glowc, .7 * g), c.drawPath(poly([q + V(0, -.011) * S, q + V(.007, 0) * S, q + V(0, .011) * S, q + V(-.007, 0) * S]), paint(lite(s.glowc, .5), .9)))
         c.restore()
-    def arm(s, pen, cam, J, sd, p, front=True):
-        Epic.arm(s, pen, cam, J, sd, p, front); P = J['P' + sd]; S = J['S']; n = perp(uni(P[-1] - P[0])); s.scales_(pen.c, lambda u, v: P[int(4 + u * 5)] + n * v * S * .030, S, 4, 2, t=0, a=.5); s.scales_(pen.c, lambda u, v: P[int(12 + u * 5)] + n * v * S * .024, S, 4, 2, t=0, a=.5)
+    def upperwear(s, pen, cam, J, sd, p, P, R, d, dz): n = perp(d); s.scales_(pen.c, lambda u, v: P[int(3 + u * 4)] + n * v * J['S'] * .030, J['S'], 4, 2, t=0, a=.5); Epic.upperwear(s, pen, cam, J, sd, p, P, R, d, dz)
+    def lowerwear(s, pen, cam, J, sd, p, P, R, d, dz): n = perp(d); s.scales_(pen.c, lambda u, v: P[int(1 + u * 5)] + n * v * J['S'] * .024, J['S'], 4, 2, t=0, a=.5); Epic.lowerwear(s, pen, cam, J, sd, p, P, R, d, dz)
     def blush(s, c, G):
         if G['back']: return
         F, r, sy, t = G['F'], G['r'], G['sy'], G['t']; [c.drawPath(oval(F(k * .32 + sy * .62, .02), r * .30, r * .17), paint(mix(s.spot, '#0a0a20', .3), .42, blur=r * .05)) for k in (1, -1)]
