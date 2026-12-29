@@ -8,7 +8,7 @@ Every line is acted: "tone" says how to say it ("quiet, slow, like bad news").
 job.json = { "voice": "Aiden", "lines": [ { "text", "tone", "speed": 1.08, "cut": false, "sounds": {"lead": "led"} } ] }
 Writes out_dir/line-<n>.wav (24 kHz mono) and prints { "lines": [ { "dur", "cutAt", "words": [[word, t0, t1]] } ] }.
 
-- The model improvises, so every line is heard back (faster-whisper): words missing, added or mumbled, or far too long,
+- The model improvises, so every line is heard back (faster-whisper): words missing, added or mumbled, far too long, or a pause in a wrong place,
   and it is spoken again (up to TRIES), and the best take is kept.
 - The same listening gives the time of every word (captions, acts "on a word", cut-offs).
 - Pauses inside a line are kept between GAP and LONGEST, and a dragging line is sped up a little: actors who feel a lot also slow down a lot.
@@ -141,8 +141,10 @@ def pauses(a, words):
 
 
 def broken(a, words):
-    """Words with a hole in the middle, longer than any sound of speech needs: such a take is only used if there is no better one."""
-    return [w for w, x, y in words if any(p / SR > x + 0.07 and q / SR < y - 0.07 for p, q in quiet(a, 0.02, 0.15))]
+    """Pauses where nobody would pause: inside a word, or between two words with no comma or full stop ("This is ... a true story").
+    The model does this now and then; such a take is only used if there is no better one."""
+    at = [(w[1] + (w[2] - w[1]) * 0.6, max(w[2] + 0.1, v[1] + (v[2] - v[1]) * 0.2)) for w, v in zip(words, words[1:]) if re.search(r'[.,!?;:\-]["\')]*$', w[0])]
+    return [(p / SR, q / SR) for p, q in quiet(a, 0.02, 0.15) if not any(p / SR <= hi and q / SR >= lo for lo, hi in at)]
 
 
 def tempo(a, k, out):
