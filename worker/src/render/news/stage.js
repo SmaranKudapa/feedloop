@@ -100,28 +100,29 @@ function person(o) {
 }
 // ------------------------------------------------------------------ animals
 function animal(kind, o) {
-  const D = { cow: ['#f4f1ea', '#2a2622', '#eba0a6'], calf: ['#b5713d', '#f4f1ea', '#e8b9a0'], cat: ['#d9d4cc', '#8a8178', '#f0a3a8'], dog: ['#c98a4b', '#7a4d2e', '#2a2622'], pig: ['#f3b3b8', '#e58f98', '#e58f98'], goat: ['#eae4d6', '#8a7a62', '#c9a48a'], horse: ['#8a5632', '#3a2418', '#6b4028'], raccoon: ['#8b8f98', '#2b2d36', '#2b2d36'], bear: ['#5a3c28', '#3a2618', '#c9a48a'] }[kind] ?? ['#c98a4b', '#7a4d2e', '#2a2622'];
+  const D = { cow: ['#f4f1ea', '#2a2622', '#eba0a6'], calf: ['#b5713d', '#f4f1ea', '#e8b9a0'], cat: ['#d9d4cc', '#8a8178', '#f0a3a8'], dog: ['#c98a4b', '#7a4d2e', '#2a2622'], pig: ['#f3b3b8', '#e58f98', '#e58f98'], goat: ['#eae4d6', '#8a7a62', '#c9a48a'], horse: ['#8a5632', '#3a2418', '#6b4028'], raccoon: ['#777b84', '#24252c', '#17171c'], bear: ['#5a3c28', '#3a2618', '#c9a48a'] }[kind] ?? ['#c98a4b', '#7a4d2e', '#2a2622'];
   const c = o.color ?? D[0], c2 = o.color2 ?? D[1], snoutC = D[2], big = ['cow', 'horse', 'bear'].includes(kind), small = ['cat', 'raccoon'].includes(kind);
   const hd = G(box(0.95, 0.95, 0.9, c, 0, 0, 0, 0.18)), g = G(), j = { h: hd };
-  if (kind === 'cow' || kind === 'calf') hd.add(box(0.5, 0.5, 0.5, c2, -0.26, 0.27, 0.21, 0.12)); if (kind === 'raccoon') hd.add(box(0.98, 0.3, 0.2, c2, 0, 0.14, 0.37, 0.06));
-  const ears = { cow: 'side', calf: 'side', goat: 'side', dog: 'flop', cat: 'point', raccoon: 'point', horse: 'point', pig: 'point', bear: 'round' }[kind];
+  if (kind === 'cow' || kind === 'calf') hd.add(box(0.5, 0.5, 0.5, c2, -0.26, 0.27, 0.21, 0.12)); // a raccoon has to read as one at a glance (not a grey cat): black mask, white brows and snout, round ears, thick striped tail
+  if (kind === 'raccoon') { hd.add(box(1.02, 0.42, 0.2, c2, 0, 0.13, 0.38, 0.08), box(0.56, 0.36, 0.26, '#eceae4', 0, -0.25, 0.48, 0.1)); for (const s of [-1, 1]) { const b = box(0.4, 0.12, 0.14, '#eceae4', s * 0.29, 0.38, 0.42, 0.05); b.rotation.z = -s * 0.22; hd.add(b, box(0.2, 0.34, 0.16, '#eceae4', s * 0.42, -0.16, 0.39, 0.06)); } }
+  const ears = { cow: 'side', calf: 'side', goat: 'side', dog: 'flop', cat: 'point', raccoon: 'round', horse: 'point', pig: 'point', bear: 'round' }[kind];
   for (const s of [-1, 1]) {
-    if (ears === 'side') { const e = G(box(0.4, 0.18, 0.12, c2, s * 0.17, 0, 0, 0.04)); e.position.set(s * 0.47, 0.2, -0.1); hd.add(e); (j.ears ??= []).push([e, s]); } if (ears === 'flop') hd.add(box(0.16, 0.6, 0.36, c2, s * 0.54, 0.12, 0, 0.06)); if (ears === 'point') { const e = cone(0.2, 0.4, kind === 'pig' ? c2 : c, s * 0.3, 0.62, 0); e.rotation.z = -s * 0.15; hd.add(e); } if (ears === 'round') hd.add(ball(0.2, c2, s * 0.38, 0.5, 0));
+    if (ears === 'side') { const e = G(box(0.4, 0.18, 0.12, c2, s * 0.17, 0, 0, 0.04)); e.position.set(s * 0.47, 0.2, -0.1); hd.add(e); (j.ears ??= []).push([e, s]); } if (ears === 'flop') hd.add(box(0.16, 0.6, 0.36, c2, s * 0.54, 0.12, 0, 0.06)); if (ears === 'point') { const e = cone(0.2, 0.4, kind === 'pig' ? c2 : c, s * 0.3, 0.62, 0); e.rotation.z = -s * 0.15; hd.add(e); } if (ears === 'round') hd.add(ball(kind === 'raccoon' ? 0.23 : 0.2, kind === 'raccoon' ? c : c2, s * 0.38, 0.5, 0)); if (kind === 'raccoon') hd.add(ball(0.14, '#eceae4', s * 0.38, 0.51, 0.13));
     if (kind === 'cow' || kind === 'goat') hd.add(box(0.12, 0.3, 0.12, '#d8c9a0', s * 0.3, 0.58, -0.1, 0.04));
   }
   // eyes: 'open' (default), 'shut', 'wide', 'side' (looks away), set by face()
   const sn = { cow: [0.84, 0.44, 0.34], calf: [0.8, 0.42, 0.32], pig: [0.46, 0.34, 0.24], dog: [0.5, 0.36, 0.36], horse: [0.6, 0.6, 0.5], goat: [0.5, 0.4, 0.34], bear: [0.5, 0.36, 0.3] }[kind];
-  if (sn) hd.add(box(...sn, snoutC, 0, -0.26, 0.45 + sn[2] / 4, 0.1)); else hd.add(box(0.16, 0.1, 0.08, snoutC, 0, -0.12, 0.47, 0.03));
+  if (sn) hd.add(box(...sn, snoutC, 0, -0.26, 0.45 + sn[2] / 4, 0.1)); else hd.add(box(kind === 'raccoon' ? 0.22 : 0.16, kind === 'raccoon' ? 0.15 : 0.1, 0.08, snoutC, 0, -0.12, kind === 'raccoon' ? 0.62 : 0.47, 0.03));
   if (sn && kind !== 'dog') for (const s of [-1, 1]) hd.add(box(0.08, 0.12, 0.04, '#a8606a', s * sn[0] * 0.24, -0.24, 0.45 + sn[2] * 0.75, 0.02)); if (kind === 'dog') hd.add(box(0.2, 0.14, 0.08, '#1b1b22', 0, -0.14, 0.45 + sn[2] * 0.76, 0.04));
-  if (small) for (const s of [-1, 1]) for (const k of [0, 1]) { const w = box(0.42, 0.025, 0.02, '#3a3530', s * 0.5, -0.12 - k * 0.12, 0.46, 0); w.rotation.z = s * (k ? -0.12 : 0.08); hd.add(w); }
-  const mo = box(0.3, 0.26, 0.06, '#5b1424', 0, small ? -0.32 : -0.44, sn ? 0.45 + sn[2] * 0.72 : 0.45, 0.06); mo.visible = false; hd.add(mo);
+  if (kind === 'cat') for (const s of [-1, 1]) for (const k of [0, 1]) { const w = box(0.42, 0.025, 0.02, '#3a3530', s * 0.5, -0.12 - k * 0.12, 0.46, 0); w.rotation.z = s * (k ? -0.12 : 0.08); hd.add(w); }
+  const mo = box(0.3, 0.26, 0.06, '#5b1424', 0, small ? -0.32 : -0.44, sn ? 0.45 + sn[2] * 0.72 : kind === 'raccoon' ? 0.6 : 0.45, 0.06); mo.visible = false; hd.add(mo);
   const E = []; for (const s of [-1, 1]) { const e = ball(0.18, '#ffffff', s * 0.25, 0.16, 0.45), q = ball(0.085, '#101014', s * 0.24, 0.16, 0.525), l = box(0.36, 0.08, 0.1, '#8a6a4e', s * 0.25, 0.14, 0.5, 0.02), b = box(0.36, 0.1, 0.12, '#8a6a4e', s * 0.25, 0.46, 0.5, 0.03); hd.add(e, q, l, b); E.push([e, q, l, b, s]); }
   const tearM = [-1, 1].map((s) => { const d = ball(0.07, '#7fd0ff', s * 0.36, 0, 0.55, 0.3); hd.add(d); return d; });
   j.feel = (f) => { for (const [e, q, l, b, s] of E) { const o = s < 0 ? f.oL : f.oR, k = cl(f.size / 30, 0.8, 1.55), open = o > 0.1; e.visible = q.visible = open; l.visible = !open; l.rotation.z = f.arc > 0 ? 0 : 0; const z = f.bulge ?? 0; e.position.z = 0.45 + z * 0.3; l.visible = !open && z < 0.03; e.scale.set(k * (1 + z * 0.4), k * Math.max(0.35, 0.3 + 0.7 * o) * (1 + z * 0.4), 0.5 + z * 1.7); const pk = cl(f.pupil / 14, 0.6, 1.3); q.scale.set(pk, pk * Math.min(1, 0.4 + o), 0.5); q.position.set(s * 0.24 + f.px * 0.0052, 0.16 - f.py * 0.0055, 0.525 + z * 0.62); b.visible = Math.abs(f.slant) + Math.abs(f.skew) > 4 || f.brow < -6; b.rotation.z = -s * f.slant * 0.03; b.position.y = Math.min(0.5, 0.41 + f.brow * 0.005 - (s * f.skew) * 0.006 + (k - 1) * 0.1); } mo.visible = f.gape > 6; mo.scale.set(0.7 + f.mouth / 70, Math.min(1.7, 0.35 + f.gape / 32) + (f.jawed ?? 0) * 2.6, 1); mo.position.y = (small ? -0.32 : -0.44) - f.gape * 0.0025 - (f.jawed ?? 0) * 0.32; tearM.forEach((d) => { const k = (f.t * 0.9) % 1; d.visible = f.tears > 0.2; d.position.y = 0.05 - k * 0.55; }); };
   hd.position.set(0, 2.35, 1.5); j.neck = cyl(0.26, 1, c); j.neck.visible = false; g.add(j.neck);
   g.add(box(1.3, 1.2, 2.3, c, 0, 1.55, 0, 0.16), hd); if (kind === 'cow') g.add(box(0.3, 0.6, 0.9, c2, 0.53, 1.8, 0.25, 0.12), box(0.3, 0.7, 0.7, c2, -0.53, 1.45, -0.5, 0.12)); if (kind === 'calf') g.add(box(1.32, 0.5, 0.7, c2, 0, 1.3, 0.3, 0.12));
   j.legs = []; for (const x of [-0.42, 0.42]) for (const z of [-0.8, 0.8]) { const l = G(box(0.36, 1.0, 0.36, c, 0, -0.43, 0, 0.06), box(0.4, 0.22, 0.4, c2, 0, -0.94, 0, 0.05)); l.position.set(x, 1.05, z); g.add(l); j.legs.push(l); }
-  const tail = small ? cyl(0.13, 1.3, c, 0, 2.3, -1.25) : box(0.12, 0.8, 0.12, c2, 0, 1.6, -1.2, 0.04); tail.rotation.x = small ? -0.35 : 0.3; g.add(tail); j.tail = tail;
+  const tail = kind === 'raccoon' ? at(G(...[0, 1, 2, 3, 4, 5].map((k) => cyl(k === 5 ? 0.2 : 0.3, 0.3, k % 2 ? c2 : c, 0, k * 0.27, 0))), 0, 1.75, -1.2) : small ? cyl(0.13, 1.3, c, 0, 2.3, -1.25) : box(0.12, 0.8, 0.12, c2, 0, 1.6, -1.2, 0.04); tail.rotation.x = small ? -0.35 : 0.3; g.add(tail); j.tail = tail;
   if (o.tie) g.add(box(0.24, 0.2, 0.1, '#c5282f', 0, 1.84, 1.2, 0.04), box(0.3, 0.62, 0.07, '#d6323a', 0, 1.45, 1.19, 0.05)); if (o.hat && HATS[o.hat]) { const hh = HATS[o.hat](); hh.position.y = -0.46; hd.add(hh); } if (o.text) g.add(at(board(0.9, 0.5, o.text), 0, 1.3, 1.18));
   const s = { calf: 0.68, cat: 0.42, dog: 0.55, pig: 0.6, goat: 0.62, raccoon: 0.44, bear: 1.15, horse: 1.15 }[kind] ?? 1;
   const w = G(g); g.scale.setScalar(s); g.position.z = -0.6 * s; w.j = j; w.animal = true; w.inner = g; w.base = s; w.H = 3.1 * s; w.R = 1.1 * s; return w;
@@ -369,10 +370,10 @@ function caption(t) {
     if (t < l.t0 || t > l.t1) continue; const n = l.words.findLastIndex((q) => t >= q.t); if (n < 0) continue;
     const group = chunks(l).find((c) => c.includes(n)), y = P.shots.some((s) => s.paper && t >= s.t0 && t < s.t1) ? 1535 : 1440; // under the newspaper, not on it
     g2.save(); g2.textBaseline = 'middle'; g2.lineJoin = 'round';
-    const size = (q) => (q.big ? 112 : 88), widths = group.map((i) => { const q = l.words[i]; g2.font = size(q) + 'px Cap'; return g2.measureText(q.w).width; }), gap = 26, total = widths.reduce((a, b) => a + b, 0) + gap * (group.length - 1), fit = Math.min(1, 980 / total);
+    const size = (q) => (q.big ? 112 : 88), widths = group.map((i) => { const q = l.words[i]; g2.font = size(q) + 'px Cap'; return g2.measureText(q.w).width; }), gap = 46, total = widths.reduce((a, b) => a + b, 0) + gap * (group.length - 1), fit = Math.min(1, 980 / total);
     let x = W / 2 - (total * fit) / 2;
     group.forEach((i, k) => {
-      const q = l.words[i], said = t >= q.t, a = cl((t - q.t) / 0.1), z = !said ? 1 : a < 0.6 ? mix(0.8, 1.1, a / 0.6) : mix(1.1, 1, (a - 0.6) / 0.4), w = widths[k] * fit;
+      const q = l.words[i], said = t >= q.t, a = cl((t - q.t) / 0.1), z = !said ? 1 : a < 0.6 ? mix(0.85, 1.05, a / 0.6) : mix(1.05, 1, (a - 0.6) / 0.4), w = widths[k] * fit;
       g2.save(); g2.translate(x + w / 2, y); g2.scale(z * fit, z * fit); g2.font = size(q) + 'px Cap'; g2.textAlign = 'center'; g2.globalAlpha = said ? 1 : 0.55;
       g2.lineWidth = q.big ? 24 : 20; g2.strokeStyle = '#12101c'; g2.strokeText(q.w, 0, 5); g2.fillStyle = q.big ? '#ffe14a' : '#fff'; g2.fillText(q.w, 0, 0); g2.restore(); x += w + gap * fit;
     });
