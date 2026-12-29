@@ -120,7 +120,7 @@ export const FORMAT_FAMILIES = [
   { id: 'crush-sim', label: 'Crushers', hint: 'Crushing machines, gauntlets and smash-through sims (Crush Labs)' },
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
   { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
-  { id: 'epic', label: 'Epic films', hint: 'Old Indian tales as wordless one-minute films with drums (the style of Hanuman\'s Leap)' },
+  { id: 'katha', label: 'Katha films', hint: 'Old Indian tales as wordless one-minute films with drums (the style of Hanuman\'s Leap)' },
   { id: 'news', label: 'News skits', hint: 'True stories that sound impossible, told as 3D skits (Moo News)' },
   { id: 'studio', label: 'Roblox scripting skits', hint: 'Roblox Studio scripting explained as 3D skits that look like Roblox (One Million Studios)' },
 ] as const;

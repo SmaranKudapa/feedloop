@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
-import { isFilmPause } from './epic/store.js';
+import { isFilmPause } from './katha/store.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
@@ -32,7 +32,7 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, EPIC_FAMILY, MATH_FAMILY, NEWS_FAMILY, STUDIO_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, MATH_FAMILY, NEWS_FAMILY, STUDIO_FAMILY } from './formats/index.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -117,8 +117,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News, the epic films and the studio skits find their stories and topics themselves (news/store.ts, epic/store.ts, studio/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, EPIC_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News, the katha films and the studio skits find their stories and topics themselves (news/store.ts, katha/store.ts, studio/store.ts); the scout's trend search costs money and nothing there would read it
+    if (![NEWS_FAMILY, KATHA_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save

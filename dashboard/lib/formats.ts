@@ -32,7 +32,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
-  { id: 'epic_film', family: 'epic', label: 'Epic film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', tags: ['v1', 'epic'] },
+  { id: 'katha_film', family: 'katha', label: 'Katha film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', tags: ['v1', 'katha'] },
   { id: 'moo_news', family: 'news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', tags: ['v1', 'news'] },
   { id: 'studio_lesson', family: 'studio', label: 'Concept explained', pitch: 'One scripting idea explained in under a minute, at the whiteboard.', tags: ['v1', 'studio'] },
   { id: 'studio_vs', family: 'studio', label: 'X vs Y', pitch: 'Two things beginners mix up, side by side, and when to use each.', tags: ['v1', 'studio'] },

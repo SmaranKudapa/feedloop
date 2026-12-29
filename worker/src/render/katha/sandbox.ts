@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import type { Film, ShotReport } from './film.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); export const ROOT = resolve(HERE, '../../..');
-const MODULES = join(ROOT, 'node_modules'), BUNDLE = join(MODULES, '.feedloop-sandbox', 'epic.cjs');
+const MODULES = join(ROOT, 'node_modules'), BUNDLE = join(MODULES, '.feedloop-sandbox', 'katha.cjs');
 let bundled: Promise<unknown> | null = null;
 // one plain bundle inside node_modules, so the child never has to read the worker folder. Names are kept: the shots' code looks them up
 const bundle = () => (bundled ??= import('esbuild').then(({ build }) => build({ entryPoints: [join(HERE, 'child.cjs')], bundle: true, platform: 'node', format: 'cjs', target: 'node22', outfile: BUNDLE, external: ['@napi-rs/canvas'], logLevel: 'error' })).catch((e) => { bundled = null; throw e; }));
 
-export async function prepare(film: Film, dir: string) { await bundle(); mkdirSync(join(dir, 'tmp'), { recursive: true }); writeFileSync(join(dir, 'film.json'), JSON.stringify(film)); copyFileSync(join(ROOT, 'assets/epic/fonts/dela-gothic-one.ttf'), join(dir, 'dela-gothic-one.ttf')); return dir; }
+export async function prepare(film: Film, dir: string) { await bundle(); mkdirSync(join(dir, 'tmp'), { recursive: true }); writeFileSync(join(dir, 'film.json'), JSON.stringify(film)); copyFileSync(join(ROOT, 'assets/katha/fonts/dela-gothic-one.ttf'), join(dir, 'dela-gothic-one.ttf')); return dir; }
 
 /** Starts the child; frames come out of stdout. */
 export function start(job: string, args: string[], timeoutMs: number) {
