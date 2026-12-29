@@ -10,10 +10,10 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 
 ## House rules
 - Topics are one simple, absurd thing that happened. The whole story fits in one short first line that sounds made up and needs nothing explained ("This raccoon broke into a liquor store."). Never a story you only care about if you know the subject (a man who got into a golf tournament).
-- The humor has a soul: one character we are on the side of, and one comic idea that gets worse, told like something we all know (at one o'clock he was happy, at two he told a mop he loved it, at three he called his ex). Jokes are the story, not breaks from a list of facts.
+- The humor has a soul: one character we are on the side of, and one absurd idea that grows (at one o'clock he was happy, at two he told a mop he loved it, at three he called his ex). The events are ridiculous, the lines are plain.
 - Every video is one real, harmless story that sounds made up or impossible, from any year. The story part may exaggerate with obvious nonsense; the newspaper and the reveal line are exactly true.
 - The reveal always starts with the same words: "This is a true story."
-- The whole video is funny, not only the end. The middle has at least two extra jokes of different kinds, for example a sudden silence where everyone quietly moves away, or the narrator being cut off by the thing going wrong ("All goo-"). Keep changing which kinds are used and invent new ones.
+- Few jokes, more absurd. What happens gets more impossible with every step while everybody acts as if it were normal, and the narrator just tells it. At most three lines try to be funny: one big joke before the newspaper (for example the narrator being cut off by the thing going wrong), maybe one small one, and the last line. No comparisons, no comments, no side characters with their own joke. Vary the kind of big joke from video to video.
 - After the news is revealed there is always one short joke, never dragged out, and the cow is in it.
 - Humor has to make sense and be built like one thread: plant a person from the story early, pay it off at the worst moment, end on it ("The farmer said he was not going down there", he falls in, "The farmer lives in the cave now"). Nobody and nothing random (Steve, a calf decorating a cave).
 - Sounding suspicious and then turning out completely normal is welcome. Never actually sexual, cruel or gory.
@@ -31,6 +31,6 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Movement is fluid and every feeling is big and easy to read, in the face and in the body.
 - A sound effect never runs on into the next scene.
 - Give context. Say in plain words why they did it or why they thought it would work (lemon juice is invisible ink, so he thought it would make him invisible), so somebody who never heard of it gets it and learns something.
-- The middle jokes are as good as the sample jokes (the pig who wants a lawyer, the mattress, the marathon in the furniture store): a real setup and a real turn, never only a funny face or a dance.
+- The big joke is as good as the sample jokes (the pig who wants a lawyer, the mattress, the marathon in the furniture store): a real setup and a real turn, never only a funny face or a dance.
 - Nothing floats in the air unless it really flies. Things are held in a hand or stand on something.
 - Every joke is obvious at once, even for somebody half watching on a phone. The camera zooms in on the thing that makes it funny, or the narrator says it in plain words. Never a joke that hangs on a small detail.
