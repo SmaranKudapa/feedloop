@@ -122,12 +122,21 @@ class Toon(Person):
     def extra(s, pen, cam, J, p, t, when): pass
     # ---- all together
     def draw(s, pen, cam, p, t=0.):
-        p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = cl(s.lw * J['S'], 2.2, 13); g = uni(cam(J['neck'])[:2] - cam(J['hip'])[:2]); J['roll'] = math.atan2(g[0], -g[1]) if 'tilt' in p else 0.; hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs; J['hold'] = {k for h in hs for k in h['hands']}; z = lambda *n: float(np.mean([cam(J[i])[3] for i in n])); tz = z('chest', 'hip'); far = {sd: (z('el' + sd, 'ha' + sd) > tz + .02 and not p.get('front' + sd)) or p.get('front' + sd, 0) < 0 for sd in 'LR'}; head_back = p.get('headback')
-        s.extra(pen, cam, J, p, t, 'back'); [s.arm(pen, cam, J, sd, p, False) for sd in 'LR' if far[sd]]
+        p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = cl(s.lw * J['S'], 2.2, 13); g = uni(cam(J['neck'])[:2] - cam(J['hip'])[:2]); J['roll'] = math.atan2(g[0], -g[1]) if 'tilt' in p else 0.; hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs; J['hold'] = {k for h in hs for k in h['hands']}; z = lambda *n: float(np.mean([cam(J[i])[3] for i in n])); tz = z('chest', 'hip')
+        # what lies behind what, by real distance: the farther shoulder's upper arm goes behind the chest, a forearm by its own depth, the nearer arm over the farther one, a held thing with the hand that holds it
+        for sd in 'LR': P, _ = s.limbpath(*(cam(J[n + sd])[:2] for n in ('sh', 'el', 'ha')), s.ra, J['S']); J['P' + sd] = P
+        lay = {}; zc = z('chest')
+        for sd in 'LR':
+            f = p.get('front' + sd, 0); lo = z('el' + sd, 'ha' + sd) > tz + .02; up = z('sh' + sd) > zc + .065 and z('el' + sd) > zc - .09 if s.split else lo; lay[sd] = ('f', 'f') if f > 0 else ('b', 'b') if f < 0 else ('b' if up or lo else 'f', 'b' if lo else 'f')
+        deep = sorted('LR', key=lambda sd: -z('sh' + sd, 'el' + sd, 'ha' + sd)); drawn, todo = set(), list(hs)
+        def things():
+            for h in [h for h in todo if set(h['hands']) <= drawn]: todo.remove(h); h['draw'](J); [s.fingers(pen, cam, J, sd, spec) for sd, spec in h['hands'].items()]
+        def arm(sd, part, front): s.arm(pen, cam, J, sd, p, front, **({'part': part} if part else {})); part != 'upper' and (drawn.add(sd), things())
+        s.extra(pen, cam, J, p, t, 'back'); [arm(sd, None if lay[sd][1] == 'b' else 'upper', False) for sd in deep if lay[sd][0] == 'b']
         if s.legs: [s.leg(pen, cam, J, sd, p) for sd in sorted('LR', key=lambda q: -z('kn' + q, 'fo' + q))]
-        s.trunk(pen, cam, J, p, t); s.extra(pen, cam, J, p, t, 'body'); low = [sd for sd in 'LR' if not far[sd] and p.get('under' + sd)]; [s.arm(pen, cam, J, sd, p) for sd in low]; s.head_(pen, cam, J, p, t); s.extra(pen, cam, J, p, t, 'head'); [s.arm(pen, cam, J, sd, p) for sd in 'LR' if not far[sd] and sd not in low]
-        for h in hs: h['draw'](J); [s.fingers(pen, cam, J, sd, spec) for sd, spec in h['hands'].items()]
+        s.trunk(pen, cam, J, p, t); s.extra(pen, cam, J, p, t, 'body'); fr = [sd for sd in deep if lay[sd][1] == 'f']; low = [sd for sd in fr if p.get('under' + sd)]; go = lambda sd: arm(sd, 'lower' if lay[sd][0] == 'b' else None, True); [go(sd) for sd in low]; s.head_(pen, cam, J, p, t); s.extra(pen, cam, J, p, t, 'head'); [go(sd) for sd in fr if sd not in low]; drawn |= set('LR'); things()
         s.extra(pen, cam, J, p, t, 'front'); return J
+    split = False
     def trunk(s, pen, cam, J, p, t): s.body(pen, cam, J, p, t); s.cloth(pen, cam, J, p, t)
 
 def lockpath(P, w0, w1=0.): Q = curve(P, 7); return rib(Q, np.interp(np.linspace(0, 1, len(Q)), [0, .35, 1], [w0 * .8, w0, w1]))

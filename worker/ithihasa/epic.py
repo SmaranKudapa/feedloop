@@ -53,7 +53,9 @@ class Epic(Toon):
         kn, ft = [cam(J[k])[:2] for k in ('knL', 'knR')], [cam(J[k])[:2] for k in ('foL', 'foR')]; gap = abs((ft[0] - ft[1]) @ n) / S
         if cv > .5 and gap < .34 and abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) < 1.3:
             f = V(sv * wh * S * .6, 0); a = H_ + f; e = lerp(a, lerp(kn[0], kn[1], .5) + f * .4, .86) if s.pants < .8 else lerp(a, lerp(ft[0], ft[1], .5) + f * .3, .80); d = uni(e - a); m = perp(d); w0, w1 = S * .030, S * .066; sw = m * math.sin(t * 2.2) * S * .008; q = poly([a + m * w0, e + m * w1 + sw, e - m * w1 + sw, a - m * w0]); pen.shape(q, mix(s.wear, '#1a0a14', .10), J['lw'], S * .012, lambda c: ([c.drawPath(poly([a + m * w0 * k, e + m * w1 * k + sw], False), paint(dk, .5, stroke=S * .0045)) for k in (-.55, -.1, .35, .72)],))
-        h = S * .017; a, b = H_ - n * wh * S * 1.05 + up * S * .045, H_ + n * wh * S * 1.05 + up * S * .045; q = H_ + up * S * .030 + V(sv * wh * S * .6, 0); mid = H_ + up * S * .030; pen.shape(smooth([a + up * h, mid + up * h * .7, b + up * h, b - up * h, mid - up * h * 1.3, a - up * h], True, .5), GOLDC, J['lw'], S * .01); pen.shape(poly([q + V(-.014, .012) * S, q + V(.014, .012) * S, q + V(0, .048) * S]), GOLDC, 1.4); pen.dot(q, h * .95, s.gem); pen.dot(q - V(h, h) * .3, h * .25, '#ffd0c8')
+        h = S * .017; a, b = H_ - n * wh * S * 1.05 + up * S * .045, H_ + n * wh * S * 1.05 + up * S * .045; q = H_ + up * S * .030 + V(sv * wh * S * .6, 0); mid = H_ + up * S * .030; pen.shape(smooth([a + up * h, mid + up * h * .7, b + up * h, b - up * h, mid - up * h * 1.3, a - up * h], True, .5), GOLDC, J['lw'], S * .01)
+        if abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) > 1.75: return  # the buckle is at the front
+        pen.shape(poly([q + V(-.014, .012) * S, q + V(.014, .012) * S, q + V(0, .048) * S]), GOLDC, 1.4); pen.dot(q, h * .95, s.gem); pen.dot(q - V(h, h) * .3, h * .25, '#ffd0c8')
     def leg(s, pen, cam, J, sd, p):
         S = J['S']; a, b, c = (cam(J[n + sd])[:2] for n in ('th', 'kn', 'fo')); P, R = s.limbpath(a, b, c, s.rl, S); v0 = p.get('yaw', 0) - p['camyaw']; v = v0 + p.get('toe' + sd, 0) + (.55 if sd == 'L' else -.55) * (abs(math.sin(v0)) < .5); roll = p.get('footroll' + sd, J['roll']); x = V(math.cos(roll), math.sin(roll)); y = perp(x); f = s.foot * S; sx = math.sin(v); c0 = c + y * f * .10; d = 1 if sx >= 0 else -1; L_ = f * (.55 + 1.15 * abs(sx)); foot = smooth([c0 - x * d * f * .42 - y * f * .20, c0 + x * d * f * .10 - y * f * .42, c0 + x * d * L_ * .62 - y * f * .20, c0 + x * d * L_ + y * f * .06, c0 + x * d * L_ * .95 + y * f * .24, c0 + x * d * L_ * .3 + y * f * .27, c0 - x * d * f * .40 + y * f * .26, c0 - x * d * f * .50 + y * f * .04]); pen.shape(union(rib(P, R), foot), s.skin, J['lw'], S * .022)
         if s.bangles: D = J['fo' + sd] - J['kn' + sd]; s.cuff(pen, lerp(P[-2], P[-1], .1), uni(P[-1] - P[-3]), R[-2], float(np.clip(cam.dir(D / (np.linalg.norm(D) + 1e-9))[2], -1, 1)), J, .22)
@@ -65,12 +67,14 @@ class Epic(Toon):
         if s.bangles and s.armlet: i = int(len(P) * .56); s.cuff(pen, P[i], d, R[i], dz, J, .22)
     def lowerwear(s, pen, cam, J, sd, p, P, R, d, dz):
         if s.bangles: i = int(len(P) * .74); s.cuff(pen, P[i], d, R[i], dz, J, .24)
-    def arm(s, pen, cam, J, sd, p, front=True):
+    split = True
+    def arm(s, pen, cam, J, sd, p, front=True, part=None):
         S = J['S']; W3 = [J[n + sd] for n in ('sh', 'el', 'ha')]; Q = [cam(w) for w in W3]; a, b, c = (q[:2] for q in Q); P, R = s.limbpath(a, b, c, s.ra, S); J['P' + sd] = P; m = len(P) // 2; hold = sd in J['hold']; skip = None
         if front and J.get('bodypath'): skip = skia.Op(oval(a, R[0] * 1.55, R[0] * 1.55), J['bodypath'], skia.PathOp.kIntersect_PathOp)
-        D = [W3[1] - W3[0], W3[2] - W3[1]]; D = [x / (np.linalg.norm(x) + 1e-9) for x in D]; dz = [float(np.clip(cam.dir(x)[2], -1, 1)) for x in D]; axis = [uni(P[m - 2] - P[1]) if np.linalg.norm(P[m - 2] - P[1]) > 1 else V(0, 1), uni(P[-2] - P[m + 2]) if np.linalg.norm(P[-2] - P[m + 2]) > 1 else V(0, 1)]; straight = axis[0] @ axis[1] > .55 and min(np.linalg.norm(b - a), np.linalg.norm(c - b)) > .55 * s.ua * S; joint = oval(P[m], R[m] * 1.02, R[m] * 1.02)
+        D = [W3[1] - W3[0], W3[2] - W3[1]]; D = [x / (np.linalg.norm(x) + 1e-9) for x in D]; dz = [float(np.clip(cam.dir(x)[2], -1, 1)) for x in D]; axis = [uni(P[m - 2] - P[1]) if np.linalg.norm(P[m - 2] - P[1]) > 1 else V(0, 1), uni(P[-2] - P[m + 2]) if np.linalg.norm(P[-2] - P[m + 2]) > 1 else V(0, 1)]; straight = not part and axis[0] @ axis[1] > .55 and min(np.linalg.norm(b - a), np.linalg.norm(c - b)) > .55 * s.ua * S; joint = oval(P[m], R[m] * 1.02, R[m] * 1.02)
         def upper(sk): (straight or pen.shape(rib(P[:m + 1], R[:m + 1]), s.skin, J['lw'], S * .028, None, sk)); s.upperwear(pen, cam, J, sd, p, P[:m + 1], R[:m + 1], axis[0], dz[0])
         def lower(sk): (straight or pen.shape(rib(P[m:], R[m:]), s.skin, J['lw'], S * .028, None, sk)); s.lowerwear(pen, cam, J, sd, p, P[m:], R[m:], axis[1], dz[1]); s.hand_(pen, J, sd, p, P, hold)
+        if part: (upper(skip) if part == 'upper' else lower(joint)); return
         if straight: pen.shape(rib(P, R), s.skin, J['lw'], S * .028, None, skip); upper(None); lower(None); return
         if (Q[0][3] + Q[1][3]) >= (Q[1][3] + Q[2][3]) - .02: upper(skip); lower(joint)
         else: lower(None); upper(union(skip, joint) if skip else joint)

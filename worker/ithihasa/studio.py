@@ -34,6 +34,10 @@ def sit(x=0., z=0., yaw=0., y=0., **k):
 def fly(p, d=1, pitch=1.15, t=0., reach_=1., **k):
     """Flying flat out to screen right (d=1) or left: body stretched, one fist ahead. p: the chest's place."""
     R = rotZ(-pitch * d); y = .95 * d; w = math.sin(t * 5) * .03; hip = np.asarray(p, float) - R @ V(0, .34, 0); f = R @ V(0, 1, 0); return {**dict(hip=hip, yaw=y, tilt=R, head=(y * .9, -.1, 0), handR=np.asarray(p, float) + f * .72 * reach_ + V(0, .02 + w, .18), handL=hip + R @ V(.05, .05, 0) + V(0, -.12, -.12), gripR='fist', gripL='fist', footL=hip - f * .74 + V(0, .05 + w, .05), footR=hip - f * .66 + V(0, -.10 - w, -.05), wind=(-1.1 * d, .1, 0), hairwind=(-.7 * d, .1)), **k}
+def archer(pen, x=0., z=0., yaw=1.2, pull=1., up=0., k=.85, bowhand=None, y=0., h=.75, nocked=True, fire=False, t=0., **q):
+    """Drawing a bow, aimed where he faces: arms, elbow, grips and the bow itself. pull 0..1; up tilts the aim. The bow is held in the farther hand, so the face stays free. Release: pull=0 and nocked=False."""
+    far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if near == 'L' else -1; r = rotY(yaw); S_ = V(x, y + h + .40, z); f = r @ V(0, math.sin(up), math.cos(up)); side = r @ V(s_, 0, 0); a = S_ - side * .10 + f * .60; b = S_ - side * .02 + f * lerp(.44, .10, pull) + V(0, .05, 0)
+    return {**stand(x, z, yaw, h, y=y, w=.15), 'hand' + far: a, 'hand' + near: b, 'elbow' + near: (s_ * .55, -.12, -1), 'elbow' + far: (-s_ * .3, -1, 0), 'gripL': 'fist', 'gripR': 'fist', 'head': (yaw * .92, -.05 - up * .4, 0), 'held': held(lambda J: bow(pen, J, far, near, k=k, nocked=nocked, fire=fire, t=t), **{far: ('dir', math.copysign(1, math.sin(yaw) or 1) * .2, .1, .5), near: ('dir', -math.copysign(1, math.sin(yaw) or 1) * .5, .3, .4)}), **q}
 def onhand(J, sd, who, r):
     """Where a round thing of radius r (pixels) sits on an upturned palm."""
     return J['P' + sd][-1] + V(0, -who.hand * J['S'] * .55 - r * .75)

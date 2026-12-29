@@ -35,12 +35,12 @@ Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 Pose = a dict:
 - `hip` place, `yaw`, `lean=(side, forward)`, `twist`, `tilt=rotZ(a)` (whole body), `squash`
 - `head=(yaw, pitch, roll)` in world terms (match `yaw` to look ahead), `look=(x, y)` eyes only, `face`: calm happy laugh sly angry roar shock awe asleep sick worry kind smug, or `blend('calm','shock',k)`, or `{**MOOD['angry'], 'mo': .6}` (mo = mouth open; animate it when they speak)
-- `handL/handR`, `footL/footR`: places in metres, or `('rel', x, y, z)` relative to the shoulder/hip in arm lengths. L is THEIR left (screen right when they face us). `elbowL=(x,y,z)` which way it bends. `frontL=1` draws that arm in front of the body, `-1` behind.
+- `handL/handR`, `footL/footR`: places in metres, or `('rel', x, y, z)` relative to the shoulder/hip in arm lengths. L is THEIR left (screen right when they face us). `elbowL=(x,y,z)` which way it bends. Which arm lies in front of the body or of the other arm is worked out from real depth; `frontL=1` / `-1` overrides it, almost never needed.
 - `gripL/gripR`: relax open flat fist point claw hold; `wristL`
 - `wind=(x,y,z)` moves the sash, `hairwind=(x,y)`, `hairlift` (0..1, under water or falling)
 - `held=held(lambda J: item(pen, J, 'R', 'gada', ang), R=GRIP('gada', ang))`, or a list of them. ANYTHING held goes through held(), so the fingers close over it. Two hands on one thing: `held(draw, R=..., L=...)`.
 - `upL/upR` place the upper pair of a four-armed god; `heads=0..1` spreads Ravan's other nine; `halo=0..1`; `tailpts=[places]` steers a monkey's tail; `ride=True` for someone standing on something that moves.
-Ready poses: `stand(x, z, yaw, h=.75)` (children h=.56), `walk(x0, z0, yaw, metres)`, `steps(a, b, k)`, `pivot(angle)`, `kneel()`, `sit()`, `fly(p, d)`. Merge: `{**stand(0, 0, .2), 'handR': V(...)}`.
+Ready poses: `stand(x, z, yaw, h=.75)` (children h=.56), `walk(x0, z0, yaw, metres)`, `steps(a, b, k)`, `pivot(angle)`, `kneel()`, `sit()`, `fly(p, d)`, `archer(pen, x, z, yaw, pull)` (always use it for drawing a bow). Merge: `{**stand(0, 0, .2), 'handR': V(...)}`.
 An arm reaches .53 m from the shoulder (y 1.11, x ±.2; a child .37 m from .82), a leg .72 m from the hip (a child .48). Check reach before you place a hand.
 
 ## Moving truthfully

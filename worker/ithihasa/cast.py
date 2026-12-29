@@ -101,7 +101,7 @@ class Lady(Hero):
         def inner(c):
             for k in (-.8, -.5, -.22, .02, .22, .5, .82): e = lerp(ga, gb, .5 + k * .5) + V(math.sin(t * 2 + k * 4) * S * .01, S * .05); c.drawPath(smooth([top + n * wh * S * k * .5, lerp(top + n * wh * S * k * .8, e, .5), e], False), paint(dk, .42, stroke=max(1.4, S * .0055)))
             q = [ga + V(0, -S * .005), lerp(ga, gb, .5) + V(0, S * .016), gb + V(0, -S * .005)]; c.drawPath(smooth([ga - n * S * .1] + q + [gb + n * S * .1], False), paint(s.border, stroke=S * .052)); c.drawPath(smooth([v + up * S * .035 for v in q], False), paint(GOLDL, .7, stroke=S * .006))
-        pen.shape(path, s.wear, J['lw'], S * .035, inner); h = S * .015; q0 = H_ + up * S * .045; pen.shape(rib(curve([q0 - n * wh * S, q0 - up * h, q0 + n * wh * S], 5), np.full(11, h)), GOLDC, J['lw'], S * .008); pen.dot(q0 + V(sv * wh * S * .6, h), h * .9, s.gem)
+        pen.shape(path, s.wear, J['lw'], S * .035, inner); h = S * .015; q0 = H_ + up * S * .045; pen.shape(rib(curve([q0 - n * wh * S, q0 - up * h, q0 + n * wh * S], 5), np.full(11, h)), GOLDC, J['lw'], S * .008); abs((p.get('yaw', 0) - p['camyaw'] + math.pi) % TAU - math.pi) < 1.75 and pen.dot(q0 + V(sv * wh * S * .6, h), h * .9, s.gem)
     def behind(s, pen, G):
         super().behind(pen, G)
         if s.veil: F, r, sy, t = G['F'], G['r'], G['sy'], G['t']; o = -sy * .2; pen.shape(smooth([F(-1.02 + o, .3), F(-.80 + o, 1.05), F(o, 1.32), F(.80 + o, 1.05), F(1.02 + o, .3), F(1.20 + o, -1.1), F(1.32 + o + .05 * math.sin(t * 1.7), -2.5), F(-1.32 + o + .05 * math.sin(t * 1.7), -2.5), F(-1.20 + o, -1.1)]), mix(s.wear, '#fff0d8', .12), G['lw'], r * .12)
