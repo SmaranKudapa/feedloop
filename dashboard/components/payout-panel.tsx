@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { CopyLink } from '@/components/copy-link';
 import { SubmitClock } from '@/components/submit-clock';
 import { payoutAction } from '@/app/actions';
 import { Icon } from '@/components/icons';
@@ -32,6 +33,7 @@ function Row({ p }: { p: Payout }) {
         </form>
       ) : (
         <div className="row">
+          {p.clip_url && <CopyLink url={p.clip_url} title={p.title} />}
           {p.status === 'submitted' && <>
             <button className="btn sm" disabled={pending} onClick={() => go('approved')}>Approved</button>
             <button className="btn sm" disabled={pending} onClick={() => go('rejected')}>Turned down</button>
