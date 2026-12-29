@@ -1,4 +1,5 @@
 """People drawn in 2D from a skeleton in space: any pose, any angle. Bones never stretch (two-bone reach); faces turn; cloth and hair trail."""
+import anatomy
 from core import *
 
 FACE = dict(lid=1., low=0., bh=0., ba=0., bo=0., mo=0., mw=1., mc=.25, teeth=1., tongue=0., px=0., py=0., iris=1., cheek=0., puff=0., tear=0.)
@@ -15,19 +16,16 @@ def reach(a, b, l1, l2, pole):
     if n > m * .999: b = a + u * m * .999; n = m * .999
     n = max(n, abs(l1 - l2) + 1e-3); x = (l1 * l1 - l2 * l2 + n * n) / (2 * n); h = math.sqrt(max(0, l1 * l1 - x * x)); p = np.asarray(pole, float); p = p - u * (p @ u); p /= np.linalg.norm(p) + 1e-9; return a + u * x + p * h, a + u * n
 
+
 class Person:
     """look: sizes and colours. Methods draw() a pose. See cast.py."""
     D = dict(head=.2, neck=.07, chest=(.21, .13), waist=(.17, .115), hip=(.17, .12), torso=.5, ua=.27, fa=.25, th=.36, sh=.36, ra=(.068, .062, .05, .056, .038), rl=(.1, .085, .062, .066, .042), hand=.062, foot=.17, sw=.205, hw=.095,
              skin='#c4804e', hair='#241022', jaw=1., cheekf=1., eye=1., nose=1., brow=1., lips='#a8433a', iris='#5a2a12', wear='#c43a24', wear2='#e8862a', hem='#ffc848', length=.95, wide=1.45, sash=None, chestplate=None, ears=True, gold='#ffc23a', crown=None, beard=None, stache=None, hairdo='boy', legs=True, tail=None, hood=None, bands=True, necklace=True, tilak=None, bag=1.)
     def __init__(s, **k): s.__dict__.update({**s.D, **k})
     def solve(s, p):
-        """p: hip (place), yaw (which way the body faces; 0 = towards us, + = to screen right), lean (x, z tilt of the spine), twist, head=(yaw, pitch, roll) relative to the world view, hands/feet as places."""
-        J = {}; hip = np.asarray(p['hip'], float); R = rotY(p.get('yaw', 0)) ; tilt = p.get('tilt', np.eye(3)); B = tilt @ R; lx, lz = p.get('lean', (0, 0)); q = p.get('squash', 1.); T = B @ rotX(lz) @ rotZ(-lx); J['B'], J['T'] = B, T
-        J['hip'] = hip; J['chest'] = hip + T @ V(0, s.torso * .72 * q, 0); TT = T @ rotX(lz * .5) @ rotZ(-lx * .5) @ rotY(p.get('twist', 0)); J['TT'] = TT; J['neck'] = J['chest'] + TT @ V(0, s.torso * .28 * q, 0); J['head'] = J['neck'] + TT @ V(0, s.head * .95, 0) * q + np.asarray(p.get('nod', (0, 0, 0)), float)
-        for sd, k in (('L', 1), ('R', -1)):
-            a = J['chest'] + TT @ V(k * s.sw, s.torso * .12 * q, 0) + np.asarray(p.get('shrug' + sd, (0, 0, 0)), float); h = p.get('hand' + sd); h = a + TT @ np.asarray(h[1:], float) * (s.ua + s.fa) if h is not None and isinstance(h[0], str) else a + V(k * .12, -(s.ua + s.fa) * .93, .06) if h is None else np.asarray(h, float); e, h = reach(a, h, s.ua, s.fa, TT @ np.asarray(p.get('elbow' + sd, (k * .6, -.5, -.6)), float)); J['sh' + sd], J['el' + sd], J['ha' + sd] = a, e, h
-            a = hip + B @ V(k * s.hw, -.02, 0); f = p.get('foot' + sd); f = a + B @ np.asarray(f[1:], float) * (s.th + s.sh) if f is not None and isinstance(f[0], str) else a + V(k * .04, -(s.th + s.sh) * .985, 0) if f is None else np.asarray(f, float); e, f = reach(a, f, s.th, s.sh, B @ np.asarray(p.get('knee' + sd, (k * .35, 0, 1)), float)); J['th' + sd], J['kn' + sd], J['fo' + sd] = a, e, f
-        return J
+        """p: hip (place), yaw (which way the body faces; 0 = towards us, + = to screen right), lean (x, z tilt of the spine), twist, head=(yaw, pitch, roll) relative to the world view, hands/feet as places. The bones are found by anatomy.py."""
+        return anatomy.solve(s.size_(), p)
+    def size_(s): return dict(torso=s.torso, head=s.head, ua=s.ua, fa=s.fa, th=s.th, sh=s.sh, sw=s.sw, hw=s.hw, chest=s.chest, waist=s.waist, hip=s.hip, nk=getattr(s, 'nk', .95))
     # ------------------------------------------------ parts
     def limb(s, ink, cam, pts, radii, col, end=None, soft=.35):
         Q = cam.many(pts); a, b, c = Q[0][:2], Q[1][:2], Q[2][:2]; P = curve([a, lerp(a, b, .55), b + (lerp(a, c, .5) - b) * .06, lerp(b, c, .45), c], 8); S = np.interp(np.linspace(0, 1, len(P)), [0, .5, 1], Q[:, 2]); R = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(radii)), radii) * S; return P, R, S

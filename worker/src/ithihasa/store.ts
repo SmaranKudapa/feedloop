@@ -18,7 +18,7 @@ import { CHAPTER, FORMAT_EPISODE, FORMAT_SHORT, episodeProblems, episodeSchema, 
 
 /** Channel settings (channels.style.ithihasa): the narrator and the weekly series. day: 0 = Sunday. long: its parts are 5-6 minute episodes that go out
  *  at episode_time besides the daily Short; otherwise a part takes that day's Short. episodes: false = none are made. */
-export interface IthihasaSettings { voice?: string; speed?: number; episodes?: boolean; /** most this channel may use of the Claude plan in 7 days, in the CLI's weight; no new film starts past it */ week_budget?: number; episode_time?: string; series?: { title: string; day: number; about?: string; long?: boolean }[] }
+export interface IthihasaSettings { voice?: string; speed?: number; episodes?: boolean; /** 1 = one episode a week for the whole channel, the long series take turns; without it every long series has one a week */ episodes_per_week?: number; /** most this channel may use of the Claude plan in 7 days, in the CLI's weight; no new film starts past it */ week_budget?: number; episode_time?: string; series?: { title: string; day: number; about?: string; long?: boolean }[] }
 export const settingsOf = (c: Pick<Channel, 'style'>): IthihasaSettings => ((c.style as any)?.ithihasa ?? {}) as IthihasaSettings;
 export const planOf = (spec: any): IthihasaPlan | null => spec?.custom?.ithihasa?.plan ?? null;
 export const episodeOf = (spec: any): IthihasaEpisode | null => { const p = spec?.custom?.ithihasa?.plan; return isEpisode(p) ? p : null; };
@@ -93,7 +93,14 @@ export const episodeSeed = (series: string) => ({ template: FORMAT_EPISODE, hook
  */
 export async function startEpisodes(channel: Channel): Promise<number> {
   const set = settingsOf(channel); if (set.episodes === false || !channel.autopilot || (channel as any).status !== 'active') return 0; let n = 0;
-  for (const s of (set.series ?? []).filter((x) => x.long)) {
+  let long = (set.series ?? []).filter((x) => x.long);
+  if (set.episodes_per_week === 1 && long.length > 1) {
+    // one episode a week: nothing new while one is still being made or waiting for its day, then the series that is behind
+    const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).in('status', ['queued', 'ideating', 'rendering', 'scheduled', 'publishing']); if ((data ?? []).some((p: any) => isEpisodePost(p.spec))) return 0;
+    const open = await activeSeries(channel), done = await Promise.all(long.map(async (x) => { const o = open.find((y) => y.kind === 'ithihasa' && y.title === x.title); return o ? (await episodesOf(o.id)).length : 0; }));
+    long = [long[done.indexOf(Math.min(...done))]];
+  }
+  for (const s of long) {
     const open = (await activeSeries(channel)).find((x) => x.kind === 'ithihasa' && x.title === s.title), eps = open ? await episodesOf(open.id) : [];
     if (eps.some((e) => e.status !== 'published')) continue;
     // a part that is written but not linked yet, or waiting to be written

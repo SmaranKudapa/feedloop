@@ -11,7 +11,7 @@ tags: ["how-it-works"]
 
 One film is made at a time. If the Claude plan limit is reached, the film keeps its state and goes on later.
 ## Weekly episodes
-Series marked `long` in the settings (Mahabharata on Thursday, Ramayana on Sunday) get a 5 to 6 minute episode in wide picture, on top of the daily Short. Hanuman Chalisa parts take Tuesday's Short.
+One episode a week, on Sunday: 5 to 6 minutes in wide picture, always the next part of a series marked `long` in the settings. With `episodes_per_week: 1` the Mahabharata and the Ramayana take turns (the one with fewer parts goes next). Three Shorts a week on the days in `style.post_days` (Tuesday, Thursday, Saturday); Tuesday's is the next part of the Hanuman Chalisa.
 
 1. **Written as a whole** (`planEpisode` in `store.ts`): what happens next in the texts, three ways to build it, then 5 or 6 chapters with every shot. The narrator may speak through at most half of it. Checked against the source by a second agent and watched once by a first-time viewer.
 2. **Filmed chapter by chapter.** Each chapter is its own film job with the same narrator, director and critic as a Short, compared with `reference-wide.jpg` (the sample scene `films/eye.py`). Later chapters see and reuse what earlier ones drew. A chapter that isn't good enough is made again without touching the others.

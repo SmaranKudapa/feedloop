@@ -7,6 +7,7 @@
 SAY=folder with say.json and the narration."""
 import sys, os, json, copy, importlib.util
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import anatomy
 from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
 import creatures as _K, beasts as _B, toon as _T, text as _X
 from text import title, name
@@ -40,10 +41,14 @@ def fly(p, d=1, pitch=1.15, t=0., reach_=1., **k):
     """Flying flat out to screen right (d=1) or left: body stretched, one fist ahead. p: the chest's place."""
     R = rotZ(-pitch * d); y = .95 * d; w = math.sin(t * 5) * .03; hip = np.asarray(p, float) - R @ V(0, .34, 0); f = R @ V(0, 1, 0); return {**dict(hip=hip, yaw=y, tilt=R, head=(y * .9, -.1, 0), handR=np.asarray(p, float) + f * .72 * reach_ + V(0, .02 + w, .18), handL=hip + R @ V(.05, .05, 0) + V(0, -.12, -.12), gripR='fist', gripL='fist', footL=hip - f * .74 + V(0, .05 + w, .05), footR=hip - f * .66 + V(0, -.10 - w, -.05), wind=(-1.1 * d, .1, 0), hairwind=(-.7 * d, .1)), **k}
 def archer(pen, x=0., z=0., yaw=1.2, pull=1., up=0., k=.85, bowhand=None, y=0., h=.75, nocked=True, fire=False, t=0., **q):
-    """Drawing a bow, aimed where he faces: arms, elbow, grips and the bow itself. pull 0..1; up tilts the aim. The bow is held in the farther hand, so the face stays free. Release: pull=0 and nocked=False (the hand flies back past the ear)."""
-    far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if near == 'L' else -1; r = rotY(yaw); S_ = V(x, y + h + .40, z); f = r @ V(0, math.sin(up), math.cos(up)); side = r @ V(s_, 0, 0); a = S_ - side * .16 + f * .47; b = S_ - side * .02 + f * lerp(.40, .10, pull) + V(0, .03 - .10 * max(0, up), 0)
-    if not nocked and pull <= 0: b = S_ + side * .06 - f * .10 + V(0, .02, 0)  # just released: the hand has flown back past the ear
-    return {**stand(x, z, yaw, h, y=y, w=.15), 'hand' + far: a, 'hand' + near: b, 'elbow' + near: (s_ * .55, -.12, -1), 'elbow' + far: (-s_ * .3, -1, 0), 'gripL': 'fist', 'gripR': 'fist', 'head': (yaw * .92, -.05 - up * .4, 0), 'held': held(lambda J: bow(pen, J, far, near, k=k, nocked=nocked, fire=fire, t=t), **{far: ('dir', math.copysign(1, math.sin(yaw) or 1) * .2, .1, .5), near: ('dir', -math.copysign(1, math.sin(yaw) or 1) * .5, .3, .4)}), **q}
+    """Drawing a bow at something in the direction yaw, the way archers stand: side on to the target, feet and shoulders in one line with it, looking over the front shoulder; the front arm straight,
+    the string hand at the jaw, its elbow straight behind the arrow at shoulder height. pull 0..1 opens the chest and draws; up tilts the aim. The bow is in the hand that keeps the chest towards us.
+    Release: pull=0 and nocked=False (the string hand has flown back past the ear)."""
+    far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if far == 'L' else -1; gone = not nocked and pull <= 0; w = 1. if gone else cl(pull, 0, 1.15)
+    hipy = yaw - s_ * 1.33; turn = s_ * lerp(.62, .0, w) ; f = rotY(yaw) @ V(0, math.sin(up), math.cos(up)); B = rotY(hipy + turn); lean = -s_ * up * .55; C = V(x, y + h, z) + rotY(hipy) @ rotZ(-lean) @ V(0, .33, 0); H_ = C + V(0, .275, 0) - rotY(yaw) @ V(0, 0, .02)
+    front = C + B @ rotZ(-lean) @ V(s_ * .215, .05, .0); jaw = H_ + V(0, -.108, 0) + f * .045 + B @ V(0, 0, .055); a = front + f * lerp(.40, .515, w); a = jaw + f * max(.2, (a - jaw) @ f)  # bow hand, arrow and jaw in one line
+    b = lerp(a - f * .17, jaw, w) if not gone else jaw - f * .10 + V(0, .03, 0) + B @ V(0, 0, .03); back_ = B.T @ (-f + V(0, lerp(-.75, .22, ease(w, .15, .8)), 0)); front_ = B.T @ (V(0, -1, 0) - rotY(yaw) @ V(0, 0, .1))
+    return {**stand(x, z, hipy, h, y=y, w=.17), 'twist': turn, 'lean': (lean, 0), 'hand' + far: a, 'hand' + near: b, 'elbow' + near: tuple(back_), 'elbow' + far: tuple(front_), 'gripL': 'fist', 'gripR': 'fist', 'head': (yaw, -.05 - up * .5, 0), 'prop3': dict(kind='bow', far=far, near=near, k=k, nocked=nocked, fire=fire), 'held': held(lambda J: bow(pen, J, far, near, k=k, nocked=nocked, fire=fire, t=t), **{far: ('dir', math.copysign(1, math.sin(yaw) or 1) * .2, .1, .5), near: ('dir', -math.copysign(1, math.sin(yaw) or 1) * .5, .3, .4)}), **q}
 def onhand(J, sd, who, r):
     """Where a round thing of radius r (pixels) sits on an upturned palm."""
     return J['P' + sd][-1] + V(0, -who.hand * J['S'] * .55 - r * .75)
@@ -65,7 +70,7 @@ def _spy(s, pen, cam, p, t=0.):
     J = _draw(s, pen, cam, p, t)
     if REC['on']:
         h = cam(J['head']); sc = pen.c.getTotalMatrix(); z = sc.getScaleX(); tr = (sc.getTranslateX(), sc.getTranslateY()); q = lambda P: (float(P[0]) * z + tr[0], float(P[1]) * z + tr[1])
-        REC['people'].append(dict(cam=cam, place=REC['place'], canvas=(round(sc.getScaleX(), 3), round(sc.getTranslateX()), round(sc.getTranslateY())), far=float((np.asarray(p['hip'], float) - cam.p) @ cam.f), who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
+        REC['people'].append(dict(body3=anatomy.faults(s.size_(), J, p) if s.legs and 'wantL' in J else [], cam=cam, place=REC['place'], canvas=(round(sc.getScaleX(), 3), round(sc.getTranslateX()), round(sc.getTranslateY())), far=float((np.asarray(p['hip'], float) - cam.p) @ cam.f), who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR', 'elL', 'elR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
     return J
 _T.Toon.draw = _spy
 def _mv(fn, kind, ix, isz=None):
@@ -122,7 +127,7 @@ def check(film, out):
     L = list(F.values())
     for q in L:  # one odd frame in a fast fall is not a fault; the approved Bhim film sets the bar
         if q['kind'] in ('slides',) and (q['times'] < 3 or q['worst'] < .010): q['must'] = False
-        if q['kind'] == 'reach' and q['times'] < 3: q['must'] = False
+        if q['kind'] in ('reach', 'body') and q['times'] < 3: q['must'] = False
         if q['kind'] == 'floats' and q['times'] >= 6: q['must'] = True  # a jump is short; this is somebody left in the air
         q['times'] = int(q['times'])
     r = dict(seconds=round(film.T, 2), shots=[dict(name=n, at=round(float(film.start[i]), 2), seconds=film.shots[i][0]) for i, n in enumerate(film.names)], findings=sorted(L, key=lambda q: (not q['must'], q['shot'])), measured={k: round(a / b, 4) if b else 1. for k, (a, b) in N.items()}, spoken=round(sum(e - a for a, e, _ in film.said), 1)); json.dump(r, open(out, 'w'), indent=1, ensure_ascii=False); return r
@@ -149,6 +154,9 @@ def check_shot(film, only, step=1 / 6):
                 y_ = min(q['J']['foL'][1], q['J']['foR'][1]); (q['legs'] and pl and pl[0] not in ('sea', 'nagaloka') and not q['p'].get('ride') and q['p'].get('tilt') is None and .10 < y_ < 1.2 and abs(float(q['J']['hip'][1] - y_) - .70) < .12) and add(k, t, 'floats', w[0], f'{w[0]} stands in the air, feet {y_ * 100:.0f} cm above the ground (ride=True if something carries them)', y_, False)
             for i, (w, q) in enumerate(a.items()):
                 r = b.get(w); who = w[0]; J = q['J']
+                for what, v in q['body3']: 'reach' in what or v < .012 or add(k, t, 'body', who, f'{who}: {what} by {v * 100:.0f} cm (a real body cannot do this: move the hand or foot to where it could really be, or turn the body)', v, v > .05)
+                for sd in 'LR':
+                    if r: e_, h_ = (float(np.linalg.norm((r['J'][x + sd] - r['J']['hip']) - (J[x + sd] - J['hip']))) for x in ('el', 'ha')); e_ > .16 and e_ > 2.2 * h_ and add(k, t, 'elbow', who, f'{who}: an elbow flips over between two frames, because the hand passes through the head or the body: send it round', e_, False)
                 for sd in 'LR':
                     h = q['p'].get('hand' + sd)
                     if h is not None and not isinstance(h[0], str): N['grips'][1] += 1; m = float(np.linalg.norm(np.asarray(h, float) - J['ha' + sd])); N['grips'][0] += m < .07; m >= .07 and add(k, t, 'reach', who, f'{who}: the {"left" if sd == "L" else "right"} hand is asked to be {m * 100:.0f} cm further than the arm can reach', m, m > .25)
@@ -183,6 +191,7 @@ def check_shot(film, only, step=1 / 6):
         for u in np.arange(.1, max(.15, d - .1), .5): t = float(film.start[k] + u); a = small(t); (a.mean() < 7) and u > .4 and add(k, t, 'black', '', 'the picture is black', 2); (a.reshape(-1, 3).std(0).mean() < 5) and .3 < u < d - .3 and add(k, t, 'blank', '', 'the picture is one flat colour', 2); (np.abs(small(min(t + .25, film.T - .01)) - a).mean() < .05) and add(k, t, 'frozen', '', 'nothing at all moves', 2)
     return F, N
 def main(a):
+    if os.environ.get('SOLID') == '1': import solid; solid.on()  # everybody as a true solid, painted flat
     film = Film(a[1]); cmd = a[2]
     if cmd == 'shots':
         os.makedirs(a[3], exist_ok=True); only = a[4].split(',') if len(a) > 4 and a[4] else None

@@ -77,10 +77,13 @@ export async function nextSlot(channel: Channel, post?: { id?: string; series_id
     times = times.filter((t) => +t.slice(0, 2) >= from && +t.slice(0, 2) < to);
     if (!times.length) times = [`${String(Math.floor((from + to) / 2)).padStart(2, '0')}:00`]; // no posting time in those hours
   }
+  // a channel that doesn't post every day names its weekdays (style.post_days, 0 = Sunday)
+  const d = (channel.style as any)?.post_days, postDays = Array.isArray(d) && d.length ? (d as number[]) : null;
   const now = Date.now();
   const today = localDay(now, channel.timezone).split('-').map(Number);
   for (let day = 0; day < 60; day++) {
     const base = new Date(Date.UTC(today[0], today[1] - 1, today[2] + day));
+    if (postDays && !postDays.includes(base.getUTCDay())) continue;
     for (const t of times) {
       const [hh, mm] = t.split(':').map(Number);
       const slot = localToUtc(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), hh, mm, channel.timezone);

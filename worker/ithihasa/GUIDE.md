@@ -28,6 +28,10 @@ def score(m, S, L):           # m: mixer, S['meet']: when that shot starts, L[i]
 ## Space
 Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is `W` x `H`: 1080x1920 for a Short, 1920x1080 for a chapter of a weekly episode (always use W and H, never the numbers): `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
 In a Short, captions sit at y 1600: keep faces and hands above y 1480. In a wide chapter they sit at y 965: keep faces above y 880. Fill the frame: a figure's head-to-knee usually takes half the height or more; in the wide picture that means the camera stands 1.0 to 2.3 m from the people who matter. Titles and names place themselves.
+**One place per scene, decided once.** At the top of the file write down where things are, in metres (`TREE = V(6.7, 0, -.7)`, `MARK = V(1, 0, 0)`), and let every shot look at that same place from somewhere else, as `films/eye.py` does. The camera travels; people and things stay where they are.
+These places go all the way round, so the camera may stand anywhere and circle: `forest ashram battlefield himalaya sea shore ground`. `clear=[(x, z, r)]` keeps trees out of where the scene plays. These are painted from the front only (stay within half a radian of straight on): `palace bank nagaloka cave lanka city`.
+Nothing hangs in the air: leaves need a branch, a branch needs a trunk, a trunk stands on the ground (`bigtree`; `perchtree(c, cam, foot, tip, t)` has a bough that ends exactly at `tip`, for whoever sits there). A sitting bird's feet are ON the bough.
+Several people in one picture: `together(pen, c, cam, [('rama', pose), ('sita', pose)], t)` draws them from far to near with their shadows.
 Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 
 ## People
@@ -42,6 +46,8 @@ Pose = a dict:
 - `upL/upR` place the upper pair of a four-armed god; `heads=0..1` spreads Ravan's other nine; `halo=0..1`; `tailpts=[places]` steers a monkey's tail; `ride=True` for someone standing on something that moves.
 Ready poses: `stand(x, z, yaw, h=.75)` (children h=.56), `walk(x0, z0, yaw, metres)`, `steps(a, b, k)`, `pivot(angle)`, `kneel()`, `sit()`, `fly(p, d)`, `archer(pen, x, z, yaw, pull)` (always use it for drawing a bow). Merge: `{**stand(0, 0, .2), 'handR': V(...)}`.
 An arm reaches .53 m from the shoulder (y 1.11, x ±.2; a child .37 m from .82), a leg .72 m from the hip (a child .48). Check reach before you place a hand.
+The skeleton (`anatomy.py`) keeps to what a body can do, in any movement: an elbow folds to 144 degrees and swings out of the way of the head and the chest, a hand goes round the body instead of through it, a shoulder turns about 50 degrees back, a neck about 80 degrees to the side (for more, turn the body too), a raised arm lifts its shoulder, knees bend forward and pass each other. The check reports what is left as `body` and `elbow`. So give the hands true places and let the elbows find their own; set `elbowL/R` only when the action needs it.
+Think how the thing is really done before you pose it. An archer stands side on to the target with the front arm straight, the string at the jaw and the elbow straight behind (`archer` does all this from the aim direction); a mace swings from the hips; a rope is pulled with the whole weight leaning back.
 
 ## Moving truthfully
 - Anything that travels along the ground uses `walk(...)` with s = speed * t (stroll .9 m/s, march 1.4, run 3.5 with `L=.9, lift=.22, arms=.4`), or `steps`. Never move `hip` with planted feet far away, never slide feet.
@@ -59,7 +65,7 @@ Helpers: `ease back eout ein keys lerp blend shake seen(c, a, draw) scaled(c, ca
 
 ## Ways of looking (cine.py; `films/eye.py` shows most of them in use)
 Every shot is a choice of how to look. A `draw` is a function without arguments that paints.
-- Cameras: `move(t, (0, pos, at, lens, roll), (2., ...))` travels between places. `orbit(at, r, angle, h, lens)` circles. `dollyzoom(at, r0, r1, k)` stretches the world behind somebody. `above(x, z, h)` looks down, `below(x, z, d)` looks up from the ground, `behind(p, toward)` looks past a shoulder. When a camera looks from the side or circles, draw the PLACE with `stage(cam)` and the people with `cam`.
+- Cameras: `move(t, (0, pos, at, lens, roll), (2., ...))` travels between places. `orbit(at, r, angle, h, lens)` circles. `dollyzoom(at, r0, r1, k)` stretches the world behind somebody. `above(x, z, h)` looks down, `below(x, z, d)` looks up from the ground, `behind(p, toward)` looks past a shoulder. The place, the people and the props of one picture always use the SAME `cam`; two cameras in one picture make people slide over the ground.
 - Several pictures: `panels(c, [draw, draw, draw], t)` cuts the frame with slanted lines, each picture sliding in (zoom=(i, k) lets one take over). `inset(c, (x, y, w, h), draw)` frames a far place or a memory. `through(c, path, draw)` looks through a hole, leaves, a ring.
 - Eyes: `eyes(c, open)` is seeing through somebody's eyelids. `into(c, point, k)` falls into a point (an eye, a jewel, a drop). `iris(c, p, r)` closes on one thing. `bars(c, k)` narrows the picture before a face-off.
 - How a layer looks: `soft(c, draw, r)` out of focus, `silhouette(c, draw)` a black shape, `tone(c, draw, col, k)` one colour (memory, dream, dread), `mirror(c, y, draw, a, t=t)` the reflection in water, `trail(draw_at, t)` speed.
@@ -71,6 +77,7 @@ These are a start, not a list to tick off. Think of what the moment IS and find 
 - Use the width. Put the hero on one third and what he faces on the other two. Let a thing cross the whole frame. Show cause and effect, or two places, at the same time. Give the grand scene real distance: tiny people, a horizon, things close to us rushing past.
 - Never leave somebody small in the middle of an empty field. Come close, or make the emptiness the point and fill the rest with sky, crowd, weather or light.
 - At least five clearly different ways of looking in every chapter, one of them your own invention.
+- Chapter 1 opens without a word: 6 to 8 seconds of slow camera across the place where the story happens, the music, and the title in big letters in the middle (`title(c, ['The Title'], a, y=H * .5, s=200)`). The first spoken line comes in the next shot.
 - Most of it has no words: every action must be readable without the narrator. Set up, act, react. Give the great moments 5 to 9 seconds.
 - Music carries it: change the mood with the story, leave near silence before the biggest moment, and let the last sound ring; it runs on into the next chapter.
 

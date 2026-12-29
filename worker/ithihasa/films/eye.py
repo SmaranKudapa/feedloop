@@ -2,7 +2,7 @@
 look at ONE real place: the tree, the bough, the bird and every person keep their spot (metres) from the first shot to the last. Copy that habit.
     FILM=wide SAY=folder python3 studio.py films/eye.py sheet out.jpg 24 4"""
 from studio import *
-import music as mu
+import music as mu; from text import put as _put, font, CREAM
 
 # ---- the place, once and for all
 TREE = V(6.7, 0, -.7); BIRD = V(4.5, 3.15, .30)          # the big tree; the bird stands on its bough, which reaches towards the archers
@@ -36,11 +36,16 @@ def loosehead(pen, c, hs, Z, lw):
     pen.shape(smooth([hs(-.12, -.22), hs(.10, -.24), hs(.09, .02), hs(-.09, .02)]), '#f0dcb4', lw, Z * .02); pen.shape(smooth([hs(.12, .10), hs(.34, .04), hs(.36, -.07), hs(.14, -.04)]), '#e8b84a', lw, Z * .02); pen.shape(smooth([hs(-.17, .02), hs(-.08, .19), hs(.10, .18), hs(.18, .04), hs(.08, -.10), hs(-.10, -.10)]), '#f4e4c8', lw, Z * .03); e = hs(.07, .05); pen.shape(oval(e, Z * .058, Z * .058), '#fff8e8', lw); pen.dot(e, Z * .034, '#1a0a14'); c.drawCircle(float(e[0] - Z * .012), float(e[1] - Z * .012), Z * .010, paint('#ffffff'))
 def waiting(x, t, i, z=0., **k): return {**alive({**stand(x, z, .9), 'head': (1.1, -.32, 0)}, t, i), **k}
 
+# ---------------------------------------------------------------- 0. the place, the music and the name of the story: nobody speaks yet
+def opening(c, t, d):
+    cam = move(t, (0, (-6.5, 4.3, 8.6), (-3.0, 3.4, -4), 1.15, -.02), (d, (2.2, 2.5, 6.6), (3.6, 2.35, -.6), 1.25, 0), e=lambda u: u * (1.7 - .7 * u))
+    grove(c, cam, t); motes(c, cam, t, 60, (7, 3, 5), V(1.5, 2.2, 1), '#fff4c0', 5, .016, .8); a = ease(t, .9, 1.9) * (1 - ease(t, d - 1.3, d - .5)); s = 1.06 - .06 * ease(t, .9, 2.6) + .012 * t
+    if a > 0:
+        c.save(); c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-W / 2, -H / 2); glow(c, (W / 2, H * .47), 900, '#0c3a40', .50 * a); title(c, ['What Do You See?'], a, y=H * .50, s=212); _put(c, 'MAHABHARATA', W / 2, H * .50 - 215, font('title', 46), CREAM, a, 14, 14, True); c.restore()
 # ---------------------------------------------------------------- 1. from the bird out to the whole place: the camera travels, nothing else does
 def perch(c, t, d):
     cam = move(t, (.5, BIRD + V(-.55, .32, 1.15), BIRD + V(-.10, .22, 0), 1.25, .05), (d - .9, (1.35, 1.85, 5.6), (1.50, 1.60, 0), 1.42, 0)); pen = Soft(c, LIGHT); grove(c, cam, t)
-    L = [(w, waiting(x, t, i, .10 * (i % 2), face=('awe', 'happy', 'smug', 'calm', 'calm')[i])) for i, (w, x) in enumerate(LINE.items())] + [('drona', {**alive({**stand(2.5, .5, -1.2), 'handL': V(2.86, 1.42, .40), 'head': (-1.0, 0, 0)}, t, 7), 'gripL': 'point'})]; together(pen, c, cam, L, t)
-    title(c, ['What Do', 'You See?'], ease(t, .2, .6) * (1 - ease(t, 2.0, 2.4)))
+    L = [(w, waiting(x, t, i, .10 * (i % 2), face=('awe', 'happy', 'smug', 'calm', 'calm')[i])) for i, (w, x) in enumerate(LINE.items())] + [('drona', {**alive({**stand(2.5, .5, -.55), 'handL': V(2.86, 1.42, .40), 'head': (-1.0, 0, 0)}, t, 7), 'gripL': 'point'})]; together(pen, c, cam, L, t)
 # ---------------------------------------------------------------- 2. the teacher, from the ground: he, the tree and the bird in one picture
 def teacher(c, t, d):
     cam = move(t, (0, (1.45, .80, 2.35), (3.05, 1.70, 0), 1.18, .04), (d, (1.75, .74, 2.05), (3.10, 1.72, 0), 1.18, .0)); pen = Soft(c, LIGHT); grove(c, cam, t); u = back(t, .35, .8); a = ease(t, 2.6, 3.1); up = V(2.69, 1.47, .43)
@@ -111,7 +116,7 @@ def proud(c, t, d):
     X = MARK[0]; cam = move(t, (0, (X - .15, 1.34, 1.75), (X - .15, 1.24, 0), 1.2), (d, (X - .35, 1.36, 2.5), (X - .45, 1.14, 0), 1.25)); grove(c, cam, t, 'gold', head=(0, -9, 0)); pen = Soft(c, LIGHT); k = ease(t, .1, .7)
     clap = lambda x, z: {'handR': V(x + .10, 1.12 + .05 * math.sin(t * 16), z + .38), 'handL': V(x + .20, 1.16 - .05 * math.sin(t * 16), z + .36), 'gripL': 'flat', 'gripR': 'flat'}
     together(pen, c, cam, [('yudhishthira', {**alive(stand(-1.0, -1.0, .5), t, 1), 'face': 'happy', **clap(-1.0, -1.0)}), ('ashwatthama', {**alive(stand(-1.75, -1.1, .5), t, 5), 'face': 'happy', **clap(-1.75, -1.1)}), ('arjuna', {**stand(X + .30, 0, -.85), 'lean': (0, .10 * k), 'head': (-.8, .22 * k, 0), 'face': blend('calm', 'happy', k), 'handR': V(X + .10, .98, .30), 'handL': V(X + .18, 1.02 + .01 * math.sin(t * 2), .30), 'gripR': 'flat', 'gripL': 'flat'}),
-        ('drona', {**stand(X - .34, .02, .85), 'lean': (0, .06 * k), 'head': (.9, .10 + .03 * math.sin(t * 2), 0), 'face': blend('calm', 'happy', k), 'handL': lerp(V(X - .05, .9, .3), V(X + .20, 1.42, .16), back(t, .15, .8, 1.1)), 'gripL': 'flat', 'elbowL': (.5, .2, 1), 'handR': V(X - .52, .92, .2)})], t); petals(c, t, 26)
+        ('drona', {**stand(X - .34, .02, .85), 'lean': (0, .06 * k), 'head': (.9, .10 + .03 * math.sin(t * 2), 0), 'face': blend('calm', 'happy', k), 'handL': lerp(V(X - .05, .9, .3), V(X + .05, 1.135, .0), back(t, .15, .8, 1.1)), 'gripL': 'flat', 'handR': V(X - .52, .92, .2)})], t); petals(c, t, 26)
 # ---------------------------------------------------------------- 15. one archer on the bank, and his reflection
 def last(c, t, d):
     cam = move(t, (0, (.25, .62, 2.9), (.1, .80, 0), 1.2), (d, (.0, .72, 4.6), (.0, .85, 0), 1.2)); y = float(cam((0, 0, .30))[1]); far = float(cam((0, 0, -.6))[1])
@@ -119,12 +124,12 @@ def last(c, t, d):
         sky(q, cam, t, 'dusk', sun=(1.2, 10., -120)); hills(q, cam, 'dusk', 2); floor(q, cam, '#5a2450', disc(900, 0, 0)); silhouette(q, lambda: (q.drawRect(skia.Rect.MakeLTRB(-20, far, W + 20, y + 3), paint('#1a0a24')), WHO['arjuna'].draw(Soft(q), cam, archer(Soft(q), 0, 0, 1.2, ease(t, .3, 1.6), .25, face='calm', hairwind=(.3 + .08 * math.sin(t * 2), .1), wind=(.6, .15, 0), t=t), t), [fern(q, cam, (x, 0, .12), .42 + .1 * (i % 3), t + i, '#1a0a24') for i, x in enumerate((-4.6, -3.4, -2.2, 2.4, 3.3, 4.5))]), '#1a0a24')
     up_(c); c.drawRect(skia.Rect.MakeLTRB(0, y, W, H), paint(shader=lin((0, y), (0, H), (0, '#a8406a'), (1, '#3a2560')))); mirror(c, y, up_, .62, '#6a3272', t); fade(c, ease(t, d - .6, d))
 
-SHOTS = [(5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .3)]), (3.4, lineup), (2.2, ask), (4.8, sees, [(2, .2)]), (2.6, aside, [(3, .1)]), (6.4, others, [(4, .3)]), (3.8, ready, [(5, .5)]), (5.8, focus, [(6, .4), (7, 3.0)]), (2.1, loose, [(8, .05)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(9, .5)]), (6.0, last, [(10, .5)])]
+SHOTS = [(7.4, opening), (5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .3)]), (3.4, lineup), (2.2, ask), (4.8, sees, [(2, .2)]), (2.6, aside, [(3, .1)]), (6.4, others, [(4, .3)]), (3.8, ready, [(5, .5)]), (5.8, focus, [(6, .4), (7, 3.0)]), (2.1, loose, [(8, .05)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(9, .5)]), (6.0, last, [(10, .5)])]
 
 def score(m, S, L):
     T = sum(q[0] for q in SHOTS); B = mu.bed; f = m.fx
-    B(m, 0, S['teacher'], 'wonder', drums=False); B(m, S['teacher'], S['ask'], 'heroic', build=.6); B(m, S['ask'], S['ready'], 'playful'); B(m, S['ready'], S['focus'] + 1.2, 'mystery'); B(m, S['bonk'], S['proud'], 'playful', g=.8); B(m, S['proud'], S['last'], 'heroic', g=.8); B(m, S['last'], T, 'devotional', drums=False)
-    f(mu.shimmer(), .1, .3); mu.sting(m, 3.0, 'reveal'); f(mu.whoosh(.35), S['teacher'] + .3, .3); [f(mu.strings(38 + i, .5, 900, .05, .1), S['lineup'] + .1 + i * .30, .10) for i in range(5)]; [f(mu.wood(60 + 3 * i), S['lineup'] + .5 + i * .30, .22) for i in range(5)]
+    B(m, 0, S['perch'] + .2, 'devotional', drums=False); f(mu.shankh(2.6), .25, .20); mu.sting(m, 1.2, 'reveal'); B(m, S['perch'], S['teacher'], 'wonder', drums=False); B(m, S['teacher'], S['ask'], 'heroic', build=.6); B(m, S['ask'], S['ready'], 'playful'); B(m, S['ready'], S['focus'] + 1.2, 'mystery'); B(m, S['bonk'], S['proud'], 'playful', g=.8); B(m, S['proud'], S['last'], 'heroic', g=.8); B(m, S['last'], T, 'devotional', drums=False)
+    f(mu.shimmer(), .1, .3); f(mu.shimmer(), S['perch'] - .6, .25); f(mu.whoosh(.35), S['teacher'] + .3, .3); [f(mu.strings(38 + i, .5, 900, .05, .1), S['lineup'] + .1 + i * .30, .10) for i in range(5)]; [f(mu.wood(60 + 3 * i), S['lineup'] + .5 + i * .30, .22) for i in range(5)]
     [f(mu.bell(84 + i * 2, 1), S['sees'] + .55 + i * .38, .10) for i in range(6)]; [f(mu.footstep(), S['aside'] + .8 + i * .44, .25) for i in range(4)]; [f(mu.whoosh(.3), S['others'] + i * .12, .35) for i in range(3)]; mu.sting(m, S['others'] + .7, 'comic'); [f(mu.slide(420, 210, .35), S['others'] + 2.65 + i * .45, .14) for i in range(3)]
     [f(mu.heartbeat(), S['focus'] + i * .87, .5 + .06 * i) for i in range(6)]; f(mu.wind(5., 200, 700), S['focus'], .10); f(mu.riser(1.2), S['focus'] + 4.5, .22); f(mu.twang(), S['loose'] + .95, 1.); f(mu.whizz(.5), S['loose'] + 1.0, .6); f(mu.whoosh(1.1, 400, 3500, .7), S['flight'], .7)
     f(mu.hit(), S['hit_'] + .16, .9); f(mu.wood(48), S['hit_'] + .16, .8); [f(mu.wood(70 + 2 * i), S['hit_'] + .5 + .13 * i, .12) for i in range(4)]; f(mu.thud(.6), S['bonk'] + .75, .7); mu.sting(m, S['bonk'] + .82, 'comic'); f(mu.cheer(1.6), S['proud'] + .3, .14); f(mu.shankh(2.2), S['last'] + 3.6, .16)
