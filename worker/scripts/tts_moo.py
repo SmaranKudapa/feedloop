@@ -8,7 +8,7 @@ Every line is acted: "tone" says how to say it ("quiet, slow, like bad news").
 job.json = { "voice": "Aiden", "lines": [ { "text", "tone", "speed": 1.08, "cut": false, "sounds": {"lead": "led"} } ] }
 Writes out_dir/line-<n>.wav (24 kHz mono) and prints { "lines": [ { "dur", "cutAt", "words": [[word, t0, t1]] } ] }.
 
-- The model improvises, so every line is heard back (faster-whisper): words missing, added or mumbled, or far too long,
+- The model improvises, so every line is heard back (faster-whisper): words missing, added or mumbled, far too long, or a pause in a wrong place,
   and it is spoken again (up to TRIES), and the best take is kept.
 - The same listening gives the time of every word (captions, acts "on a word", cut-offs).
 - Pauses inside a line are kept between GAP and LONGEST, and a dragging line is sped up a little: actors who feel a lot also slow down a lot.
@@ -19,6 +19,7 @@ import soundfile as sf
 
 SR, TRIES, GOOD = 24000, 4, 0.93
 GAP, LONGEST = 0.26, 0.42          # seconds of silence after a sentence inside a line; the longest one anywhere
+REAL = 0.09                        # a silence shorter than this is part of a word, not a pause
 SLOWEST, MAX_TEMPO = 3.9, 1.15     # syllables a second (pauses not counted) below which a line drags; the most it is sped up
 RMS = 0.09
 norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
@@ -30,10 +31,21 @@ def level(a, f=240):
     return np.sqrt((a[:n * f].reshape(n, f) ** 2).mean(1)) if n else np.zeros(0)
 
 
+def soft(a, s=0.008):
+    """No clicks: the clip starts and ends at zero."""
+    n = min(int(s * SR), len(a) // 2)
+    if n:
+        a, r = a.copy(), np.linspace(0, 1, n, dtype=np.float32)
+        a[:n] *= r
+        a[-n:] *= r[::-1]
+    return a
+
+
 def trim(a):
+    """Leaves room before and after: "He", "She" and "This" start with breath, and last sounds fade out slowly."""
     l = level(a)
-    on = np.where(l > 0.03 * max(1e-6, l.max()))[0] if len(l) else []
-    return a[max(0, on[0] * 240 - 480):min(len(a), (on[-1] + 1) * 240 + 1200)] if len(on) else a
+    on = np.where(l > 0.012 * max(1e-6, l.max()))[0] if len(l) else []
+    return soft(a[max(0, on[0] * 240 - 960):min(len(a), (on[-1] + 1) * 240 + 2400)]) if len(on) else a
 
 
 def fit(text, heard):
@@ -69,36 +81,70 @@ def fit(text, heard):
     return out, m.ratio()
 
 
-def pauses(a, words):
-    """Shortens long silences, and leaves a real one after a full stop inside the line."""
+def quiet(a, under, least):
+    """Stretches of silence as (from, to) in samples, not counting the very start and end."""
     l = level(a)
-    q = l < 0.035 * max(1e-6, l.max())
-    cuts, i = [], 0
+    q = l < under * max(1e-6, l.max())
+    runs, i = [], 0
     while i < len(q):
         j = i
         while j < len(q) and q[j]:
             j += 1
-        if j > i and i > 0 and j < len(q):
-            cuts.append((i * 240, j * 240))
+        if j > i and i > 0 and j < len(q) and (j - i) * 240 >= least * SR:
+            runs.append((i * 240, j * 240))
         i = max(j, i + 1)
-    stops = [(w[2], words[k + 1][1]) for k, w in enumerate(words[:-1]) if re.search(r'[.!?]["\')]*$', w[0])]
-    out, last, moved = [], 0, []
-    for x, y in cuts:
-        have = (y - x) / SR
-        stop = any(e - 0.25 <= y / SR and s + 0.25 >= x / SR for e, s in stops)
-        want = min(LONGEST, max(have, GAP)) if stop else min(have, LONGEST)
-        if abs(want - have) < 0.02:
-            continue
-        mid = (x + y) // 2
-        d = int((want - have) * SR)
+    return runs
+
+
+def join(x, y, s=0.012):
+    """Puts two pieces together so the joint can't be heard: both fade to zero where they meet (the length stays exact)."""
+    n = min(int(s * SR), len(x), len(y))
+    if n:
+        r = np.linspace(1, 0, n, dtype=np.float32)
+        x, y = x.copy(), y.copy()
+        x[-n:] *= r
+        y[:n] *= r[::-1]
+    return np.concatenate([x, y])
+
+
+def pauses(a, words):
+    """
+    Shortens long silences and leaves a real one after a full stop inside the line. Never touches a word: the tiny silences inside
+    words ("ra-cc-oon", before a t, k or p) are part of them. Until Dec 29 2026 those were widened near a full stop, which cut the
+    words up (owner: "the narrator's voice has cuts in it in the words"). So a stop gets one pause: the longest one between its two words.
+    """
+    runs = quiet(a, 0.02, REAL)
+    change = {c: LONGEST for c in runs if (c[1] - c[0]) / SR > LONGEST + 0.02}
+    for k, w in enumerate(words[:-1]):
+        if re.search(r'[.!?]["\')]*$', w[0]):
+            v = words[k + 1]
+            lo, hi = w[1] + (w[2] - w[1]) * 0.6, max(w[2] + 0.1, v[1] + (v[2] - v[1]) * 0.2)
+            near = [c for c in runs if c[0] / SR <= hi and c[1] / SR >= lo]
+            c = max(near, key=lambda c: c[1] - c[0]) if near else None
+            if c and (c[1] - c[0]) / SR < GAP - 0.02:
+                change[c] = GAP
+    parts, last, moved = [], 0, []
+    for (x, y), want in sorted(change.items()):
+        mid, d = (x + y) // 2, int((want - (y - x) / SR) * SR)
         if d < 0:
-            out.append(a[last:mid + d // 2]); last = mid + d // 2 - d
+            parts.append(a[last:mid + d // 2])
+            last = mid + d // 2 - d
         else:
-            out += [a[last:mid], np.zeros(d, np.float32)]; last = mid
+            parts += [a[last:mid], np.zeros(d, np.float32)]
+            last = mid
         moved.append((mid / SR, d / SR))
-    out.append(a[last:])
+    out = a[:0]
+    for i, p in enumerate(parts + [a[last:]]):
+        out = join(out, p) if i else p
     shift = lambda t: t + sum(d for m, d in moved if m <= t)
-    return np.concatenate(out), [[w, shift(x), shift(y)] for w, x, y in words]
+    return out, [[w, shift(x), shift(y)] for w, x, y in words]
+
+
+def broken(a, words):
+    """Pauses where nobody would pause: inside a word, or between two words with no comma or full stop ("This is ... a true story").
+    The model does this now and then; such a take is only used if there is no better one."""
+    at = [(w[1] + (w[2] - w[1]) * 0.6, max(w[2] + 0.1, v[1] + (v[2] - v[1]) * 0.2)) for w, v in zip(words, words[1:]) if re.search(r'[.,!?;:\-]["\')]*$', w[0])]
+    return [(p / SR, q / SR) for p, q in quiet(a, 0.02, 0.15) if not any(p / SR <= hi and q / SR >= lo for lo, hi in at)]
 
 
 def tempo(a, k, out):
@@ -106,7 +152,9 @@ def tempo(a, k, out):
         return a
     x, y = f'{out}/t-in.wav', f'{out}/t-out.wav'
     sf.write(x, a, SR)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', x, '-af', f'atempo={k:.4f}', '-ar', str(SR), y], check=True)
+    run = lambda f: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', x, '-af', f, '-ar', str(SR), y]).returncode
+    if run(f'rubberband=tempo={k:.4f}:pitchq=quality') and run(f'atempo={k:.4f}'):  # atempo repeats and drops tiny pieces, which can be heard in a voice
+        raise SystemExit('ffmpeg could not change the speed of a line')
     b, _ = sf.read(y, dtype='float32')
     os.remove(x); os.remove(y)
     return b
@@ -141,7 +189,7 @@ def main():
             heard = [(x.word.strip(), float(x.start), float(x.end)) for q in seg for x in q.words]
             words, same = fit(text, heard)
             long = len(a) / sr / (syl / 4.6 + 0.35 * len(re.findall(r'[.,!?]', text)))
-            score = same - max(0, long - 1.35) * 0.4 - max(0, 0.6 - long) * 0.5
+            score = same - max(0, long - 1.35) * 0.4 - max(0, 0.6 - long) * 0.5 - 0.08 * len(broken(a, words))
             if best is None or score > best[0]:
                 best = (score, a, words, same, k, ' '.join(h[0] for h in heard))
             if score >= GOOD:
@@ -151,6 +199,8 @@ def main():
         score, a, words, same, k, heard = best
         if same < 0.7:
             raise SystemExit(f'the narrator could not say "{text}" (heard "{heard}")')
+        if job.get('keep_raw'):  # only for trying things out
+            sf.write(f'{out}/raw-{n}.wav', a, SR)
         a = a / max(1e-6, np.sqrt((a[np.abs(a) > 0.02 * np.abs(a).max()] ** 2).mean())) * RMS
         a, words = pauses(a, words)
         words[-1][2] = max(words[-1][1] + 0.08, min(words[-1][2], len(a) / SR))
