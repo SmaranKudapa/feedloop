@@ -1,7 +1,7 @@
 ---
 type: "channel-instructions"
 channel: "Moo News"
-updated: "2026-12-25"
+updated: "2026-12-29"
 tags: ["instructions"]
 ---
 # Channel instructions (Moo News)
@@ -9,6 +9,8 @@ tags: ["instructions"]
 The owner's rules for this channel. Every agent follows them first (the reviewer too). **Edit them on the dashboard** (channel → Settings → Channel instructions); this note is a copy and is overwritten.
 
 ## House rules
+- Topics are one simple, absurd thing that happened. The whole story fits in one short first line that sounds made up and needs nothing explained ("This raccoon broke into a liquor store."). Never a story you only care about if you know the subject (a man who got into a golf tournament).
+- The humor has a soul: one character we are on the side of, and one comic idea that gets worse, told like something we all know (at one o'clock he was happy, at two he told a mop he loved it, at three he called his ex). Jokes are the story, not breaks from a list of facts.
 - Every video is one real, harmless story that sounds made up or impossible, from any year. The story part may exaggerate with obvious nonsense; the newspaper and the reveal line are exactly true.
 - The reveal always starts with the same words: "This is a true story."
 - The whole video is funny, not only the end. The middle has at least two extra jokes of different kinds, for example a sudden silence where everyone quietly moves away, or the narrator being cut off by the thing going wrong ("All goo-"). Keep changing which kinds are used and invent new ones.
