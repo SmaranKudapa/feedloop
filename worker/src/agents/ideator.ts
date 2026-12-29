@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, CRUSH_FAMILY, EPIC_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
@@ -10,6 +10,7 @@ import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
 import { planClip } from '../clips/store.js';
 import { planNews } from '../news/store.js';
+import { planEpic } from '../epic/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -262,6 +263,12 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // Moo News is planned from a real story found on the web (news/store.ts)
     if (channelFamily(channel) === NEWS_FAMILY) {
       const r = await planNews(channel, post, run);
+      await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
+    // Ithihasa is written from the source texts (epic/store.ts)
+    if (channelFamily(channel) === EPIC_FAMILY) {
+      const r = await planEpic(channel, post, run);
       await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
       return r;
     }

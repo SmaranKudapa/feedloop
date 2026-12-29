@@ -294,6 +294,27 @@ WHAT THE ENGINE DOES BY ITSELF
   }),
 };
 
+/** Ithihasa: films from the epics, staged shot by shot by a director agent (worker/ithihasa/, epic/). */
+FAMILIES.epic = {
+  id: 'epic', label: 'Animated epics', vaultGroup: 'Epics',
+  about: 'short animated films from the epics: 2D characters on real 3D skeletons, a camera that moves in space, one narrator, every shot staged by hand for its story',
+  ideator: `${STORY_CRAFT.replace(/^HOW A STORY IS TOLD.*$/m, 'HOW A STORY IS TOLD')}
+
+WHAT THIS ENGINE CAN DO (plan for it, a director stages every shot from your words)
+- Anything can happen on screen: the director writes the drawing for each shot. Think like a film-maker: tiny people against huge things, flights over the sea, armies, storms, a city under a river, the inside of a body, a mountain in a palm. Every shot says who does what with body and face, where, in what light, and how the camera sees it.
+- Ready to use: about sixty people (Ram, Sita, Lakshman, Hanuman, Ravan with ten heads, Kumbhakarna, Krishna, the Pandavas, Karna, Bhishma, Draupadi, gods, sages, nagas, soldiers, vanaras), their weapons, horses, elephants, deer, great birds, chariots, a sea monster; forest, hermitage, palace, battlefield, shore, open sea, Lanka (also burning), a royal city, the Himalaya, caves, sky and clouds, the river and Nagaloka; dawn, day, gold, dusk, night, storm, fire. Someone or something new can be drawn too.
+- Weak spots, so plan around them: crowds are simple in the background; two people wrestling or hugging needs a clear pose; long talks between people standing still are dull. Show acts, reactions and consequences.
+- The narrator is one calm, warm voice that speaks slowly (about 2.6 words a second). There are no other voices: people act, gesture and react.`,
+  review: (spec) => { const p = (spec.custom as any)?.epic?.plan; return {
+    script: p ? `${p.shots.map((s: any, i: number) => `${i + 1}. [${s.job}] ${s.line != null ? `"${p.lines[s.line]?.text ?? ''}" ` : '(no words) '}${String(s.see).slice(0, 260)}`).join('\n')}\nThe lesson: ${p.lesson}\nThe funny moment: ${p.comedy}` : undefined,
+    lastFrame: 'the last picture of the story (no end card)',
+    sense: 'someone who knows nothing of the epics understands who wants what, why, and how it ends; what is seen fits what is said at that moment; the lesson grows out of what happened; the funny moment is acted clearly',
+    notRandom: 'Visions in golden light, see-through figures, elephants made of light, going inside a body, sudden scale, speed lines, flashes and dust are the director telling the story.',
+    text: 'the title in the first shot, a name card when somebody important first appears, and the narration a few words at a time near y 1600 with the spoken word on a gold pill',
+    extra: 'By design: flat bright backgrounds, soft-lit figures without heavy outlines, blue or jewel-coloured skin for gods and nagas, simple figures in far crowds. Hold it to the best animated Shorts: a hand that does not touch what it holds, floating or sliding feet, a face hidden behind somebody, limbs through bodies, an empty half of the frame or a stiff figure is a blocker.',
+  }; },
+};
+
 /** Channels whose kind of video has no engine yet. */
 export const NO_FAMILY: Family = {
   id: 'none', label: 'No engine yet',

@@ -1,0 +1,92 @@
+# Ithihasa: one film from the first idea to the queue, without the hourly worker. Push a branch called ithihasa-try.
+# The channel's post is made for real, but nothing is published while the channel is paused.
+name: ithihasa try
+on: { push: { branches: [ithihasa-try] } }
+permissions: { contents: read }
+concurrency: { group: ithihasa-try, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: { contents: read }
+    outputs: { film: '${{ steps.work.outputs.film }}' }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - id: work
+        run: npx tsx scripts/epic-try.ts
+        env:
+          FILM_BRIEF: ${{ runner.temp }}/film/brief.json
+          WORKER_ID: github-actions-try
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film/brief.json' }
+
+  film:
+    needs: run
+    if: needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libegl1 libgl1 fonts-dejavu-core > /dev/null
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film' }
+      - run: npx tsx scripts/epic-film.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: film, path: '${{ runner.temp }}/film-out', if-no-files-found: ignore, retention-days: 14 }
+
+  # Takes the film back: review, upload, schedule, or another try. Runs none of the film's code.
+  deliver:
+    needs: [run, film]
+    if: always() && needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film' }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: film, path: '${{ runner.temp }}/film-out' }
+      - run: npx tsx scripts/epic-deliver.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          WORKER_ID: github-actions-film
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+

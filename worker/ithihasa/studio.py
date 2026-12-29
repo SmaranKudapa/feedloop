@@ -1,0 +1,173 @@
+"""One import for a whole film (from studio import *), and the machine that runs it.
+    python3 studio.py film.py shots  outdir              one contact sheet per shot
+    python3 studio.py film.py look   out.jpg t1 t2 ...   big stills at film times (or shot:seconds, e.g. duel:1.2)
+    python3 studio.py film.py check  report.json         measures the film: feet, hands, faces, stillness, timing
+    python3 studio.py film.py frames dir part parts      the real frames
+    python3 studio.py film.py score  out.wav
+SAY=folder with say.json and the narration."""
+import sys, os, json, copy, importlib.util
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *
+import creatures as _K, beasts as _B, toon as _T, text as _X
+from text import title, name
+FPS = 24; UP = ('dir', 0, -1, .28)
+# ------------------------------------------------ poses people keep needing (moved here from the Bhim film)
+def stand(x=0., z=0., yaw=0., h=.75, w=.10, bob=0., y=0., **k):
+    """Someone standing at (x, z). Children: h=.56."""
+    r = rotY(yaw); return {**dict(hip=V(x, y + h - bob, z), yaw=yaw, footL=V(x, y + .05, z) + r @ V(w, 0, .02), footR=V(x, y + .05, z) + r @ V(-w, 0, .02), head=(yaw, 0, 0)), **k}
+def steps(a, b, k, lift=.09):
+    """From one stance to another in two real steps. a, b: dicts with footL, footR; k 0..1."""
+    u, v = ease(k, 0, .52), ease(k, .46, 1); q = {}
+    for f_, e in (('footL', u), ('footR', v)): q[f_] = lerp(np.asarray(a[f_], float), np.asarray(b[f_], float), e) + V(0, lift * math.sin(math.pi * e), 0)
+    return q
+def pivot(a, w=.17, ss=1.25, x=0., z=0.):
+    """Feet for someone spinning on the spot, a = the angle turned: each foot stands still, then hops round to catch up."""
+    q = {}
+    for f_, o, k in (('footL', 0., 1), ('footR', .5, -1)): v = a / ss + o; n = math.floor(v); u = ease((v - n) / .45); an = ss * (n + u - o); q[f_] = V(x, 0, z) + rotY(an) @ V(k * w, 0, .02) + V(0, .05 + .06 * math.sin(math.pi * u), 0)
+    return q
+def kneel(x=0., z=0., yaw=0., y=0., **k):
+    """Down on one knee."""
+    r = rotY(yaw); return {**dict(hip=V(x, y + .46, z), yaw=yaw, footL=V(x, y + .05, z) + r @ V(.12, 0, .34), footR=V(x, y + .08, z) + r @ V(-.10, 0, -.34), kneeL=(.2, .3, 1), kneeR=(-.15, -.6, 1), head=(yaw, .1, 0)), **k}
+def sit(x=0., z=0., yaw=0., y=0., **k):
+    """Cross-legged on the ground (hands on the knees). On a throne: sit(..., y=seat) with your own feet."""
+    r = rotY(yaw); o = V(x, y, z); return {**dict(hip=o + V(0, .14, 0), yaw=yaw, footL=o + r @ V(-.16, .06, .26), footR=o + r @ V(.16, .06, .30), kneeL=(1.2, .1, .3), kneeR=(-1.2, .1, .3), head=(yaw, 0, 0), handL=o + r @ V(.33, .30, .26), handR=o + r @ V(-.33, .30, .26), gripL='flat', gripR='flat'), **k}
+def fly(p, d=1, pitch=1.15, t=0., reach_=1., **k):
+    """Flying flat out to screen right (d=1) or left: body stretched, one fist ahead. p: the chest's place."""
+    R = rotZ(-pitch * d); y = .95 * d; w = math.sin(t * 5) * .03; hip = np.asarray(p, float) - R @ V(0, .34, 0); f = R @ V(0, 1, 0); return {**dict(hip=hip, yaw=y, tilt=R, head=(y * .9, -.1, 0), handR=np.asarray(p, float) + f * .72 * reach_ + V(0, .02 + w, .18), handL=hip + R @ V(.05, .05, 0) + V(0, -.12, -.12), gripR='fist', gripL='fist', footL=hip - f * .74 + V(0, .05 + w, .05), footR=hip - f * .66 + V(0, -.10 - w, -.05), wind=(-1.1 * d, .1, 0), hairwind=(-.7 * d, .1)), **k}
+def onhand(J, sd, who, r):
+    """Where a round thing of radius r (pixels) sits on an upturned palm."""
+    return J['P' + sd][-1] + V(0, -who.hand * J['S'] * .55 - r * .75)
+def shake(t, a, f_=14): return V(noise1(t * f_, 1), noise1(t * f_, 2), 0) * a
+def tint(who, col, k): b = copy.copy(who); b.__dict__['skin'] = mix(who.skin, col, k); return b
+def seen(c, a, draw):
+    """Draws something see-through (a 0..1): visions, memories, fading away."""
+    p = skia.Paint(); p.setAlphaf(float(cl(a))); c.saveLayer(None, p); draw(); c.restore()
+def scaled(c, cam, p, k, draw):
+    """Draws draw() k times bigger, growing from the ground point p (giants: Hanuman growing, Kumbhakarna)."""
+    q = cam(p); c.save(); c.translate(float(q[0]), float(q[1])); c.scale(float(k), float(k)); c.translate(-float(q[0]), -float(q[1])); draw(); c.restore()
+def fade(c, k, col='#0a0610'): k > 0 and c.drawPaint(paint(col, cl(k)))
+def flash(c, k, col='#fffbe8'): k > 0 and c.drawPaint(paint(col, cl(k)))
+# ------------------------------------------------ measuring: every figure and every animal reports where it is
+REC = dict(on=False, people=[], movers=[])
+_name = lambda s: getattr(s, 'info', None) and s.info.get('name') or next((k for k, w in WHO.items() if w is s or w.skin == s.skin and w.wear == s.wear), 'someone')
+_draw = _T.Toon.draw
+def _spy(s, pen, cam, p, t=0.):
+    J = _draw(s, pen, cam, p, t)
+    if REC['on']:
+        h = cam(J['head']); sc = pen.c.getTotalMatrix(); z = sc.getScaleX(); tr = (sc.getTranslateX(), sc.getTranslateY()); q = lambda P: (float(P[0]) * z + tr[0], float(P[1]) * z + tr[1])
+        REC['people'].append(dict(who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
+    return J
+_T.Toon.draw = _spy
+def _mv(fn, kind, ix, isz=None):
+    def g(*a, **k):
+        if REC['on']:
+            import inspect; b = inspect.signature(fn).bind(*a, **k); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x), float(v['s']), v.get('d', 1)))
+        return fn(*a, **k)
+    g.__doc__ = fn.__doc__; g.__name__ = fn.__name__; return g
+horse, deer, elephant, chariot = _mv(_B.horse, 'horse', 2), _mv(_B.deer, 'deer', 2), _mv(_K.elephant, 'elephant', 2), _mv(_B.chariot, 'chariot', 2)
+# ------------------------------------------------ the film
+class Film:
+    def __init__(s, path):
+        sp = importlib.util.spec_from_file_location('film', path); s.m = importlib.util.module_from_spec(sp); sys.modules['film'] = s.m; sp.loader.exec_module(s.m); s.shots = [(float(q[0]), q[1], list(q[2]) if len(q) > 2 else []) for q in s.m.SHOTS]; s.start = np.cumsum([0] + [q[0] for q in s.shots]); s.T = float(s.start[-1]); s.fix = getattr(s.m, 'FIX', {}); s.names = [q[1].__name__ for q in s.shots]; vo = os.environ.get('SAY', ''); s.vo = vo; f_ = f'{vo}/say.json'; s.L = json.load(open(f_))['lines'] if vo and os.path.exists(f_) else []
+        s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
+        for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))
+    def word(s, w):
+        for a, b in s.fix.items(): w = w.replace(a, b)
+        return w
+    def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
+    def frame(s, c, t, words=True):
+        i = s.index(t); c.save(); s.shots[i][1](c, t - s.start[i], s.shots[i][0]); c.restore()
+        if words: [_X.caption(c, ws, t) for a, _, ws in s.said if ws and ws[0][1] - .3 <= t <= ws[-1][2] + .6 and not any(b > a and w2 and t >= w2[0][1] - .36 for b, _, w2 in s.said)]
+    def time(s, x):
+        if ':' in str(x): n, q = str(x).split(':'); return float(s.start[s.names.index(n)] + float(q))
+        return float(x)
+def picture(film, t): s = skia.Surface(W, H); film.frame(s.getCanvas(), t); return s.makeImageSnapshot()
+def sheet(film, times, out, cols=6, wide=2000):
+    from PIL import Image, ImageDraw, ImageFont
+    w = wide // cols; h = w * H // W; im = Image.new('RGB', (w * cols, h * -(-len(times) // cols)), 'white'); d = ImageDraw.Draw(im)
+    for i, t in enumerate(times): p = picture(film, t); a = np.asarray(p.resize(w - 4, h - 4, skia.FilterQuality.kMedium_FilterQuality) if hasattr(skia, 'FilterQuality') else p.toarray())[:, :, :3]; q = Image.fromarray(a[:, :, ::-1] if p.colorType() == skia.kBGRA_8888_ColorType or True else a); q = q if q.size == (w - 4, h - 4) else q.resize((w - 4, h - 4)); im.paste(q, (i % cols * w, i // cols * h)); k = film.index(t); s = f'{film.names[k]} {t - film.start[k]:.2f}s'; d.rectangle((i % cols * w, i // cols * h, i % cols * w + 8 * len(s) + 6, i // cols * h + 16), fill='black'); d.text((i % cols * w + 3, i // cols * h + 2), s, fill='white')
+    im.save(out, quality=88)
+_F = None
+def _one(k): return check_shot(_F, k)
+def check(film, out):
+    """What a viewer would call broken, measured. Each finding: shot, seconds into it, what."""
+    global _F; _F = film; import multiprocessing as mp; F = {}; N = {}
+    with mp.get_context('fork').Pool(os.cpu_count() or 2) as pool: R = pool.map(_one, range(len(film.shots)), 1)
+    for f_, n in R: F.update(f_); [N.__setitem__(k, [N.get(k, [0, 0])[0] + a, N.get(k, [0, 0])[1] + b]) for k, (a, b) in n.items()]
+    def add(k, t, kind, who, text, v=1., bad=True): F[(film.names[k], kind, who + str(t))] = dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=1, worst=float(v), must=bad)
+    # words and pictures
+    for i, l in enumerate(film.L):
+        i in film.at or F.setdefault(('', 'line', str(i)), dict(shot='', at=0, kind='line', who='', text=f'spoken line {i} is not placed in any shot: "{l["text"][:60]}"', times=1, worst=9, must=True))
+    for i, (a, e, _) in enumerate(film.said):
+        k = film.index(film.at.get(i, a)); d_ = a - film.at.get(i, a); d_ > .35 and add(k, film.at[i], 'late', '', f'line {i} starts {d_:.1f}s late because the line before it is still being spoken: give the earlier shot more time', d_)
+        e > film.T - .15 and add(k, film.at.get(i, a), 'late', '', f'line {i} runs {e - film.T:.1f}s past the end of the film', 9)
+    L = list(F.values())
+    for q in L:  # one odd frame in a fast fall is not a fault; the approved Bhim film sets the bar
+        if q['kind'] in ('slides',) and (q['times'] < 3 or q['worst'] < .010): q['must'] = False
+        if q['kind'] == 'reach' and q['times'] < 3: q['must'] = False
+        q['times'] = int(q['times'])
+    r = dict(seconds=round(film.T, 2), shots=[dict(name=n, at=round(float(film.start[i]), 2), seconds=film.shots[i][0]) for i, n in enumerate(film.names)], findings=sorted(L, key=lambda q: (not q['must'], q['shot'])), measured={k: round(a / b, 4) if b else 1. for k, (a, b) in N.items()}, spoken=round(sum(e - a for a, e, _ in film.said), 1)); json.dump(r, open(out, 'w'), indent=1, ensure_ascii=False); return r
+def check_shot(film, only, step=1 / 6):
+    F = {}; N = dict(ground=[0, 0], grips=[0, 0], faces=[0, 0], life=[0, 0], pops=[0, 0]); dt = 1 / FPS; nul = skia.MakeNullCanvas() if hasattr(skia, 'MakeNullCanvas') else skia.Surface(8, 8).getCanvas()
+    def add(k, t, kind, who, text, v=1., bad=True): q = F.setdefault((film.names[k], kind, who), dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=0, worst=0, must=bad)); q['times'] += 1; (v > q['worst']) and q.update(worst=float(v), at=round(t - film.start[k], 2), text=text)
+    def shot_at(t): REC.update(on=True, people=[], movers=[]); film.frame(nul, t, False); REC['on'] = False; return REC['people'], REC['movers']
+    def key(ps): n = {}; r = {}; [(n.__setitem__(q['who'], n.get(q['who'], -1) + 1), r.__setitem__((q['who'], n[q['who']]), q)) for q in ps]; return r
+    for k, (d, fn, _) in [(only, film.shots[only])]:
+        hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}
+        for u in ts:
+            t = float(film.start[k] + u); A, Am = shot_at(t); B, Bm = shot_at(t + dt); a, b = key(A), key(B)
+            for (kd, x0, s0, dr), (_, x1, s1, _) in zip(Am, Bm):
+                N['ground'][1] += 1; e = abs(abs(x1 - x0) - abs(s1 - s0)); ok = e < .012 + .15 * abs(x1 - x0); N['ground'][0] += ok; ok or add(k, t, 'slides', kd, f'the {kd} moves {abs(x1 - x0) * FPS:.1f} m/s but its legs run at {abs(s1 - s0) * FPS:.1f} m/s (s must grow by the metres it moves)', e)
+            for i, (w, q) in enumerate(a.items()):
+                r = b.get(w); who = w[0]; J = q['J']
+                for sd in 'LR':
+                    h = q['p'].get('hand' + sd)
+                    if h is not None and not isinstance(h[0], str): N['grips'][1] += 1; m = float(np.linalg.norm(np.asarray(h, float) - J['ha' + sd])); N['grips'][0] += m < .07; m >= .07 and add(k, t, 'reach', who, f'{who}: the {"left" if sd == "L" else "right"} hand is asked to be {m * 100:.0f} cm further than the arm can reach', m, m > .25)
+                    f_ = q['p'].get('foot' + sd)
+                    if f_ is not None and not isinstance(f_[0], str): m = float(np.linalg.norm(np.asarray(f_, float) - J['fo' + sd])); m > .09 and add(k, t, 'legs', who, f'{who}: a foot is {m * 100:.0f} cm away from where it is asked to be (hip too high or too far)', m, m > .16)
+                    if q['p'].get('grip' + sd) == 'hold' and not q['p'].get('held'): add(k, t, 'empty', who, f'{who}: a hand is closed as if holding something, but holds nothing', 1, False)
+                hist.setdefault(w, []).append((u, J, q))
+                if r:
+                    R = r['J']; hipv = np.linalg.norm(R['hip'] - J['hip']); N['pops'][1] += 1; pop = hipv > .42 or max(np.linalg.norm((R[x] - R['hip']) - (J[x] - J['hip'])) for x in ('haL', 'haR', 'head')) > .60; N['pops'][0] += not pop; pop and add(k, t, 'jumps', who, f'{who} jumps from one pose or place to another between two frames', hipv + .3, False)
+                    if q['legs'] and not q['p'].get('ride') and 'footL' in q['p']:
+                        gy = min(J['foL'][1], J['foR'][1]); low = [sd for sd in 'LR' if J['fo' + sd][1] < gy + .012 and abs(R['fo' + sd][1] - J['fo' + sd][1]) < .004 and abs(gy - .05) < .06]
+                        if low: sl = min(float(np.linalg.norm((R['fo' + sd] - J['fo' + sd])[[0, 2]])) for sd in low); N['ground'][1] += 1; ok = sl < .006; N['ground'][0] += ok; ok or add(k, t, 'slides', who, f'{who}: the standing foot slides {sl * FPS:.2f} m/s over the ground (use walk() or steps())', sl)
+                x, y, rr = q['head']
+                if rr > 24 and i < len(a):
+                    N['faces'][1] += 1; bad = None
+                    for w2, q2 in list(a.items())[i + 1:]:
+                        x2, y2, r2 = q2['head']; (cx, cy), (hx_, hy_), bw = q2['body']
+                        if w2[0] == w[0]: continue
+                        if math.hypot(x - x2, y - y2) < (rr + r2) * .72: bad = f"{who}'s face is covered by {w2[0]}'s head"
+                        else: v = V(hx_ - cx, hy_ - cy); s_ = cl(((x - cx) * v[0] + (y - cy) * v[1]) / (v @ v + 1e-6)); (math.hypot(x - cx - v[0] * s_, y - cy - v[1] * s_) < bw * .95 + rr * .25) and (bad := f"{who}'s face is covered by {w2[0]}'s body")
+                    N['faces'][0] += not bad; cover.setdefault(w, []).append((bool(bad), t, bad, x, y, rr))
+        for w, L_ in cover.items():
+            hid = [q for q in L_ if q[0]]; len(hid) > max(2, .30 * len(ts)) and add(k, hid[0][1], 'hidden', w[0], hid[0][2], len(hid)); off = [q for q in L_ if not (-.2 * q[5] < q[3] < W + .2 * q[5]) or q[4] < .2 * q[5]]; low = [q for q in L_ if abs(q[4] - 1600) < 60 + q[5] * .8 and 60 < q[3] < W - 60 and any(ws and ws[0][1] - .2 <= q[1] <= ws[-1][2] + .3 for _, _, ws in film.said)]
+            len(off) > .6 * len(ts) and add(k, off[0][1], 'cut off', w[0], f"{w[0]}'s head is outside the picture for most of the shot", len(off), False); len(low) > .3 * len(ts) and add(k, low[0][1], 'caption', w[0], f"the caption (y about 1600) lies over {w[0]}'s face", len(low))
+        for w, L_ in hist.items():
+            if d < 1.3 or len(L_) < 6 or L_[0][2]['head'][2] < 26: continue
+            m = max(float(np.linalg.norm((x[1][j] - x[1]['hip']) - (L_[0][1][j] - L_[0][1]['hip']))) for x in L_ for j in ('haL', 'haR', 'head', 'foL', 'foR')); m = max(m, max(float(np.linalg.norm(x[1]['hip'] - L_[0][1]['hip'])) for x in L_)); hd = max(float(np.linalg.norm(np.asarray(x[2]['p'].get('head', (0, 0, 0)))[:2] - np.asarray(L_[0][2]['p'].get('head', (0, 0, 0)))[:2])) for x in L_) ; fc = any(x[2]['p'].get('face') != L_[0][2]['p'].get('face') for x in L_); N['life'][1] += 1; ok = m > .03 or (hd > .06 and fc); N['life'][0] += ok; ok or add(k, L_[0][0] + film.start[k], 'stiff', w[0], f'{w[0]} hardly moves in this whole {d:.1f}s shot: give the body something to do (breath, weight, gesture, look)', 1 - m, d >= 1.8 and L_[0][2]['p'].get('face') != 'asleep')
+    # the picture itself
+    from PIL import Image
+    small = lambda t: np.asarray(Image.fromarray(np.asarray(picture(film, t).toarray())[::6, ::6, :3])).astype(float)
+    for k, (d, _, _) in [(only, film.shots[only])]:
+        for u in np.arange(.1, max(.15, d - .1), .5): t = float(film.start[k] + u); a = small(t); (a.mean() < 7) and u > .4 and add(k, t, 'black', '', 'the picture is black', 2); (a.reshape(-1, 3).std(0).mean() < 5) and .3 < u < d - .3 and add(k, t, 'blank', '', 'the picture is one flat colour', 2); (np.abs(small(min(t + .25, film.T - .01)) - a).mean() < .05) and add(k, t, 'frozen', '', 'nothing at all moves', 2)
+    return F, N
+def main(a):
+    film = Film(a[1]); cmd = a[2]
+    if cmd == 'shots':
+        os.makedirs(a[3], exist_ok=True); only = a[4].split(',') if len(a) > 4 and a[4] else None
+        for i, (d, fn, _) in enumerate(film.shots):
+            if only and film.names[i] not in only: continue
+            n = max(6, min(15, int(d * 3))); n = (n + 4) // 5 * 5 if n > 6 else 6; sheet(film, [float(film.start[i] + d * (j + .15) / n) for j in range(n)], f'{a[3]}/{i:02d}-{film.names[i]}.jpg', 5 if n > 6 else 6, 1900)
+    elif cmd == 'sheet': n = int(a[4]); sheet(film, [film.T * (i + .5) / n for i in range(n)], a[3], int(a[5]) if len(a) > 5 else 8)
+    elif cmd == 'look': sheet(film, [film.time(x) for x in a[4:]], a[3], min(3, len(a) - 4), 1500 if len(a) > 5 else 760)
+    elif cmd == 'check': r = check(film, a[3]); print(json.dumps(dict(seconds=r['seconds'], measured=r['measured'], findings=len(r['findings']))))
+    elif cmd == 'frames':
+        part, parts = int(a[4]), int(a[5]); os.makedirs(a[3], exist_ok=True); s = skia.Surface(W, H)
+        for i in range(part, int(film.T * FPS), parts): s.getCanvas().clear(0); film.frame(s.getCanvas(), i / FPS); s.makeImageSnapshot().save(f'{a[3]}/f{i:05d}.jpg', skia.kJPEG, 97)
+    elif cmd == 'score':
+        import music; m = music.Mix(film.T); S = {}; [S.setdefault(n, float(film.start[i])) for i, n in enumerate(film.names)]; film.m.score(m, S, [(x, e) for x, e, _ in film.said]); music.finish(m, film.vo, {i: film.at.get(i, 0) for i in range(len(film.L))}, a[3])
+    elif cmd == 'still': picture(film, film.time(a[4])).save(a[3], skia.kPNG)
+    elif cmd == 'time': print(film.T)
+if __name__ == '__main__': import studio; studio.main(sys.argv)

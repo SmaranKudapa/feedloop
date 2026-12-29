@@ -1,13 +1,11 @@
-# Ithihasa 2D films
-2D characters on a real 3D skeleton and camera, drawn with skia-python. Every frame depends only on its time.
-- `core.py` camera, colour, paint. `figure.py` skeleton and moods. `toon.py` rig: joints, hands, grips, snakes. `epic.py` the cast, in the manner of the Guru Tales figures (use this one). `places.py` riverbank, open water, Nagaloka. `text.py` the Guru Tales captions, title and name cards.
-- `creatures.py` elephants (flesh, light, water), spirits, and `walk()` and `slither()`: feet are placed by distance travelled, so nothing slides. Always use them for anything that moves along the ground.
-- `films/<name>.py` shots and running order; `films/<name>_score.py` music and noises on the same clock; `films/<name>_say.json` narration.
-- `sound.py` instruments and mix. `voice.ts` speaks the lines (push a branch `ithihasa-voice`; the result lands on `ithihasa-out`).
+# Ithihasa's film kit
+2D figures on a real 3D skeleton and camera, drawn with skia-python. Every frame depends only on its time. `GUIDE.md` is the handbook for whoever stages a film (the director agent, scripts/epic-film.ts). How the channel works: `vault/Channels/Ithihasa/How this channel works.md`.
 
-    pip install skia-python numpy scipy soundfile
-    python3 films/bhim.py sheet /tmp/look.jpg 0 53 30        # contact sheet
-    python3 films/bhim.py frames /tmp/fr 0 2 & python3 films/bhim.py frames /tmp/fr 1 2 & wait
-    python3 films/bhim_score.py <voice dir> /tmp/score.wav && ./finish.sh /tmp/fr /tmp/score.wav out.mp4
+- `studio.py` one import for a film, helpers, and the runner (contact sheets, stills, checks, frames, score)
+- `cast.py` + `cast.json` everyone, built on `epic.py` (the approved look), `toon.py` (rig, hands, grips) and `figure.py` (skeleton, moods); `props.py` weapons, bows, fire, lightning
+- `worlds.py`, `places.py` places; `beasts.py`, `creatures.py` animals, spirits, and `walk()`; `text.py` the Guru Tales captions, title and name cards
+- `music.py`, `sound.py` music by mood, instruments, noises, mix; `voice.ts` the narrator
+- `films/bhim.py` the film the owner approved (Dec 29 2026) and `reference.jpg` its pictures: the bar for every other film
 
-Not wired into Feedloop's agents yet. House look (owner, Dec 29 2026): Guru Tales style figures with real proportions, oval faces, soft side light and no heavy outline, not cartoony, with big creative ideas; nagas are jewel coloured; narrator is the Guru Tales gentle voice; anything held goes through `held()` so the fingers close over it; nobody in a group hides another; captions as on Guru Tales.
+      pip install skia-python numpy scipy soundfile pillow
+      SAY=<voice dir> python3 studio.py film.py shots /tmp/look

@@ -1,0 +1,28 @@
+---
+type: "channel-instructions"
+channel: "Ithihasa"
+updated: "2026-12-29"
+tags: ["instructions"]
+---
+# Channel instructions (Ithihasa)
+
+The owner's rules for this channel. Every agent follows them first (the reviewer too). Edit them on the dashboard (channel, Settings, Channel instructions); this note is a copy.
+
+- Three series: the Ramayana, the Mahabharata and the Hanuman Chalisa. One part per week per series, in order, and never two series on the same day: Hanuman Chalisa on Tuesday, Mahabharata on Thursday, Ramayana on Sunday.
+- About one Short a day. Hanuman Chalisa parts are Shorts.
+- No ranking videos, ever.
+- Every video is at least as good as the film about young Bhim in the river. If it isn't, it doesn't go out.
+- Every video is grand and makes people want to watch all of it: a clear goal, stakes that rise, one epic scene given room and scale, and an ending that pays off.
+- Interesting stories, told well: moments most people don't know, or a side of a famous one they never heard.
+- Long episodes show more than they tell: as much action as possible, with narration for the introduction, the conclusion, the lesson, and where the story needs it. Shorts may have more narration. Both have the same look.
+- Accurate: follow Valmiki, Vyasa and Tulsidas. When something comes from a later telling, say so. Never invent verses, numbers or quotes.
+- Every video explains a lesson that grows out of what happens in it, said simply, once.
+- Some comedy in every video, and it has to be really funny: from character and situation, obvious at once, timed well, never random, and never at the expense of the gods.
+- Gods and saints always appear with dignity.
+- Characters look like the Guru Tales figures: real proportions, oval faces, soft light, more realistic than cartoony. No heavy outlines, no 3D.
+- Colorful, amazing and creative, with a lot of creative liberty in how things look (nagas in jewel colours, elephants of light). Every video finds new pictures.
+- Movement matches the action: whoever walks moves over the ground exactly as fast as their feet. Nothing stiff, nothing floating, no broken-looking joints.
+- Whoever holds something really holds it, with the fingers around it. A hug looks like a hug.
+- Nobody hides anybody else's face.
+- On-screen text and the narrator are the ones Guru Tales used last (the gentle voice at speed 0.75).
+- It doesn't have to be different from Guru Tales. It does have to be new every time: never the same story, script, shots or thumbnail as another video on either channel.

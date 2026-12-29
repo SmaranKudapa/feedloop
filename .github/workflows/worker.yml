@@ -21,6 +21,7 @@ jobs:
       contents: write        # lets the worker write strategy/trend notes into vault/
       pull-requests: read    # lets the overseers see what became of the fixes they proposed
     outputs:
+      film: ${{ steps.work.outputs.film }}     # an Ithihasa film is written and waits to be made
       fix: ${{ steps.work.outputs.fix }}       # write a code fix
       check: ${{ steps.work.outputs.check }}   # check that fix (or one that is waiting) and merge it
       undo: ${{ steps.work.outputs.undo }}     # take this merge back
@@ -51,6 +52,7 @@ jobs:
       - id: work
         run: npx tsx src/index.ts --once
         env:
+          FILM_BRIEF: ${{ runner.temp }}/film/brief.json           # an Ithihasa film to make (see the film job)
           OVERSEER_BRIEF: ${{ runner.temp }}/overseer/brief.json   # a code fix an overseer wants (see the fix job)
           WORKER_ID: github-actions
           ONCE_MAX_MINUTES: '45'
@@ -75,6 +77,71 @@ jobs:
       - if: steps.work.outputs.fix == 'true' || steps.work.outputs.check == 'true'
         uses: actions/upload-artifact@v4
         with: { name: overseer-brief, path: '${{ runner.temp }}/overseer/brief.json' }
+      - if: steps.work.outputs.film == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film/brief.json' }
+
+  # Makes one Ithihasa film: narrator, director, critic, real frames (worker/scripts/epic-film.ts). It runs code Claude wrote,
+  # so it has no database or platform keys and no push rights. Takes hours; the hourly runs go on meanwhile.
+  film:
+    needs: run
+    if: needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libegl1 libgl1 fonts-dejavu-core > /dev/null
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film' }
+      - run: npx tsx scripts/epic-film.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: film, path: '${{ runner.temp }}/film-out', if-no-files-found: ignore, retention-days: 14 }
+
+  # Takes the film back: review, upload, schedule, or another try. Runs none of the film's code.
+  deliver:
+    needs: [run, film]
+    if: always() && needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: film-brief, path: '${{ runner.temp }}/film' }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: film, path: '${{ runner.temp }}/film-out' }
+      - run: npx tsx scripts/epic-deliver.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          WORKER_ID: github-actions-film
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
 
   # An overseer found a problem only a code change can solve (worker/src/overseers/fixes.ts). Claude edits a copy of
   # the repo and checks it here. No database or platform keys, no push rights: the result is a patch.
