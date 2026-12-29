@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Scores a film (render/epic): one steady South Indian drum groove from the first beat to the last, a melody in the drum's own
+Scores a film (render/katha): one steady South Indian drum groove from the first beat to the last, a melody in the drum's own
 rhythm, extra weight on the hits, and a smooth urumi groan for the big moments.  usage: score.py plan.json sounds_dir out.wav
 
 The owner's rules, built in: the beat never changes, stops or adds a fill; scenes only add or remove players; every stroke and

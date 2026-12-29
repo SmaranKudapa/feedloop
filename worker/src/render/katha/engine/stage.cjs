@@ -1,5 +1,5 @@
 // The film engine: a camera, a world that keeps its perspective, hand-cut lettering, impact frames and colour that turns with the story.
-// A film is data (render/epic/film.ts): shots on a beat grid, each with drawing code that runs in this module's scope, so it can use everything below.
+// A film is data (render/katha/film.ts): shots on a beat grid, each with drawing code that runs in this module's scope, so it can use everything below.
 const K = require('./actors.cjs'); const { createCanvas, W, H, INK, BONE, RED, GOLD, DEEP, P, lerp, clamp, eo, ei, rng, fig, lerpPose, bare, CAST, F, line, limb, cuff, hand, headOf, contour, ribbon } = K;
 { const pr = Object.getPrototypeOf(createCanvas(2, 2).getContext('2d')), a = pr.arc, e = pr.ellipse; pr.arc = function (x, y, r, ...q) { return a.call(this, x, y, Math.max(0, r), ...q); }; pr.ellipse = function (x, y, r, r2, ...q) { return e.call(this, x, y, Math.max(0, r), Math.max(0, r2), ...q); }; const g = pr.createRadialGradient; pr.createRadialGradient = function (x, y, r, x2, y2, r2) { return g.call(this, x, y, Math.max(0, r), x2, y2, Math.max(.01, r2)); }; }
 const { GlobalFonts } = require('@napi-rs/canvas');

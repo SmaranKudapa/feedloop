@@ -60,7 +60,7 @@ COLOUR
 - Plan it as a curve: nearly grey at the start, the hero alone in colour when he wakes, everything at the leap, drained again by each menace, full at the end.
 
 HITS
-- impacts: 4 to 8 beats in the whole film where a new shot starts on a real blow, a door, a reveal. The engine draws six frames of black and white and red by itself, and the music hits there. Put a new shot exactly on that beat.
+- impacts: 4 to 8 beats in the whole film: a real blow, a door, a reveal. The engine draws six frames of black and white and red by itself, and the music hits there. Put the cut exactly on that beat, or let the blow land on it inside the shot.
 - Before the biggest one, silence and black for less than a beat.
 
 MUSIC (you choose, the composer plays)
@@ -71,7 +71,7 @@ MUSIC (you choose, the composer plays)
 const require = createRequire(import.meta.url);
 /** The tools, with the names that exist right now read from the engine itself. */
 export function tools(): string {
-  const K = require('../render/epic/engine/actors.cjs') as { P: Record<string, unknown>; CAST: Record<string, Record<string, unknown>>; EX: Record<string, unknown> };
+  const K = require('../render/katha/engine/actors.cjs') as { P: Record<string, unknown>; CAST: Record<string, Record<string, unknown>>; EX: Record<string, unknown> };
   return `THE ENGINE'S TOOLS (plain JavaScript; a shot's code is the body of draw(k, t, b): k = 0 to 1 through the shot, t = seconds since the film began, b = beats since the shot began). 1080 x 1920, x to the right, y down. c is the canvas (a normal 2D context). Everything here is already in scope: no imports, no async, no Math.random (use rng(seed)), no time but t. Keep state out: the same k, t, b must always draw the same picture, because frames are drawn in several places at once.
 NUMBERS: lerp(a, b, k), clamp(x, a = 0, b = 1), eo(k) fast then slow, ei(k) slow then fast, back(k) overshoots, rng(seed) returns r() 0 to 1, W, H, B (seconds a beat lasts).
 INKS: INK, BONE, RED, GOLD, DEEP, VIV (seven bright colours). K.mixc(a, b, k), K.dk(col, k) darker, K.lt(col, k) lighter. Colours are '#rrggbb'.

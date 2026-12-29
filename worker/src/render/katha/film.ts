@@ -1,6 +1,6 @@
 /**
- * A film (family 'epic'): what it is made of, how it is read from a file, and what must be true of every one.
- * The drawing is engine/stage.cjs (the engine that drew Hanuman's Leap); the planning is worker/src/epic/.
+ * A film (family 'katha'): what it is made of, how it is read from a file, and what must be true of every one.
+ * The drawing is engine/stage.cjs (the engine that drew Hanuman's Leap); the planning is worker/src/katha/.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export type Swell = { at: number; kind: 'grow' | 'rise' | 'fall' | 'tension'; beats: number; from: number; to: number; gain: number };
 export interface Score { groove: string; raga: string; levels: [number, number][]; swells: Swell[]; silences?: [number, number][]; hits?: number[]; bells?: number[]; conches?: number[] }
 export interface FilmShot { id: string; at: number; code: string; cam?: string; shake?: [number, number]; flash?: number; bend?: number; soft?: number; raw?: number; impactY?: number; grade?: (number | string)[]; bloom?: number[]; start?: Record<string, object>; acts?: Record<string, unknown[]>; sway?: Record<string, unknown[]>; flying?: Record<string, unknown[]>; see?: string }
-export interface Film { title: string; subtitle?: string; beats: number; beatFrames: number; pulseFrom?: number; impacts: number[]; names?: string[]; cast?: Record<string, Record<string, unknown>>; helpers?: string; score: Score; shots: FilmShot[]; /** Beat of the picture for the grid. */ thumb?: number; /** What was designed for it, in words, for the channel's library (epic/store.ts). */ designs?: { name: string; about: string; how: string }[]; people?: Record<string, string>; story?: { tale: string; source: string; url?: string } }
+export interface Film { title: string; subtitle?: string; beats: number; beatFrames: number; pulseFrom?: number; impacts: number[]; names?: string[]; cast?: Record<string, Record<string, unknown>>; helpers?: string; score: Score; shots: FilmShot[]; /** Beat of the picture for the grid. */ thumb?: number; /** What was designed for it, in words, for the channel's library (katha/store.ts). */ designs?: { name: string; about: string; how: string }[]; people?: Record<string, string>; story?: { tale: string; source: string; url?: string } }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REFERENCE = join(HERE, 'films/hanumans-leap.js');
@@ -39,7 +39,6 @@ export function tidy(raw: any): { film: Film; problems: string[] } {
   const end = (i: number) => f.shots[i + 1]?.at ?? f.beats;
   f.shots.forEach((s, i) => { const n = end(i) - s.at; if (n < 1 && !s.raw) problems.push(`shot "${s.id}" lasts ${n.toFixed(1)} beats; nobody can read it. At least 1.5`); if (n > 12) problems.push(`shot "${s.id}" lasts ${n.toFixed(0)} beats; cut it in two or shorten it (at most 12, and only the ending that long)`); });
   f.impacts = [...new Set((raw?.impacts ?? []).map((b: unknown) => Math.round(num(b, -1))))].filter((b): b is number => (b as number) > 1 && (b as number) < f.beats - 3).sort((a, b) => a - b);
-  for (const b of f.impacts) if (!f.shots.some((s) => Math.abs(s.at - b) < 0.01) && !(raw?.score?.hits ?? []).includes(b)) problems.push(`the impact on beat ${b} is not the start of a shot; put a cut there or move it`);
   const sc = { ...(raw?.score ?? {}) } as Score; sc.groove = GROOVES.includes(sc.groove) ? sc.groove : 'urumi'; sc.raga = RAGAS.includes(sc.raga) ? sc.raga : 'mayamalavagowla';
   sc.levels = (sc.levels ?? []).filter((l) => Array.isArray(l)).map(([a, l]) => [Math.max(1, Math.round(num(a, 1))), Math.round(num(l, 2, 1, 4))] as [number, number]).sort((a, b) => a[0] - b[0]); if (!sc.levels.length) sc.levels = [[1, 2]];
   sc.swells = (sc.swells ?? []).filter((s) => s && ['grow', 'rise', 'fall', 'tension'].includes(s.kind)).map((s) => ({ kind: s.kind, at: third(num(s.at, 1, 1, f.beats - 4)), beats: num(s.beats, 2, 1, 5), from: num(s.from, s.kind === 'fall' ? 110 : 64, 45, 260), to: num(s.to, s.kind === 'fall' ? 56 : 180, 45, 260), gain: num(s.gain, 0.65, 0.3, 0.95) })).sort((a, b) => a.at - b.at);
@@ -52,7 +51,7 @@ export function tidy(raw: any): { film: Film; problems: string[] } {
   return { film: f, problems };
 }
 
-/** The music for a film: levels, hits and swells, for scripts/epic_score.py. */
+/** The music for a film: levels, hits and swells, for scripts/katha_score.py. */
 export const scorePlan = (f: Film) => ({ beatFrames: f.beatFrames, beats: f.beats, seed: 3, hits: [...new Set([...f.impacts, ...(f.score.hits ?? [])])].sort((a, b) => a - b), ...f.score });
 
 export interface ShotReport { id: string; notes: string[]; error?: string; beats?: number; ms?: number; text?: string[]; size?: number; alive?: number | null; clear?: number; framed?: number; drawn?: number; sat?: number }
