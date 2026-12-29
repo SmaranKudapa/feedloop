@@ -63,6 +63,7 @@
   {
    "part": "story",
    "say": "This *calf* fell into a *hole,* and found something *nobody* knew was there.",
+   "tone": "telling a friend something you still can't believe",
    "set": "field",
    "mood": "day",
    "music": "beat",
@@ -157,6 +158,7 @@
   {
    "part": "story",
    "say": "The farmer tried to pull it out, but it only fell *deeper.*",
+   "tone": "plain, a little worried",
    "cam": {
     "size": "medium",
     "on": [
@@ -278,6 +280,7 @@
   {
    "part": "story",
    "say": "So a rescue team came with a *ladder* and a *rope.*",
+   "tone": "brisk and hopeful, help has arrived",
    "cam": {
     "size": "wide",
     "on": [
@@ -413,6 +416,7 @@
    "part": "story",
    "gag": "called_it",
    "say": "The farmer said he was not going *down* there.",
+   "tone": "flat and official, quoting him",
    "music": "none",
    "cam": {
     "size": "close",
@@ -493,6 +497,7 @@
   {
    "part": "story",
    "say": "At the bottom was another *hole.*",
+   "tone": "slow, suspicious",
    "set": "cave",
    "mood": "eerie",
    "music": "eerie",
@@ -583,6 +588,7 @@
   {
    "part": "story",
    "say": "And the calf was standing in a secret *room* inside it.",
+   "tone": "hushed with wonder",
    "set": "cave",
    "mood": "dim",
    "music": "eerie",
@@ -688,6 +694,7 @@
    "part": "story",
    "gag": "narrator_corrected",
    "say": "The rescuer was not *scared* at all.",
+   "tone": "proud and completely convinced",
    "music": "none",
    "hold": 0.3,
    "set": "cave",
@@ -738,6 +745,7 @@
    "part": "story",
    "gag": "cut_off",
    "say": "Back outside, everyone was told the ground was *safe.*",
+   "tone": "very calm and completely sure of it",
    "cut": true,
    "set": "field",
    "mood": "day",
@@ -969,6 +977,7 @@
   {
    "part": "reveal",
    "say": "This is a *true* *story.* Rescuers in *Tennessee* went down to save a calf and found a hidden *cave* system.",
+   "tone": "a news anchor who can't quite believe it, clear",
    "music": "beat",
    "cast": [
     {
@@ -1001,6 +1010,7 @@
   {
    "part": "explain",
    "say": "The calf is back *home* with its mom.",
+   "tone": "warm and relieved",
    "music": "soft",
    "mood": "sunset",
    "cam": {
@@ -1085,6 +1095,7 @@
   {
    "part": "ending",
    "say": "The *farmer* lives in the cave now.",
+   "tone": "dry, flat, final",
    "music": "none",
    "set": "cave",
    "mood": "cozy",

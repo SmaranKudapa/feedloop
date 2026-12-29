@@ -38,3 +38,14 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - A smaller kid orbiting him: funny idea, but it did not follow from anything. Absurd only works when it makes sense in the story.
 - "No pumps. No cars.": the viewer did not get it. Say it straight.
 - Ending on the sign: not a joke.
+
+## The golf episode (owner, Dec 29 2026)
+- "Lowkey soulless." Nobody cares that some guy got into a pro golf tournament: the story had to be explained (ratings, qualifying, a form) before anything could be funny, and the jokes were breaks from a list of facts.
+- Stories have to be far simpler and still sound absurd: one picture, one line.
+- The humor has to be better: one comic idea that gets worse, about somebody we are on the side of, as familiar as a text to a friend.
+- First episode written that way: the raccoon in the liquor store (`worker/src/news/samples/episode-raccoon.json`). The owner: "it's good, the humor is pretty good, could be funnier but okay for now". He wants more jokes played with timing (the cut-off and such), so every script now has one.
+
+## The voice acts (owner, Dec 29 2026)
+- The old voice was flat. He picked Aiden (voice 2 of five) and asked for a tone in the script that makes the humor better, clearer and funnier.
+- So every line has a tone. The laugh is the gap between the tone and the words: the sillier the line, the more seriously it is said. The tone turns where the joke turns, it is calmest right before a cut-off, and the last line is the driest.
+- Length went down to 30 to 35 seconds (the raccoon at 30 was tighter than the lion at 42).

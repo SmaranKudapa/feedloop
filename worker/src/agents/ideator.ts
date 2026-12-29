@@ -2,15 +2,17 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, EPIC_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math/store.js';
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
 import { planClip } from '../clips/store.js';
+import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
 import { planStudio } from '../studio/store.js';
+import { isFilmPause, planFilm } from '../epic/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -97,18 +99,21 @@ async function context(channel: Channel, recent: Recent[] = []) {
   const [{ data: refs }, { data: past }] = await Promise.all([
     db.from('refs').select('source,platform,url,title,notes,views,velocity,score,pinned').eq('channel_id', channel.id).eq('active', true)
       .order('pinned', { ascending: false }).order('score', { ascending: false, nullsFirst: false }).limit(40),
-    db.from('posts').select('id,title,hook,spec,origin,status,publications(platform,views,likes,comments,shares)')
+    db.from('posts').select('id,title,hook,spec,origin,status,perf,publications(platform,views,likes,comments,shares)')
       .eq('channel_id', channel.id).in('status', ['published', 'scheduled', 'awaiting_approval']).order('created_at', { ascending: false }).limit(20),
   ]);
   const userRefs = (refs ?? []).filter((r: any) => r.source === 'user' || r.pinned);
   const agentRefs = (refs ?? []).filter((r: any) => r.source === 'agent' && !r.pinned).slice(0, 20);
   const fmtRef = (r: any) => `- "${r.title ?? r.url}" ${r.views ? `${Number(r.views).toLocaleString()} views` : ''} ${r.velocity ? `${r.velocity}/hr` : ''} ${r.score ? `score ${r.score}` : ''}${r.notes ? `\n  owner's note: ${r.notes}` : ''}`;
+  // what viewers did, not views: a video YouTube barely showed, or a new one, is no reason to drop its idea (scoring.ts)
+  const result = (p: any, views: number) => p.perf?.verdict === 'judged' ? `${Math.round((p.perf.signals?.stayed?.value ?? 0) * 100)}% didn't swipe away, ${Math.round((p.perf.signals?.retention?.value ?? 0) * 100)}% watched${p.perf.beats != null ? `; better than ${p.perf.beats}% of our videos` : ''} (${views.toLocaleString()} views)`
+    : p.perf?.verdict === 'not_shown' ? 'YouTube barely showed it: says nothing about the idea' : 'too new to judge';
   const fmtPast = (p: any) => {
     const views = (p.publications ?? []).reduce((m: number, x: any) => m + (x.views ?? 0), 0);
     // titles often hide the subject ("Mystery Country"), so name it here or the model can't see a repeat
     const subject = p.spec?.outline?.country ? ` (shape: ${shortName(p.spec.outline.country)})`
       : (p.spec?.competitors ?? []).length ? ` (${(p.spec.competitors as any[]).map((c) => c.label).filter(Boolean).slice(0, 8).join(', ')})` : '';
-    return `- [${p.spec?.template ?? '?'}] "${p.title}"${subject} -> ${p.status === 'published' ? `${views.toLocaleString()} views` : p.status}`;
+    return `- [${p.spec?.template ?? '?'}] "${p.title}"${subject} -> ${p.status === 'published' ? result(p, views) : p.status}`;
   };
   // Crush Labs: trending names for hero taglines / team names, and the ones we used lately (don't repeat)
   const hi = heroIdeas(channel);
@@ -125,7 +130,7 @@ ${userRefs.map(fmtRef).join('\n') || '(none)'}
 TRENDING NOW (found by the scout, ranked by viral-potential score):
 ${agentRefs.map(fmtRef).join('\n') || '(none yet)'}
 
-OUR RECENT POSTS (avoid repeating; double down on what got views):
+OUR RECENT POSTS (avoid repeating; double down on what viewers stayed for):
 ${(past ?? []).map(fmtPast).join('\n') || '(no posts yet)'}${names}${math}${story}`;
 }
 
@@ -255,6 +260,12 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     if (channelFamily(channel) === CLIP_FAMILY) {
       const r = await planClip(channel, post, run);
       await run.ok(`Picked "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
+    // epic films are directed shot by shot, over several runs when needed (epic/store.ts)
+    if (channelFamily(channel) === EPIC_FAMILY) {
+      const r = await planFilm(channel, post, run);
+      await run.ok(`Finished directing "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
       return r;
     }
     // Moo News is planned from a real story found on the web (news/store.ts)
@@ -404,7 +415,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
   } catch (e) {
-    await run.fail(e);
+    if (isFilmPause(e)) await run.ok((e as Error).message); else await run.fail(e);
     throw e;
   }
 }
@@ -422,6 +433,11 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     if (def.family === STUDIO_FAMILY) {
       const r = await planStudio(channel, post, run, def, [def], { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
       await run.ok(`Rewrote "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
+    if (def.family === EPIC_FAMILY) {
+      const r = await planFilm(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
+      await run.ok(`Redrew the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });
       return r;
     }
     if (def.family === NEWS_FAMILY) {
@@ -453,6 +469,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {
     await run.fail(e);
+    if (isPlanLimit(e) && getFormat(spec.template)?.family === EPIC_FAMILY) throw e; // the same film again would only be turned down again
     // fall back to a fresh seed of the same plan, which changes the physics outcome
     return { idea, spec: { ...spec, seed: Math.floor(Math.random() * 1e9) } };
   }

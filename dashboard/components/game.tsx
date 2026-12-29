@@ -95,7 +95,7 @@ const ORDER: Platform[] = ['youtube', 'tiktok', 'instagram'];
 export function VideoCard({ p, rank }: { p: Post; rank?: number }) {
   const r = reaction(p);
   const pubs = [...(p.publications ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
-  const x = p.perf ? 2 ** p.perf.quality : null;
+  const x = p.perf?.beats ?? null;
   const href = pubs.find((u) => u.url)?.url ?? p.video_url;
   const poster = <>
     {p.thumbnail_url ? <img src={p.thumbnail_url} alt="" loading="lazy" /> : <Icon name="videos" size={34} />}
@@ -111,7 +111,8 @@ export function VideoCard({ p, rank }: { p: Post; rank?: number }) {
         {pubs.map((u) => u.url
           ? <a key={u.id} href={u.url} target="_blank" rel="noreferrer" title={`${PLATFORM_LABEL[u.platform]}: ${full(u.views)} views`}><i className="pdot" style={{ background: PLATFORM_COLOR[u.platform] }} />{compact(u.views)}</a>
           : <span key={u.id} title={u.error ?? `${PLATFORM_LABEL[u.platform]}: no public link`} className="faint"><i className="pdot" style={{ background: PLATFORM_COLOR[u.platform] }} />–</span>)}
-        {x != null && <span className={`num ${x >= 1.19 ? 'up' : x <= 0.84 ? 'down' : ''}`} title={`Viewer reaction vs this channel’s typical video${r ? `. ${r.title}` : ''}`}>{x.toFixed(1)}×</span>}
+        {x != null && <span className={`num ${x >= 60 ? 'up' : x <= 40 ? 'down' : ''}`} title={`Viewers liked it more than ${x}% of this channel’s videos${r ? `. ${r.title}` : ''}`}>Beats {x}%</span>}
+        {p.perf?.verdict === 'not_shown' && <span className="faint" title="YouTube barely showed it, so it doesn’t count for or against its format">Not shown</span>}
       </div>
     </article>
   );

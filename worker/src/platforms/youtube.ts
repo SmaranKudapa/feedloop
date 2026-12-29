@@ -25,24 +25,30 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
   const tags = (post.hashtags ?? []).map((h) => h.replace(/^#/, ''));
   const title = `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
   const description = `${post.caption ?? ''}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
-  const res = await yt.videos.insert({
-    part: ['snippet', 'status'],
+  // paid clips: YouTube's own "includes paid promotion" label. It goes in with the upload itself, because changing a video
+  // afterwards (videos.update) needs a wider permission than the channels' sign-ins have (Dec 29 2026).
+  const paid = !!(post.spec?.custom as any)?.clip?.pay;
+  const insert = (label: boolean) => yt.videos.insert({
+    part: ['snippet', 'status', ...(label ? ['paidProductPlacementDetails'] : [])],
     requestBody: {
       snippet: { title, description, tags, categoryId: '24' },
       // Note: API projects that haven't passed Google's audit can only upload as private.
       status: { privacyStatus: (acct.privacy as any) || 'public', selfDeclaredMadeForKids: false },
+      ...(label ? { paidProductPlacementDetails: { hasPaidProductPlacement: true } } : {}),
     },
     media: { body: createReadStream(file) },
+  });
+  const res = await insert(paid).catch((e) => {
+    // a 400 means YouTube turned the request down and made no video, so trying once without the label can't post it twice
+    if (!paid || Number(e?.status ?? e?.code) !== 400) throw e;
+    console.error('upload with the paid label refused, trying without it', e instanceof Error ? e.message : e);
+    return insert(false);
   });
   const id = res.data.id!;
   // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
   if (post.spec?.custom?.series && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
-  // paid clips: YouTube's own "includes paid promotion" label. The video is up already, so a refusal is only reported.
-  let note: string | undefined;
-  if ((post.spec?.custom as any)?.clip?.pay) {
-    await yt.videos.update({ part: ['paidProductPlacementDetails'], requestBody: { id, paidProductPlacementDetails: { hasPaidProductPlacement: true } } as any })
-      .catch((e) => { console.error('paid label not set', id, e instanceof Error ? e.message : e); note = 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio'; });
-  }
+  // YouTube's answer says whether the label stuck; the video is up either way, so a missing one is only reported
+  const note = paid && !res.data.paidProductPlacementDetails?.hasPaidProductPlacement ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
   return { externalId: id, url: `https://youtube.com/shorts/${id}`, note };
 }
 

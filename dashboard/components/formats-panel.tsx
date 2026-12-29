@@ -20,7 +20,7 @@ function Row({ e }: { e: Entry }) {
         <summary>
           <span className="fmt-share num" title="Share of upcoming videos">{Math.round(e.weight * 100)}%</span>
           <span className="fmt-name"><b>{e.label}</b>{e.status !== 'active' && <span className={`tag ${s.cls}`}>{e.gone ? 'Retired for good' : s.label}</span>}{e.locked && <Icon name="lock" size={15} />}</span>
-          <span className={`fmt-lift num ${e.lift == null ? 'faint' : e.lift >= 0 ? 'up' : 'down'}`} title="Views against this channel’s average">{e.lift == null ? 'New' : `${e.lift >= 0 ? '+' : ''}${Math.round(e.lift * 100)}%`}</span>
+          <span className={`fmt-lift num ${e.lift == null ? 'faint' : e.lift >= 0 ? 'up' : 'down'}`} title="Viewer reaction against this channel’s average">{e.lift == null ? (e.videos ? 'No verdict' : 'New') : `${e.lift >= 0 ? '+' : ''}${Math.round(e.lift * 100)}%`}</span>
           <span className="chev"><Icon name="chevron" size={18} /></span>
           <span className="kb"><i style={{ width: `${e.weight * 100}%`, background: s.bar }} /></span>
         </summary>

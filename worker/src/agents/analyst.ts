@@ -23,7 +23,7 @@ export async function analyze(channel: Channel) {
         if (acct.platform === 'youtube') {
           const scope = /insufficient|scope|permission|forbidden|403/i.test(s.qualityError ?? '');
           void report(`quality:${channel.id}:${acct.platform}`, 'Platforms', s.qualityError ? 'warn' : 'ok',
-            s.qualityError ? `${channel.name} · YouTube: couldn't read retention, shares and subs gained, so videos are scored on views, likes and comments only. ${s.qualityError.slice(0, 200)}`
+            s.qualityError ? `${channel.name} · YouTube: couldn't read retention, shares and subs gained, so new videos can't be scored and formats keep their current shares. ${s.qualityError.slice(0, 200)}`
               : `${channel.name} · YouTube: retention, shares and subs gained are coming in.`,
             s.qualityError ? (diagnose(s.qualityError).fix ?? (scope ? `Reconnect YouTube on ${channel.name}'s Accounts tab to allow the analytics permission.` : 'Usually clears on the next run.')) : undefined, channel.id);
         }

@@ -329,6 +329,7 @@
   {
    "gag": "own_idea",
    "say": "He put on lemon juice to be *invisible.*",
+   "tone": "plain and clear, explaining his plan",
    "set": "living_room",
    "mood": "day",
    "music": "beat",
@@ -402,6 +403,7 @@
    "gag": "own_idea",
    "part": "story",
    "say": "Then he took a photo of a *lamp.*",
+   "tone": "plain, reporting the next step",
    "cam": {
     "size": "wide",
     "on": [
@@ -506,6 +508,7 @@
   {
    "gag": "own_idea",
    "say": "He was not *in* it.",
+   "tone": "flat, stating a fact",
    "cam": {
     "size": "close",
     "on": [
@@ -546,6 +549,7 @@
   {
    "gag": "own_idea",
    "say": "So it *worked.*",
+   "tone": "satisfied, a scientist with a result",
    "cam": {
     "size": "medium",
     "on": [

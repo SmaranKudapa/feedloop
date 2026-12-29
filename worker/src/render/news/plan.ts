@@ -14,7 +14,7 @@ export interface Cam { size?: string; on?: string | string[] | number[]; from?: 
 export interface Fx { kind: string; at?: At; on?: string; pos?: number[]; size?: number }
 export interface Sound { s: string; at?: At; v?: number }
 export interface Shot {
-  part: 'story' | 'reveal' | 'explain' | 'ending'; gag?: string; say?: string; speed?: number; wait?: number; hold?: number; dur?: number; cut?: boolean; card?: string;
+  part: 'story' | 'reveal' | 'explain' | 'ending'; gag?: string; say?: string; /** How the narrator says this line (an acting note for the voice). */ tone?: string; speed?: number; wait?: number; hold?: number; dur?: number; cut?: boolean; card?: string;
   set?: string; mood?: string; cam?: Cam; cast?: Placed[]; props?: Placed[]; acts?: Act[]; fx?: Fx[]; sounds?: Sound[]; music?: string; shows?: { word: string; id: string }[]; links?: { from: string; to: string }[]; witness?: { show?: boolean; leaves?: At | null };
 }
 /** What a viewer has to know for the story to make sense, and the line that tells them (owner, Dec 25 2026: "give context, like the invisible ink"). */
@@ -25,14 +25,14 @@ export interface NewsPlan { headline: string; fact: string; source: string; when
 
 export const VOCAB = {
   kinds: ['person', 'cow', 'calf', 'cat', 'dog', 'pig', 'goat', 'horse', 'raccoon', 'bear'],
-  sets: ['field', 'cave', 'street', 'town_square', 'store', 'classroom', 'police_room', 'living_room', 'office', 'stage', 'airport'],
+  sets: ['field', 'cave', 'street', 'town_square', 'store', 'shop', 'classroom', 'police_room', 'living_room', 'bathroom', 'office', 'stage', 'airport', 'zoo'],
   moods: ['day', 'sunset', 'night', 'eerie', 'alarm', 'cozy', 'dim'],
   faces: ['deadpan', 'happy', 'worry', 'scared', 'awe', 'smirk', 'angry', 'sad', 'calm', 'relief', 'side_l', 'side_r', 'look_up', 'strain', 'asleep', 'shout', 'laugh', 'cry', 'shock', 'suspicious', 'confused', 'nervous', 'disgusted', 'proud', 'bored', 'embarrassed', 'wink', 'dizzy', 'love'],
   poses: ['stand', 'sit', 'lie', 'kneel', 'arms_up', 'panic', 'point_l', 'point_r', 'point', 'hold', 'mic', 'think', 'crossed', 'pull', 'push', 'thumbs_up', 'hips', 'shrug', 'facepalm', 'hands_on_head', 'cover_mouth', 'cover_eyes', 'crouch', 'lean_back', 'slump', 'salute', 'flex', 'pray', 'reach', 'surrender', 'lounge', 'sneak', 'type', 'drive'],
   hats: ['helmet', 'police', 'hardhat', 'cap', 'headband', 'chef', 'santa', 'crown'], wear: ['suit', 'vest', 'apron', 'badge'], hair: ['spiky', 'flat', 'long', 'bun', 'bald'],
   facial: ['mustache', 'pencil', 'handlebar', 'walrus', 'goatee', 'sideburns', 'beard', 'long_beard'],
   items: ['mic', 'clipboard', 'phone', 'flashlight', 'coffee', 'medal', 'meter', 'rope', 'box', 'screw', 'donut', 'trophy', 'paper', 'lemon'],
-  props: ['desk', 'table', 'chair', 'bed', 'sofa', 'shelf', 'lamp', 'hanging_lamp', 'car', 'police_car', 'fire_truck', 'ladder', 'rope_coil', 'box', 'crate', 'cone', 'rock', 'bush', 'tree', 'plant', 'christmas_tree', 'sign', 'arrow_sign', 'lights_text', 'screen', 'timer', 'hole', 'bundle', 'mattress', 'medal_stand', 'bowl', 'bucket', 'house', 'reindeer', 'trophy', 'rug', 'stairs', 'fence', 'anvil', 'bomb', 'dynamite', 'trampoline', 'ceiling_hole'],
+  props: ['desk', 'table', 'chair', 'bed', 'sofa', 'shelf', 'lamp', 'hanging_lamp', 'car', 'police_car', 'fire_truck', 'ladder', 'rope_coil', 'box', 'crate', 'cone', 'rock', 'bush', 'tree', 'plant', 'christmas_tree', 'sign', 'arrow_sign', 'lights_text', 'screen', 'timer', 'hole', 'bundle', 'mattress', 'medal_stand', 'bowl', 'bucket', 'house', 'reindeer', 'trophy', 'rug', 'stairs', 'fence', 'anvil', 'bomb', 'dynamite', 'trampoline', 'ceiling_hole', 'toilet', 'cage', 'counter', 'cart'],
   acts: ['go', 'slide', 'fly', 'turn', 'grow', 'puff', 'look', 'shake', 'jump', 'bounce', 'spin', 'fall', 'tip', 'launch', 'drop', 'sink', 'show', 'hide', 'face', 'pose', 'nod', 'no', 'emote', 'grab', 'toss', 'move', 'coyote', 'zip', 'flatten', 'boing', 'wild_take', 'steam', 'stars', 'soot'],
   toons: ['coyote', 'zip', 'flatten', 'boing', 'wild_take', 'steam', 'stars', 'soot'],
   gestures: ['clap', 'laugh', 'cry', 'shrug', 'facepalm', 'bow', 'salute', 'cheer', 'dance', 'stretch', 'yawn', 'look_around', 'double_take', 'gasp', 'shiver', 'stomp', 'punch', 'kick', 'throw', 'dig', 'climb', 'beckon', 'scratch_head', 'sneeze', 'trip', 'dizzy', 'pant', 'whisper', 'brush_off', 'hammer', 'wave', 'faint', 'rub_face'],
@@ -48,8 +48,14 @@ export const GAGS = ['quiet_exit', 'cut_off', 'sus_then_normal', 'narrator_corre
 export const NEEDS_THING = ['pull', 'push', 'type', 'drive', 'dig', 'climb', 'hammer', 'punch', 'kick'];
 /** Shots with cartoon physics in one episode, at most. More than that and it stops being a surprise (owner, Dec 25 2026). */
 export const MAX_TOON_SHOTS = 2;
+/** Punch-ins per shot. In a two-second shot a second one (in and straight back out) only makes the eye search again (Dec 26 2026: "hard to follow"). */
+export const MAX_ZOOMS = 1;
+/** Shots in one episode, at most. Every cut makes a phone viewer find the people again; past this the story turns into flashes (Dec 26 2026). */
+export const MAX_SHOTS = 12;
+/** Length (owner, Dec 29 2026: 30 to 35 seconds; the raccoon at 30 was tighter than the lion at 42). Words before a plan is too long, words after the newspaper's own line, and seconds. */
+export const LENGTH = { words: 108, tail: 32, seconds: 38 };
 /** Pace (owner, Dec 25 2026: "limit the humor gaps"). A joke pause is a hold of 0.5 s or more, or a shot where nobody speaks. */
-export const PACE = { pauses: 2, hold: 0.9, lastHold: 1.3, wait: 0.4, silentShot: 2.8, quiet: 6.5, reveal: 18 };
+export const PACE = { pauses: 2, hold: 0.9, lastHold: 1.3, wait: 0.4, silentShot: 2.8, quiet: 5.5, reveal: 13 };
 /** Is a joke of this kind really built, or is it only a label on a shot? `run` = the shots tagged with it. Returns what is missing. */
 const BUILT: Record<string, (run: Shot[], next?: Shot) => string | null> = {
   cut_off: (r) => (r.some((s) => s.cut) ? null : 'a line with cut: true, and the thing going wrong right after it'),
@@ -62,6 +68,8 @@ const BUILT: Record<string, (run: Shot[], next?: Shot) => string | null> = {
   cartoon: (r) => (r.some((s) => s.acts?.some((a) => VOCAB.toons.includes(a.do))) ? null : 'a cartoon physics move (coyote, flatten, zip, wild_take, steam, stars, soot) caused by what just happened'),
   time_card: (r) => (r.some((s) => s.card) ? null : 'a black card'),
 };
+/** Middle jokes that need the whole room in the picture (the thing behind them, everybody moving away): their shots may show more than 3 things. */
+const WIDE_GAGS = ['background_guy', 'quiet_exit'];
 /** Middle jokes that live from a silence: one of them per episode is plenty. */
 const SLOW_GAGS = ['quiet_exit', 'the_witness', 'dead_silence'];
 /** Every news reveal starts with these words (owner, Dec 25 2026). */
@@ -143,10 +151,10 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   (Array.isArray(raw?.shots) ? raw.shots : []).slice(0, 26).forEach((s: any, i: number) => {
     const n = i + 1; set = one(s?.set, VOCAB.sets, set as any); mood = one(s?.mood, VOCAB.moods, mood as any); music = one(s?.music, VOCAB.music, music as any);
     const on = Array.isArray(s?.cam?.on) && typeof s.cam.on[0] === 'number' ? s.cam.on.slice(0, 3).map((x: unknown) => num(x, -12, 12, 0)) : (Array.isArray(s?.cam?.on) ? s.cam.on : [s?.cam?.on]).filter((x: any) => ids.has(x));
-    const say = text(s?.say, 220);
+    const say = text(s?.say, 220), tone = text(s?.tone, 110).replace(/[.\s]+$/, '');
     shots.push({
-      part: one(s?.part, ['story', 'reveal', 'explain', 'ending'], 'story'), gag: GAGS.includes(s?.gag) ? s.gag : undefined, say: say || undefined, speed: num(s?.speed, 0.9, 1.2, 1.08), wait: num(s?.wait, 0, PACE.wait, 0), hold: s?.cut ? 0 : num(s?.hold, 0, PACE.lastHold, 0.22), dur: num(s?.dur, 0.3, PACE.silentShot, 1.4), cut: !!s?.cut && !!say, card: s?.card ? text(s.card, 60) : undefined, set, mood, music,
-      cam: { size: one(s?.cam?.size, VOCAB.sizes, 'medium'), on, from: one(s?.cam?.from, VOCAB.from, 'front'), move: one(s?.cam?.move, VOCAB.moves, 'push'), follow: !!s?.cam?.follow, zoom: (Array.isArray(s?.cam?.zoom) ? s.cam.zoom : []).map((z: any) => ({ at: z?.at, on: (Array.isArray(z?.on) ? z.on : [z?.on]).filter((x: any) => ids.has(x)), size: one(z?.size, VOCAB.sizes, 'close'), from: VOCAB.from.includes(z?.from) ? z.from : undefined })).filter((z: Zoom) => z.on.length).slice(0, 2) },
+      part: one(s?.part, ['story', 'reveal', 'explain', 'ending'], 'story'), gag: GAGS.includes(s?.gag) ? s.gag : undefined, say: say || undefined, tone: say && tone ? tone : undefined, speed: num(s?.speed, 0.9, 1.2, 1.08), wait: num(s?.wait, 0, PACE.wait, 0), hold: s?.cut ? 0 : num(s?.hold, 0, PACE.lastHold, 0.22), dur: num(s?.dur, 0.3, PACE.silentShot, 1.4), cut: !!s?.cut && !!say, card: s?.card ? text(s.card, 60) : undefined, set, mood, music,
+      cam: { size: one(s?.cam?.size, VOCAB.sizes, 'medium'), on, from: one(s?.cam?.from, VOCAB.from, 'front'), move: one(s?.cam?.move, VOCAB.moves, 'push'), follow: !!s?.cam?.follow, zoom: (Array.isArray(s?.cam?.zoom) ? s.cam.zoom : []).map((z: any) => ({ at: z?.at, on: (Array.isArray(z?.on) ? z.on : [z?.on]).filter((x: any) => ids.has(x)), size: one(z?.size, VOCAB.sizes, 'close'), from: VOCAB.from.includes(z?.from) ? z.from : undefined })).filter((z: Zoom) => z.on.length).slice(0, MAX_ZOOMS) },
       cast: place(s?.cast, isCast, n), props: place(s?.props, isProp, n),
       acts: (Array.isArray(s?.acts) ? s.acts : []).filter((a: any) => ids.has(a?.who) && (VOCAB.acts.includes(a?.do) || VOCAB.gestures.includes(a?.do))).slice(0, 48), fx: (Array.isArray(s?.fx) ? s.fx : []).filter((f: any) => VOCAB.fx.includes(f?.kind)).slice(0, 5), sounds: (Array.isArray(s?.sounds) ? s.sounds : []).filter((x: any) => VOCAB.sounds.includes(x?.s)).slice(0, 14),
       shows: (Array.isArray(s?.shows) ? s.shows : []).map((x: any) => ({ word: text(x?.word, 40), id: text(x?.id, 24) })).filter((x: { word: string; id: string }) => x.word && x.id).slice(0, 10), links: (Array.isArray(s?.links) ? s.links : []).filter((x: any) => ids.has(x?.from) && ids.has(x?.to) && x.from !== x.to).map((x: any) => ({ from: x.from, to: x.to })).slice(0, 4),
@@ -178,7 +186,16 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   const quiet = shots.reduce((m, s) => m + (s.wait ?? 0) + (s.say ? (s.hold ?? 0) : s.dur ?? 1.4), 0); if (quiet > PACE.quiet + shots.length * 0.1) problems.push(`about ${quiet.toFixed(1)} seconds without narration; bring it under ${PACE.quiet}`);
   const slow = [...new Set(shots.map((s) => s.gag).filter((g) => g && SLOW_GAGS.includes(g)))]; if (slow.length > 1) problems.push(`${slow.join(' and ')} both need a long silence; keep one and make the other joke a fast one`);
   const gags = [...new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag))]; if (gags.length < 2) problems.push(`only ${gags.length} kind(s) of middle joke are marked with "gag"; an episode needs 2 different ones before the reveal`);
-  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > 130) problems.push(`${total} spoken words is too long; aim for 85 to 120`);
+  // ---- easy to follow (Dec 26 2026: "the story and jokes are hard to follow"): few cuts, two jokes on one thread, the reason before the jokes, a camera on a few things
+  if (shots.length > MAX_SHOTS) problems.push(`${shots.length} shots; tell it in ${MAX_SHOTS} or fewer. Every cut makes a phone viewer find the people again: join lines that happen in the same place into one shot, and cut the beat that adds least`);
+  if (gags.length > 3) problems.push(`${gags.length} kinds of middle joke (${gags.join(', ')}); keep the best 2 (a third only as one line that rides on the story), all on the same thread, and give the story the time you win`);
+  const whyAt = why?.line ? shots.findIndex((s) => s.say && (plain(s.say).includes(plain(why.line)) || plain(why.line).includes(plain(s.say)))) : -1, firstGag = shots.findIndex((s) => s.part === 'story' && s.gag && s.gag !== 'own_idea');
+  if (whyAt > 3 || (whyAt >= 0 && firstGag >= 0 && whyAt > firstGag)) problems.push(`the reason ("${why!.line}") comes in shot ${whyAt + 1}; say it in the first 4 shots, before any joke builds on it, so the viewer knows what everybody wants`);
+  shots.forEach((s, i) => { const on = Array.isArray(s.cam?.on) ? s.cam!.on.length : 0; if (s.part === 'story' && on > 3 && !WIDE_GAGS.includes(s.gag ?? '')) problems.push(`shot ${i + 1}: the camera is on ${on} things, so everybody is small on a phone; keep it on the 2 or 3 that matter in this line (cam.on) and leave the rest out of the shot`); });
+  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > LENGTH.words) problems.push(`${total} spoken words is too long; aim for 80 to 100 (30 to 35 seconds). Cut the line that only reports, not a joke`);
+  const tail = rev < 0 ? 0 : shots.slice(rev + 1).reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (tail > LENGTH.tail) problems.push(`${tail} words after the newspaper line; keep it to ${LENGTH.tail}: one short true line, then the last joke`); if (shots.filter((s) => s.part === 'explain').length > 1) problems.push('two explain shots; one short true line is enough before the last joke');
+  // ---- the voice acts (owner, Dec 29 2026): every line has its tone, and it changes where the feeling changes
+  const said = shots.filter((s) => s.say), flat = said.filter((s) => !s.tone); if (flat.length) problems.push(`shot ${flat.map((s) => shots.indexOf(s) + 1).join(', ')}: fill in "tone": how the narrator says this line`); else if (new Set(said.map((s) => s.tone!.toLowerCase())).size < Math.min(4, said.length)) problems.push('the narrator says nearly every line in the same tone; change it where the feeling changes, most of all on the turn of a joke');
   const facts = (Array.isArray(raw?.facts) ? raw.facts : []).map((f: unknown) => text(f, 160)).filter(Boolean).slice(0, 8); if (facts.length < 3) problems.push('list in "facts" at least 3 true, interesting things the narrator tells the viewer out loud');
   const say_as = (Array.isArray(raw?.say_as) ? raw.say_as : []).map((x: any) => ({ word: text(x?.word, 30), like: text(x?.like, 40) })).filter((x: { word: string; like: string }) => x.word && x.like).slice(0, 12);
   shots.forEach((s, i) => { if (/\bno \w+[.,] no \w+/i.test(spoken(s.say))) problems.push(`shot ${i + 1}: never use the "no this, no that" phrasing`); if (!s.cast && !s.card && i === 0) problems.push('shot 1 has no cast'); for (const x of s.sounds ?? []) { const m = /^end\+([\d.]+)$/.exec(String(x.at ?? '')); if (m && s.say && !s.cut && Number(m[1]) > (s.hold ?? 0) - 0.2) problems.push(`shot ${i + 1}: "${x.s}" at "${x.at}" starts when the scene is nearly over and sounds stop at the end of their scene; start it on a word of the line instead`); } });
@@ -190,7 +207,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
 /** `cutAt`: where a cut-off line is chopped, late enough in its last word that the word is still recognisable. */
 export interface LineVoice { dur: number; cutAt?: number | null; words: [string, number, number][] }
 /** Rough timing without the voice, for previews. */
-export const guessVoice = (say: string, speed = 1.08): LineVoice => { let t = 0; const words = spoken(say).split(/\s+/).filter(Boolean).map((w) => { const d = (0.11 + w.length * 0.034 + (/[.!?]$/.test(w) ? 0.32 : /,$/.test(w) ? 0.08 : 0)) / speed; const r: [string, number, number] = [w, t, t + d]; t += d; return r; }); return { dur: t, words }; };
+export const guessVoice = (say: string, speed = 1.08): LineVoice => { let t = 0; const words = spoken(say).split(/\s+/).filter(Boolean).map((w) => { const d = ((0.13 + w.length * 0.036 + (/[.!?]$/.test(w) ? 0.22 : /,$/.test(w) ? 0.2 : 0)) * 0.97) / speed; const r: [string, number, number] = [w, t, t + d]; t += d; return r; }); return { dur: t, words }; };
 const bare = (w: string) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 
 export interface Resolved { clues: { id: string; kind: string; shots: number[] }[]; cast: Actor[]; props: Prop[]; reveal: { headline: string; fact: string; source: string; when?: string }; shots: any[]; lines: any[]; duration: number; sounds: { s: string; t: number; v: number; until: number }[]; music: { kind: string; t0: number; t1: number }[]; voice: { line: number; t: number; until?: number }[] }
@@ -205,7 +222,7 @@ export function timeline(plan: NewsPlan, voices: (LineVoice | null)[]): Resolved
       const big = new Set([...s.say.matchAll(/\*([^*]+)\*/g)].flatMap((m) => m[1].split(/\s+/).map(bare)));
       const before = lines.at(-1); if (before && before.t1 > say0) before.t1 = say0;
       // a chopped word stays on screen, whole with a dash, for a second of what interrupts it (owner, Dec 25 2026)
-      lines.push({ t0: say0, t1: s.cut ? end + CUT_WORD_STAYS : end, cut: !!s.cut, words: v.words.map(([w, a], k) => ({ w: s.cut && k === v.words.length - 1 ? bare(w) + '-' : w.toLowerCase().replace(/[.,!?;:"]+$/g, '').replace(/^"/, ''), t: say0 + a, big: big.has(bare(w)) })) });
+      lines.push({ t0: say0, t1: s.cut ? end + CUT_WORD_STAYS : end, cut: !!s.cut, raw: v.words.map(([w]) => w), words: v.words.map(([w, a], k) => ({ w: s.cut && k === v.words.length - 1 ? bare(w) + '-' : w.toLowerCase().replace(/[.,!?;:"]+$/g, '').replace(/^"/, ''), t: say0 + a, big: big.has(bare(w)) })) });
       voice.push({ line: i, t: say0, until: s.cut ? spokenDur : undefined }); t = end + (s.cut ? 0 : s.hold ?? 0.22);
     } else t = t0 + (s.wait ?? 0) + (s.dur ?? 1.4);
     const when = (a: At | undefined, d = 0) => { if (a === undefined || a === null) return t0 + d; if (typeof a === 'number' || /^\d*\.?\d+$/.test(String(a))) return t0 + Number(a); if (a === 'end') return end; const [w, plus] = String(a).split('+'); if (w.trim() === 'end') return end + (Number(plus) || 0); const hit = v?.words.find((x) => bare(x[0]) === bare(w)); return (hit ? say0 + hit[1] : t0 + d) + (Number(plus) || 0); };

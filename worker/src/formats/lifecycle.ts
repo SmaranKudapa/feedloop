@@ -6,8 +6,15 @@
  *        └──(4 videos, clearly below average)──▶ retired ◀──(still below average after 7 days)────────┘
  *                                                       (faded that recovers goes back to active)
  *
+ * Only JUDGED videos count (scoring.ts): one YouTube barely showed, or that is too new, is no evidence for or
+ * against its format. A trial that YouTube never shows ends as active at an ordinary share, so it doesn't block the lab.
+ *
  * Share of upcoming videos: active formats split ~75% by performance, each experiment gets a fixed
  * 12%, faded formats get a small and shrinking share. The Format Lab adds new experiments.
+ *
+ * Faded for another reason than its results: a format the Reviewer paused over a drawing bug stays paused until its
+ * engine is fixed (engine-recover, engine-repair), whatever its score. One the Channel overseer rested keeps resting
+ * for RETIRE_DAYS; after that its results decide.
  *
  * Locked in (channel_formats.locked, the owner's "Lock in" button): results can promote it but never
  * fade or retire it, so a slow starter keeps its share. A renderer bug can still pause it (engine-repair
@@ -17,6 +24,7 @@ import { db, type Channel } from '../db.js';
 import { allFormats, CONCEPT_TAG, CRUSH_FAMILY, FORMATS, loadRegistry, type FormatDef } from './index.js';
 import { askJSON } from '../llm.js';
 import { FAMILIES, NO_FAMILY } from '../families.js';
+import { ENGINE_PAUSE } from './engine-recover.js';
 
 /**
  * Which engine family a channel uses (channels.style.format_family; families are in worker/src/families.ts).
@@ -63,7 +71,8 @@ export async function resolveFamily(channel: Channel, askAI = true): Promise<Cha
     }
     if (!pick || pick === stored) return channel;
     const { data: fresh } = await db.from('channels').select('style').eq('id', channel.id).single();
-    const next = { ...((fresh as any)?.style ?? style), format_family: pick };
+    const now = ((fresh as any)?.style ?? style) as Record<string, any>, starter = FAMILIES[pick]?.starterRules, blank = !stored && starter && !now.instructions?.house?.length;
+    const next = { ...now, format_family: pick, ...(blank ? { instructions: { ...(now.instructions ?? {}), house: starter, updated_at: new Date().toISOString() } } : {}) };
     await db.from('channels').update({ style: next }).eq('id', channel.id);
     console.log(`format family for ${channel.name}: ${stored ?? '(none)'} -> ${pick}`);
     return { ...channel, style: next } as Channel;
@@ -82,9 +91,11 @@ export interface ChannelFormat {
   /** the owner retired it for good: a database trigger keeps it retired (migration 0013) */
   gone?: boolean;
 }
-export interface FormatStats { n: number; lift: number; avgViews: number }
+/** n = judged videos, which the verdict rests on; posted = all of them; lift = their score vs the channel average */
+export interface FormatStats { n: number; lift: number; avgViews: number; posted: number }
 
 export const TRIAL_VIDEOS = 4;
+const UNSEEN_TRIAL = 8; // posted this many and still not enough judged: stop waiting
 const FADE_AFTER = 6, FADE_LIFT = -0.2, KEEP_LIFT = -0.1, RECOVER_LIFT = -0.05, RETIRE_DAYS = 7;
 const EXPERIMENT_SHARE = 0.12, MAX_EXPERIMENTS = 2;
 export const MIN_LIVE_FORMATS = 4;
@@ -150,17 +161,26 @@ export async function debutFormat(channel: Channel, live: { def: FormatDef; row:
   return null;
 }
 
+/** Paused over a drawing bug: its score can't bring it back or retire it, only a fixed engine (or a failed repair) can. */
+const enginePaused = (r: ChannelFormat) => r.status === 'faded' && !!r.reason?.startsWith(ENGINE_PAUSE);
+const rested = (r: ChannelFormat, days: number) => r.status === 'faded' && !!r.reason?.startsWith('Channel overseer:') && days < RETIRE_DAYS;
+const ENGINE_PAUSED_SHARE = 0.02; // the share the producer pauses it with
+
 /** Apply the rules above. Pure: returns the new status/weight for each row plus what changed. */
 export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, now = Date.now()) {
   const changes: string[] = [];
   const next = rows.map((r) => {
-    const s = stats.get(r.format_id) ?? { n: 0, lift: 0, avgViews: 0 };
+    const s = stats.get(r.format_id) ?? { n: 0, lift: 0, avgViews: 0, posted: 0 };
     let status = r.status, reason = r.reason;
     const days = (now - new Date(r.status_since).getTime()) / 86400_000;
     const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
-    if (status === 'experimental' && s.n >= TRIAL_VIDEOS && s.lift >= KEEP_LIFT) {
+    if (enginePaused(r) || rested(r, days)) {
+      // not its results' call yet: status and reason stay
+    } else if (status === 'experimental' && s.n >= TRIAL_VIDEOS && s.lift >= KEEP_LIFT) {
       status = 'active'; reason = `Passed its trial: ${s.n} videos, ${pct(s.lift)} vs channel average`;
-    } else if (status === 'faded' && s.lift > RECOVER_LIFT) {
+    } else if (status === 'experimental' && s.n < TRIAL_VIDEOS && s.posted >= UNSEEN_TRIAL) {
+      status = 'active'; reason = `Trial ended without a verdict: YouTube barely showed ${s.posted - s.n} of its ${s.posted} videos`;
+    } else if (status === 'faded' && s.n > 0 && s.lift > RECOVER_LIFT) {
       status = 'active'; reason = `Recovered (${pct(s.lift)} vs average)`;
     } else if (r.locked) {
       // locked in: never faded or retired on results. A trial that ends below average still graduates to
@@ -176,7 +196,7 @@ export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, n
       }
     }
     if (status !== r.status) changes.push(`${r.format_id}: ${r.status} → ${status}`);
-    return { ...r, status, reason, videos: s.n, avg_views: s.avgViews, lift: s.n ? s.lift : null, status_since: status !== r.status ? new Date(now).toISOString() : r.status_since };
+    return { ...r, status, reason, videos: s.posted, avg_views: s.avgViews, lift: s.n ? s.lift : null, status_since: status !== r.status ? new Date(now).toISOString() : r.status_since };
   });
 
   // shares
@@ -187,7 +207,7 @@ export function evolve(rows: ChannelFormat[], stats: Map<string, FormatStats>, n
   const expShare = Math.min(exps.length * EXPERIMENT_SHARE, exps.length > MAX_EXPERIMENTS ? 0.5 : 0.3);
   const fadedRaw = faded.map((r) => {
     const days = (now - new Date(r.status_since).getTime()) / 86400_000;
-    return 0.06 * Math.pow(0.6, days); // shrinks every day it stays faded
+    return Math.min(enginePaused(r) ? ENGINE_PAUSED_SHARE : 1, 0.06 * Math.pow(0.6, days)); // shrinks every day it stays faded
   });
   const fadedShare = Math.min(0.15, fadedRaw.reduce((m, x) => m + x, 0));
   const activeRaw = active.map((r) => Math.exp(3 * (r.lift ?? 0)));

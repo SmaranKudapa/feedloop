@@ -56,19 +56,19 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
 
       <section className="panel" aria-labelledby="lift-h">
         <div className="panel-head">
-          <h2 id="lift-h">What works</h2>
+          <h2 id="lift-h">What works</h2><Info id="i-lift" title="What works">Judged by how many viewers didn’t swipe away and how much they watched. Videos YouTube barely showed don’t count.</Info>
           {s?.playbook && <span className="faint num" title={`${s.confidence} confidence, updated ${ago(s.updated_at)} ago`}>{s.sample} videos</span>}
           <AgentButton channelId={id} type="strategize_now">Refresh</AgentButton>
         </div>
         {s?.playbook ? <ul className="lifts">
           {[...(s.lifts ?? [])].sort((a, b) => b.lift - a.lift).map((l) => (
-            <li key={l.feature + l.value} title={`${l.n} videos, ${compact(l.avgViews)} average views`}>
+            <li key={l.feature + l.value} title={`Viewer reaction against this channel’s average. ${l.n} videos, ${compact(l.avgViews)} average views`}>
               <span className="lift-n"><b>{featureValue(l.feature, l.value)}</b> <span className="faint">{featureName(l.feature)}</span></span>
               <span className="lift" aria-hidden="true"><i className={l.lift >= 0 ? 'pos' : 'neg'} style={{ width: `${(Math.abs(l.lift) / maxLift) * 50}%` }} /></span>
               <span className={`num ${l.lift >= 0 ? 'up' : 'down'}`}>{l.lift >= 0 ? '+' : '−'}{Math.round(Math.abs(l.lift) * 100)}%</span>
             </li>
           ))}
-        </ul> : <Empty icon="strategy">Starts after 3 posted videos.</Empty>}
+        </ul> : <Empty icon="strategy">Starts once 3 videos have been shown to viewers.</Empty>}
       </section>
 
       {s?.playbook && <>
@@ -96,7 +96,7 @@ function Poster({ p, i, gem }: { p: Post; i: number; gem?: boolean }) {
   const body = <>
     <span className="poster-pic">{p.thumbnail_url ? <img src={p.thumbnail_url} alt="" loading="lazy" /> : <Icon name="videos" size={30} />}
       {!gem && <span className={`rank r${i}`}>{i + 1}</span>}
-      <span className="poster-when num" title={reaction(p)?.title}>{gem ? `${(2 ** p.perf!.quality).toFixed(1)}× reaction` : compact(views(p))}</span></span>
+      <span className="poster-when num" title={reaction(p)?.title}>{gem && p.perf!.beats != null ? `Beats ${p.perf!.beats}%` : compact(views(p))}</span></span>
     <span className="poster-t">{p.title}</span>
   </>;
   return <li style={{ '--i': i } as React.CSSProperties}>{url ? <a href={url} target="_blank" rel="noreferrer" className="poster">{body}</a> : <span className="poster">{body}</span>}</li>;

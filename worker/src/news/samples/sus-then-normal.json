@@ -42,6 +42,7 @@
   {
    "gag": "sus_then_normal",
    "say": "At two in the morning, a man *dragged* something *heavy* through the store.",
+   "tone": "low and tense, a crime documentary",
    "set": "store",
    "mood": "dim",
    "music": "tense",
@@ -126,6 +127,7 @@
   {
    "gag": "sus_then_normal",
    "say": "It was wrapped in a *blanket.* He checked that nobody was *watching.*",
+   "tone": "lower and slower, sure he is guilty",
    "set": "store",
    "mood": "dim",
    "music": "tense",
@@ -197,6 +199,7 @@
   {
    "gag": "sus_then_normal",
    "say": "It was a *mattress.* He *works* there.",
+   "tone": "bright and normal again, a little embarrassed",
    "set": "store",
    "mood": "day",
    "music": "soft",
