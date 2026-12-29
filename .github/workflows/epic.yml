@@ -33,7 +33,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/epic-data, key: epic-data-1 }
       - run: bash worker/epic/fetch.sh && pip install -q bpy==5.3.1 && sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 > /dev/null
-      - run: python3 worker/epic/leap.py --out frames --part ${{ matrix.part }}/16 --size 1080x1920 --spp 24 | grep -E "^(frame|total|Trace)|Error"
+      - run: python3 worker/epic/leap.py --out frames --part ${{ matrix.part }}/16 --size 1080x1920 --spp 18 | grep -E "^(frame|total|Trace)|Error"
       - uses: actions/upload-artifact@v4
         with: { name: 'frames-${{ matrix.part }}', path: frames, compression-level: 0 }
   join:
