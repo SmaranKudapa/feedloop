@@ -26,10 +26,10 @@ export const planSchema = {
   },
 };
 export const words = (p: IthihasaPlan) => p.lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
-/** What is wrong with a plan before anyone reads it. */
-export function problems(p: IthihasaPlan): string[] {
+/** What is wrong with a plan before anyone reads it. slack: how far past the word limits is still fine (0.1 = 10%), for a script that is good otherwise. */
+export function problems(p: IthihasaPlan, slack = 0): string[] {
   const out: string[] = [], n = words(p), L = p.lines.length, S = p.shots.length;
-  if (n < SHORT.words[0] || n > SHORT.words[1]) out.push(`${n} spoken words; a Short needs ${SHORT.words[0]}-${SHORT.words[1]}`);
+  if (n < SHORT.words[0] * (1 - slack) || n > SHORT.words[1] * (1 + slack)) out.push(`${n} spoken words; a Short needs ${SHORT.words[0]}-${SHORT.words[1]}`);
   if (L < SHORT.lines[0] || L > SHORT.lines[1]) out.push(`${L} lines; needs ${SHORT.lines[0]}-${SHORT.lines[1]}`);
   if (S < SHORT.shots[0] || S > SHORT.shots[1]) out.push(`${S} shots; needs ${SHORT.shots[0]}-${SHORT.shots[1]}`);
   const placed = p.shots.map((s) => s.line).filter((x): x is number => x != null);
@@ -78,13 +78,13 @@ export const episodeSchema = {
 const wordsOf = (lines: { text: string }[]) => lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
 export const episodeSeconds = (e: IthihasaEpisode) => e.chapters.reduce((m, c) => m + Math.max(CHAPTER.sec, wordsOf(c.lines) / 2.6 + 20), 0);
 /** What is wrong with an episode's plan before anyone reads it. */
-export function episodeProblems(e: IthihasaEpisode): string[] {
+export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   const out: string[] = [], n = e.chapters.length, all = e.chapters.reduce((m, c) => m + wordsOf(c.lines), 0);
   if (n < CHAPTER.count[0] || n > CHAPTER.count[1]) out.push(`${n} chapters; an episode has ${CHAPTER.count[0]} or ${CHAPTER.count[1]}`);
-  if (all / 2.6 > n * CHAPTER.sec * CHAPTER.talk) out.push(`the narrator talks too much: ${all} words in all, at most ${Math.round(n * CHAPTER.sec * CHAPTER.talk * 2.6)} (more action, fewer words)`);
+  if (all / 2.6 > n * CHAPTER.sec * CHAPTER.talk * (1 + slack)) out.push(`the narrator talks too much: ${all} words in all, at most ${Math.round(n * CHAPTER.sec * CHAPTER.talk * 2.6)} (more action, fewer words)`);
   e.chapters.forEach((c, i) => {
     const at = `chapter ${i + 1}: `, w = wordsOf(c.lines), L = c.lines.length, S = c.shots.length;
-    if (w < CHAPTER.words[0] || w > CHAPTER.words[1]) out.push(`${at}${w} spoken words; needs ${CHAPTER.words[0]}-${CHAPTER.words[1]}`);
+    if (w < CHAPTER.words[0] * (1 - slack) || w > CHAPTER.words[1] * (1 + slack)) out.push(`${at}${w} spoken words; needs ${CHAPTER.words[0]}-${CHAPTER.words[1]}`);
     if (L < CHAPTER.lines[0] || L > CHAPTER.lines[1]) out.push(`${at}${L} lines; needs ${CHAPTER.lines[0]}-${CHAPTER.lines[1]}`);
     if (S < CHAPTER.shots[0] || S > CHAPTER.shots[1]) out.push(`${at}${S} shots; needs ${CHAPTER.shots[0]}-${CHAPTER.shots[1]}`);
     const placed = c.shots.map((s) => s.line).filter((x): x is number => x != null); for (let k = 0; k < L; k++) if (placed.filter((x) => x === k).length !== 1) out.push(`${at}line ${k} must start in exactly one shot (lines are numbered from 0 in every chapter)`);
