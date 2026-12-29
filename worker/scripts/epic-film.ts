@@ -14,11 +14,12 @@ import { scriptText } from '../src/epic/plan.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
 const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief, plan = brief.plan;
-const KIT = resolve('ithihasa'), T0 = Date.now(), min = () => (Date.now() - T0) / 60_000;
+const HOME_KIT = resolve('ithihasa'), T0 = Date.now(), min = () => (Date.now() - T0) / 60_000;
 const DIRECT_UNTIL = Number(process.env.DIRECT_UNTIL_MIN || 255), LOOKS = Number(process.env.MAX_LOOKS || 12), BAR = 8;
 const desk = join(tmpdir(), 'desk'), pub = join(tmpdir(), 'stage'); // desk: what the director sees; stage: where the film runs
 for (const d of [outDir, desk, pub]) { mkdirSync(d, { recursive: true }); }
 chmodSync(pub, 0o777);
+const KIT = join(pub, 'kit'); rmSync(KIT, { recursive: true, force: true }); cpSync(HOME_KIT, KIT, { recursive: true, filter: (p) => !/__pycache__/.test(p) }); // the film's own user can't see our folders
 const notes: string[] = [], usage: any[] = [], note = (s: string) => { const l = `[${min().toFixed(0)} min] ${s}`; console.log(l); notes.push(l); writeFileSync(join(outDir, 'log.md'), notes.join('\n')); };
 
 // ---- running the film's code, locked away
