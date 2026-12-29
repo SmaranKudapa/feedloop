@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, COOKIE, sessionToken, validSession } from '@/lib/auth';
 import { db, isDemo, must } from '@/lib/db';
 import { demo, newId } from '@/lib/demo';
-import { AGENT_KEYS, GONE, PAY_SITES, PERMISSIONS, PLATFORMS, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type PayoutStatus, type Permission, type Post, type Ref } from '@/lib/types';
+import { AGENT_KEYS, GONE, PAY_SITES, PERMISSIONS, PLATFORMS, FEMALE_VOICES, STORY_VOICES, VERSE_VOICES, instructionsOf, retiredOf, type Channel, type ChannelInstructions, type OverseerKey, type OverseerState, type PayoutStatus, type Permission, type Post, type Ref } from '@/lib/types';
 import { fillTimes, upcomingSlots, kickWorker } from '@/lib/kick';
 import { getTimezone, valid } from '@/lib/settings';
 import { planWeightBetween } from '@/lib/data';
@@ -79,10 +79,22 @@ export async function updateChannel(id: string, _: unknown, f: FormData) {
 
 export async function setChannelFlag(id: string, patch: Partial<Pick<Channel, 'autopilot' | 'require_approval' | 'status'>>) {
   await guard();
+  if (patch.status === 'active' && !isDemo && retiredOf(must(await db().from('channels').select('style').eq('id', id).single()) as Pick<Channel, 'style'>)) return; // retired: bring it back first
   if (isDemo) Object.assign(demo().channels.find((c) => c.id === id)!, patch);
   else must(await db().from('channels').update(patch).eq('id', id));
   // resuming (or turning autopilot on) starts the agents right away instead of at the next hourly run
   if (!isDemo && (patch.status === 'active' || patch.autopilot === true)) await kickWorker();
+  refresh();
+}
+
+/** Puts a channel away without losing anything (its agents stop), or brings it back, still paused, so nothing posts by surprise. */
+export async function retireChannel(id: string, retired: boolean) {
+  await guard();
+  const channel = isDemo ? demo().channels.find((c) => c.id === id)! : must(await db().from('channels').select('style').eq('id', id).single()) as Pick<Channel, 'style'>;
+  const { retired_at: _was, ...style } = (channel.style ?? {}) as Record<string, unknown>;
+  const patch = { status: 'paused' as const, style: retired ? { ...style, retired_at: now() } : style };
+  if (isDemo) Object.assign(channel, patch);
+  else must(await db().from('channels').update(patch).eq('id', id));
   refresh();
 }
 

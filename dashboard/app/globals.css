@@ -813,3 +813,14 @@ input[type='range'] { width: 100%; accent-color: var(--ball); }
 .did li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .did li > :last-child { flex: none; }
 .did .undone > span:first-child { text-decoration: line-through; color: var(--faint); }
+
+/* Retired channels: put away, still reachable */
+.retired { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.retired .btn { flex: none; }
+.ret .num { flex: none; white-space: nowrap; }
+@media (max-width: 480px) { .ret .num { display: none; } }
+.retired li { display: flex; align-items: center; gap: var(--s3); min-height: 60px; }
+.ret { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.ret b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ret-face { display: grid; flex: none; filter: grayscale(1); opacity: .6; transition: filter 260ms var(--ease), opacity 260ms; }
+.ret:hover .ret-face, .ret:focus-visible .ret-face { filter: none; opacity: 1; }

@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, EPIC_FAMILY, ITHIHASA_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
@@ -12,7 +12,7 @@ import { planClip } from '../clips/store.js';
 import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
 import { planIthihasa } from '../ithihasa/store.js';
-import { isFilmPause, planFilm } from '../epic/store.js';
+import { isFilmPause, planFilm } from '../katha/store.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -262,8 +262,8 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       await run.ok(`Picked "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
       return r;
     }
-    // epic films are directed shot by shot, over several runs when needed (epic/store.ts)
-    if (channelFamily(channel) === EPIC_FAMILY) {
+    // katha films are directed shot by shot, over several runs when needed (katha/store.ts)
+    if (channelFamily(channel) === KATHA_FAMILY) {
       const r = await planFilm(channel, post, run);
       await run.ok(`Finished directing "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
       return r;
@@ -423,7 +423,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       await run.ok(`New cut: "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption, spec: r.spec });
       return r;
     }
-    if (def.family === EPIC_FAMILY) {
+    if (def.family === KATHA_FAMILY) {
       const r = await planFilm(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
       await run.ok(`Redrew the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });
       return r;
@@ -457,7 +457,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {
     await run.fail(e);
-    if (isPlanLimit(e) && getFormat(spec.template)?.family === EPIC_FAMILY) throw e; // the same film again would only be turned down again
+    if (isPlanLimit(e) && getFormat(spec.template)?.family === KATHA_FAMILY) throw e; // the same film again would only be turned down again
     // fall back to a fresh seed of the same plan, which changes the physics outcome
     return { idea, spec: { ...spec, seed: Math.floor(Math.random() * 1e9) } };
   }

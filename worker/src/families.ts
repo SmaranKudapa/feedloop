@@ -1,6 +1,6 @@
 import { humorText } from './render/news/humor.js';
-import { STARTER_RULES } from './epic/craft.js';
-import type { Film } from './render/epic/film.js';
+import { STARTER_RULES } from './katha/craft.js';
+import type { Film } from './render/katha/film.js';
 import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
 
@@ -133,19 +133,19 @@ No competitors; optional hero ball + tagline.`,
       };
     },
   },
-  epic: {
-    id: 'epic', label: 'Epic films', vaultGroup: 'Epic films',
+  katha: {
+    id: 'katha', label: 'Katha films', vaultGroup: 'Katha films',
     about: 'wordless one-minute films of old Indian tales (Ramayana, Mahabharata, Puranas): bold 2D drawings, a moving camera, drawn sound words, impact frames, South Indian drums, NO narrator (the style of the film Hanuman\'s Leap)',
     starterRules: STARTER_RULES,
-    ideator: `- The plan is a film (custom.epic) that the film planner writes: a tale, a storyboard on the beat grid, designs, and drawing code for every shot (worker/src/epic/). competitors, palette, params, twist and sound are ignored.
+    ideator: `- The plan is a film (custom.katha) that the film planner writes: a tale, a storyboard on the beat grid, designs, and drawing code for every shot (worker/src/katha/). competitors, palette, params, twist and sound are ignored.
 - The engine draws characters who breathe and keep acting through every cut, hands with a clear palm and back, fists that close round what they hold, a camera in a world with one horizon, hand-cut lettering, impact frames and the colour grade, and it composes the music: one steady drum groove, a melody in the drums' rhythm, hits on the impacts and the urumi groan on the big moments. It has no voice.`,
     formatLab: 'This family has one fixed format; the Format Lab does not invent formats for it.',
     review: (spec) => {
-      const f = (spec.custom as any)?.epic as Film | undefined, sec = (b: number) => ((b * (f?.beatFrames ?? 12)) / 30).toFixed(1);
+      const f = (spec.custom as any)?.katha as Film | undefined, sec = (b: number) => ((b * (f?.beatFrames ?? 12)) / 30).toFixed(1);
       return {
         lastFrame: 'the end of the last shot, fading to black: a dark last frame is the ending, not a fault',
         sense: 'somebody with the sound off who has never heard the tale can follow who wants what, what is in the way and how it ends; every shot shows one clear event; nobody is drawn wrong: arms bend like arms, necks are there, palms and backs of hands are right, heads fit bodies, a strong body is strong all over; whatever somebody holds is really gripped and nothing floats beside a hand; people, buildings and islands stand on something, and the sea or ground carries on to one horizon; in a group every face can be seen; poses are big and open; Hanuman is happy, never angry and never clenching his teeth; no two shots in a row look the same, and big places with small figures alternate with close pictures; the drawings made for this film are as finished as the characters (outline, shadow side, detail)',
-        notRandom: 'Flying rocks, petals, embers, confetti, rays, rings and speed lines belong to what happens in the shot. A few frames in black, white and red at the start of a shot are an impact frame.',
+        notRandom: 'Flying rocks, petals, embers, confetti, rays, rings and speed lines belong to what happens in the shot. A few frames in black, white and red are an impact frame.',
         text: 'the title over the first shot, names of characters as big letters in the picture, and drawn sound words; no narration and no captions, on purpose',
         extra: 'Everything in the picture was drawn for this film by its plan, so every drawing, staging, camera or colour problem is fix_in "plan": say which shot (by its id) and what exactly is wrong. The music plays on one steady beat and was measured, so never guess about it.',
         script: f?.shots?.map((s, i) => `${s.id} (${sec(s.at)} to ${sec(f.shots[i + 1]?.at ?? f.beats)} s${f.impacts.includes(s.at) ? ', starts on an impact frame' : ''}): ${s.see ?? ''}`).join('\n'),

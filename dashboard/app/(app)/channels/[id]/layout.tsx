@@ -5,9 +5,10 @@ import { getAccounts, getChannel, getHealth, getRunPlan, listChannels } from '@/
 import { getChanges } from '@/lib/changelog';
 import { clock } from '@/lib/format';
 import { ChannelFrame } from '@/components/channel-frame';
-import { FlagSwitch, LiveRefresh, PauseButton } from '@/components/client';
+import { FlagSwitch, LiveRefresh, PauseButton, RetireButton } from '@/components/client';
 import { EngineUpdated, PlatformLinks, StatsUpdated } from '@/components/game';
 import { Icon } from '@/components/icons';
+import { retiredOf } from '@/lib/types';
 import Loading from './loading';
 
 /** The part of the channel's block that needs the server: switches, next run, links. */
@@ -20,7 +21,8 @@ async function Controls({ params }: { params: Promise<{ id: string }> }) {
   const tz = channel.timezone;
   const breaker = health.checks.find((c) => c.key === `breaker:${id}` && c.status !== 'ok');
   // when this channel's agents work next, and why if they're held back
-  const run = channel.status === 'paused' ? { text: 'Paused', why: 'You paused this channel’s agents.' }
+  const retired = retiredOf(channel);
+  const run = retired ? { text: 'Retired', why: 'Put away: nothing is made or posted, and nothing is deleted.' } : channel.status === 'paused' ? { text: 'Paused', why: 'You paused this channel’s agents.' }
     : plan.running ? { text: 'Working now', why: 'A run is in progress.' }
     : plan.aiPausedUntil ? { text: `AI back ${clock(plan.aiPausedUntil, tz, true)}`, why: 'Your Claude plan limit was reached. Scheduled videos still post; new ones are made after the reset.' }
     : breaker ? { text: `New videos ${clock(plan.next!, tz)}`, why: breaker.message }
@@ -28,8 +30,8 @@ async function Controls({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="hero-in">
       <div className="hero-ctl">
-        <FlagSwitch channelId={id} flag="autopilot" value={channel.autopilot} label="Autopilot" />
-        <PauseButton channelId={id} paused={channel.status === 'paused'} />
+        {retired ? <RetireButton channelId={id} retired /> : <><FlagSwitch channelId={id} flag="autopilot" value={channel.autopilot} label="Autopilot" />
+        <PauseButton channelId={id} paused={channel.status === 'paused'} /></>}
         <span className="hero-run" title={run.why}><Icon name="clock" size={15} />{run.text}</span>
         {issues.length > 0 && <Link href="/#health" className="hero-run" title={issues.map((c) => `${c.area}: ${c.message}`).join('\n')}><Icon name="alert" size={15} />{issues.length} issue{issues.length > 1 ? 's' : ''}</Link>}
       </div>

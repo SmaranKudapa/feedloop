@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
 import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
+import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, retireChannel, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
 import type { OverseerKey } from '@/lib/types';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
@@ -145,6 +145,15 @@ export function AccountControls({ accountId, enabled, platform, privacy }: { acc
       <button className="btn sm" disabled={pending} onClick={() => start(() => accountAction(accountId, enabled ? 'disable' : 'enable'))}>{enabled ? 'Turn off' : 'Turn on'}</button>
       <button className="btn ghost sm danger" disabled={pending} onClick={() => start(() => accountAction(accountId, 'disconnect'))}>Disconnect</button>
     </div>
+  );
+}
+
+export function RetireButton({ channelId, retired }: { channelId: string; retired: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <button className={`btn ${retired ? 'primary' : ''}`} disabled={pending} onClick={() => start(() => retireChannel(channelId, !retired))}>
+      <Icon name={retired ? 'sync' : 'archive'} size={16} />{retired ? 'Bring back' : 'Retire'}
+    </button>
   );
 }
 

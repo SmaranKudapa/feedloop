@@ -21,7 +21,7 @@ function fig(c, D, p, t, o = {}) {
   const m0 = ACT.seen && c.getTransform(), r = dv ? K.fly3(c, D, dv, t, { ...o, E, s: (o.s || 1) * (dv === 't' ? .92 : 1), flip: 0, rot: (o.rot || 0) * .3 * (o.flip ? -1 : 1), turn: tn }) : K.fig(c, D, q, t, { ...o, E, hv: q.hv || o.hv }); ACT.hands[who] = [r.L, r.R];
   if (ACT.seen) ACT.seen.push(look(m0, who, D, q, r, o, dv));
   if (dv && r.tip) { const dx = r.tip[0] - 60, dy = r.tip[1] + 540, cs = Math.cos(tn), sn = Math.sin(tn), z = dv === 't' ? .92 : 1; return [(60 + dx * cs - dy * sn) * z * (o.flip ? -1 : 1), (-540 + dx * sn + dy * cs) * z]; } return r.tip || [0, 0]; }
-// where a figure is on the canvas, for the engine's own checks (render/epic/child.cjs)
+// where a figure is on the canvas, for the engine's own checks (render/katha/child.cjs)
 function look(m, who, D, q, r, o, dv) { const s = (o.s || 1) * (dv === 't' ? .92 : 1), a = o.rot || 0, f = o.flip ? -1 : 1, at = (x, y) => { const X = x * s * f, Y = y * s, u = (o.x || 0) + X * Math.cos(a) - Y * Math.sin(a), v = (o.y || 0) + X * Math.sin(a) + Y * Math.cos(a); return [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f]; }; const J = dv ? null : r.J, S = s * Math.hypot(m.a, m.b), h = J ? at(...J.head) : at(60, -760), ch = J ? at(...J.ch) : at(60, -540);
   return { who, head: h, r: 105 * S, chest: ch, size: 900 * S, L: r.L && at(...r.L), R: r.R && at(...r.R), back: !!o.back, fly: dv, front: J ? [J.sL, J.sR].map(p => at(...p)) : null, line: !!(o.rim || 1), item: !!(o.item || q.item) }; }
 const headOf = (c, D, ex, b) => K.headOf(c, D, typeof ex === 'string' ? expr(ex) : ex, b);

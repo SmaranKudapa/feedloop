@@ -12,7 +12,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - Stage the last joke with the cow clearly visible beside the action, fully in frame and not hidden behind a person or prop, through the final frame. _(caught 3×)_
   - e.g. The closing joke (last four tiles of the contact sheet and the final full frame) shows only the toilet and the swollen police officer. The cow with the red tie is nowhere in the picture.
-- The silent final shot must keep the cow in the exact place the last line puts it, with the payoff prop still in frame. _(caught 1×)_
+- The silent final shot must keep the cow in the exact place the last line puts it, with the payoff prop still in frame. _(caught 2×)_
   - e.g. The last line says the cow is still in the car, and the 41.4-42.9s shot shows it in the driver's seat. After the 42.9s cut, the final shot shows the cow standing on the pavement with no car or club in sight. This undoes the punchline, and the video ends on a plain cow portrait.
 
 ## Moo News episode
