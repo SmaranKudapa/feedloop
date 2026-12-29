@@ -49,3 +49,9 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - The old voice was flat. He picked Aiden (voice 2 of five) and asked for a tone in the script that makes the humor better, clearer and funnier.
 - So every line has a tone. The laugh is the gap between the tone and the words: the sillier the line, the more seriously it is said. The tone turns where the joke turns, it is calmest right before a cut-off, and the last line is the driest.
 - Length went down to 30 to 35 seconds (the raccoon at 30 was tighter than the lion at 42).
+
+## Fewer jokes, more absurd (owner, Dec 29 2026, the monkey at IKEA)
+- "It's an okay video but the humor is a little excessive. We need more absurdness and take out some of the jokes. It's just a lot."
+- It had five comic ideas in 39 seconds (waits like a husband, the cut-off, he unlocked it himself, the man waiting since March, the cow's candle).
+- So: what happens gets more absurd step by step, told plainly, and everybody acts as if it were normal. One big joke before the newspaper (a small second one at most) and the last line. No comparisons, no comments, no side characters with their own joke. 25 to 30 seconds.
+- This replaces "at least two extra jokes in the middle" from Dec 25.

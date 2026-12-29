@@ -5,7 +5,7 @@ tags: [research]
 ---
 # Middle jokes
 
-Every episode has at least two different ones before the newspaper. The writer's full notes on each are in `NEWS_CRAFT` (`worker/src/families.ts`).
+Every episode has one before the newspaper, a second only if it is small (owner, Dec 29 2026: the humor was excessive). The writer's full notes on each are in `NEWS_CRAFT` (`worker/src/families.ts`).
 
 | Joke | In one line | Sample plan |
 |---|---|---|
