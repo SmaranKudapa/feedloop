@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Fighting games: pick close-range fights against large, visible opponents, with the player visibly under threat (being shot, damaged, low health or outnumbered) and a turn in the fight. Skip single uncontested kills and killstreak stomps. _(caught 36×)_
+- Fighting games: pick close-range fights against large, visible opponents, with the player visibly under threat (being shot, damaged, low health or outnumbered) and a turn in the fight. Skip single uncontested kills and killstreak stomps. _(caught 37×)_
   - e.g. merged from earlier reviews
-- Fighting games: every counted kill, especially the last, needs a target that is large and clearly visible in the cropped frame at the moment of the hit. Skip clips with long-range or through-wall kills. _(caught 32×)_
+- Fighting games: every counted kill, especially the last, needs a target that is large and clearly visible in the cropped frame at the moment of the hit. Skip clips with long-range or through-wall kills. _(caught 33×)_
   - e.g. merged from earlier reviews
 - Plan each freeze zoom on a clearly recognisable face or object at the zoom point, fully inside the zoomed picture, clear of the HUD and unblocked by arms, bodies or effects (ideally an enemy first seen large and front-on). If a model is clipping through the camera, drop that zoom and use a clear face shot. _(caught 19×)_
   - e.g. merged from earlier reviews
@@ -30,9 +30,11 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Clutch clip
-- Clutch: the danger must be visible in the cropped frame, with a turn before the win. The player must survive; cut right after the winning kill or escape. Check the scoreboard and death card after the final encounter, and reject the moment if the enemy score rises or a killer card appears. _(caught 11×)_
+- Clutch: the danger must be visible in the cropped frame, with a turn before the win. The player must survive; cut right after the winning kill or escape. Check the scoreboard and death card after the final encounter, and reject the moment if the enemy score rises or a killer card appears. _(caught 12×)_
   - e.g. merged from earlier reviews
+- Use a fight only when the frames show the player taking damage, nearly dying or facing several enemies at once before winning; a dominant player picking off enemies one by one is not clutch. _(caught 1×)_
+  - e.g. No close call shows in any of the sampled frames: there is no damage indicator, low health or enemy fire landing on the player. The player only shoots, their kill count goes 14 to 16, and their team leads 16-3. It plays as a routine stomp with no turn before the win, so there's little reason to watc
 
 ## Wild moment
-- Wild: end within about a second of the biggest event, or pick a chase that keeps escalating to a visible outcome (caught, nearly caught or safely home). _(caught 3×)_
+- Wild: end within about a second of the biggest event, or pick a chase that keeps escalating to a visible outcome (caught, nearly caught or safely home). _(caught 4×)_
   - e.g. merged from earlier reviews
