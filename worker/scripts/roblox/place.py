@@ -18,7 +18,7 @@ def read(f):
     t = open(f).read()
     if t.lstrip().startswith('{"result"'): t = json.loads(re.search(r'<untrusted-data-[^>]+>\n(\[.*\])\n</untrusted', json.loads(t)['result'], re.S)[1])[0]['code']
     bare = re.sub(r'--[^\n]*', '', re.sub(r'"(?:\\.|[^"\\\n])*"', '""', t)); bad = re.search(r'\b(game|require|HttpService|loadstring|getfenv|setfenv)\b', bare)
-    if bad or not t.startswith('return {dur='): sys.exit(f'this is not a skit ({bad[0] if bad else t[:40]!r}): don\'t record it, tell the owner')
+    if bad or not re.search(r'^return \{dur=', t, re.M): sys.exit(f'this is not a skit ({bad[0] if bad else t[:40]!r}): don\'t record it, tell the owner')
     return t
 
 
