@@ -13,6 +13,7 @@ import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
 import { isFilmPause, planFilm } from '../katha/store.js';
 import { planToon } from '../toon/store.js';
+import { kindFits, kindOf, KIND_IDS, pickKind, type Kind } from '../studio/kinds.js';
 import { planStudio } from '../studio/store.js';
 import { isStudioWait, readKey } from '../studio/record.js';
 import { seriesPrompt } from '../series.js';
@@ -279,9 +280,12 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // One Million Studios: a topic, the animation, then it waits for its recording in Roblox Studio (studio/store.ts). A skit that is under way keeps its format
     if (channelFamily(channel) === STUDIO_FAMILY) {
       const own = (await liveFormats(channel)).filter((x) => x.def.family === STUDIO_FAMILY); if (!own.length) throw new Error(`${channel.name} has no skit formats yet.`);
-      const begun = (await readKey<{ format?: string }>(`studio:post:${post.id}`))?.format, { data: before } = await db.from('worker_state').select('value').like('key', 'studio:post:%').limit(20), { data: recent } = await db.from('posts').select('spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).order('created_at', { ascending: false }).limit(4);
-      const used = [...(before ?? []).map((r: any) => r.value?.format), ...(recent ?? []).map((r: any) => r.spec?.template)].filter(Boolean) as string[], varied = own.map((x) => ({ ...x, weight: x.def.id === used[0] && own.length > 1 ? 0 : x.weight * 0.4 ** used.filter((t) => t === x.def.id).length }));
-      const def = (begun ? getFormat(begun) : undefined) ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : own), r = await planStudio(channel, post, run, def, own.map((x) => x.def));
+      const saved = await readKey<{ format?: string; kind?: Kind }>(`studio:post:${post.id}`), begun = saved?.format, { data: before } = await db.from('worker_state').select('key,value').like('key', 'studio:post:%').neq('key', `studio:post:${post.id}`).order('updated_at', { ascending: false }).limit(20), { data: recent } = await db.from('posts').select('id,spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).not('status', 'in', '(failed,rejected)').order('created_at', { ascending: false }).limit(60);
+      // the kind first (simple, advanced, no scripting: studio/kinds.ts), then a format that fits it
+      const made = [...(before ?? []).filter((r: any) => !(recent ?? []).some((p: any) => r.key.endsWith(p.id))).map((r: any) => r.value?.kind), ...(recent ?? []).map((r: any) => kindOf(r.spec))].filter(Boolean) as Kind[];
+      const kind = saved?.kind ?? pickKind((channel.style as any)?.strategy?.kinds, made, KIND_IDS.filter((k) => own.some((x) => kindFits(k, x.def)))), fit = own.filter((x) => kindFits(kind, x.def));
+      const used = [...(before ?? []).map((r: any) => r.value?.format), ...(recent ?? []).slice(0, 4).map((r: any) => r.spec?.template)].filter(Boolean) as string[], varied = fit.map((x) => ({ ...x, weight: x.def.id === used[0] && fit.length > 1 ? 0 : x.weight * 0.4 ** used.filter((t) => t === x.def.id).length }));
+      const def = (begun ? getFormat(begun) : undefined) ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : fit), r = await planStudio(channel, post, run, def, own.map((x) => x.def), kind);
       await run.ok(`"${r.idea.title}" was recorded in Roblox Studio. Finishing it.`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
       return r;
     }
@@ -439,7 +443,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       await run.ok(`Redrew the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });
       return r;
     }
-    if (def.family === STUDIO_FAMILY) return await planStudio(channel, post, run, def, [def], { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
+    if (def.family === STUDIO_FAMILY) return await planStudio(channel, post, run, def, [def], kindOf(spec) ?? 'simple', { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
     if (def.family === TOON_FAMILY) {
       const r = await planToon(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
       await run.ok(`Fixed the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });

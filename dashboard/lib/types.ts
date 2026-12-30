@@ -80,6 +80,8 @@ export interface Strategy {
   top: { id: string; title: string; views: number; format: string; quality?: number }[];
   potential?: { id: string; title: string; views: number; format: string; quality: number; why: string }[];
   lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[];
+  /** One Million Studios: simple, advanced, no scripting, and each one's share (worker/src/studio/kinds.ts) */
+  kinds?: { kind: string; share: number; trial: boolean; judged: number; posted: number; lift: number | null; avg_views: number }[];
 }
 export interface FormatInfo { id: string; family: string; label: string; pitch: string; tags: string[] }
 

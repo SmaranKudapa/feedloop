@@ -3,6 +3,7 @@
 For channels whose videos are cartoons recorded inside Roblox Studio (One Million Studios). Made with Smaran on Dec 29 and 30, 2026.
 
 ## How a video is made
+0. **Kind**: simple concept, advanced concept, or no scripting at all (Smaran, Dec 30 2026). Each gets the same number of videos until 4 of each were judged by viewers, then its share follows its results, never under 10% (`worker/src/studio/kinds.ts`, Strategy tab).
 1. **Topic**: a bank that refills itself from new Roblox features, trending games, what beginners get stuck on, and what did well. Never twice.
 2. **The object**: six ideas for a physical thing that works exactly like the topic. The best one becomes the skit.
 3. **Script**: checked for length, word for word code cards, and with Roblox's own API (strict Luau).

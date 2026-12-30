@@ -1,12 +1,13 @@
 import { db, Run, type Channel } from '../db.js';
-import { allFormats, getFormat } from '../formats/index.js';
-import { channelFormats, evolve, needsConcept, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
+import { allFormats, getFormat, STUDIO_FAMILY } from '../formats/index.js';
+import { channelFamily, channelFormats, evolve, needsConcept, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
 import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { channelDir, writeNote } from '../vault.js';
 import { inventFormat } from './inventor.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { baselines, countsOf, describe, NOT_SHOWN, reachOf, score as scoreVideo, SETTLE_DAYS, type Perf } from '../scoring.js';
+import { kindOf, KINDS, kindShares } from '../studio/kinds.js';
 import { evolveThemes, ideaLab, ideasOf, needsThemes, saveIdeas, singleFormatId, type Dim } from './themes.js';
 
 /**
@@ -38,6 +39,7 @@ function features(p: any, dims: Dim[] = [], tz = 'UTC'): Record<string, string> 
   const ideaFeatures: Record<string, string> = dims.length ? { theme: p.idea?.theme ?? 'none', ...Object.fromEntries(dims.map((d) => [`tag:${d.key}`, p.idea?.tags?.[d.key] ?? 'untagged'])) } : {};
   return {
     ...ideaFeatures,
+    ...(kindOf(spec) ? { kind: kindOf(spec)! } : {}),
     format: spec.template ?? 'unknown',
     twist: spec.twist?.kind ?? 'none',
     stat: spec.stat?.key ?? 'none',
@@ -111,6 +113,10 @@ export async function strategize(channel: Channel) {
       for (const c of changes) await run.log(`Idea ${c}`);
     }
 
+    // One Million Studios: simple, advanced or no scripting (studio/kinds.ts); the ideator picks the kind before the format
+    const kinds = channelFamily(channel) === STUDIO_FAMILY ? kindShares(statsBy('kind')) : undefined;
+    if (kinds) await run.log(`Kinds: ${kinds.map((k) => `${KINDS[k.kind].label} ${Math.round(k.share * 100)}% (${k.judged} judged${k.lift == null ? '' : `, ${Math.round(k.lift * 100)}% vs average`})`).join(', ')}${kinds[0].trial ? '. Still trying each equally.' : ''}`, 'info', { kinds });
+
     // ---- features
     const lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[] = [];
     if (judged.length >= 3) for (const key of Object.keys(judged[0].features)) {
@@ -150,7 +156,7 @@ export async function strategize(channel: Channel) {
       const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(channel.niche)}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${judged.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n${ideas ? `## Idea themes\n${ideas.themes.filter((t) => t.status !== 'retired').map((t) => `- ${t.label}: ${t.status}, ${Math.round(t.weight * 100)}% of videos${t.reason ? ` (${t.reason})` : ''}`).join('\n')}` : `## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}`}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
       await writeNote(`${channelDir(channel)}/Strategy/${date} ${channel.name.replace(/[\\/:*?"<>|#^[\]]/g, '')}.md`, note, `strategist: ${channel.name} ${date}`).catch(() => false);
     }
-    const strategy = { ...prev, weights, updated_at: new Date().toISOString(), sample: judged.length, not_shown: notShown, settling, confidence, playbook, lifts: lifts.slice(0, 12), top: [...judged].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2) })),
+    const strategy = { ...prev, ...(kinds ? { kinds } : {}), weights, updated_at: new Date().toISOString(), sample: judged.length, not_shown: notShown, settling, confidence, playbook, lifts: lifts.slice(0, 12), top: [...judged].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2) })),
       potential: judged.filter((r) => r.perf.potential).sort((a, b) => b.perf.quality - a.perf.quality).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2), why: describe(r.perf) })) };
     await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy } }).eq('id', channel.id);
 
