@@ -1,0 +1,37 @@
+[
+ {
+  "beat": 0,
+  "text": "Who ate all the food? Not me! ...Ha! All right. It was me.",
+  "spoken": "Who ate all the food? Not me! ...Ha! All right. It was me.",
+  "right": 1.0,
+  "human": 3.07
+ },
+ {
+  "beat": 1,
+  "text": "Get away from my brothers! All of you!",
+  "spoken": "Get away from my brothers! All of you!",
+  "right": 1.0,
+  "human": 2.96
+ },
+ {
+  "beat": 2,
+  "text": "Krishna... I can't. They taught me to hold this bow.",
+  "spoken": "कृष्णा... I can't. They taught me to hold this bow.",
+  "right": 1.0,
+  "human": 3.43
+ },
+ {
+  "beat": 3,
+  "text": "Who goes there? Oh. A boy. Go home, boy.",
+  "spoken": "Who goes there? Oh. A boy. Go home, boy.",
+  "right": 1.0,
+  "human": 3.04
+ },
+ {
+  "beat": 4,
+  "text": "You can't just stand there! He's hurt!",
+  "spoken": "You can't just stand there! He's hurt!",
+  "right": 1.0,
+  "human": 3.32
+ }
+]
