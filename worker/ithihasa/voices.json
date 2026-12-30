@@ -191,16 +191,6 @@
     165
    ]
   },
-  "priest": {
-   "sex": "male",
-   "like": "fifties, stern, round, ceremonial voice",
-   "design": "Indian man, fifty-five, a round, firm, resonant voice, natural Indian English accent, a stern head priest used to being obeyed, slow, exact, ceremonial.",
-   "calm": "The fire is ready. The words have been spoken. Nobody leaves this place until it is done, and nobody comes in.",
-   "hz": [
-    80,
-    160
-   ]
-  },
   "storyteller": {
    "sex": "male",
    "like": "eighty, warm smiling grandfather, unhurried",
@@ -260,6 +250,26 @@
     180,
     310
    ]
+  },
+  "archer": {
+   "sex": "male",
+   "like": "firm, round, noble voice, sure of himself",
+   "design": "Indian man, fifty-five, a round, firm, resonant voice, natural Indian English accent, a stern head priest used to being obeyed, slow, exact, ceremonial.",
+   "calm": "The fire is ready. The words have been spoken. Nobody leaves this place until it is done, and nobody comes in.",
+   "hz": [
+    80,
+    160
+   ]
+  },
+  "priest": {
+   "sex": "male",
+   "like": "fifties, stern, dry, ceremonial voice",
+   "design": "Indian man, fifty-five, a deep, dry, stern, slightly nasal voice, natural Indian English accent, a head priest used to being obeyed, slow, exact, ceremonial. Speaks low.",
+   "calm": "Bring the wood, bring the butter, and be silent. The words must be said without one mistake, or we begin again.",
+   "hz": [
+    75,
+    150
+   ]
   }
  },
  "approved": [
@@ -270,13 +280,14 @@
   "mother",
   "goddess",
   "gentle_lady",
-  "crone"
+  "crone",
+  "archer"
  ],
  "people": {
   "rama": "hero",
   "lakshmana": "proud",
   "bharata": "steady",
-  "arjuna": "hero",
+  "arjuna": "archer",
   "abhimanyu": "hero",
   "ekalavya": "hero",
   "krishna": "playful",
