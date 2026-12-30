@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { recordLlm, recordRender } from '../src/costs.js';
 import { db, must, Run, type Channel, type Post } from '../src/db.js';
 import { LOCK, MAX_TRIES, type FilmBrief } from '../src/ithihasa/film.js';
+import { execFileSync } from 'node:child_process';
 import { describe, editor, join_, thumbnail, type ChapterState } from '../src/ithihasa/cut.js';
 import { dropMasters, getMaster, putMaster } from '../src/ithihasa/masters.js';
 import { chapterPlan } from '../src/ithihasa/plan.js';
@@ -38,7 +39,30 @@ async function again(run: Run, why: string, problems: string[], free = false) {
 }
 if (r.limit) await pause(resetTime(String(r.error))); // everyone waits until the plan resets
 if (brief.recut) { mkdirSync(dir, { recursive: true }); await finalCut(episodeOf(post.spec)!, epic.chapters); process.exit(0); }
+if (brief.cover) { await cover(); process.exit(0); }
 if (brief.chapter) { await chapter(brief.chapter.i); process.exit(0); }
+/** The thumbnails the studio drew: every one is kept, the best one is used. */
+async function covers(tall: boolean): Promise<{ url: string; words: string; why: string }[]> {
+  const c = read('covers.json') as { words: string; why: string }[] | null, out: { url: string; words: string; why: string }[] = [];
+  for (const [k, x] of (c ?? []).entries()) { const f = join(dir, `cover${k + 1}.png`); if (existsSync(f)) out.push({ url: await upload(thumbnail(f, join(dir, `cover${k + 1}.jpg`), tall), `kept/${post.id}-${stamp}-cover${k + 1}.jpg`, 'image/jpeg', meta), words: x.words, why: x.why }); }
+  return out; // best first
+}
+/** The code and pictures of a finished film, small, so later parts of the series can draw the same people, places and things again. */
+async function keep(films: { name: string; tgz: string }[]): Promise<string | undefined> {
+  if (!post.series_id) return undefined;
+  try {
+    const k = join(dir, 'kept'); mkdirSync(k, { recursive: true });
+    for (const f of films) { const d = join(dir, `k-${f.name}`); mkdirSync(d, { recursive: true }); execFileSync('tar', ['-xzf', f.tgz, '-C', d, '--no-same-owner', 'film.py', 'sheet.jpg']); writeFileSync(join(k, `${f.name}.py`), readFileSync(join(d, 'film.py'))); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(d, 'sheet.jpg'), '-vf', 'scale=1300:-1', '-q:v', '6', join(k, `${f.name}.jpg`)]); }
+    execFileSync('tar', ['-czf', join(dir, 'kept.tgz'), '-C', k, '.']); return await upload(join(dir, 'kept.tgz'), `kept/${post.id}-${stamp}.tgz`, 'application/gzip', meta);
+  } catch (e) { console.error('the drawings could not be kept', e instanceof Error ? e.message : e); return epic.kept; }
+}
+/** The episode's thumbnail is back. Without one the episode is cut all the same, with the editor's choice of frame. */
+async function cover() {
+  const run = await Run.start('reviewer', channel.id, post.id, `The thumbnails for "${title}" are back`), c = r.limit ? [] : await covers(false).catch(() => []);
+  if (r.limit) { must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null }).eq('id', post.id)); return void await run.ok('The Claude plan limit was reached; the thumbnails are drawn later.'); }
+  epic.cover = c.length ? c : 'none'; must(await db.from('posts').update({ spec: spec({ cover: epic.cover }) }).eq('id', post.id));
+  await run.ok(c.length ? `Thumbnail: "${c[0].words}". ${c[0].why}` : `No thumbnail came back (${String(r.error ?? 'nothing drawn').slice(0, 200)}); a frame of the episode is used.`, { covers: c }); await finalCut(episodeOf(post.spec)!, epic.chapters);
+}
 const run = await Run.start('reviewer', channel.id, post.id, `The film "${title}" is back from the studio`);
 try {
   const video = join(dir, 'film.mp4');
@@ -52,7 +76,7 @@ try {
       const { count } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id); await db.from('post_iterations').insert({ post_id: post.id, attempt: (count ?? 0) + 1, video_url: ivid, thumbnail_url: thumb, spec: post.spec, score: v.score, issues: v.issues });
       await again(run, `${v.score}/10: ${v.summary}`, [...v.issues.map((i) => `${i.severity}: ${i.problem}`), ...(r.critic?.must_fix ?? []).map((x: any) => `[${x.shot} ${x.at}s] ${x.what}`), v.fix].filter(Boolean));
     } else {
-      const at = await slot(); must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url: ivid, thumbnail_url: thumb, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: v ? { score: v.score, summary: v.summary, minor: v.issues.map((i) => i.problem), attempts: Number(epic.tries ?? 1) } : null, spec: spec({ resume: undefined, problems: undefined }) }).eq('id', post.id));
+      const at = await slot(), art = await covers(true).catch(() => []), kept = existsSync(join(dir, 'state.tgz')) ? await keep([{ name: 'film', tgz: join(dir, 'state.tgz') }]) : undefined; must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url: ivid, thumbnail_url: art[0]?.url ?? thumb, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: v ? { score: v.score, summary: v.summary, minor: v.issues.map((i) => i.problem), attempts: Number(epic.tries ?? 1) } : null, spec: spec({ resume: undefined, problems: undefined, kept, cover: art.length ? art : undefined }) }).eq('id', post.id));
       await run.ok(`${v ? `Approved (${v.score}/10): ${v.summary}` : 'Queued without a review.'} The studio's critic gave it ${score}/10 after ${r.looks} looks. Scheduled for ${at.toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: ivid, critic: r.critic, story: planOf(post.spec)?.story });
     }
   }
@@ -82,9 +106,10 @@ async function chapter(i: number) {
     st[i] = { done: true, tries: st[i]?.tries, resume: state, film, score: sc, thumb: th, seconds: r.seconds, critic: score, review: v?.score }; epic.chapters = st; const left = st.filter((x) => !x.done).length + Math.max(0, n - st.length);
     // saved before anything else can go wrong
     must(await db.from('posts').update({ spec: spec({ chapters: st }), updated_at: new Date().toISOString(), ...(left ? { status: 'queued', priority: -1, locked_by: null, error: null } : {}) }).eq('id', post.id));
-    await run.ok(`${me[0].toUpperCase()}${me.slice(1)} is finished (critic ${score}/10${v ? `, reviewer ${v.score}/10` : ''}). ${left ? `${left} to go.` : 'All chapters are done; cutting the episode together.'}`, { critic: r.critic });
+    await run.ok(`${me[0].toUpperCase()}${me.slice(1)} is finished (critic ${score}/10${v ? `, reviewer ${v.score}/10` : ''}). ${left ? `${left} to go.` : 'All chapters are done; next come the thumbnail and the final cut.'}`, { critic: r.critic });
   } catch (e) { await run.fail(e); return void await back(run, 'the review was not possible; it is made again from its saved state', st[i]?.problems ?? [], true); }
-  if (st.length === n && st.every((x) => x.done)) await finalCut(ep, st);
+  // all chapters are done: the post is in line again, first for its thumbnail, then for the final cut
+  if (st.length === n && st.every((x) => x.done)) { if (epic.cover) await finalCut(ep, st); else must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null, error: null }).eq('id', post.id)); }
 }
 async function finalCut(ep: NonNullable<ReturnType<typeof episodeOf>>, st: ChapterState[]) {
   const run = await Run.start('reviewer', channel.id, post.id, `Cutting "${title}" together`);
@@ -96,9 +121,10 @@ async function finalCut(ep: NonNullable<ReturnType<typeof episodeOf>>, st: Chapt
       for (const x of redo) st[x.chapter - 1] = { ...st[x.chapter - 1], done: false, tries: 0, problems: x.problems };
       must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null, error: null, spec: spec({ chapters: st, cuts: rounds }) }).eq('id', post.id)); return void await run.ok(`The whole episode gets ${v.score}/10: ${v.summary} Made again: chapter ${redo.map((x) => x.chapter).join(', ')}.`, { editor: v });
     }
-    const jpg = thumbnail(thumbs[Math.min(thumbs.length, Math.max(1, Math.round(v.thumb || 1))) - 1], join(dir, 'thumb.jpg')), key = `${channel.id}/${post.id}-${stamp}`;
-    const [master, video_url, thumbnail_url] = await Promise.all([putMaster(cut.video, `${post.id.slice(0, 8)}-episode-${stamp}.mp4`, 'video/mp4'), upload(cut.preview, `${key}.mp4`, 'video/mp4', meta), upload(jpg, `${key}.jpg`, 'image/jpeg', meta)]), at = await episodeSlot();
-    must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url, thumbnail_url, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: { score: v.score, summary: v.summary, minor: v.redo.flatMap((x) => x.problems), attempts: rounds }, caption: describe(String(post.caption ?? ''), ep, cut.starts), spec: spec({ chapters: st.map((c) => ({ done: true, seconds: c.seconds, critic: c.critic, review: c.review })), master, cuts: rounds }) }).eq('id', post.id));
+    const tgz: { name: string; tgz: string }[] = []; for (const [k, c] of st.entries()) if (c.resume) { const f = join(dir, `s${k}.tgz`); writeFileSync(f, Buffer.from(await (await fetch(c.resume)).arrayBuffer())); tgz.push({ name: `ch${k + 1}`, tgz: f }); }
+    const kept = tgz.length ? await keep(tgz) : epic.kept, art = Array.isArray(epic.cover) ? epic.cover as { url: string }[] : [], jpg = art[0] ? null : thumbnail(thumbs[Math.min(thumbs.length, Math.max(1, Math.round(v.thumb || 1))) - 1], join(dir, 'thumb.jpg')), key = `${channel.id}/${post.id}-${stamp}`;
+    const [master, video_url, thumbnail_url] = await Promise.all([putMaster(cut.video, `${post.id.slice(0, 8)}-episode-${stamp}.mp4`, 'video/mp4'), upload(cut.preview, `${key}.mp4`, 'video/mp4', meta), jpg ? upload(jpg, `${key}.jpg`, 'image/jpeg', meta) : art[0].url]), at = await episodeSlot();
+    must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url, thumbnail_url, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: { score: v.score, summary: v.summary, minor: v.redo.flatMap((x) => x.problems), attempts: rounds }, caption: describe(String(post.caption ?? ''), ep, cut.starts), spec: spec({ chapters: st.map((c) => ({ done: true, seconds: c.seconds, critic: c.critic, review: c.review })), master, cuts: rounds, kept }) }).eq('id', post.id));
     await dropMasters(st.flatMap((c) => [c.film, c.score])); await run.ok(`The episode is finished: ${Math.floor(cut.seconds / 60)}:${String(Math.round(cut.seconds % 60)).padStart(2, '0')}, ${v.score}/10. ${v.summary} It goes out ${at.toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: video_url, editor: v });
   } catch (e) {
     await run.fail(e); must(await db.from('posts').update({ status: 'queued', priority: -1, locked_by: null, spec: spec({ chapters: st}) }).eq('id', post.id)); // every chapter is kept; the next run cuts it again

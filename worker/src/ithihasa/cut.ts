@@ -24,8 +24,8 @@ export function join_(films: string[], scores: string[], dir: string): { video: 
   const kb = Math.min(700, Math.floor(30 * 8192 / seconds) - 72); ff(['-i', video, '-vf', 'scale=-2:540', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${kb}k`, '-maxrate', `${kb * 2}k`, '-bufsize', `${kb * 4}k`, '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', preview]);
   return { video, preview, starts, seconds };
 }
-/** YouTube takes thumbnails up to 2 MB. */
-export function thumbnail(png: string, out: string) { for (const q of ['2', '4', '7']) { ff(['-i', png, '-vf', 'scale=1280:720:flags=lanczos', '-q:v', q, out]); if (statSync(out).size < 1.9e6) return out; } return out; }
+/** Thumbnails stay under 2 MB: 1280x720 for an episode, 1080x1920 for a Short. */
+export function thumbnail(png: string, out: string, tall = false) { for (const q of ['2', '4', '7']) { ff(['-i', png, '-vf', `scale=${tall ? '1080:1920' : '1280:720'}:flags=lanczos`, '-q:v', q, out]); if (statSync(out).size < 1.9e6) return out; } return out; }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** The description under the episode: what it is, the chapter list (YouTube makes markers of it), and the texts it follows. */
 export function describe(caption: string, e: IthihasaEpisode, starts: number[]) {

@@ -6,6 +6,7 @@ Real 3D shapes in one depth map, coloured flat so they look drawn (`scene.py`, `
 - `worlds.py`, `places.py` places; `beasts.py`, `creatures.py` animals, spirits, and `walk()`; `text.py` the Guru Tales captions, title and name cards
 - `poses.py` everyone in eight hard poses: look at it after any change to the figures
 - `music.py`, `sound.py` music by mood, instruments, noises, mix; `voice.ts` the narrator
+- `films/cover_stay.py`, `films/cover_bhim.py` two sample thumbnails and `reference-cover.jpg` their pictures: the bar for every thumbnail (`cover(...)` in `text.py` writes the big words)
 - `films/bhim.py` the film the owner approved (Dec 29 2026) and `reference.jpg` its pictures: the bar for every other film
 
       pip install skia-python numpy scipy soundfile pillow numba opencv-python-headless

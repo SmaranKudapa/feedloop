@@ -11,7 +11,8 @@ import { instructionsFor } from '../instructions.js';
 import { lessonsFor } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import type { ChapterState } from './cut.js';
-import { chapterPlan } from './plan.js';
+import { chapterPlan, episodeText, scriptText } from './plan.js';
+import { looksFor, recordsOf } from './series.js';
 import { report } from '../health.js';
 import { episodeOf, planOf, settingsOf } from './store.js';
 
@@ -19,6 +20,9 @@ export const LOCK = 'film', MAX_TRIES = 3, STALE_H = 9;
 export interface FilmBrief { post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[];
   /** a chapter of a weekly episode (wide picture); before: the finished chapters' code and pictures, so people, places and props stay the same */
   chapter?: { i: number; n: number; title: string; question: string; where: string; change: string; view: string; look: string; motif: string; set_piece: string; joke: string; outline: string; before: { i: number; state: string }[] };
+  /** a part of a series: how its people, places and things looked before, and the finished films of earlier parts to copy them from */
+  looks?: string; past?: { part: number; title: string; url: string }[];
+  /** every chapter is finished: only the thumbnail is made, from their code */ cover?: { series: string; part: number; story: string; hook: string; before: { i: number; state: string }[] };
   /** every chapter is finished and only the final cut is missing */ recut?: boolean }
 /** One film at a time: the director uses a lot of the owner's Claude plan. */
 export async function filmBusy(): Promise<boolean> {
@@ -32,20 +36,27 @@ export async function handOver(channel: Channel, post: Post, title: string, spec
   const e = (spec.custom as any).ithihasa, ep = episodeOf(spec);
   if (ep) return handChapter(channel, post, title, spec);
   const plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
-  const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems };
+  const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems, ...(plan ? await earlier(post, scriptText(plan)) : {}) };
   must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, tries } } } }).eq('id', post.id));
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(out, 'film=true\n');
   const run = await Run.start('renderer', channel.id, post.id, `Sending "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`);
   await run.ok('The narrator, the director and the critic are at work. A film takes a few hours.'); return true;
 }
 
+/** What the director gets from the earlier parts of the same series. */
+async function earlier(post: Post, script: string): Promise<Pick<FilmBrief, 'looks' | 'past'>> {
+  const { data } = await db.from('posts').select('series_id,episode').eq('id', post.id).single(), me = data as { series_id: string | null; episode: number | null } | null; if (!me?.series_id) return {};
+  const { looks, from } = looksFor(script, (await recordsOf(me.series_id, post.id)).filter((p) => p.record.part < (me.episode ?? 1e9))); return { ...(looks ? { looks } : {}), ...(from.length ? { past: from } : {}) };
+}
 /** The next unfinished chapter of a weekly episode. The studio makes one at a time; deliver puts the episode back in line for the next. */
 async function handChapter(channel: Channel, post: Post, title: string, spec: SimSpec): Promise<boolean> {
   const e = (spec.custom as any).ithihasa, ep = episodeOf(spec)!, st = (e.chapters ?? ep.chapters.map(() => ({}))) as ChapterState[], i = st.findIndex((c) => !c.done);
+  if (i < 0 && !e.cover) return give(post, spec, { post: post.id, channel: channel.name, title, try: 1, plan: null, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: [], cover: { series: ep.series?.title ?? '', part: ep.series?.part ?? 1, hook: spec.hook, story: `${ep.story}\nHero: ${ep.hero}\nThe grand scene: ${ep.set_piece}\nThe object that returns: ${ep.motif}\n\n${episodeText(ep)}`, before: st.flatMap((x, k) => (x.done && x.resume ? [{ i: k, state: x.resume }] : [])) } });
   if (i < 0) { const n = Number(e.recuts ?? 0) + 1; if (n > 3) throw new Error('Cutting the finished chapters together failed three times. The chapters are kept.'); return give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, recuts: n } } } as SimSpec, { post: post.id, channel: channel.name, title, try: n, plan: null, voice: e.voice, speed: e.speed, rules: '', lessons: [], recut: true }); }
   const c = ep.chapters[i], tries = Number(st[i].tries ?? 0) + 1;
   const brief: FilmBrief = {
     post: post.id, channel: channel.name, title, try: tries, plan: chapterPlan(ep, i), voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: st[i].resume, problems: st[i].problems,
+    ...(await earlier(post, `${episodeText({ ...ep, chapters: [c] })}`)),
     chapter: { i, n: ep.chapters.length, title: c.title, question: c.question, where: c.where, change: c.change, view: c.view, look: ep.look, motif: ep.motif, set_piece: ep.set_piece, joke: ep.comedy, outline: ep.chapters.map((x, k) => `${k + 1}. ${x.title}: ${x.purpose} (${x.where}; its own view: ${x.view}) Ends on: ${x.ends_on}`).join('\n'), before: st.flatMap((x, k) => (x.done && x.resume && k !== i ? [{ i: k, state: x.resume }] : [])) },
   };
   st[i] = { ...st[i], tries }; await give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, chapters: st } } } as SimSpec, brief);

@@ -14,7 +14,7 @@ import { scriptText } from '../src/ithihasa/plan.js';
 
 const [briefPath, outDir] = process.argv.slice(2).map((p) => resolve(p));
 const brief = JSON.parse(readFileSync(briefPath, 'utf8')) as FilmBrief, plan = brief.plan;
-const CH = brief.chapter, WIDE = !!CH, REF = WIDE ? 'reference-wide.jpg' : 'reference.jpg'; // a chapter of a weekly episode is wide and has its own bar
+const CH = brief.chapter, WIDE = !!CH || !!brief.cover, REF = WIDE ? 'reference-wide.jpg' : 'reference.jpg'; // a chapter of a weekly episode is wide and has its own bar
 if (brief.recut) { mkdirSync(outDir, { recursive: true }); writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ok: true })); console.log('Nothing to film: the finished chapters are cut together next.'); process.exit(0); }
 const HOME_KIT = resolve('ithihasa'), T0 = Date.now(), min = () => (Date.now() - T0) / 60_000;
 const DIRECT_UNTIL = Number(process.env.DIRECT_UNTIL_MIN || 255), LOOKS = Number(process.env.MAX_LOOKS || 14), BAR = 8;
@@ -28,9 +28,9 @@ const notes: string[] = [], usage: any[] = [], note = (s: string) => { const l =
 
 // ---- running the film's code, locked away
 const ENV: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', NUMBA_CACHE_DIR: '/tmp/ithihasa-numba', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
-const locked = (cmd: string[]) => process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(ENV).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
-function run(cmd: string[], timeoutMin: number, cwd = pub): Promise<{ ok: boolean; text: string }> {
-  const env = ENV, full = locked(cmd);
+const locked = (cmd: string[], ENV_ = ENV) => process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(ENV_).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
+function run(cmd: string[], timeoutMin: number, cwd = pub, env = ENV): Promise<{ ok: boolean; text: string }> {
+  const full = locked(cmd, env);
   return new Promise((done) => { const p = spawn(full[0], full.slice(1), { cwd, env, timeout: timeoutMin * 60_000 }); let text = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text = (text + d).slice(-6000); }); p.on('error', (e) => done({ ok: false, text: String(e) })); p.on('close', (c) => done({ ok: c === 0, text: text.split('\n').filter((l) => !/fontconfig/i.test(l)).join('\n') || (c === null ? 'took too long' : '') })); });
 }
 const studio = (args: string[], m = 20) => run(['python3', join(KIT, 'studio.py'), join(pub, 'film.py'), ...args], m);
@@ -40,8 +40,8 @@ class PlanLimit extends Error {}
 /** The director can look at any moment of its film while it works (scripts/ithihasa-see.mjs): two tools, no shell. */
 const EYES = join(tmpdir(), 'eyes.json'), SEE = 'mcp__studio__see,mcp__studio__check';
 writeFileSync(EYES, JSON.stringify({ mcpServers: { studio: { command: process.execPath, args: [resolve('scripts/ithihasa-see.mjs')], env: { PATH: process.env.PATH ?? '', SEE_DESK: desk, SEE_STAGE: pub, SEE_RUN: JSON.stringify(locked(['python3', join(KIT, 'studio.py')])), SEE_ENV: JSON.stringify(ENV) } } } }));
-async function claude<T>(o: { prompt: string; schema: object; session?: string; tools: string; cwd: string; system?: string; eyes?: boolean }): Promise<{ out: T; session: string }> {
-  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(o.schema), '--model', process.env.LLM_CODE_MODEL || 'opus', '--tools', o.tools, '--allowedTools', o.eyes ? `${o.tools},${SEE}` : o.tools, ...(o.eyes ? ['--mcp-config', EYES, '--strict-mcp-config'] : []), '--max-turns', o.eyes ? '260' : '120', ...(o.system && !o.session ? ['--append-system-prompt', o.system] : []), ...(o.session ? ['--resume', o.session] : [])];
+async function claude<T>(o: { prompt: string; schema: object; session?: string; tools: string; cwd: string; system?: string; eyes?: boolean | string }): Promise<{ out: T; session: string }> {
+  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(o.schema), '--model', process.env.LLM_CODE_MODEL || 'opus', '--tools', o.tools, '--allowedTools', o.eyes ? `${o.tools},${SEE}` : o.tools, ...(o.eyes ? ['--mcp-config', typeof o.eyes === 'string' ? o.eyes : EYES, '--strict-mcp-config'] : []), '--max-turns', o.eyes ? '260' : '120', ...(o.system && !o.session ? ['--append-system-prompt', o.system] : []), ...(o.session ? ['--resume', o.session] : [])];
   for (let go = 0; ; go++) {
     const r = await new Promise<{ code: number | null; o: string; e: string }>((done) => { const p = spawn('claude', args, { cwd: o.cwd, env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', MCP_TOOL_TIMEOUT: '780000', MAX_MCP_OUTPUT_TOKENS: '60000' }, timeout: Math.max(15, Math.min(o.eyes ? 100 : 50, DIRECT_UNTIL + 40 - min())) * 60_000 }); let a = '', b = ''; p.stdout.on('data', (d) => { a += d; }); p.stderr.on('data', (d) => { b = (b + d).slice(-3000); }); p.on('error', (e) => done({ code: 1, o: a, e: String(e) })); p.on('close', (code) => done({ code, o: a, e: b })); p.stdin.end(o.prompt); });
     let j: any = {}; try { const x = JSON.parse(r.o || '{}'); j = Array.isArray(x) ? x.find((q: any) => q.type === 'result') ?? {} : x; } catch { /* not json */ }
@@ -73,6 +73,56 @@ async function look(changed: string[] | null, stills: string[]): Promise<Look> {
 }
 const said = (L: Look) => L.findings.length ? `MEASURED (exact; "must" ones are real faults, the others you judge by eye):\n${L.findings.slice(0, 40).map((f: any) => `- ${f.must ? 'MUST' : 'maybe'} [${f.shot} ${f.at}s] ${f.text}${f.times > 1 ? ` (${f.times}x)` : ''}`).join('\n')}` : 'MEASURED: nothing wrong with feet, hands, faces, timing.';
 
+// ================================================================= the thumbnail
+interface CoverIdea { shot: string; words: string; why: string }
+/** Three thumbnails, drawn with the same kit and the film's own people and things, judged by somebody who only sees them. Saved best first: cover1.png .. cover3.png, covers.json. */
+async function covers(about: { series: string; part: number; hook: string; story: string }, films: { name: string; py: string; jpg?: string }[]): Promise<number> {
+  note('The thumbnail.'); const cd = join(tmpdir(), 'cover-desk'), cs = join(tmpdir(), 'cover-stage'); for (const d of [cd, cs]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); } chmodSync(cs, 0o777);
+  cpSync(KIT, join(cd, 'kit'), { recursive: true, filter: (p) => !/__pycache__|\.ttf$|voice\.ts$|_score\.py$/.test(p) }); for (const f of ['GUIDE.md', 'reference-cover.jpg']) copyFileSync(join(KIT, f), join(cd, f));
+  for (const f of films) { for (const to of [cd, cs]) { copyFileSync(f.py, join(to, `${f.name}.py`)); chmodSync(join(to, `${f.name}.py`), 0o644); } if (f.jpg && existsSync(f.jpg)) copyFileSync(f.jpg, join(cd, `${f.name}.jpg`)); }
+  const env = { ...ENV, SAY: '' }, eyes = join(tmpdir(), 'eyes-cover.json'), draw = (args: string[], m: number) => { copyFileSync(join(cd, 'film.py'), join(cs, 'film.py')); chmodSync(join(cs, 'film.py'), 0o644); return run(['python3', join(KIT, 'studio.py'), join(cs, 'film.py'), ...args], m, cs, env); };
+  writeFileSync(eyes, JSON.stringify({ mcpServers: { studio: { command: process.execPath, args: [resolve('scripts/ithihasa-see.mjs')], env: { PATH: process.env.PATH ?? '', SEE_DESK: cd, SEE_STAGE: cs, SEE_MAX: '30', SEE_RUN: JSON.stringify(locked(['python3', join(KIT, 'studio.py')], env)), SEE_ENV: JSON.stringify(env) } } } }));
+  const idea = obj({ covers: list(obj({ shot: str('its function name'), words: str('the words on it'), why: str('the question it puts in a stranger\'s head, one sentence') }), 'the three thumbnails'), note: str('what you did') });
+  const ask = `Draw the THUMBNAIL of a film of "${brief.channel}": "${brief.title}"${about.series ? ` (${about.series}, part ${about.part})` : ''}. ${WIDE ? 'It is wide (1920x1080), for the front page of YouTube, mostly seen on a phone, about as big as a thumb, between twenty others.' : 'It is the cover of a Short (1080x1920), seen small in a grid on the channel page and in search.'}
+Read GUIDE.md ("Thumbnails" first), look at reference-cover.jpg (the quality the owner approved) and read kit/films/cover_stay.py and kit/films/cover_bhim.py. ${films.map((f) => `${f.name}.py and ${f.name}.jpg`).join(', ')}: the finished film. Use ITS people, clothes, creatures and places: from ${films[0].name} import ...
+
+THE FILM
+${about.story.slice(0, 14000)}
+
+Think of ten pictures first. Then draw the three best as three shots of one second in film.py: SHOTS = [(1., name_a), (1., name_b), (1., name_c)], no score, no spoken lines. Three really different ideas: another moment, another face, other words. Every one is a picture of its own, staged for this, not a frame of the film. Look at each with see at .5 until it is as strong as the reference. The rules that matter most:
+- ONE face with ONE big feeling, close (the head at least a quarter of the height), and ONE danger, wonder or absurd thing, huge. Nothing else.
+- Somebody who knows nothing sees in half a second that something impossible is happening, and wants to know why or what then. It never shows how it ends.
+- It is honest: this really happens in the film. Gods and saints look dignified, nobody's wound or dead body is shown.
+- cover(c, [...]): one to four words in all, big, that add something to the title "${brief.title}" instead of repeating it. Never over a face or a hand that matters.
+- Strong difference between the figure and what is behind it (tone, glow, ray help), two or three main colours, no small details.${WIDE ? ' The bottom right corner stays unimportant: YouTube writes the length there.' : ' Nothing important in the lowest quarter or at the very top.'}`;
+  const who = 'You make the thumbnails people cannot scroll past, for films their makers are proud of. You draw with code, and you look at your own picture small before you call it done.';
+  let a = await claude<{ covers: CoverIdea[]; note: string }>({ prompt: ask, schema: idea, tools: 'Read,Edit,Write,Glob,Grep', cwd: cd, system: who, eyes }), C: CoverIdea[] = [], best: { order: number[]; score: number } | null = null; note(`Thumbnails: ${a.out.covers.map((x) => `"${x.words}"`).join(', ')}`);
+  const verdictOf = obj({ order: list({ type: 'number' }, 'the numbers of the thumbnails, best first (1 = first)'), score: { type: 'number', description: '0-10 for the best one; the reference is an 8' }, must_fix: list({ type: 'string' }, 'what is wrong, with the number of the thumbnail and what it should look like; empty if nothing') });
+  for (let go = 0; ; go++) {
+    const drawn: CoverIdea[] = []; let err = '';
+    for (const [k, x] of a.out.covers.slice(0, 3).entries()) { const f = join(cs, `n${k + 1}.png`), r = /^\w+$/.test(x.shot) ? await draw(['still', f, `${x.shot}:.5`], 6) : { ok: false, text: `"${x.shot}" is not a function name` }; if (r.ok && existsSync(f)) drawn.push(x); else err += `${x.shot}: ${r.text.slice(-1200)}\n`; if (r.ok && drawn.length !== k + 1) copyFileSync(f, join(cs, `n${drawn.length}.png`)); }
+    if (!drawn.length) { if (go >= 2) throw new Error(`the thumbnails fail: ${err.slice(-300)}`); a = await claude({ prompt: `They fail:\n${err}\nFix film.py and answer again.`, schema: idea, tools: 'Read,Edit,Write,Glob,Grep', cwd: cd, system: who, eyes, session: a.session }); continue; }
+    // the judge sees each one large, and small on white and on black, the way it is really met
+    const jd = join(tmpdir(), `judge${go}`); mkdirSync(jd); copyFileSync(join(KIT, 'reference-cover.jpg'), join(jd, 'reference.jpg'));
+    drawn.forEach((_, k) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(cs, `n${k + 1}.png`), '-filter_complex', WIDE ? '[0]split=3[a][b][c];[a]scale=960:540,setsar=1[A];[b]scale=168:94,pad=300:270:66:88:white,setsar=1[B];[c]scale=168:94,pad=300:270:66:88:black,setsar=1[C];[B][C]vstack[D];[A][D]hstack' : '[0]split=3[a][b][c];[a]scale=540:960,setsar=1[A];[b]scale=120:213,pad=240:480:60:130:white,setsar=1[B];[c]scale=120:213,pad=240:480:60:130:black,setsar=1[C];[B][C]vstack[D];[A][D]hstack', '-frames:v', '1', '-q:v', '3', join(jd, `${k + 1}.jpg`)]));
+    const v = (await claude<{ order: number[]; score: number; must_fix: string[] }>({ prompt: `Read reference.jpg (two thumbnails the owner approved) and ${drawn.map((_, k) => `${k + 1}.jpg`).join(', ')}: ${drawn.length} possible thumbnails for "${brief.title}", each large and, at the right, as small as people really see it.\nWhat the film is about: ${about.story.slice(0, 700)}\n\nWhich one would a stranger tap, and which last? Judge the small ones first: is it clear in half a second who and what, can the words be read, does it make you want to know? Then the large ones for faults: a hidden or cut-off face, words over a face, hands that hold nothing, broken bodies, a thing nobody can name, an empty or muddy picture, colours that melt together, the ending given away, a god or saint made ridiculous, words that only repeat the title. ${drawn.map((x, k) => `${k + 1}: "${x.words}"`).join(', ')}.`, schema: verdictOf, tools: 'Read', cwd: jd, system: 'You choose thumbnails for a living. You are strict and you say exactly what is wrong.' })).out;
+    note(`Thumbnail judge: ${v.score}/10${v.must_fix.length ? `, ${v.must_fix.length} to fix` : ''}.`);
+    const order = [...new Set(v.order.map((x) => Math.round(x)).filter((x) => x >= 1 && x <= drawn.length))]; for (let k = 1; k <= drawn.length; k++) if (!order.includes(k)) order.push(k);
+    if (!best || v.score > best.score) { best = { order, score: v.score }; C = order.map((k) => drawn[k - 1]); order.forEach((k, i) => copyFileSync(join(cs, `n${k}.png`), join(outDir, `cover${i + 1}.png`))); for (let k = drawn.length + 1; k <= 3; k++) rmSync(join(outDir, `cover${k}.png`), { force: true }); const secret = process.env.CLAUDE_CODE_OAUTH_TOKEN, text = JSON.stringify(C); if (secret && text.includes(secret)) throw new Error('the answer contains a key'); writeFileSync(join(outDir, 'covers.json'), text); }
+    if ((v.score >= 8 && !v.must_fix.length) || go >= 2 || min() > 300) break;
+    a = await claude({ prompt: `Somebody who chooses thumbnails for a living gives the best one ${v.score}/10 (the bar is 8).\nTO FIX:\n${v.must_fix.map((x) => `- ${x}`).join('\n') || '- stronger, simpler, clearer when tiny'}\nFix it in film.py, replace a weak idea with a better one, look at each with see, and answer again.`, schema: idea, tools: 'Read,Edit,Write,Glob,Grep', cwd: cd, system: who, eyes, session: a.session });
+  }
+  return C.length;
+}
+// every chapter of an episode is finished: this job draws only its thumbnail
+if (brief.cover) {
+  try {
+    const films: { name: string; py: string; jpg?: string }[] = [];
+    for (const b of brief.cover.before) { const d = join(tmpdir(), `ch${b.i + 1}`); mkdirSync(d, { recursive: true }); execFileSync('curl', ['-sSfL', '-o', join(d, 's.tgz'), b.state]); execFileSync('tar', ['-xzf', join(d, 's.tgz'), '-C', d]); films.push({ name: `ch${b.i + 1}`, py: join(d, 'film.py'), jpg: join(d, 'sheet.jpg') }); }
+    if (!films.length) throw new Error('no finished chapters came with it'); const n = await covers(brief.cover, films); writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ok: n > 0, minutes: Math.round(min()) }));
+  } catch (e) { const limit = e instanceof PlanLimit; note(`${limit ? 'Claude plan limit' : 'Failed'}: ${e instanceof Error ? e.message : e}`); writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ok: false, limit, error: String(e instanceof Error ? e.message : e).slice(0, 800), minutes: Math.round(min()) })); }
+  process.exit(0);
+}
 // ================================================================= the film
 try {
   // 1. the desk
@@ -84,6 +134,11 @@ try {
     const d = join(tmpdir(), `ch${b.i + 1}`), n = `ch${b.i + 1}`; mkdirSync(d, { recursive: true }); execFileSync('curl', ['-sSfL', '-o', join(d, 's.tgz'), b.state]); execFileSync('tar', ['-xzf', join(d, 's.tgz'), '-C', d]);
     for (const to of [desk, pub]) { copyFileSync(join(d, 'film.py'), join(to, `${n}.py`)); chmodSync(join(to, `${n}.py`), 0o644); } if (existsSync(join(d, 'sheet.jpg'))) copyFileSync(join(d, 'sheet.jpg'), join(desk, `${n}.jpg`)); earlier.push(n);
   } catch (e) { note(`Could not fetch chapter ${b.i + 1}: ${e}`); }
+  // earlier parts of the same series: only to read and copy from, never to import (their files import each other)
+  const old: string[] = [];
+  for (const b of brief.past ?? []) try {
+    const d = join(desk, 'past', `part${b.part}`); mkdirSync(d, { recursive: true }); const f = join(tmpdir(), `past${b.part}.tgz`); execFileSync('curl', ['-sSfL', '-o', f, b.url]); execFileSync('tar', ['-xzf', f, '-C', d, '--no-same-owner']); old.push(`past/part${b.part}/ ("${b.title}")`);
+  } catch (e) { note(`Could not fetch part ${b.part}: ${e}`); }
   // 2. the narrator (slow: 20 to 75 minutes for the gentle voice), while the director already starts on the pictures? No: shot lengths follow the voice.
   const say = join(desk, 'say');
   if (!existsSync(join(say, 'say.json'))) {
@@ -104,7 +159,8 @@ Colours and light of the episode: ${CH.look}. The object that keeps returning: $
 It runs 50 to 80 seconds, and most of it is action without words: the pictures tell it. ${CH.i ? 'No title in this chapter; begin right on the picture the last one ended on, or on its opposite.' : 'Chapter 1 opens with its wordless shot (4 to 5 seconds: the place, the characters who matter in it, the music, and the title card, shown only there: the series, the episode number and the title in big letters); the next shot drops us into the middle of something astonishing.'} ${CH.i === CH.n - 1 ? 'It ends the episode: pay off the object, the joke and the lesson, then let the last picture breathe for a few seconds.' : 'It ends on its question: no fade to black, no goodbye.'}
 ${earlier.length ? `Chapters already made: ${earlier.map((x) => `${x}.py and ${x}.jpg`).join(', ')}. Look at their pictures and read their code first. The same people wear the same things, the same places look the same, and whatever they drew specially (a prop, a creature, a costume, a place) you import instead of building it again: from ch1 import mask. Do not repeat a view, a joke or a composition they used.` : 'You set the look for the chapters after you: put every special prop, person or place into its own function or constant at the top of film.py, so they can import it.'}
 Never restrict yourself. The wide picture can hold two events at once, a tiny person in an enormous place, a journey from one side to the other, several pictures side by side. Use at least five clearly different ways of looking in this chapter (GUIDE.md, "The wide picture"), invent at least one that is in neither sample, and never look the same way twice in a row.
-` : ''}
+` : ''}${brief.looks ? `
+THE SERIES SO FAR: viewers know these people, places and things. They look exactly like this again:\n${brief.looks}\n${old.length ? `Finished films they were in: ${old.join(', ')}, each with its code and pictures. Look at the pictures, then copy the function or constant that draws them into film.py (copy it, never import from past/). What the kit's cast already has (WHO) you simply use.\n` : ''}` : ''}
 THE FILM
 ${plan.story}
 Hero: ${plan.hero}. Wants: ${plan.wants}. At stake: ${plan.stakes}.
@@ -159,6 +215,8 @@ You have no shell, but you have eyes: the tool see draws any moments of film.py 
   const t = thumb && /^\w+:[\d.]+$/.test(thumb) ? thumb : `${plan.shots[0].name}:1`; const th = await studio(['still', join(pub, 'thumb.png'), t], 5); if (!th.ok) await studio(['still', join(pub, 'thumb.png'), '1'], 5); copyFileSync(join(pub, 'thumb.png'), join(outDir, 'thumb.png')); await studio(['sheet', join(pub, 'sheet.jpg'), '24', WIDE ? '4' : '8'], 10); copyFileSync(join(pub, 'sheet.jpg'), join(outDir, 'sheet.jpg')); copyFileSync(join(pub, 'sheet.jpg'), join(desk, 'sheet.jpg')); if (WIDE) copyFileSync(join(pub, 'score.wav'), join(outDir, 'score.wav'));
   await studio(['check', join(pub, 'final.json')], 30); const final = JSON.parse(readFileSync(join(pub, 'final.json'), 'utf8'));
   save({ ok: true, seconds: final.seconds, measured: final.measured, must: final.findings.filter((f: any) => f.must).map((f: any) => `[${f.shot} ${f.at}s] ${f.text}`), critic: best, looks, spent: Math.round(spent * 10) / 10, minutes: Math.round(min()) }); note(`Done: ${final.seconds}s, critic ${best?.score}/10.`);
+  // the film is safe now; its own thumbnail comes last (the frame above stays when none is good)
+  if (min() < 285) await covers({ series: plan.series?.title ?? '', part: plan.series?.part ?? 0, hook: plan.title_card.join(' '), story: `${plan.story}\nHero: ${plan.hero}\n\n${scriptText(plan)}` }, [{ name: 'ch1', py: join(desk, 'film.py'), jpg: join(desk, 'sheet.jpg') }]).then((n) => { if (n) copyFileSync(join(outDir, 'cover1.png'), join(outDir, 'thumb.png')); }).catch((e) => note(`No thumbnail: ${e instanceof Error ? e.message.slice(0, 300) : e}`));
 } catch (e) {
   const limit = e instanceof PlanLimit; note(`${limit ? 'Claude plan limit' : 'Failed'}: ${e instanceof Error ? e.message : e}`); save({ ok: false, limit, error: String(e instanceof Error ? e.message : e).slice(0, 800), minutes: Math.round(min()) });
 }

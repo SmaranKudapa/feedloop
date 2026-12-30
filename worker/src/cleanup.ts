@@ -81,7 +81,7 @@ export async function cleanupStorage(force = false) {
     const objects = await allObjects();
     const sizes = new Map(objects.map((o) => [o.name, Number(o.bytes)]));
     for (const o of objects) {
-      if (o.name.startsWith('formats/') || o.name.startsWith('characters/') || used.has(o.name)) continue;
+      if (o.name.startsWith('formats/') || o.name.startsWith('characters/') || o.name.startsWith('kept/') /* Ithihasa: drawings later parts of a series copy, and thumbnails */ || used.has(o.name)) continue;
       if (now - new Date(o.created_at).getTime() > GRACE_MS) toDelete.add(o.name);
     }
     // 2b. still too full: drop the mp4s of videos already live everywhere, oldest first (thumbnails stay)

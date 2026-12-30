@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anatomy
 from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
 import creatures as _K, beasts as _B, toon as _T, text as _X
-from text import title, name, note, episode
+from text import title, name, note, episode, cover
 FPS = 24; UP = ('dir', 0, -1, .28)
 # ------------------------------------------------ poses people keep needing (moved here from the Bhim film)
 def stand(x=0., z=0., yaw=0., h=.75, w=.10, bob=0., y=0., **k):

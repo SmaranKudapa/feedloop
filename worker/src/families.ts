@@ -351,6 +351,7 @@ FAMILIES.ithihasa = {
   ownLength: true, vertical: false,
   ideator: `${STORY_CRAFT.replace(/^HOW A STORY IS TOLD.*$/m, 'HOW A STORY IS TOLD').replace('Sentences average 6 to 9 words and never pass 14.', 'Sentences average 6 to 9 words; one may run to about 20 when it lists what happened.')}
 - IN A WEEKLY EPISODE all of this holds for the pictures first and the words second: where we are, who somebody is and why they act may be shown instead of said, as long as a newcomer gets it at once. Its first shot is the wordless opening; what the title promises comes right after it.
+- A PART OF A SERIES tells exactly its part of the story map and agrees with everything the series has shown. Somebody who comes back is reminded in a few words or one picture of who they are; there is no recap at the start.
 
 WHAT THIS ENGINE CAN DO (plan for it, a director stages every shot from your words)
 - Shorts are vertical (1080x1920), weekly episodes wide (1920x1080). Both have exactly the same look.

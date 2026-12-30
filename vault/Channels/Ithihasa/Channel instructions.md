@@ -1,7 +1,7 @@
 ---
 type: "channel-instructions"
 channel: "Ithihasa"
-updated: "2026-12-29"
+updated: "2026-12-30"
 tags: ["instructions"]
 ---
 # Channel instructions (Ithihasa)
@@ -31,3 +31,5 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Every long episode opens without a word, for 4 to 5 seconds: a look across the place and the characters who matter in it, the music, and the title card: the series, the episode number and the title in big letters. Only then does the story start.
 - Bodies are physically right: joints bend only as far as real ones, no arm goes through or wrongly behind a head, and people use a bow, a mace or a rope the way people really do.
 - Every place is physically right: perspective is true, trees and bushes grow out of the ground, nothing hangs in the air, and when the camera moves everyone stays exactly where they stand.
+- Every series is one continuous story. Its parts follow the owner's story map in order: nothing important is skipped, nothing is told twice, nothing is told too early. People, places, objects, names and promises stay as earlier parts showed them, and what one part opens, a later one pays off. Somebody new can still follow every single part.
+- Every video has its own thumbnail, drawn for it and not a frame of the film: one face with one big feeling, one huge danger or wonder, one to four big words, clear even as small as a thumb. It is honest, never gives the ending away, and shows gods and saints with dignity.

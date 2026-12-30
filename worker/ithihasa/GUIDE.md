@@ -108,5 +108,14 @@ These are a start, not a list to tick off. Think of what the moment IS and find 
 8. Nothing broken: no hand near a thing it should hold, no feet floating, no faces behind other people, no limbs through bodies, no empty half of the frame, nobody cut off by accident, no plain background, no jewellery, cloth or weapon lying over the wrong limb, nothing of the world painted flat.
 9. Every person who matters gets `name(...)` the first time, once. The title gets `title(c, ['Two short', 'lines'], a)` in the first shot of a Short, once; chapter 1 of an episode has `episode(...)` instead. A jump in time or an honest "Our own picture" in the plan is `note(c, 'Years later', a)`: small, in the corner.
 
+## Thumbnails
+A thumbnail is a file with one-second shots and no words spoken, drawn with the same kit: `films/cover_stay.py` (wide) and `films/cover_bhim.py` (tall), pictures in `reference-cover.jpg`. It is staged for itself, never a frame of the film.
+- One face, one feeling, one huge thing. Come close: camera 1.0 to 1.5 m from the face, lens 1.1 to 1.3. Let the danger or the wonder run out of the frame; it looks bigger when we don't see all of it.
+- `cover(c, ['it was', 'poison'], 'bottom', key='poison')` writes the big words: one to three short lines, `key` is the word in gold (`keycol` changes it), the third value says which part of the picture is free ('left', 'bottom left', 'top' ...). Four words at most. Never use it inside a film.
+- The figure stands out from what is behind it: `tone(c, lambda: place(...), colour, k, bright)` darkens and tints the place, then `glow` and `ray` behind the main thing. Two or three colours in all.
+- A big snake, beast or giant enters from a corner, with its start outside the picture. Turn it until its head is seen from the side or from the front, never from the top.
+- Faces at full strength (`{**MOOD['angry'], 'mo': .9}`), eyes open, hands visible and doing one clear thing.
+- Look at it small. If you can't tell what it is, take something away.
+
 ## Sound
 `score` covers every second: a `bed` under everything (change mood when the story turns; leave a breath of near silence before the climax), and a noise for everything that happens on screen: footsteps, cloth, blows, water, animals, crowd. music.py has `shankh clang twang whizz thud thunder wind crackle waves cheer roar flap heartbeat footstep hoof shimmer riser hit sting`; sound.py `strings pluck pizz wood bell flute drum tak slide whoosh splash bubble crunch rumble burp trumpet`. Calls: `m.music(sound, when, loudness, pan)`, `m.fx(...)`. Noises .1 to .9. The voice is mixed in for you and the music steps back under it.

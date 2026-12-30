@@ -48,8 +48,8 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     return insert(false);
   });
   const id = res.data.id!;
-  // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
-  if ((post.spec?.custom?.series || episode) && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
+  // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part; an Ithihasa film has one drawn for it
+  if ((post.spec?.custom?.series || post.spec?.custom?.ithihasa || episode) && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
   // an accepted upload has the label, even though YouTube's answer leaves it out (seen on the public pages, Dec 29 2026)
   const note = refused ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
   return { externalId: id, url: episode ? `https://www.youtube.com/watch?v=${id}` : `https://youtube.com/shorts/${id}`, note };
