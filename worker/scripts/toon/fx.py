@@ -70,7 +70,7 @@ class Layer:
     def __init__(s, ep, tl, fx, src): s.ep, s.tl, s.src = ep, tl, src; s.fx = [e for e in fx if e['k'] not in ('sfx','music')]; s.caps = captions(tl); s.ch = {c['no']: c for c in ep['channels']}; s.byid = {q['id']: q for q in ep['shots']}; s.F = lambda t: int(round(1+t*24)); s.set = screen.Screen(f'{os.path.dirname(src)}/room')
     def file(s, f):
         a = max(s.F(q['t0']) for q in s.tl['shots'] if s.F(q['t0']) <= f)
-        for q in [f]+[f-i for i in range(1,6) if f-i >= a]+[f+i for i in range(1,6)]:
+        for q in [f]+[f-i for i in range(1,6) if f-i >= a]+[f+i for i in range(1,6)]+[f-i for i in range(6,25) if f-i >= a]:
             p = f'{s.src}/{q:04d}.exr'
             if os.path.exists(p): return p
     def frame(s, f, bare=False):
