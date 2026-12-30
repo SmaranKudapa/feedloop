@@ -219,12 +219,13 @@ class Ear:
 LEAN = 0.85  # how far the marked words have to stand out (stress.py)
 
 
-def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0, stress=None):
-    """Says a line until every word is right, it sounds like a person and the weight is on the right words (stress: their numbers), and keeps the best one."""
+def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0, stress=None, plain=None):
+    """Says a line until every word is right, it sounds like a person and the weight is on the right words (stress: their numbers), and keeps the best one.
+    plain: the same without the acting note. A note makes a line livelier, but the voice then leans on odd words more often (measured Dec 30 2026), so every second try goes without."""
     from stress import leaning
     best = None
     for k in range(tries):
-        a = trim(steady(say, spoken, 2))
+        a = trim(steady(say if k % 2 == 0 or plain is None else plain, spoken, 2))
         same, words = ear(a, text)
         real = human(a, SR) if human else None
         real = 5.0 if real is None else real
@@ -353,7 +354,7 @@ def main():
                 if ref not in floors:  # a line may sound a little less real than the recording it is spoken like, not much (a shout or a child always gets less)
                     r, rsr = sf.read(ref, dtype='float32')
                     floors[ref] = min(3.0, (human(r.mean(1) if r.ndim > 1 else r, rsr) or 1.0) - 0.8)
-                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0), tries=5 if b.get('stress') else 3, stress=b.get('stress'))
+                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0), tries=5 if b.get('stress') else 3, stress=b.get('stress'), plain=(lambda x: own.say(x, b.get('ref'))) if engine == 'voxcpm' and b.get('how') else None)
                 said_log[-1].update(right=round(same, 2), human=round(real, 2))
             else:
                 audio = steady(speak, spoken)
