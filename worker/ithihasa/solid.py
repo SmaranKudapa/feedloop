@@ -308,12 +308,12 @@ def draw(s, pen, cam, p, t=0.):
         J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = 2.; J['camyaw'] = p['camyaw']
         for sd in 'LR': J['H3' + sd] = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra)[0]; J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
         return J
-    b, J = build(s, p, t); c = pen.c; tm = c.getTotalMatrix(); zoom = math.sqrt(abs(tm.getScaleX() * tm.getScaleY() - tm.getSkewX() * tm.getSkewY())) or 1.
+    b, J = build(s, p, t); c = pen.c
     J['cam'] = cam; J['S'] = cam(J['chest'])[2]; S = J['S']; J['lw'] = cl(s.lw * S, 2.2, 13); J['camyaw'] = p['camyaw']
     for sd in 'LR': J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
     halo = getattr(s, 'halo', None)
     if halo and p.get('halo', 1): h = cam(J['head']); r = s.head * h[2]; a = p.get('halo', 1); glow(c, h, r * 3.4, halo, .55 * a); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(halo, .30 * a)); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(lite(halo, .5), .85 * a, stroke=max(2, r * .05)))
-    put(c, cam, b, J['lw'] * zoom, pen, throw=p.get('shadow', 1), soft=S * zoom * .026)
+    put(c, cam, b, J['lw'], pen, throw=p.get('shadow', 1), soft=S * .026); scene.NOW['hands'] += [cam(J['H3' + sd][-1]) for sd in 'LR']
     hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs
     if not p.get('prop3'): J['hold'] = {k for h_ in hs for k in h_['hands']}; [h_['draw'](J) for h_ in hs]
     return J
@@ -323,4 +323,6 @@ def on():
     import studio; old = studio._draw
     if getattr(old, 'solid', False): return
     def d(s, pen, cam, p, t=0.): return draw(s, pen, cam, p, t) if CAN(s) else old(s, pen, cam, p, t)
-    d.solid = True; studio._draw = d; import nature3, places3, beasts3; nature3.register(vars(nature3)); places3.register(vars(places3)); nature3.register(vars(beasts3)); SOLIDS.update(item=item, bow=bow)
+    for k in (Epic, *Epic.__subclasses__()):  # painting a limb again on top of somebody: real depth has already put it there
+        for m_ in ('arm', 'leg', 'fingers'): m_ in k.__dict__ and setattr(k, m_, lambda *a, **q: None)
+    d.solid = True; studio._draw = d; import nature3, places3, beasts3, props3; nature3.register(vars(nature3)); places3.register(vars(places3)); nature3.register(vars(beasts3)); nature3.register(vars(props3)); SOLIDS.update(item=item, bow=bow)

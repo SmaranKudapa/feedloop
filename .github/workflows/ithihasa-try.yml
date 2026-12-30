@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libegl1 libgl1 fonts-dejavu-core > /dev/null
-      - run: pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow numba opencv-python-headless
       - uses: actions/cache@v4
         with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
       - run: npm ci && npm install -g @anthropic-ai/claude-code

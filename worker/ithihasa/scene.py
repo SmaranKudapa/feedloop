@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, survey=False, blind=False)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], survey=False, blind=False)
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -163,11 +163,19 @@ class Body:
 # ---------------------------------------------------------------- the picture being made
 class Layer:
     def __init__(s, key, w, h): s.key, s.w, s.h, s.Z, s.fog, s.sun, s.floor, s.solid = key, w, h, np.full((h, w), 1e9, np.float32), None, SUN, 0., False
-def begin(): NOW['layer'] = None
+def begin(): NOW.update(layer=None, layers={}, cam=None, hands=[])
+def ghost(draw):
+    """Draws something we can see through: it leaves nothing in the depth map, so it never hides what comes after it."""
+    L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; draw()
+    if Z is not None: L.Z[:] = Z
 def _key(c, cam, m, sz): return (tuple(np.round(np.concatenate([cam.p, cam.f, cam.u, [cam.k]]), 5)), tuple(round(float(x), 3) for x in m), sz)
 def layer(c, cam, fresh=False):
-    t = c.getTotalMatrix(); m = (t.getScaleX(), t.getSkewX(), t.getTranslateX(), t.getSkewY(), t.getScaleY(), t.getTranslateY()); z = c.getBaseLayerSize(); sz = (int(z.width()), int(z.height())); k = _key(c, cam, m, sz); L = NOW['layer']
-    if fresh or L is None or L.key != k: L = NOW['layer'] = Layer(k, sz[0] * SS, sz[1] * SS); L.m = m
+    t = c.getTotalMatrix(); m = (t.getScaleX(), t.getSkewX(), t.getTranslateX(), t.getSkewY(), t.getScaleY(), t.getTranslateY()); z = c.getBaseLayerSize(); sz = (int(z.width()), int(z.height())); k = _key(c, cam, m, sz); G = NOW['layers']; L = G.get(k)
+    if fresh or L is None:
+        L = Layer(k, sz[0] * SS, sz[1] * SS); L.m = m; G.pop(k, None); G[k] = L
+        while len(G) > 4: G.pop(next(iter(G)))  # a picture in a picture has its own depth, and we can come back to the first one
+    if NOW['layer'] is not L: NOW['layer'] = L; NOW['hands'] = []
+    NOW['cam'] = cam
     return L
 def _project(cam, L, X):
     D = X - cam.p; z = D @ cam.f; zz = np.maximum(z, 1e-4); x = W / 2 + (D @ cam.r) * cam.k / zz; y = H / 2 - (D @ cam.u) * cam.k / zz; a, b, e, c_, d, f = L.m; return np.stack([(a * x + b * y + e) * SS, (c_ * x + d * y + f) * SS, z], 1)
@@ -210,15 +218,15 @@ def cast(c, cam, L, C, a=.24, col='#0c2420', im=None, box=None):
 def put(c, cam, b, lw=0., pen=None, throw=True, t=0., soft=0., over=None, sway=.0):
     """Draws a Body into the world. lw: outline in pixels (0: none). soft: how far light runs across parts of one group (metres). over(im, I, UB, K1): paints on the surface."""
     if skip(): return
-    L = layer(c, cam); X, N, U, T, M, Wv = b.pack()
+    L = layer(c, cam); z_ = math.sqrt(abs(L.m[0] * L.m[4] - L.m[1] * L.m[3])) or 1.; lw, soft = lw * z_, soft * z_; X, N, U, T, M, Wv = b.pack()
     if Wv is not None: X = X + (cam.r * 0 + V(1, 0, .4)) * (Wv * math.sin(t * .9))[:, None] + V(0, 0, 1) * (Wv * .5 * np.sin(t * 1.3 + X[:, 0]))[:, None]
     X_, N_, U_, T_, M_ = _clip(cam, X, N, U, T, M)
     if not len(T_): return
     P = _project(cam, L, X_); us = np.unique(T_) if len(T_) < 60000 else slice(None); q = P[us]; q = q[q[:, 2] > .05]; pad = int(lw * 2 * SS) + 2 * SS; clip = c.getDeviceClipBounds(); x0, y0, x1, y1 = max(clip.left() * SS, int(q[:, 0].min()) - pad), max(clip.top() * SS, int(q[:, 1].min()) - pad), min(clip.right() * SS, int(q[:, 0].max()) + pad), min(clip.bottom() * SS, int(q[:, 1].max()) + pad); x0, y0 = max(0, x0 // SS * SS), max(0, y0 // SS * SS); x1, y1 = min(L.w, -(-x1 // SS) * SS), min(L.h, -(-y1 // SS) * SS); w, h = x1 - x0, y1 - y0
     throw and cast(c, cam, L, b.C or [(X, T[np.array([True] + [m['cast'] for m in b.mats])[M]])])
     if w < 2 or h < 2: return
-    Z = L.Z[y0:y1, x0:x1]; Zc = np.ascontiguousarray(Z); I = np.zeros((h, w), np.int32); NB = np.zeros((h, w, 3), np.float32); tx = any(m['tex'] is not None for m in b.mats) or over; UB = np.full((h, w, 2), -9., np.float32) if tx else np.zeros((1, 1, 2), np.float32)
-    _raster(P, N_, U_ if tx else np.zeros((1, 2), np.float32), T_, M_, Zc, I, NB, UB, float(x0), float(y0)); L.Z[y0:y1, x0:x1] = Zc; A = I > 0
+    Z = L.Z[y0:y1, x0:x1]; Zc = Z + .006; I = np.zeros((h, w), np.int32); NB = np.zeros((h, w, 3), np.float32); tx = any(m['tex'] is not None for m in b.mats) or over; UB = np.full((h, w, 2), -9., np.float32) if tx else np.zeros((1, 1, 2), np.float32)
+    _raster(P, N_, U_ if tx else np.zeros((1, 2), np.float32), T_, M_, Zc, I, NB, UB, float(x0), float(y0)); A = I > 0; Zc = np.where(A, Zc, Z); L.Z[y0:y1, x0:x1] = Zc  # of two things in the same place the later one wins
     if not A.any(): return
     G = np.array([0] + [m['group'] for m in b.mats], np.int32)[I]
     if soft > 0 and G.any():

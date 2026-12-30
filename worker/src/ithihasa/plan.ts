@@ -97,7 +97,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   if (e.chapters.filter((c) => c.comedy.trim()).length < 2) out.push('the comedy comes back in at least two chapters');
   if (!e.sources.length || e.sources.some((s) => s.status !== 'our staging' && !/^https?:\/\//.test(s.url))) out.push('every claim from a text needs the page it was checked on');
   if (!e.title_card.length || e.title_card.length > 2 || e.title_card.some((x) => x.length > 20)) out.push('title_card: one or two lines of max 20 letters');
-  const o = e.chapters[0]?.shots?.[0]; if (o && o.line != null) out.push('chapter 1, shot 1: the episode opens without a word (a slow look across the place where it happens, the music and the title in big letters); the first spoken line belongs to a later shot');
+  const o = e.chapters[0]?.shots?.[0]; if (o && o.line != null) out.push('chapter 1, shot 1: the episode opens without a word (a slow look across the place where it happens and the people who matter in it, already busy with something, with the music and the title in big letters, 4 to 5 seconds); the first spoken line belongs to a later shot');
   return out;
 }
 /** One chapter as a film of its own, for the studio and the reviewer. */

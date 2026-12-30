@@ -27,7 +27,7 @@ const KIT = join(pub, 'kit'); rmSync(KIT, { recursive: true, force: true }); cpS
 const notes: string[] = [], usage: any[] = [], note = (s: string) => { const l = `[${min().toFixed(0)} min] ${s}`; console.log(l); notes.push(l); writeFileSync(join(outDir, 'log.md'), notes.join('\n')); };
 
 // ---- running the film's code, locked away
-const ENV: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
+const ENV: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: '/tmp', SAY: join(pub, 'say'), PYTHONDONTWRITEBYTECODE: '1', NUMBA_CACHE_DIR: '/tmp/ithihasa-numba', ...(WIDE ? { FILM: 'wide', TAIL: '2' } : {}), LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? '' };
 const locked = (cmd: string[]) => process.env.GITHUB_ACTIONS ? ['sudo', 'unshare', '-n', 'sudo', '-u', 'nobody', 'env', '-i', ...Object.entries(ENV).map(([k, v]) => `${k}=${v}`), ...cmd] : cmd;
 function run(cmd: string[], timeoutMin: number, cwd = pub): Promise<{ ok: boolean; text: string }> {
   const env = ENV, full = locked(cmd);

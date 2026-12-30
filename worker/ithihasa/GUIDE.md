@@ -29,9 +29,10 @@ def score(m, S, L):           # m: mixer, S['meet']: when that shot starts, L[i]
 Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is `W` x `H`: 1080x1920 for a Short, 1920x1080 for a chapter of a weekly episode (always use W and H, never the numbers): `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
 In a Short, captions sit at y 1600: keep faces and hands above y 1480. In a wide chapter they sit at y 965: keep faces above y 880. Fill the frame: a figure's head-to-knee usually takes half the height or more; in the wide picture that means the camera stands 1.0 to 2.3 m from the people who matter. Titles and names place themselves.
 **One place per scene, decided once.** At the top of the file write down where things are, in metres (`TREE = V(6.7, 0, -.7)`, `MARK = V(1, 0, 0)`), and let every shot look at that same place from somewhere else, as `films/eye.py` does. The camera travels; people and things stay where they are.
-These places go all the way round, so the camera may stand anywhere and circle: `forest ashram battlefield himalaya sea shore ground`. `clear=[(x, z, r)]` keeps trees out of where the scene plays. These are painted from the front only (stay within half a radian of straight on): `palace bank nagaloka cave lanka city`.
+The places go all the way round, so the camera may stand anywhere and circle; `palace` is a closed hall 37 m wide (z -15 to 14.8), `cave` a tunnel along z; a city, Lanka and the serpents' palace stand on one side (z about -40), with open sky behind you. `clear=[(x, z, r)]` keeps trees out of where the scene plays.
+**Everything is a real shape** (see "Solid" below): who is in front, what a trunk hides and where a shadow falls is worked out for you, point by point. So the order you draw in does not matter, but the place comes FIRST, then the people and things, then light, sparks and words.
 Nothing hangs in the air: leaves need a branch, a branch needs a trunk, a trunk stands on the ground (`bigtree`; `perchtree(c, cam, foot, tip, t)` has a bough that ends exactly at `tip`, for whoever sits there). A sitting bird's feet are ON the bough.
-Several people in one picture: `together(pen, c, cam, [('rama', pose), ('sita', pose)], t)` draws them from far to near with their shadows.
+Several people in one picture: `together(pen, c, cam, [('rama', pose), ('sita', pose)], t)` draws them with their shadows.
 Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 
 ## People
@@ -60,8 +61,24 @@ Think how the thing is really done before you pose it. An archer stands side on 
 
 ## Places, animals, effects (all take `c, cam, t`)
 worlds.py: `forest ashram palace battlefield shore sea lanka city himalaya cave sky cloudsea` with mood dawn day gold dusk night storm fire; `ground hills peaks tufts bigtree hut thron courtier crowd banner rain petals speedlines`. places.py: `bank` (river camp), `deep` (under water), `nagaloka`, `garden`, `tent`, `fishes`, `bubbles`, `motes`, `glow`, `ray`, `burst`, `splash`, `dust`, `shadow`, `laddu`, `fruit`, `plate`, `pot`. props.py: `item bow arrow flame fire lightning`. beasts.py: `bird` (Jatayu, Garuda: acts with mood, look, neck; carries things with hold and inbeak) `tortoise horse deer chariot chariot_front seabeast arrows`; creatures.py: `elephant herd spirit eyeslit`.
-Look at a function's signature before you use it. Draw back to front. You may write your own drawing functions in film.py for anything missing (a bridge of stones, a mountain in a palm, a ring): use `pen.shape(path, colour, linewidth, size)` with `smooth([...])`, `rib(points, radii)`, `oval`, `poly`, so it matches.
+Animals take `turn=` (radians) besides d, to look in any direction. A thing at a place gets it as `cam(place)`: `pot(pen, cam(q), .1 * cam(q)[2])`, `arrow(pen, cam(a), cam(b), S)`. Look at a function's signature before you use it. Anything missing (a bridge of stones, a mountain in a palm, a ring) you build as a solid, see below.
 Helpers: `ease back eout ein keys lerp blend shake seen(c, a, draw) scaled(c, cam, p, k, draw) fade flash tint noise1`.
+
+## Solid
+Anything that exists in the story's world is a `Body`: shapes in metres, coloured flat. `films/eye.py` builds its wooden bird this way.
+```python
+from scene import Body, put, once, crv, uni
+def raft(c, cam, p, t):
+    b = Body(); wood = b.mat('#9a6236'); rope = b.mat('#e8c890', shade=.2)          # a colour; gloss=.8 shines, flat=True has no light on it, cast=False throws no shadow
+    for i in range(6): b.capsule([p + V(-1, 0, i * .2), p + V(1, 0, i * .2)], .1, wood)     # places, radius (or one radius per place)
+    b.tube(crv([p + V(-.8, .1, 0), p + V(-.8, .16, .5), p + V(-.8, .1, 1)], 5), .02, rope)
+    put(c, cam, b, 2., t=t)                                                          # 2.: outline in pixels
+```
+Makers: `ball(place, axes, radii, m)`, `capsule`, `tube(places, radii, m)`, `loft([(middle, x axis, z axis, half width, half depth), ...], m)`, `lathe(foot, [(radius, height), ...], m)` (pots, domes, pillars), `box(middle, half sizes, m)`, `slab(outline in space, m)`, `ribbon(places, width directions, widths, thickness, m)` (cloth, leaves, feathers), `ring`, `puff(place, radius, m, seed)` (clouds, bushes). `np.eye(3)` are straight axes. `crv(places, n)` makes a smooth line.
+- Something that stands still is built once: `rock = once('rock', make_rock)`, then `put(c, cam, rock, 2.)` in every shot. It is then truly the same rock in the same spot in the whole film.
+- `pen.shape`, `oval`, `poly` and `c.drawPath` paint flat ON the picture, over everybody. Use them only for what has no body: light, glows, sparks, drops, speed lines, a drawing on a scroll, words. A painted thing among solid ones looks wrong at once and does not hide behind anything. `scene`'s point test for such marks: `from places3 import unseen`; `unseen(cam, place)` is True when something stands in front.
+- See-through people and visions go through `seen(c, a, draw)`.
+- Continuity: a thing that was in one shot is in the next one at the same place, unless somebody moved it. Keep places and props as constants at the top of the file and draw them with one function per scene (`def grove(c, cam, t): forest(...); perchtree(...); target(...)`) that every shot of the scene calls.
 
 ## Ways of looking (cine.py; `films/eye.py` shows most of them in use)
 Every shot is a choice of how to look. A `draw` is a function without arguments that paints.
@@ -77,7 +94,7 @@ These are a start, not a list to tick off. Think of what the moment IS and find 
 - Use the width. Put the hero on one third and what he faces on the other two. Let a thing cross the whole frame. Show cause and effect, or two places, at the same time. Give the grand scene real distance: tiny people, a horizon, things close to us rushing past.
 - Never leave somebody small in the middle of an empty field. Come close, or make the emptiness the point and fill the rest with sky, crowd, weather or light.
 - At least five clearly different ways of looking in every chapter, one of them your own invention.
-- Chapter 1 opens without a word: 6 to 8 seconds of slow camera across the place where the story happens, the music, and the title in big letters in the middle (`title(c, ['The Title'], a, y=H * .5, s=200)`). The first spoken line comes in the next shot.
+- Chapter 1 opens without a word, for 4 to 5 seconds and no longer: the camera glides through the place and past the people who matter, who are already busy with something small and telling, with the music and the title in big letters where it covers no face (`title(c, ['The Title'], a, y=H * .27, s=190)`; `films/eye.py` `opening`). Never an empty place. The first spoken line comes in the next shot.
 - Most of it has no words: every action must be readable without the narrator. Set up, act, react. Give the great moments 5 to 9 seconds.
 - Music carries it: change the mood with the story, leave near silence before the biggest moment, and let the last sound ring; it runs on into the next chapter.
 

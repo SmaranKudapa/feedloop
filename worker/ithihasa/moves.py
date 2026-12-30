@@ -43,7 +43,7 @@ if __name__ == '__main__':
         for k, v in anatomy.faults(size, J, p): k = k.replace('handL', 'hand').replace('handR', 'hand').replace('armL', 'arm').replace('armR', 'arm').replace('kneeL', 'knee').replace('kneeR', 'knee').replace('shoulderL', 'shoulder').replace('shoulderR', 'shoulder'); C.setdefault(k, []).append(v)
     print(n, 'random poses:', {k: (f'{len(v) / n * 100:.1f}%', round(float(np.mean(v)), 3)) for k, v in C.items()})
     if sys.argv[1] != '-':
-        if os.environ.get('SOLID') == '1': import solid; solid.on()
+        if os.environ.get('SOLID', '1') != '0': import solid; solid.on()
         names = list(MOVES); cw, chh = 300, 330; s = skia.Surface(cw * 8, chh * 6); c = s.getCanvas(); cast = ['bhim', 'arjuna', 'rama', 'duryodhana', 'drona', 'krishna']
         for i, k in enumerate(names):
             for j, u in enumerate((.35, .8)):

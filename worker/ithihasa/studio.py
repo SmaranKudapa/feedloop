@@ -56,7 +56,7 @@ def shake(t, a, f_=14): return V(noise1(t * f_, 1), noise1(t * f_, 2), 0) * a
 def tint(who, col, k): b = copy.copy(who); b.__dict__['skin'] = mix(who.skin, col, k); return b
 def seen(c, a, draw):
     """Draws something see-through (a 0..1): visions, memories, fading away."""
-    p = skia.Paint(); p.setAlphaf(float(cl(a))); c.saveLayer(None, p); draw(); c.restore()
+    p = skia.Paint(); p.setAlphaf(float(cl(a))); c.saveLayer(None, p); import scene; scene.ghost(draw) if a < .97 else draw(); c.restore()
 def scaled(c, cam, p, k, draw):
     """Draws draw() k times bigger, growing from the ground point p (giants: Hanuman growing, Kumbhakarna)."""
     q = cam(p); c.save(); c.translate(float(q[0]), float(q[1])); c.scale(float(k), float(k)); c.translate(-float(q[0]), -float(q[1])); draw(); c.restore()
@@ -88,13 +88,14 @@ def _pl(fn, front=False):
 forest, ashram, battlefield, himalaya, shore, sea, ground = (_pl(f_) for f_ in (forest, ashram, battlefield, himalaya, shore, sea, ground)); palace, bank, nagaloka, cave, lanka, city = (_pl(f_, True) for f_ in (palace, bank, nagaloka, cave, lanka, city))
 horse, deer, elephant, chariot = _mv(_B.horse, 'horse', 2), _mv(_B.deer, 'deer', 2), _mv(_K.elephant, 'elephant', 2), _mv(_B.chariot, 'chariot', 2)
 # ------------------------------------------------ the film
+SOLID = os.environ.get('SOLID', '1') != '0'  # everything is a true solid in one depth map, painted flat; 0: the old painted look
 class Film:
     def __init__(s, path):
         sys.path.append(os.path.dirname(os.path.abspath(path)))  # chapters may use each other's drawings: from ch1 import ...
         sp = importlib.util.spec_from_file_location('film', path); s.m = importlib.util.module_from_spec(sp); sys.modules['film'] = s.m; sp.loader.exec_module(s.m); s.shots = [(float(q[0]), q[1], list(q[2]) if len(q) > 2 else []) for q in s.m.SHOTS]; s.start = np.cumsum([0] + [q[0] for q in s.shots]); s.T = float(s.start[-1]); s.fix = getattr(s.m, 'FIX', {}); s.names = [q[1].__name__ for q in s.shots]; vo = os.environ.get('SAY', ''); s.vo = vo; f_ = f'{vo}/say.json'; s.L = json.load(open(f_))['lines'] if vo and os.path.exists(f_) else []
         s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
         for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))
-        if os.environ.get('SOLID', '0') == '1': s.survey()
+        if SOLID: s.survey()
     def survey(s):
         """Runs through the film without drawing, only to learn where its cameras stand: then nothing tall is ever put in their way."""
         import scene; scene.NOW['survey'] = True; c = skia.Surface(8, 8).getCanvas()
@@ -114,11 +115,11 @@ class Film:
     def time(s, x):
         if ':' in str(x): n, q = str(x).split(':'); return float(s.start[s.names.index(n)] + float(q))
         return float(x)
-def picture(film, t): s = skia.Surface(W, H); film.frame(s.getCanvas(), t); return s.makeImageSnapshot()
+def picture(film, t, k=1): s = skia.Surface(W // k, H // k); c = s.getCanvas(); c.scale(1 / k, 1 / k); film.frame(c, t); return s.makeImageSnapshot()
 def sheet(film, times, out, cols=6, wide=2000):
     from PIL import Image, ImageDraw, ImageFont
     w = wide // cols; h = w * H // W; im = Image.new('RGB', (w * cols, h * -(-len(times) // cols)), 'white'); d = ImageDraw.Draw(im)
-    for i, t in enumerate(times): p = picture(film, t); a = np.asarray(p.resize(w - 4, h - 4, skia.FilterQuality.kMedium_FilterQuality) if hasattr(skia, 'FilterQuality') else p.toarray())[:, :, :3]; q = Image.fromarray(a[:, :, ::-1] if p.colorType() == skia.kBGRA_8888_ColorType or True else a); q = q if q.size == (w - 4, h - 4) else q.resize((w - 4, h - 4)); im.paste(q, (i % cols * w, i // cols * h)); k = film.index(t); s = f'{film.names[k]} {t - film.start[k]:.2f}s'; d.rectangle((i % cols * w, i // cols * h, i % cols * w + 8 * len(s) + 6, i // cols * h + 16), fill='black'); d.text((i % cols * w + 3, i // cols * h + 2), s, fill='white')
+    for i, t in enumerate(times): p = picture(film, t, 2 if w <= W // 2 else 1); a = np.asarray(p.resize(w - 4, h - 4, skia.FilterQuality.kMedium_FilterQuality) if hasattr(skia, 'FilterQuality') else p.toarray())[:, :, :3]; q = Image.fromarray(a[:, :, ::-1] if p.colorType() == skia.kBGRA_8888_ColorType or True else a); q = q if q.size == (w - 4, h - 4) else q.resize((w - 4, h - 4)); im.paste(q, (i % cols * w, i // cols * h)); k = film.index(t); s = f'{film.names[k]} {t - film.start[k]:.2f}s'; d.rectangle((i % cols * w, i // cols * h, i % cols * w + 8 * len(s) + 6, i // cols * h + 16), fill='black'); d.text((i % cols * w + 3, i // cols * h + 2), s, fill='white')
     im.save(out, quality=88)
 _F = None
 def _one(k): return check_shot(_F, k)
@@ -158,9 +159,9 @@ def check_shot(film, only, step=1 / 6):
                 pl = q['place']; cm = q['cam']
                 if pl and q['size'] > 0:
                     d_ = float(np.linalg.norm(pl[1].p - cm.p)); an_ = float(np.degrees(np.arccos(cl(float(pl[1].f @ cm.f), -1, 1)))); kr = abs(pl[1].k / cm.k - 1); (d_ > .04 or an_ > .8 or kr > .02 or np.linalg.norm(pl[1].u - cm.u) > .03) and add(k, t, 'two cameras', w[0], f'{w[0]} and the {pl[0]} are drawn with different cameras, so people slide over the ground when the camera moves: use the same cam for both', d_ + an_)
-                    hd = abs((math.atan2(cm.f[0], -cm.f[2]))); pl[2] and hd > .6 and add(k, t, 'one side', pl[0], f'the {pl[0]} is only painted from the front and the camera looks {math.degrees(hd):.0f} degrees sideways: its edges show', hd)
+                    hd = abs((math.atan2(cm.f[0], -cm.f[2]))); pl[2] and not SOLID and hd > .6 and add(k, t, 'one side', pl[0], f'the {pl[0]} is only painted from the front and the camera looks {math.degrees(hd):.0f} degrees sideways: its edges show', hd)
                 for w2, q2 in Q_[i + 1:]:
-                    if w2 != w and q2['canvas'] == q['canvas'] and np.allclose(q2['cam'].p, cm.p, atol=.01) and q2['far'] > q['far'] + .30:
+                    if not SOLID and w2 != w and q2['canvas'] == q['canvas'] and np.allclose(q2['cam'].p, cm.p, atol=.01) and q2['far'] > q['far'] + .30:
                         (cx, cy), (hx_, hy_), bw = q['body']; (dx, dy), (ex, ey), bw2 = q2['body']; ov = min(abs(cx - dx), abs(hx_ - ex)) < (bw + bw2) * .9 and max(cy, dy) < min(hy_ + (hy_ - cy) * 1.4, ey + (ey - dy) * 1.4); ov and add(k, t, 'order', w2[0], f"{w2[0]} stands {q2['far'] - q['far']:.1f} m behind {w[0]} but is drawn over them: draw whoever is farther away first (together() does it)", q2['far'] - q['far'])
                 y_ = min(q['J']['foL'][1], q['J']['foR'][1]); (q['legs'] and pl and pl[0] not in ('sea', 'nagaloka') and not q['p'].get('ride') and q['p'].get('tilt') is None and .10 < y_ < 1.2 and abs(float(q['J']['hip'][1] - y_) - .70) < .12) and add(k, t, 'floats', w[0], f'{w[0]} stands in the air, feet {y_ * 100:.0f} cm above the ground (ride=True if something carries them)', y_, False)
             for i, (w, q) in enumerate(a.items()):
@@ -197,12 +198,12 @@ def check_shot(film, only, step=1 / 6):
             m = max(float(np.linalg.norm((x[1][j] - x[1]['hip']) - (L_[0][1][j] - L_[0][1]['hip']))) for x in L_ for j in ('haL', 'haR', 'head', 'foL', 'foR')); m = max(m, max(float(np.linalg.norm(x[1]['hip'] - L_[0][1]['hip'])) for x in L_)); hd = max(float(np.linalg.norm(np.asarray(x[2]['p'].get('head', (0, 0, 0)))[:2] - np.asarray(L_[0][2]['p'].get('head', (0, 0, 0)))[:2])) for x in L_) ; fc = any(x[2]['p'].get('face') != L_[0][2]['p'].get('face') for x in L_); N['life'][1] += 1; ok = m > .03 or (hd > .06 and fc); N['life'][0] += ok; ok or add(k, L_[0][0] + film.start[k], 'stiff', w[0], f'{w[0]} hardly moves in this whole {d:.1f}s shot: give the body something to do (breath, weight, gesture, look)', 1 - m, d >= 1.8 and L_[0][2]['p'].get('face') != 'asleep')
     # the picture itself
     from PIL import Image
-    small = lambda t: np.asarray(Image.fromarray(np.asarray(picture(film, t).toarray())[::6, ::6, :3])).astype(float)
+    small = lambda t: np.asarray(Image.fromarray(np.asarray(picture(film, t, 4).toarray())[::2, ::2, :3])).astype(float)
     for k, (d, _, _) in [(only, film.shots[only])]:
         for u in np.arange(.1, max(.15, d - .1), .5): t = float(film.start[k] + u); a = small(t); (a.mean() < 7) and u > .4 and add(k, t, 'black', '', 'the picture is black', 2); (a.reshape(-1, 3).std(0).mean() < 5) and .3 < u < d - .3 and add(k, t, 'blank', '', 'the picture is one flat colour', 2); (np.abs(small(min(t + .25, film.T - .01)) - a).mean() < .05) and add(k, t, 'frozen', '', 'nothing at all moves', 2)
     return F, N
 def main(a):
-    if os.environ.get('SOLID') == '1': import solid; solid.on()  # everybody as a true solid, painted flat
+    if SOLID: import solid; solid.on()  # everybody as a true solid, painted flat
     film = Film(a[1]); cmd = a[2]
     if cmd == 'shots':
         os.makedirs(a[3], exist_ok=True); only = a[4].split(',') if len(a) > 4 and a[4] else None

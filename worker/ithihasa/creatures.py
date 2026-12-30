@@ -38,7 +38,7 @@ def herd(c, cam, t, n, z=-3.6, speed=2.6, a=1., seed=0):
     for i in range(n): zz = z - (i % 3) * 1.1; sz = 1.75 + .5 * q.uniform(); sp = speed * q.uniform(.9, 1.15); span = 9 + (i % 3) * 1.6; x = ((t * sp + i * 2.35 + q.uniform(0, .8)) % span) - span / 2; f = min(1, (span / 2 - abs(x)) / 1.2); f > .02 and elephant(c, cam, (x, .0, zz), sz, 1, t * sp + i, t + i, 'light', trunk=.5 + .5 * math.sin(t * 1.7 + i * 2), a=a * f * (.80 - .12 * (i % 3)))
 def spirit(c, draw, a, col=(1.12, .70, .16)):
     """Draws a whole figure as golden light."""
-    m = []; [m.extend([.42 * k, .62 * k, .22 * k, 0, .10 * k]) for k in col]; m += [0, 0, 0, 1, 0]; p = skia.Paint(); p.setColorFilter(skia.ColorFilters.Matrix(m)); p.setAlphaf(float(a)); p.setBlendMode(skia.BlendMode.kScreen); c.saveLayer(None, p); draw(); c.restore()
+    m = []; [m.extend([.42 * k, .62 * k, .22 * k, 0, .10 * k]) for k in col]; m += [0, 0, 0, 1, 0]; p = skia.Paint(); p.setColorFilter(skia.ColorFilters.Matrix(m)); p.setAlphaf(float(a)); p.setBlendMode(skia.BlendMode.kScreen); c.saveLayer(None, p); import scene; scene.ghost(draw); c.restore()
 def eyeslit(c, p, r, open_=1., look=0., col='#ffe06a', a=1.):
     """A great serpent's eye opening."""
     if open_ <= .02: return
