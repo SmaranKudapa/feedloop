@@ -12,7 +12,7 @@ import type { AgentEvent, AgentRun, Channel, ChannelFormat, ChannelSummary, Cost
 const PIPELINE = ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing'];
 const DAY = 86400_000;
 /** What the pages show. A post's full spec and idea are most of its size and never shown, so only the bits used are fetched. */
-const POST_COLUMNS = 'id,channel_id,origin,prompt,post_now,priority,status,title,why:idea->>why_viral,template:spec->>template,video_url,thumbnail_url,scheduled_for,published_at,error,created_at,perf,reviewed_at,review,series_id,episode,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)';
+const POST_COLUMNS = 'id,channel_id,origin,prompt,post_now,priority,status,title,caption,why:idea->>why_viral,template:spec->>template,video_url,thumbnail_url,scheduled_for,published_at,error,created_at,perf,reviewed_at,review,series_id,episode,publications(*),iterations:post_iterations(id,post_id,attempt,video_url,thumbnail_url,score,issues,created_at),series(title,total_episodes)';
 
 /**
  * All rows of a query, page by page: the database returns at most 1000 at a time and says nothing about the rest,

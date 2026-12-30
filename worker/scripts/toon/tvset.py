@@ -148,9 +148,11 @@ def outline(T, key, n=10):
     def px(x, z, yy=.080): d = yy-y; return [360+x/d*f, 640-(z/d*f)-sh*1280]
     r = .055; W2, H2 = .40, .30; o = [px(sx*(W2-r)+r*math.cos(t), sz*(H2-r)+r*math.sin(t)) for sx, sz, t0 in ((1,1,0),(-1,1,90),(-1,-1,180),(1,-1,270)) for t in [math.radians(t0+90*i/n) for i in range(n+1)]]
     return {'edge': o, 'box': [px(-W2,H2), px(W2,-H2)]}
-def render(keys, out, part=(0,1), pct=75, label=''):
+def render(keys, out, part=(0,1), pct=75, label='', have=()):
     import time
-    os.makedirs(out, exist_ok=True); keys = sorted(set(keys)); json.dump({k: outline(None, k) for k in keys}, open(f'{out}/screen.json', 'w')); T = scene(label); S = T['S']; S.render.resolution_percentage = pct; import bpy
+    os.makedirs(out, exist_ok=True); keys = sorted(set(keys)); json.dump({k: outline(None, k) for k in keys}, open(f'{out}/screen.json', 'w')); keys = [k for k in keys if k not in have]
+    if not keys[part[0]::part[1]]: return
+    T = scene(label); S = T['S']; S.render.resolution_percentage = pct; import bpy
     for k in keys[part[0]::part[1]]:
         if all(os.path.exists(f'{out}/{k}-{q}.exr') for q in 'AB'): continue
         pose(T, k); t = time.time()

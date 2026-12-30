@@ -105,7 +105,7 @@ export async function produce(channel: Channel, post: Post) {
   // comic TV is drawn on other machines, over several runs: the tries of earlier runs count
   for (let tries = isToon(spec) ? Math.min(prior ?? 0, MAX_ATTEMPTS - 1) : 0; tries < MAX_ATTEMPTS; tries++) {
     attempt++;
-    if (isToon(spec)) await keepPlan(post.id, idea, (spec.custom as any).toon);
+    if (isToon(spec)) { spec = { ...spec, custom: { ...(spec.custom as any), post: post.id } }; await keepPlan(post.id, idea, (spec.custom as any).toon, !!(spec.custom as any).edited); }
     must(await db.from('posts').update({
       status: 'rendering', title: (spec.custom as any)?.title ?? idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
       idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template, theme: idea.theme, tags: idea.tags }, spec: refreshable(spec.template) ? { ...spec, ending: renderVersion(spec.template) } : spec, predicted_score: idea.predicted_score,
@@ -158,7 +158,10 @@ export async function produce(channel: Channel, post: Post) {
         if ((e as any)?.name === 'PlanLimitError') throw e;
         throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
       }
-      const added = off ? 0 : await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
+      // the owner watched the last version and said what to change: the reviewer still looks, but doesn't overrule them
+      const edited = isToon(spec) && !!(spec.custom as any).edited;
+      if (edited && !verdict.pass) verdict = { ...verdict, pass: true };
+      const added = off || edited ? 0 : await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
       const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
 
       if (verdict.pass) {
@@ -170,8 +173,8 @@ export async function produce(channel: Channel, post: Post) {
         const { data: link } = await db.from('posts').select('series_id').eq('id', post.id).single();
         const sid = (link as any)?.series_id ?? null;
         const nowOk = post.post_now && (!sid || !(await seriesDays(channel, sid, post.id)).has(localDay(Date.now(), channel.timezone)));
-        const scheduled_for = (isKatha(spec) && !nowOk && await keptSlot(channel, post.id)) || (nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString());
-        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        const scheduled_for = (isKatha(spec) && !nowOk && await keptSlot(channel, post.id)) || (edited && !nowOk && await sameSlot(channel, post)) || (nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString());
+        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => edited || i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         if (isToon(spec)) { await dropPlan(post.id); await forgetDrawn((spec.custom as any).toon); }
         if (isKatha(spec)) { await keepDrawings(channel, spec).catch((e) => rv.log(`Couldn't keep the film's drawings: ${e instanceof Error ? e.message : e}`, 'warn')); await forgetFilm(post.id); }
         if (isStudio(spec)) await forgetTake(post.id).catch(() => {});
@@ -229,6 +232,13 @@ export async function produce(channel: Channel, post: Post) {
   if (isKatha(spec)) { if (await undoEdit(post.id, turnedDown.at(-1) ?? '')) return; await forgetFilm(post.id); }
   // the first words are how the morning summary (digest.ts) and self-repair (engine-repair.ts) recognise a dropped video
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
+}
+
+/** The time a comic TV video the owner changed had before, when that hasn't passed and nothing else took it. */
+async function sameSlot(channel: Channel, post: Post): Promise<string | null> {
+  const at = post.scheduled_for; if (!at || Date.parse(at) < Date.now() + 5 * 60_000) return null;
+  const { data } = await db.from('posts').select('id').eq('channel_id', channel.id).neq('id', post.id).in('status', ['scheduled', 'publishing', 'published']).eq('scheduled_for', at).limit(1);
+  return data?.length ? null : new Date(at).toISOString();
 }
 
 const isStudio = (spec: SimSpec) => getFormat(spec.template)?.family === STUDIO_FAMILY;
