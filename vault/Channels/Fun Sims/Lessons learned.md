@@ -10,9 +10,9 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 202×)_
+- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 204×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 100×)_
+- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 102×)_
   - e.g. merged from earlier reviews
 - The hook, title and caption must name the same stat the fighters are sized by (e.g. "Does the biggest country win?" for land area). Never write a hook about a different stat than the data. _(caught 2×)_
   - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
@@ -20,6 +20,12 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Elimination race
 - Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 121×)_
   - e.g. merged from earlier reviews
+- Pick an Elimination race setup or seed where the lead changes hands several times and a rival stays visibly close to the leader until the final stretch. _(caught 3×)_
+  - e.g. NZ is in first from the second sampled frame (about 2s) to the end, and is often the only marble on screen (the three frames from about 8s to 11s, plus the one before the lines section). There is no visible challenger or lead change, so viewers can call the winner early and scroll away.
+- Choose a seed where the lead changes several times and a rival stays close until the final stretch (lesson 5). _(caught 2×)_
+  - e.g. Ireland is 1st in every sampled frame from the second (about 2s in) to the finish. In most mid-race frames it runs alone, with the chasers far behind, faded at the top edge or off screen. A viewer knows the answer early and has no reason to keep watching.
+- Use a seed where the lead changes several times and a rival stays close until the finish (lessons 5 and 6). _(caught 1×)_
+  - e.g. Japan is first in the top-3 board from frame 2 through frame 10. In frames 4 and 7 it is alone on screen with no rival near it. The 'which gets there first' guess is effectively settled within a few seconds.
 
 ## Data showdown
 - Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 102×)_
@@ -56,6 +62,8 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Will it fit?] Plan a tight vertical layout with no large empty areas, and make the pieces large. _(seen 1×)_
 - [Which side is heavier?] Scale the arena to fill the vertical frame, with larger pans and balls, so there is no big dead area and the flags are readable on a phone. _(seen 1×)_
 - [Which side is heavier?] Anchor Pip to the true bottom-left corner of the frame, clear of the arena, counters and leaderboard. _(seen 1×)_
-- [Elimination race] Show the winner crossing the finish line, or the final elimination, on screen before the end card. The marble leaderboard-1st must be visible then (lessons 2 and 5). _(seen 1×)_
 - [Which side is heavier?] Scale the balance scene to fill the vertical frame, with larger pans and balls, so no big empty areas remain. _(seen 1×)_
+- [Elimination race] Show the winner moment as soon as first place crosses a visible finish line, then cut or heavily shorten the remaining finishers and go to the full leaderboard. _(seen 1×)_
+- [Elimination race] Show the winner crossing the finish line, or the final elimination, on screen before the end card. The marble leaderboard-1st must be visible then (lessons 2 and 5). _(seen 1×)_
+- [Elimination race] Cut to the winner card right when the first marble crosses the finish (or within about 1 s), then show the full standings. Compute the remaining places off screen instead of filming them. _(seen 1×)_
 - [Elimination race] Make marbles large relative to the track width. Scale their size strongly by the data, and keep the flags and labels readable. _(seen 1×)_
