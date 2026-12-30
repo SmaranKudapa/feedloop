@@ -1,0 +1,29 @@
+{
+  "about": "The voices of the characters in Ithihasa. Each one is one short recording (assets/voices/cast/<key>.wav), designed from the words below with Qwen3-TTS VoiceDesign (Apache 2.0, no real person). VoxCPM2 speaks every line in that voice, with names in Hindi sounds. people: who always has which voice.",
+  "voices": {
+    "hero": { "sex": "male", "like": "twenties, clear noble baritone, earnest" },
+    "playful": { "sex": "male", "like": "late twenties, warm smiling tenor, calm and playful" },
+    "mighty": { "sex": "male", "like": "late twenties, big deep hearty voice, boisterous" },
+    "steady": { "sex": "male", "like": "thirties, soft low even voice, honest, thoughtful" },
+    "proud": { "sex": "male", "like": "thirties, hard ringing voice, arrogant, envious" },
+    "wounded": { "sex": "male", "like": "thirties, husky dark voice, proud but hurt" },
+    "dark": { "sex": "male", "like": "forties, very deep rumbling bass, menacing king" },
+    "elder": { "sex": "male", "like": "seventy, gravelly grand old warrior, stern, tender underneath" },
+    "sage": { "sex": "male", "like": "sixties, calm wise teacher, a little amused" },
+    "sly": { "sex": "male", "like": "fifties, thin silky voice, cunning, whispery" },
+    "boy": { "sex": "male", "like": "ten years old, light, curious, cheeky" },
+    "comic": { "sex": "male", "like": "forties, reedy nervous servant, fussy, easily alarmed" },
+    "fire": { "sex": "female", "like": "late twenties, rich strong voice, proud, fearless, burning" },
+    "mother": { "sex": "female", "like": "forties, warm low tender voice, tired but strong" },
+    "goddess": { "sex": "female", "like": "ageless, clear flowing silvery voice, serene, distant" },
+    "gentle_lady": { "sex": "female", "like": "twenties, soft sweet voice, gentle, brave" },
+    "crone": { "sex": "female", "like": "seventy, cracked dry voice, bitter, crafty" },
+    "girl": { "sex": "female", "like": "sixteen, bright quick voice, bold, curious" }
+  },
+  "people": {
+    "rama": "hero", "lakshmana": "proud", "bharata": "steady", "arjuna": "hero", "abhimanyu": "hero", "ekalavya": "hero", "krishna": "playful", "vishnu": "playful", "hanuman": "mighty", "bhim": "mighty", "ghatotkacha": "mighty", "yudhishthira": "steady", "vidura": "steady", "vibhishana": "steady", "surya": "steady",
+    "duryodhana": "proud", "ashwatthama": "proud", "indrajit": "proud", "indra": "proud", "karna": "wounded", "vali": "wounded", "sugriva": "wounded", "ravana": "dark", "kumbhakarna": "dark", "yama": "dark", "shiva": "dark", "vasuki": "dark", "bhishma": "elder", "dasharatha": "elder", "jambavan": "elder", "dhritarashtra": "elder", "parshuram": "elder",
+    "drona": "sage", "valmiki": "sage", "vyasa": "sage", "vishwamitra": "sage", "brahma": "sage", "kripa": "sage", "vayu": "sage", "aryaka": "sage", "shakuni": "sly", "narada": "sly", "young_bhim": "boy", "young_duryodhana": "boy", "bal_hanuman": "boy",
+    "draupadi": "fire", "durga": "fire", "shurpanakha": "fire", "amba": "fire", "kaikeyi": "fire", "kunti": "mother", "gandhari": "mother", "kausalya": "mother", "mandodari": "mother", "sumitra": "mother", "ganga": "goddess", "lakshmi": "goddess", "parvati": "goddess", "sita": "gentle_lady", "subhadra": "gentle_lady", "urmila": "gentle_lady", "manthara": "crone", "shabari": "crone", "satyavati": "girl", "hidimbi": "girl"
+  }
+}

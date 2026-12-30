@@ -4,6 +4,7 @@ import { askJSON } from '../llm.js';
 import { config } from '../config.js';
 import { diagnose } from '../health.js';
 import { instructionsFor } from '../instructions.js';
+import { LOCK as FILM_LOCK, STALE_H as FILM_STALE_H } from '../ithihasa/film.js';
 import { getFormat, STORY_FAMILY, NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, REPAIR_KEY, type RepairState } from '../formats/index.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { CHANGELOG_KEY, type Changelog } from '../changelog.js';
@@ -94,8 +95,9 @@ export async function workflowProblems(chans: Channel[]): Promise<Found[]> {
       const at = await last(agent), limit = Math.max(hours * 3, hours + 24) * 3600_000;
       if (now - at > limit && !(pausedLately && agent !== 'analyst')) out.push({ key: `idle:${agent}:${ch.id}`, title: `${AGENT[agent]} stopped on ${ch.name}`, channel_id: ch.id, text: `The ${AGENT[agent]} hasn’t finished a run on ${ch.name} for ${Math.round((now - at) / 3600_000)} hours (normally every ${hours}).`, detail: (await errorsSince(7)).filter((e) => e.agent === agent && e.channel_id === ch.id).slice(0, 5).map((e) => `${e.created_at}: ${e.message}`).join('\n') || 'No errors logged.' });
     }
-    const { data: stuck } = await db.from('posts').select('id,status,updated_at').eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).lt('updated_at', iso(now - 3 * 3600_000));
-    if (stuck?.length) out.push({ key: `stuck:${ch.id}`, title: `Videos stuck on ${ch.name}`, channel_id: ch.id, text: `${stuck.length} video${stuck.length > 1 ? 's' : ''} on ${ch.name} got stuck half-way.`, detail: JSON.stringify(stuck) });
+    const { data: late } = await db.from('posts').select('id,status,updated_at,locked_by').eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).lt('updated_at', iso(now - 3 * 3600_000));
+    const stuck = ((late ?? []) as any[]).filter((p) => p.locked_by !== FILM_LOCK || now - Date.parse(p.updated_at) > FILM_STALE_H * 3600_000); // an Ithihasa film takes hours in its own job
+    if (stuck.length) out.push({ key: `stuck:${ch.id}`, title: `Videos stuck on ${ch.name}`, channel_id: ch.id, text: `${stuck.length} video${stuck.length > 1 ? 's' : ''} on ${ch.name} got stuck half-way.`, detail: JSON.stringify(stuck) });
     if (ch.autopilot && ch.posts_per_day > 0 && !pausedLately) {
       const gap = Math.max(26, 60 / ch.posts_per_day) * 3600_000;
       const { data: soon } = await db.from('posts').select('id').eq('channel_id', ch.id).eq('status', 'scheduled').lt('scheduled_for', iso(now + DAY)).limit(1);

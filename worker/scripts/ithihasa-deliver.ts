@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, editor, join_, thumbnail, type ChapterState } from '../src/ithihasa/cut.js';
 import { dropMasters, getMaster, putMaster } from '../src/ithihasa/masters.js';
 import { chapterPlan } from '../src/ithihasa/plan.js';
-import { episodeOf, settingsOf, planOf } from '../src/ithihasa/store.js';
+import { episodeOf, isEpisodePost, settingsOf, planOf } from '../src/ithihasa/store.js';
 import { report } from '../src/health.js';
 import { recordLessons } from '../src/lessons.js';
 import { captionFor, upload } from '../src/agents/producer.js';
@@ -133,7 +133,8 @@ async function finalCut(ep: NonNullable<ReturnType<typeof episodeOf>>, st: Chapt
 /** The series' own weekday at the episode time, at least a day and a half ahead so it can be uploaded and set as a Premiere first. */
 async function episodeSlot(): Promise<Date> {
   const set = settingsOf(channel), day = set.series?.find((x) => x.title === episodeOf(post.spec)?.series?.title)?.day ?? 0, [hh, mm] = (set.episode_time ?? '09:00').split(':').map(Number);
-  for (let k = 0; k < 15; k++) { const [y, mo, d] = localDay(Date.now() + k * 86400_000, channel.timezone).split('-').map(Number), at = localToUtc(y, mo, d, hh, mm, channel.timezone); if (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() === day && +at - Date.now() > 36 * 3600_000) return at; }
+  const { data } = await db.from('posts').select('scheduled_for,spec').eq('channel_id', channel.id).neq('id', post.id).in('status', ['scheduled', 'publishing', 'published']).gte('scheduled_for', new Date(Date.now() - 86400_000).toISOString()), taken = new Set(((data ?? []) as any[]).filter((p) => isEpisodePost(p.spec)).map((p) => localDay(Date.parse(p.scheduled_for), channel.timezone)));
+  for (let k = 0; k < 36; k++) { const [y, mo, d] = localDay(Date.now() + k * 86400_000, channel.timezone).split('-').map(Number), at = localToUtc(y, mo - 1, d, hh, mm, channel.timezone); if (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() === day && +at - Date.now() > 36 * 3600_000 && !taken.has(localDay(at, channel.timezone))) return at; }
   return nextSlot(channel, { id: post.id, series_id: post.series_id });
 }
 function qaOf(m: any, score: number) { return [{ key: 'ithihasa_grounded', label: 'Feet and hooves stay on the ground', value: m.ground ?? 1 }, { key: 'ithihasa_faces', label: 'Faces not covered', value: m.faces ?? 1 }, { key: 'ithihasa_reach', label: 'Hands reach what they hold', value: m.grips ?? 1 }, { key: 'ithihasa_alive', label: 'Everyone moves', value: m.life ?? 1 }, { key: 'ithihasa_critic', label: "The studio critic's score against the film the owner approved", value: score / 10 }]; }

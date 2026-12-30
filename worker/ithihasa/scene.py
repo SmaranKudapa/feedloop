@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None)
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -184,10 +184,25 @@ class Body:
 # ---------------------------------------------------------------- the picture being made
 class Layer:
     def __init__(s, key, w, h): s.key, s.w, s.h, s.Z, s.fog, s.sun, s.floor, s.solid = key, w, h, np.full((h, w), 1e9, np.float32), None, SUN, 0., False
+# ---------------------------------------------------------------- everybody in the picture, known before anybody is drawn (touch.py)
+def _where(c, cam): t = c.getTotalMatrix(); return tuple(np.round(np.concatenate([cam.p, cam.f, [cam.k / 1e3]]), 4)), round(t.getScaleX(), 3), round(t.getTranslateX()), round(t.getTranslateY())
+def meet(cam, c, solid): NOW['meet'] is not None and not NOW['ghost'] and NOW['meet'].append((_where(c, cam), solid))
+def crowd(cam, c):
+    """The others who stand in the same picture as the figure that is drawn now (it is the next one in line), or None."""
+    if NOW['met'] is None or NOW['ghost']: return None
+    w = _where(c, cam); i = NOW['turn'] = NOW['turn'] + 1; return [q for k, (v, q) in enumerate(NOW['met']) if v == w and k != i]
+def feel(c, cam, b):
+    """Measuring: notes the shape instead of drawing it."""
+    if NOW['ghost'] or not b.V: return
+    import sys; i = getattr(b, 'info', None) or {}; n = i.get('name'); f = sys._getframe(2)
+    while not n and f: n = f.f_code.co_name if f.f_code.co_name not in ('put', 'f', 'g', '<lambda>', 'draw', 'solid_') else None; f = f.f_back
+    X = np.concatenate(b.V); T = np.concatenate(b.T); NOW['feel'].append(dict(at=_where(c, cam), name=n or 'something', X=X, T=T, person=i.get('person'), solid=i.get('solid') or (NOW['holds'] or (None,))[0], hands=i.get('hands') or (NOW['holds'] or (0, None))[1]))
 def begin(): NOW.update(layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
 def ghost(draw):
     """Draws something we can see through: it leaves nothing in the depth map, so it never hides what comes after it."""
-    L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; draw()
+    L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; NOW['ghost'] += 1
+    try: draw()
+    finally: NOW['ghost'] -= 1
     if Z is not None: L.Z[:] = Z
 def _key(c, cam, m, sz): return (tuple(np.round(np.concatenate([cam.p, cam.f, cam.u, [cam.k]]), 5)), tuple(round(float(x), 3) for x in m), sz)
 def layer(c, cam, fresh=False):
@@ -239,6 +254,7 @@ def cast(c, cam, L, C, a=.24, col='#0c2420', im=None, box=None):
 def put(c, cam, b, lw=0., pen=None, throw=True, t=0., soft=0., over=None, sway=.0):
     """Draws a Body into the world. lw: outline in pixels (0: none). soft: how far light runs across parts of one group (metres). over(im, I, UB, K1): paints on the surface."""
     if skip(): return
+    if NOW['feel'] is not None: return feel(c, cam, b)
     L = layer(c, cam); z_ = math.sqrt(abs(L.m[0] * L.m[4] - L.m[1] * L.m[3])) or 1.; lw, soft = lw * z_, soft * z_; X, N, U, T, M, Wv = b.pack()
     if Wv is not None: X = X + (cam.r * 0 + V(1, 0, .4)) * (Wv * math.sin(t * .9))[:, None] + V(0, 0, 1) * (Wv * .5 * np.sin(t * 1.3 + X[:, 0]))[:, None]
     X_, N_, U_, T_, M_ = _clip(cam, X, N, U, T, M)
@@ -274,6 +290,7 @@ def _lines(b, I, G, Z, A, im, al, lw):
 def world(c, cam, bodies, fog=None, sun=None, floor=0., t=0., shade=.20, col='#0c2420'):
     """Starts the picture with a whole place: Bodies (built once) with shadows on its own ground."""
     if skip(): return
+    if NOW['feel'] is not None: layer(c, cam, True); [NOW['feel'].append(dict(at=_where(c, cam), name='place', X=np.concatenate(b.V), T=np.concatenate(b.T), solid=None, hands=None, person=None)) for b in bodies if b.V]; return
     L = layer(c, cam, True); L.fog, L.sun, L.floor, L.solid = fog, SUN if sun is None else uni(np.asarray(sun, float)), floor, True; clip = c.getDeviceClipBounds(); x0, y0, x1, y1 = (int(v) * SS for v in (clip.left(), clip.top(), clip.right(), clip.bottom())); w, h = x1 - x0, y1 - y0
     if w < 2 or h < 2: return
     im = np.zeros((h, w, 3), np.float32); K1 = np.zeros((h, w), np.float32); A = np.zeros((h, w), bool); Z = np.ascontiguousarray(L.Z[y0:y1, x0:x1]); NB = np.zeros((h, w, 3), np.float32); UB = np.zeros((1, 1, 2), np.float32); sh = []

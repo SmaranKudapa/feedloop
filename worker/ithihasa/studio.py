@@ -51,6 +51,7 @@ def archer(pen, x=0., z=0., yaw=1.2, pull=1., up=0., k=.85, bowhand=None, y=0., 
     far = bowhand or ('R' if math.sin(yaw) < 0 else 'L'); near = 'L' if far == 'R' else 'R'; s_ = 1 if far == 'L' else -1; gone = not nocked and pull <= 0; w = 1. if gone else cl(pull, 0, 1.15)
     hipy = yaw - s_ * 1.33; turn = s_ * lerp(.62, .0, w) ; f = rotY(yaw) @ V(0, math.sin(up), math.cos(up)); B = rotY(hipy + turn); lean = -s_ * up * .55; C = V(x, y + h, z) + rotY(hipy) @ rotZ(-lean) @ V(0, .33, 0); H_ = C + V(0, .275, 0) - rotY(yaw) @ V(0, 0, .02)
     front = C + B @ rotZ(-lean) @ V(s_ * .215, .05, .0); jaw = H_ + V(0, -.108, 0) + f * .045 + B @ V(0, 0, .055); a = front + f * lerp(.40, .515, w); a = jaw + f * max(.2, (a - jaw) @ f)  # bow hand, arrow and jaw in one line
+    a = a - uni(V(0, 1, 0) - f * f[1]) * .062  # the arrow lies on top of the bow hand, so the hand is that much below the line of the arrow
     b = lerp(a - f * .17, jaw, w) if not gone else jaw - f * .10 + V(0, .03, 0) + B @ V(0, 0, .03); back_ = B.T @ (-f + V(0, lerp(-.75, .22, ease(w, .15, .8)), 0)); front_ = B.T @ (V(0, -1, 0) - rotY(yaw) @ V(0, 0, .1))
     return {**stand(x, z, hipy, h, y=y, w=.17), 'twist': turn, 'lean': (lean, 0), 'hand' + far: a, 'hand' + near: b, 'elbow' + near: tuple(back_), 'elbow' + far: tuple(front_), 'gripL': 'fist', 'gripR': 'fist', 'head': (yaw, -.05 - up * .5, 0), 'prop3': dict(kind='bow', far=far, near=near, k=k, nocked=nocked, fire=fire), 'held': held(lambda J: bow(pen, J, far, near, k=k, nocked=nocked, fire=fire, t=t), **{far: ('dir', math.copysign(1, math.sin(yaw) or 1) * .2, .1, .5), near: ('dir', -math.copysign(1, math.sin(yaw) or 1) * .5, .3, .4)}), **q}
 def onhand(J, sd, who, r):
@@ -67,6 +68,22 @@ def scaled(c, cam, p, k, draw):
 def fade(c, k, col='#0a0610'): k > 0 and c.drawPaint(paint(col, cl(k)))
 def flash(c, k, col='#fffbe8'): k > 0 and c.drawPaint(paint(col, cl(k)))
 # ------------------------------------------------ measuring: every figure and every animal reports where it is
+# ------------------------------------------------ whoever speaks moves their mouth, by themselves
+TALK = dict(film=None, t=0.)
+def called(s, p):
+    """Every name this figure answers to: its key in WHO, its own name, and what the pose calls it ('is': 'ganga')."""
+    k = {str(p.get('is', '')).lower()} | ({k for k, w in WHO.items() if w is s} or {k for k, w in WHO.items() if w.skin == s.skin and w.wear == s.wear and w.hair == s.hair}); return {k_ for k_ in k if k_}
+def speaking(t):
+    """The character's line that is being said now: (number, who, how far the mouth is open 0..1), or None."""
+    F = TALK['film']
+    if F is None: return None
+    for i, (a, e, _) in enumerate(F.said):
+        w = F.L[i].get('who')
+        if w and w != 'narrator' and a - .02 <= t <= e + .05: return i, w, F.loud(i, t - a)
+def lips(s, p):
+    q = speaking(TALK['t'])
+    if not q or p.get('mute') or q[1] not in called(s, p): return p
+    f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f; return {**p, 'face': {**f, 'mo': max(f['mo'] * .30, q[2] * .85)}}
 REC = dict(on=False, people=[], movers=[], place=None)
 _name = lambda s: getattr(s, 'info', None) and s.info.get('name') or next((k for k, w in WHO.items() if w is s or w.skin == s.skin and w.wear == s.wear), 'someone')
 _draw = _T.Toon.draw
@@ -74,7 +91,7 @@ def _spy(s, pen, cam, p, t=0.):
     J = _draw(s, pen, cam, p, t)
     if REC['on']:
         h = cam(J['head']); sc = pen.c.getTotalMatrix(); z = sc.getScaleX(); tr = (sc.getTranslateX(), sc.getTranslateY()); q = lambda P: (float(P[0]) * z + tr[0], float(P[1]) * z + tr[1])
-        REC['people'].append(dict(body3=anatomy.faults(s.size_(), J, p) if s.legs and 'wantL' in J else [], cam=cam, place=REC['place'], canvas=(round(sc.getScaleX(), 3), round(sc.getTranslateX()), round(sc.getTranslateY())), far=float((np.asarray(p['hip'], float) - cam.p) @ cam.f), who=_name(s), legs=s.legs, J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR', 'elL', 'elR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
+        REC['people'].append(dict(names=called(s, p), body3=anatomy.faults(s.size_(), J, p) if s.legs and 'wantL' in J else [], cam=cam, place=REC['place'], canvas=(round(sc.getScaleX(), 3), round(sc.getTranslateX()), round(sc.getTranslateY())), far=float((np.asarray(p['hip'], float) - cam.p) @ cam.f), who=_name(s), legs=s.legs, aim=dict(J.get('aim') or {}), J={k: np.array(J[k]) for k in ('hip', 'chest', 'head', 'haL', 'haR', 'foL', 'foR', 'elL', 'elR')}, p=p, head=(*q(h), float(s.head * h[2] * z)), body=(q(cam(J['chest'])), q(cam(J['hip'])), float(max(s.chest) * h[2] * z)), size=float(z)))
     return J
 _T.Toon.draw = _spy
 def _mv(fn, kind, ix, isz=None):
@@ -100,6 +117,19 @@ class Film:
         s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
         for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))
         if SOLID: s.survey()
+    def loud(s, i, u):
+        """How loud line i is u seconds after it began, 0..1: opens the mouth of whoever says it."""
+        if not hasattr(s, 'env'):
+            s.env = None; f_ = f"{s.vo}/{json.load(open(f'{s.vo}/say.json')).get('wav', '')}" if s.L else ''
+            try:
+                import wave
+                with wave.open(f_) as w: r, n = w.getframerate(), w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, n).mean(1) / 32768
+                k = r // 50; m = len(x) // k; v = np.sqrt((x[:m * k].reshape(m, k) ** 2).mean(1)); s.env = np.convolve(v, np.ones(3) / 3, 'same')
+            except Exception as e: print('no mouth movement:', e, file=sys.stderr)
+        l = s.L[i]
+        if s.env is None: return .35 + .35 * math.sin(u * 22) if 0 < u < l['dur'] else 0.
+        a, b = int(l['start'] * 50), int((l['start'] + l['dur']) * 50) + 1; q = s.env[a:b]; j = a + u * 50
+        return cl((float(np.interp(j, np.arange(len(s.env)), s.env)) / (float(np.percentile(q, 88)) + 1e-6) - .12) * 1.1) if len(q) and a <= j <= b else 0.
     def survey(s):
         """Runs through the film without drawing, only to learn where its cameras stand: then nothing tall is ever put in their way."""
         import scene; scene.NOW['survey'] = True; c = skia.Surface(8, 8).getCanvas()
@@ -114,7 +144,13 @@ class Film:
         return w
     def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
     def frame(s, c, t, words=True):
-        i = s.index(t); 'scene' in sys.modules and sys.modules['scene'].begin(); c.save(); s.shots[i][1](c, t - s.start[i], s.shots[i][0]); c.restore()
+        i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, t - s.start[i], s.shots[i][0]), c.restore())
+        if SC and SOLID and not SC.NOW['survey']:   # first find out where everybody is, then draw: nobody's hand goes into somebody else
+            was = SC.NOW['blind'], REC['on'], SC.NOW['feel']; SC.begin(); SC.NOW.update(blind=True, feel=None, meet=[], met=None); REC['on'] = False
+            try: go(c)
+            except Exception: SC.NOW['meet'] = []
+            m = SC.NOW['meet']; SC.NOW.update(blind=was[0], feel=was[2], meet=None, met=m if len(m) > 1 else None, turn=-1); REC['on'] = was[1]
+        SC and SC.begin(); go(c); SC and SC.NOW.update(met=None)
         if words: [_X.caption(c, ws, t) for a, _, ws in s.said if ws and ws[0][1] - .3 <= t <= ws[-1][2] + .6 and not any(b > a and w2 and t >= w2[0][1] - .36 for b, _, w2 in s.said)]
     def time(s, x):
         if ':' in str(x): n, q = str(x).split(':'); return float(s.start[s.names.index(n)] + float(q))
@@ -146,18 +182,43 @@ def check(film, out):
         if q['kind'] == 'floats' and q['times'] >= 6: q['must'] = True  # a jump is short; this is somebody left in the air
         q['times'] = int(q['times'])
     r = dict(seconds=round(film.T, 2), shots=[dict(name=n, at=round(float(film.start[i]), 2), seconds=film.shots[i][0]) for i, n in enumerate(film.names)], findings=sorted(L, key=lambda q: (not q['must'], q['shot'])), measured={k: round(a / b, 4) if b else 1. for k, (a, b) in N.items()}, spoken=round(sum(e - a for a, e, _ in film.said), 1)); json.dump(r, open(out, 'w'), indent=1, ensure_ascii=False); return r
+def shapes(film, t, c=None):
+    """Every solid of the picture at t: (things, people), for touch.measure()."""
+    import scene; scene.NOW['feel'] = L = []
+    try: film.frame(c or skia.Surface(W, H).getCanvas(), t, False)
+    finally: scene.NOW['feel'] = None
+    P = [q for q in L if q['person'] is not None]; return L, P
+SOFT = ('rope', 'vine', 'creeper', 'noose', 'cloth', 'garland', 'leaf', 'petal', 'scarf', 'net', 'snake', 'serpent', 'beads'); AIR = ('water', 'wave', 'splash', 'foam', 'dust', 'smoke', 'fire', 'flame', 'cloud', 'mist', 'bubble', 'glow', 'spark', 'rain', 'light', 'ray', 'shadow', 'grass', 'tuft')
+def _touching(film, k, add, nul):
+    """Solid things that run through somebody. 'through': True in a figure's pose says that it is meant: a blow that lands, somebody half risen from the water. Soft things may press in, people who hug may too."""
+    import touch, scene; d = film.shots[k][0]; seen_ = {}; ts = np.linspace(.06, max(.1, d - .06), int(cl(d * 5, 4, 16)))
+    for u in ts:
+        t = float(film.start[k] + u); REC.update(on=True, people=[], movers=[], place=None); L, P = shapes(film, t); REC['on'] = False
+        for w in {q['at'] for q in P}:
+            who = {id(q['person']): q['person'] for q in P if q['at'] == w}; T = [(q['name'], q['solid'], q['hands'] or [], q['X'], q['T'] if q['name'] != 'place' else q['T'][q['X'][q['T']][:, :, 1].max(1) > .30]) for q in L if q['at'] == w and q['person'] is None and not any(a in q['name'].lower() for a in AIR)]
+            for nm, q, part, g, n, own in touch.measure([x for x in T if len(x[4])], list(who.values())):
+                if q.free or (part.endswith('shin') and own is not q) or g < (.10 if any(a in nm.lower() for a in SOFT) else .022 if own is q else .07 if nm != 'place' else .08): continue
+                seen_.setdefault((nm, q.who, part, own.who if own else ''), []).append((g, t, n))
+            for a, pa, b, pb, g, n in touch.between(list(who.values())):
+                if a.free or b.free or a.who == b.who or g < (.08 if 'arm' in pa and 'arm' in pb else .06): continue
+                seen_.setdefault((f"{a.who}'s {pa}", b.who, pb, ''), []).append((g, t, n))
+    for (nm, who, part, own), v in seen_.items():
+        g, t, n = max(v, key=lambda q: q[0]); own_ = own == who and own; what = nm if "'s " in nm else 'something of the place' if nm == 'place' else f"{own}'s {nm}" if own else f'the thing drawn by {nm}()'
+        add(k, t, 'through', who, f"{what} goes {g * 100:.0f} cm into {'their own' if own_ else who + chr(39) + 's'} {part}. Way out: move it {g * 100 + 2:.0f} cm {touch.way(n)}" + (', or point it another way' if own else '') + " (if it is meant, a blow that lands: 'through': True in the pose of whoever is hit)", g, len(v) > 1 or g > .09)
 def check_shot(film, only, step=1 / 6):
     F = {}; N = dict(ground=[0, 0], grips=[0, 0], faces=[0, 0], life=[0, 0], pops=[0, 0]); dt = 1 / FPS; nul = skia.MakeNullCanvas() if hasattr(skia, 'MakeNullCanvas') else skia.Surface(8, 8).getCanvas()
     def add(k, t, kind, who, text, v=1., bad=True): q = F.setdefault((film.names[k], kind, who), dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=0, worst=0, must=bad)); q['times'] += 1; (v > q['worst']) and q.update(worst=float(v), at=round(t - film.start[k], 2), text=text)
     def shot_at(t):
         SC = sys.modules.get('scene'); SC and SC.NOW.update(blind=True); REC.update(on=True, people=[], movers=[], place=None); film.frame(nul, t, False); REC['on'] = False; SC and SC.NOW.update(blind=False); return REC['people'], REC['movers']
     def key(ps): n = {}; r = {}; [(n.__setitem__(q['who'], n.get(q['who'], -1) + 1), r.__setitem__((q['who'], n[q['who']]), q)) for q in ps]; return r
+    if SOLID: _touching(film, only, add, nul)
     for k, (d, fn, _) in [(only, film.shots[only])]:
-        hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}
+        hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}; heard = {}
         for u in ts:
             t = float(film.start[k] + u); A, Am = shot_at(t); B, Bm = shot_at(t + dt); a, b = key(A), key(B)
             for (kd, x0, s0, dr), (_, x1, s1, _) in zip(Am, Bm):
                 N['ground'][1] += 1; e = abs(abs(x1 - x0) - abs(s1 - s0)); ok = e < .012 + .15 * abs(x1 - x0); N['ground'][0] += ok; ok or add(k, t, 'slides', kd, f'the {kd} moves {abs(x1 - x0) * FPS:.1f} m/s but its legs run at {abs(s1 - s0) * FPS:.1f} m/s (s must grow by the metres it moves)', e)
+            sp = speaking(t); sp and (heard.setdefault(sp[:2], []).append((t, any(sp[1] in q['names'] for q in A))))
             Q_ = list(a.items())
             for i, (w, q) in enumerate(Q_):  # one place, one camera; the nearer one in front
                 pl = q['place']; cm = q['cam']
@@ -179,6 +240,8 @@ def check_shot(film, only, step=1 / 6):
                     f_ = q['p'].get('foot' + sd)
                     if f_ is not None and not isinstance(f_[0], str): m = float(np.linalg.norm(np.asarray(f_, float) - J['fo' + sd])); m > .09 and add(k, t, 'legs', who, f'{who}: a foot is {m * 100:.0f} cm away from where it is asked to be (hip too high or too far)', m, m > .16)
                     if q['p'].get('grip' + sd) == 'hold' and not q['p'].get('held'): add(k, t, 'empty', who, f'{who}: a hand is closed as if holding something, but holds nothing', 1, False)
+                for sd, d0 in q['aim'].items():
+                    if r and sd in r['aim']: a_ = math.degrees(math.acos(cl(float(d0 @ r['aim'][sd]), -1, 1))); a_ > 40 and add(k, t, 'flips', who, f"{who}: what the {'left' if sd == 'L' else 'right'} hand holds flips to the other side of the body between two frames ({a_:.0f} degrees), because the angle asked for runs through the body: ask for an angle that points clear of it", a_ / 100, a_ > 70)
                 hist.setdefault(w, []).append((u, J, q))
                 if r:
                     R = r['J']; hipv = np.linalg.norm(R['hip'] - J['hip']); N['pops'][1] += 1; pop = hipv > .42 or max(np.linalg.norm((R[x] - R['hip']) - (J[x] - J['hip'])) for x in ('haL', 'haR', 'head')) > .60; N['pops'][0] += not pop; pop and add(k, t, 'jumps', who, f'{who} jumps from one pose or place to another between two frames', hipv + .3, False)
@@ -194,6 +257,8 @@ def check_shot(film, only, step=1 / 6):
                         if math.hypot(x - x2, y - y2) < (rr + r2) * .72: bad = f"{who}'s face is covered by {w2[0]}'s head"
                         else: v = V(hx_ - cx, hy_ - cy); s_ = cl(((x - cx) * v[0] + (y - cy) * v[1]) / (v @ v + 1e-6)); (math.hypot(x - cx - v[0] * s_, y - cy - v[1] * s_) < bw * .95 + rr * .25) and (bad := f"{who}'s face is covered by {w2[0]}'s body")
                     N['faces'][0] += not bad; cover.setdefault(w, []).append((bool(bad), t, bad, x, y, rr))
+        for (i, who), v in heard.items():
+            any(x for _, x in v) or v[0][0] > film.said[i][0] + .4 or add(k, v[0][0], 'speaker', who, f"line {i} is said by {who}, but nobody called {who} is in the picture: show them speaking (a person of your own gets 'is': '{who}' in the pose, then the mouth moves by itself); only somebody who is really elsewhere may be heard without being seen", 1, False)
         for w, L_ in cover.items():
             hid = [q for q in L_ if q[0]]; len(hid) > max(2, .30 * len(ts)) and add(k, hid[0][1], 'hidden', w[0], hid[0][2], len(hid)); off = [q for q in L_ if not (-.2 * q[5] < q[3] < W + .2 * q[5]) or q[4] < .2 * q[5]]; low = [q for q in L_ if abs(q[4] - _X.CAPTION_Y) < 60 + q[5] * .8 and 60 < q[3] < W - 60 and any(ws and ws[0][1] - .2 <= q[1] <= ws[-1][2] + .3 for _, _, ws in film.said)]
             len(off) > .6 * len(ts) and add(k, off[0][1], 'cut off', w[0], f"{w[0]}'s head is outside the picture for most of the shot", len(off), False); len(low) > .3 * len(ts) and add(k, low[0][1], 'caption', w[0], f"the caption (y about {_X.CAPTION_Y}) lies over {w[0]}'s face", len(low))

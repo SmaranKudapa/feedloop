@@ -3,7 +3,7 @@ what is in front is decided point by point, so nothing can lie in the wrong orde
 SOLID=1 in the environment (or solid.on()) draws everybody this way; the film itself does not change."""
 import math, os, copy
 import numpy as np, skia, cv2
-import scene, anatomy
+import scene, anatomy, touch
 from scene import *
 from cast import *
 from epic import NagaE, GOLDD, INKC
@@ -93,12 +93,13 @@ def hand3(b, J, sd, H, m, grip, axis=None):
     q = g + a * .030 - d * .018; b.capsule(crv([q, q + a * .022 * (1 - .4 * curl) + d * .022 + pm * .010, q + a * .026 * (1 - .8 * curl) + d * .048 + pm * (.012 + .016 * curl)], 4), .0115, m, 10)
 def limb3(s, J, a, b_, c, R):
     q = J[b_] + (J[b_] - (J[a] + J[c]) / 2) * .10; P = crv([lerp(J[a], q, k) for k in (0, .5, .86)] + [lerp(q, J[c], k) for k in (.14, .5, 1)], 5); return P, np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(R)), R)
+REST = .062   # how high above the middle of the bow hand the arrow lies: on the top finger
 def bow3(b, h, o, k, nocked, wood, gold, white, red, steel, fire=False):
     f = nrm(h - o); u = nrm(V(0, 1, 0) - f * f[1]); pull = np.linalg.norm(h - o) / k; b_ = .05 + .10 * min(1, pull / .6); Tp = [h + u * q * k * (.62 - .10 * min(1, pull)) - f * k * (b_ + .06) for q in (1, -1)]
     P = crv([Tp[0] - f * k * .05, Tp[0] - u * k * .04 + f * k * .02, h + u * k * .30 + f * k * .015, h, h - u * k * .30 + f * k * .015, Tp[1] + u * k * .04 + f * k * .02, Tp[1] - f * k * .05], 7); R = np.interp(np.linspace(0, 1, len(P)), [0, .15, .5, .85, 1], [.006, .016, .020, .016, .006]) * k; b.capsule(P, R, wood)
     [b.tube(P[i - 1:i + 2], R[i] * 1.22, gold) for i in (6, 13, len(P) - 14, len(P) - 7)]; nk = o + f * k * .02; [b.tube([a, lerp(a, nk, .5), nk], .0026, white, 6) for a in Tp]
-    if nocked:
-        tip = h + f * k * .16; b.tube([nk, lerp(nk, tip, .5), tip], .0055, wood, 8); b.tube([tip - f * .006, tip + f * .012, tip + f * .066], [.006, .020, .0008], steel, 10); w = np.cross(f, u)
+    if nocked:  # the arrow lies on top of the bow hand, beside the wood
+        rest = h + u * REST + np.cross(f, u) * (.020 * k + .006); fa = nrm(rest - nk); f, h = fa, rest; tip = h + f * k * .16; b.tube([nk, lerp(nk, tip, .5), tip], .0055, wood, 8); b.tube([tip - f * .006, tip + f * .012, tip + f * .066], [.006, .020, .0008], steel, 10); w = np.cross(f, u)
         for a in (u, w): b.ribbon([nk + f * q for q in (.015, .045, .080)], [a] * 3, [.018, .018, .010], .0015, red)
     return f
 def head3(s, b, p, t, hd, J, gold, gem, hair, r=None):
@@ -218,13 +219,25 @@ def item3(b, h, d, kind, k=1., t=0., face=None):
     elif kind in ('arrow',): a, e = at(-.2), at(.55); b.tube([a, e], .0062 * k, b.mat('#d8a04a'), 8); b.tube([e - d * .006, e + d * .015, e + d * .07], np.array([.007, .022, .001]) * k, st, 10); [b.ribbon([a + d * q for q in (.0, .04, .09)], [w] * 3, np.array([.026, .026, .008]) * k, .0015, b.mat('#e8432e', line=.6)) for w in (n, f)]
     elif kind == 'bow': bow3(b, h, h - n * .001 - f * .19 * k, k, False, b.mat('#a8622a', shade=.34), g, b.mat('#fff6e0', line=0, shade=.1), st, st)
     else: bar(-.2, .2, .012, .012, wd)
-def item(pen, J, sd, kind, ang=0., k=1., t=0., dir=None):
-    """angle 0 = straight up, + = leaning to +x in the world (screen right when the camera looks from the front); or dir=(x, y, z)."""
+LONG = ('gada', 'sword', 'spear', 'staff', 'trishul', 'axe', 'flute', 'arrow', 'conch', 'vajra'); _ALONG = {}
+def along(kind, k):
+    """How thick a thing is at every place along itself: [(along, thickness)], measured on the thing."""
+    if (kind, k) not in _ALONG:
+        b = Body(); item3(b, V(0, 0, 0), V(0, 1, 0), kind, k); X = np.concatenate(b.V); T = np.concatenate(b.T); X, _ = touch.surface(X, T, .03); a = np.round(X[:, 1] / .04) * .04; r = np.hypot(X[:, 0], X[:, 2]); _ALONG[kind, k] = [(q, min(.16 * k, float(r[a == q].max()), .06 if kind == 'axe' else 9.)) for q in np.unique(a)]
+    return _ALONG[kind, k]
+def item(pen, J, sd, kind, ang=0., k=1., t=0., dir=None, free=False):
+    """angle 0 = straight up, + = leaning to +x in the world (screen right when the camera looks from the front); or dir=(x, y, z).
+    A long thing turns round the fist by itself until it clears the arm, head, trunk and legs of whoever holds it (free=True: it stays exactly as asked)."""
+    if 'H3' + sd not in J or (skip() and not J.get('aiming')): return
+    H = J['H3' + sd]; d = nrm(np.asarray(dir, float) if dir is not None else V(math.sin(ang), math.cos(ang), 0)); h = H[-1] + nrm(H[-1] - H[-4]) * .030
+    if kind in LONG and not free and 'solid' in J and not J.get('both'): d = touch.hold(J['solid'], h, d, along(kind, k), sd)
+    if J.get('aiming'): J['aim'][sd] = d; return
     if skip() or 'cam' not in J: return
-    b = Body(); H = J['H3' + sd]; d = np.asarray(dir, float) if dir is not None else V(math.sin(ang), math.cos(ang), 0); h = H[-1] + nrm(H[-1] - H[-4]) * .030; item3(b, h, d, kind, k, t, J['TT'][:, 2]); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+    b = Body(); item3(b, h, d, kind, k, t, J['TT'][:, 2]); b.info = dict(name=NAMES3.get(kind, kind), solid=J.get('solid'), hands=[h]); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+NAMES3 = dict(gada='mace', vajra='thunderbolt', chakra='discus', mala='beads', kamandalu='water pot', damaru='drum')
 def bow(pen, J, sd, draw=None, ang=0., k=1., nocked=True, col='#a8622a', fire=False, t=0.):
     if skip() or 'cam' not in J: return
-    b = Body(); w = lambda s_: J['H3' + s_][-1] + nrm(J['H3' + s_][-1] - J['H3' + s_][-4]) * .030; h = w(sd); f = V(math.cos(ang), -math.sin(ang), 0); o = w(draw) if draw else h - f * .19 * k; f = bow3(b, h, o, k, nocked and bool(draw), b.mat(col, shade=.34), b.mat(GOLDC, shade=.36, gloss=1.), b.mat('#fff6e0', line=0, shade=.1), b.mat('#e8432e', line=.6), b.mat('#dfe6f2', line=.7, shade=.3)); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+    b = Body(); w = lambda s_: J['H3' + s_][-1] + nrm(J['H3' + s_][-1] - J['H3' + s_][-4]) * .030; h = w(sd); f = V(math.cos(ang), -math.sin(ang), 0); o = w(draw) if draw else h - f * .19 * k; f = bow3(b, h, o, k, nocked and bool(draw), b.mat(col, shade=.34), b.mat(GOLDC, shade=.36, gloss=1.), b.mat('#fff6e0', line=0, shade=.1), b.mat('#e8432e', line=.6), b.mat('#dfe6f2', line=.7, shade=.3)); b.info = dict(name='bow', solid=J.get('solid'), hands=[h] + ([o] if draw else [])); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
     if fire: q = J['cam'](h + f * .2); S = q[2] * k; glow(pen.c, q[:2], S * .5, '#ff9a2a', .9); flame(pen.c, q[:2], S * .16, t)
     return f
 def build(s, p, t):
@@ -290,6 +303,9 @@ def build(s, p, t):
             fw = nrm(fo - kn); toe = np.asarray(p['toe' + sd], float) if p.get('toe' + sd) is not None else B @ V(k * .16, 0, 1); toe = nrm(toe - fw * 0); up_ = nrm(V(0, 1, 0) - toe * toe[1]); sx = np.cross(up_, toe); fr = np.stack([sx, up_, toe], 1); L_ = s.foot; b.ball(fo + toe * L_ * .42 - up_ * .020, fr, (L_ * .40, L_ * .30, L_ * .98), skin); [b.ball(fo + toe * L_ * (1.28 - .07 * abs(i - 1)) + sx * k * (.026 - .0135 * i) - up_ * .030, fr, V(.0085, .009, .013) * (1.25 if i == 4 else 1), skin, 10, 7) for i in range(5)]; b.ring(lerp(fo, kn, .10), nrm(np.cross(fw, V(0, 0, 1))), nrm(np.cross(fw, np.cross(fw, V(0, 0, 1)))), s.rl[-1] * 1.22, s.rl[-1] * 1.22, .0078, gold, 24)
         if full > .8: lg = nrm(nrm(J['knL'] - J['thL']) + nrm(J['knR'] - J['thR']) - T[:, 1] * .15 + V(0, -.35 * max(0, B[1, 1]), 0)); fz = nrm(bz - lg * (bz @ lg)); kz = max((J['knL'] - hip) @ fz, (J['knR'] - hip) @ fz, 0); P = crv([hip + hz * (pd * 1.02 + .004) + hu * .02, hip + fz * (pd * 1.40 + .012) + lg * .10, hip + fz * max(pd * 1.55, kz * .62 + s.rl[0] * 1.22 + .030) + lg * .25, hip + fz * (kz + s.rl[1] * 1.28 + .030) + lg * .42], 7); b.ribbon(P, [bx] * len(P), np.linspace(.030, .064, len(P)), .004, panel, lambda u, xs: .009 * np.cos(xs * 9.4)); [b.tube(P + bx * np.linspace(.030, .064, len(P))[:, None] * x_ + bz * .0052, .0016, fold, 6) for x_ in (-.335, .335)]; b.ribbon(P[-3:] - V(0, .004, 0), [bx] * 3, .066, .007, hem, lambda u, xs: .009 * np.cos(xs * 9.4))
     # what hands do
+    for sd in 'LR': J['H3' + sd] = H[sd]
+    J['solid'] = thick(s, J)
+    if 'cam_' in p: J['cam'] = p['cam_']; J['S'] = J['cam'](J['chest'])[2]; [J.__setitem__('P' + sd, J['cam'].many(H[sd])[:, :2]) for sd in 'LR']; aims(s, J, p)
     pr = p.get('prop3'); ax = {}
     if pr and pr['kind'] == 'bow': w = lambda sd: H[sd][-1] + nrm(H[sd][-1] - H[sd][-4]) * .030; h_, o_ = w(pr['far']), w(pr['near']); f_ = bow3(b, h_, o_, pr['k'], pr['nocked'], b.mat('#a8622a', shade=.34), gold, b.mat('#fff6e0', line=0, shade=.1), b.mat('#e8432e', line=.6), b.mat('#dfe6f2', line=.7, shade=.3)); u_ = nrm(V(0, 1, 0) - f_ * f_[1]); ax = {pr['far']: u_, pr['near']: u_}
     hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs
@@ -297,6 +313,7 @@ def build(s, p, t):
         for sd, w_ in h_['hands'].items():
             if isinstance(w_, tuple) and w_ and w_[0] == 'dir': ax[sd] = nrm(V(w_[2], w_[1], 0) + 1e-6)
             else: ax[sd] = V(0, 1, 0)
+            if sd in J.get('aim', {}): ax[sd] = J['aim'][sd]
     for sd in 'LR': hand3(b, J, sd, H[sd], skin, 'fist' if sd in ax else p.get('grip' + sd, 'relax') or 'relax', ax.get(sd))
     if getattr(s, 'quiver', None) and p.get('quiver', 1):
         q = lambda x, y, z: ch + TT @ V(x * cw, y * to, -cd - z); a, c = q(.35, -.45, .055), q(-1.0, .56, .050); d = nrm(c - a); m = b.mat('#8a4a24', shade=.36); b.capsule([a, lerp(a, c, .5), c], [.037, .045, .050], m, 18); [b.tube([lerp(a, c, k_) - d * .008, lerp(a, c, k_) + d * .008], lerp(.037, .050, k_) + .004, gold, 18) for k_ in (.10, .5, .93)]; x_ = nrm(np.cross(d, Z)); z_ = np.cross(d, x_); st = b.mat('#a8702e', line=.5); fe = [b.mat('#e8432e', line=.6), b.mat('#fff0d0', line=.6)]
@@ -304,28 +321,44 @@ def build(s, p, t):
     for sd in 'LR': J['H3' + sd] = H[sd]
     return b, J
 LAMP = None
+def thick(s, J):
+    """This figure as thick shapes, for touch.py."""
+    f = lambda sd: ((('upper arm', 'forearm'), *limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra)), (('thigh', 'shin'), *(limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl) if s.legs and 'th' + sd in J else (None, None))))
+    import studio; q = touch.Solid(s.size_(), J, studio._name(s), f); q.free = bool((s.__dict__.get('_p') or {}).get('through')); return q
+def aims(s, J, p):
+    """Which way each held thing really points once it has been turned clear of the body: the fingers close round that."""
+    hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs; J['aim'] = {}
+    if p.get('prop3') or not hs or not p.get('solid', True): return
+    import studio; old = {k: scene.NOW[k] for k in ('blind', 'met', 'meet', 'feel')}; rec = studio.REC['on']; studio.REC['on'] = False; scene.NOW.update(blind=True, met=None, meet=None); J['aiming'] = True; J.setdefault('S', 1.); [J.setdefault('P' + sd, np.zeros((len(J['H3' + sd]), 2))) for sd in 'LR']
+    try: [h_['draw']({**J, 'both': len(h_['hands']) > 1}) for h_ in hs]
+    except Exception: J['aim'].clear()
+    scene.NOW.update(old); studio.REC['on'] = rec; J.pop('aiming')
 def draw(s, pen, cam, p, t=0.):
     """The same call as the drawn draw()."""
-    p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p
+    p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p; me = scene.crowd(cam, pen.c)
+    if me is not None: p['crowd'] = p.get('solid', True) and touch.Crowd(me) or None
     if skip():  # only where everybody is
         J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = 2.; J['camyaw'] = p['camyaw']
         for sd in 'LR': J['H3' + sd] = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra)[0]; J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
+        J['solid'] = thick(s, J); scene.meet(cam, pen.c, J['solid'])
+        import studio; studio.REC['on'] and aims(s, J, p)  # being measured: does a weapon flip sides?
         return J
-    b, J = build(s, p, t); c = pen.c
+    p['cam_'] = cam; b, J = build(s, p, t); c = pen.c
     J['cam'] = cam; J['S'] = cam(J['chest'])[2]; S = J['S']; J['lw'] = cl(s.lw * S, 2.2, 13); J['camyaw'] = p['camyaw']
     for sd in 'LR': J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
     halo = getattr(s, 'halo', None)
     if halo and p.get('halo', 1): h = cam(J['head']); r = s.head * h[2]; a = p.get('halo', 1); glow(c, h, r * 3.4, halo, .55 * a); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(halo, .30 * a)); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(lite(halo, .5), .85 * a, stroke=max(2, r * .05)))
+    b.info = dict(person=J['solid'])
     put(c, cam, b, J['lw'], pen, throw=p.get('shadow', 1), soft=S * .026); scene.NOW['hands'] += [cam(J['H3' + sd][-1]) for sd in 'LR']
     hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs
-    if not p.get('prop3'): J['hold'] = {k for h_ in hs for k in h_['hands']}; [h_['draw'](J) for h_ in hs]
+    if not p.get('prop3'): J['hold'] = {k for h_ in hs for k in h_['hands']}; met, scene.NOW['met'] = scene.NOW['met'], None; scene.NOW['holds'] = (J['solid'], [J['H3' + sd][-1] + nrm(J['H3' + sd][-1] - J['H3' + sd][-4]) * .03 for sd in J['hold']]); [h_['draw']({**J, 'both': len(h_['hands']) > 1}) for h_ in hs]; scene.NOW.update(met=met, holds=None)
     return J
 CAN = lambda s: isinstance(s, Epic)
 def on():
     """From now on everybody this engine knows is drawn as a solid. It goes through studio's own draw(), so the checks see the solids too."""
     import studio; old = studio._draw
     if getattr(old, 'solid', False): return
-    def d(s, pen, cam, p, t=0.): return draw(s, pen, cam, p, t) if CAN(s) else old(s, pen, cam, p, t)
+    def d(s, pen, cam, p, t=0.): p = studio.lips(s, p); return draw(s, pen, cam, p, t) if CAN(s) else old(s, pen, cam, p, t)
     for k in (Epic, *Epic.__subclasses__()):  # painting a limb again on top of somebody: real depth has already put it there
         for m_ in ('arm', 'leg', 'fingers'): m_ in k.__dict__ and setattr(k, m_, lambda *a, **q: None)
     d.solid = True; studio._draw = d; import nature3, places3, beasts3, props3; nature3.register(vars(nature3)); places3.register(vars(places3)); nature3.register(vars(beasts3)); nature3.register(vars(props3)); SOLIDS.update(item=item, bow=bow)

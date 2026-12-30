@@ -35,7 +35,7 @@ export function loadMap(channel: Pick<Channel, 'name' | 'style'>, series: string
 }
 
 // ------------------------------------------------------------------ the memory
-export interface PartRecord { part: number; key: string; title: string; ended: string; happened: string[]; people: { name: string; who: string; look: string; now: string }[]; seen: { name: string; look: string }[]; opened: string[]; closed: string[]; laughs: string[]; views: string[]; words: string[] }
+export interface PartRecord { part: number; key: string; title: string; ended: string; happened: string[]; people: { name: string; who: string; look: string; now: string }[]; seen: { name: string; look: string }[]; opened: string[]; closed: string[]; laughs: string[]; views: string[]; words: string[]; /** who spoke with which voice */ voices?: { who: string; voice: string }[] }
 const str = (description: string) => ({ type: 'string', description }), list = (items: object, description: string) => ({ type: 'array', items, description });
 const recordSchema = { type: 'object', required: ['ended', 'happened', 'people', 'seen', 'opened', 'closed', 'laughs', 'views', 'words'], properties: {
   ended: str('where and how it stops, in one sentence: who is where'), happened: list({ type: 'string' }, 'the 4 to 10 facts later parts must agree with, one plain sentence each'),
@@ -113,7 +113,7 @@ export async function continuity(o: { series: string; script: string; map: Story
   return askJSON<Continuity>(`You check the next part of the long series "${o.series}" before it is filmed.\n\n${o.map && o.part ? `${mapText(o.map, o.part)}\n\n` : ''}${memoryText(o.past)}\n\nTHE NEW SCRIPT\n${o.script}\n\n1. missing: everything from "It must show" and from "It pays off" that a viewer would not really see or hear in this script. A payoff counts only when the viewer notices it: the moment is given room, and one picture, object, gesture or short line brings back where it began (word for word from the list; empty if all of it is there; something the map marks as a later telling or as not in the text may be left out).
 2. breaks: every place where the story does not hold together:
 - it contradicts what was told, or how somebody or something looks; somebody dead is alive, somebody knows what they cannot know, a thing is in the wrong hands;
-- it starts somewhere else than where the last part ended, and nothing explains the jump;
+- after its opening moment the story does not pick up where the last part left it, and nothing explains the jump; or the answer to the last part's cliffhanger is missing or comes after the first third;
 - it skips something the viewer needs, or tells what belongs to a later part;
 - it tells an earlier part again (one short look back is good, a retelling is not);
 - somebody important comes back and a viewer who saw them months ago, or never, is not reminded in a few words or one picture who they are;

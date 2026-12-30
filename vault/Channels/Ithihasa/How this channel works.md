@@ -23,9 +23,17 @@ One film is made at a time. If the Claude plan limit is reached, the film keeps 
 ## Weekly episodes
 One episode a week, on Sunday: 8 to 10 minutes in wide picture (some 5 to 6; `length` in the story map), 5 to 8 chapters of 60 to 75 seconds, always the next part of a series marked `long` in the settings. With `episodes_per_week: 1` one epic is told to its end before the next begins, in the order of the settings: first the Mahabharata, then the Ramayana. Three Shorts a week on the days in `style.post_days` (Tuesday, Thursday, Saturday); Tuesday's is the next part of the Hanuman Chalisa.
 
-1. **Written as a whole** (`planEpisode` in `store.ts`): the next part of the story map, read in the texts, three ways to build it, then every chapter with every shot. It starts in the middle of the action, goes back, and ends the way the map says (cliffhanger, hook or rest). The narrator may speak through at most half of it. Checked against the source by a second agent and watched once by a first-time viewer, who also says whether they would stay after 20 seconds and press on the next episode.
+1. **Written as a whole** (`planEpisode` in `store.ts`): the next part of the story map, read in the texts, three ways to build it, then every chapter with every shot. It starts in the middle of the action, goes back, and ends the way the map says (cliffhanger, hook or rest). The characters act it out in their own voices (at least half of all words, at least three people, at least one woman); the narrator has at most a quarter of the time, and about 40% of an episode has no words. Who has which voice: `worker/ithihasa/voices.json`; what a part gives somebody new is kept in its record and used again. Checked against the source by a second agent and watched once by a first-time viewer, who also says whether they would stay after 20 seconds and press on the next episode.
 2. **Filmed chapter by chapter.** Each chapter is its own film job with the same narrator, director and critic as a Short, compared with `reference-wide.jpg` (the sample scene `films/eye.py`). Later chapters see and reuse what earlier ones drew. A chapter that isn't good enough is made again without touching the others.
 3. **Cut together** (`cut.ts`): sound runs on from chapter to chapter, an editor watches the whole and can send single chapters back, then the YouTube chapter list is made.
 4. **Uploaded early**, set to go public at the episode's time. YouTube has no setting for Premieres in its API, so the owner gets a message with the link to tick "Set as Premiere".
 
 Finished files are kept in a draft GitHub release (`masters.ts`) until YouTube has them; Feedloop's storage only holds a small preview.
+
+## Voices
+
+`worker/ithihasa/voices.json` is the cast: 18 designed voices (no real people), 12 male and 6 female, one short recording each in `worker/assets/voices/cast/`. VoxCPM2 (the engine of the gentle narrator: English and Hindi in one model, so names are said right) speaks every line like that recording, with the acting note of the line. The mouth of whoever speaks moves with the sound by itself (`lips` in `studio.py`).
+
+## Solid things
+
+`worker/ithihasa/touch.py` knows how thick everybody is. Before a picture is drawn, whatever a hand holds is turned clear of its owner, and hands lie on other people instead of going into them. `check` then measures every solid thing against every person and tells the director what goes where, how deep, and which way to move it. `python3 hands.py` tries every weapon in every movement.

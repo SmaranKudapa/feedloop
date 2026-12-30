@@ -57,7 +57,7 @@ class _Trunk:
             for v in (.35, .7, 1.): l = (a + (b - a) * v - p) @ B; g = np.sqrt((l[:, 0] / (w + rad * .55)) ** 2 + (l[:, 2] / (dp + rad * .55)) ** 2); c += .9 * _sq(1.03 - g) * np.exp(-(l[:, 1] / .085) ** 2)
         return c
 
-def arm(z, tr, a, h, k, pole, hinted, other=None):
+def arm(z, tr, a, h, k, pole, hinted, other=None, crowd=None):
     """Shoulder a, wanted hand h, side k (1 left, -1 right) -> shoulder, elbow, hand."""
     l1, l2 = z['ua'], z['fa']; TT = tr.TT; d = (h - a) / (l1 + l2) @ TT; e = _ease(float(d[1]), -.35, .95)
     a = a + TT @ V(-k * .018 * e, .052 * e, .022 * _ease(float(d[2]), .5, 1.) - .012 * _ease(-float(d[2]), .3, .9))  # collarbone and shoulder blade do a third of every raise
@@ -65,10 +65,12 @@ def arm(z, tr, a, h, k, pole, hinted, other=None):
     def cost(E, sure):
         D = (E - a) / l1 @ TT; c = (1 - _C) * (.55 if hinted else .34) * sure + 1.6 * _sq(-D[:, 2] - .74) + 2.5 * _sq(-D[:, 0] * k - .55); hh = np.broadcast_to(h, E.shape); aa = np.broadcast_to(a, E.shape)
         c += tr.price(E, E + (hh - E) * .80, .036) + tr.price(aa + (E - aa) * .35, E, .040)
+        if crowd: c += crowd.price(E, h)
         if not hinted: c += .30 * _sq(D[:, 1] - max(.05, float(d[1]) + .25))          # an elbow does not float above the hand for no reason
         if other is not None:                                                         # two forearms do not run through each other
             for p, q in other: c += 60 * _sq(.062 - _gap(E, E + (hh - E) * .80, p, q))
         return c
+    if crowd: h = _clampreach(a, crowd.out(h), l1, l2, 144)  # a hand lies on another person, it does not go into them
     pole = np.asarray(pole, float); e = _swing(a, h, l1, l2, pole, cost)
     for _ in range(3):   # asked for a place it can only reach through the head or the body: the hand goes round
         m = 0.
@@ -106,7 +108,7 @@ def solve(z, p):
         h = a + V(k * .12, -L * .93, .06) if h is None else a + TT @ np.asarray(h[1:], float) * L if isinstance(h[0], str) else np.asarray(h, float); hint = p.get('elbow' + sd)
         if nk_: h = h + (nw + TT @ V(k * .02, 0, 0) - h) * nk_ + TT @ V(k * .10, 0, .05) * math.sin(math.pi * nk_); hint = (k * .95, -.55, -.05) if hint is None or nk_ > .5 else hint
         J['want' + sd] = h
-        a, e, h = arm(z, tr, a, h, k, TT @ np.asarray(hint if hint is not None else (k * .6, -.5, -.6), float), hint is not None, done); J['sh' + sd], J['el' + sd], J['ha' + sd] = a, e, h; done = [(e, e + (h - e) * .80)]
+        a, e, h = arm(z, tr, a, h, k, TT @ np.asarray(hint if hint is not None else (k * .6, -.5, -.6), float), hint is not None, done, p.get('crowd')); J['sh' + sd], J['el' + sd], J['ha' + sd] = a, e, h; done = [(e, e + (h - e) * .80)]
     if nk_ > .55:  # the palms truly meet, exactly in the middle
         m = (J['haL'] + J['haR']) / 2; f = _ease(nk_, .55, .95); o = m - J['chest']; m = m - TT[:, 0] * (o @ TT[:, 0]) * f
         for sd, k in (('L', 1), ('R', -1)): J['ha' + sd] = J['ha' + sd] + (m + TT[:, 0] * k * .0135 - J['ha' + sd]) * f

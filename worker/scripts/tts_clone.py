@@ -166,8 +166,10 @@ class Vox:
         self.sr = self.m.tts_model.sample_rate
         self.kw = dict(reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10)
 
-    def say(self, text):
-        return resample(np.asarray(self.m.generate(text=text, **self.kw), dtype=np.float32).squeeze(), self.sr)
+    def say(self, text, ref=None, how=None):
+        """ref: another recording to speak like (a character of the cast). how: the acting of this one line, in plain words."""
+        kw = {**self.kw, **({'reference_wav_path': ref} if ref else {})}
+        return resample(np.asarray(self.m.generate(text=f'({how}){text}' if how else text, **kw), dtype=np.float32).squeeze(), self.sr)
 
 
 class Qwen:
@@ -297,7 +299,7 @@ def main():
         elif own is not None and not b.get('voice') and (not hi or (engine == 'voxcpm' and job.get('verse_voice') == job.get('voice'))):
             spoken = text if hi else devanagari_names(text, job['hindi']) if engine == 'voxcpm' else speakable(text, names, say, joined)
             said_log.append({'beat': i, 'text': text, 'spoken': spoken})
-            audio = steady(own.say, spoken)
+            audio = steady((lambda x: own.say(x, b.get('ref'), b.get('how'))) if engine == 'voxcpm' else own.say, spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -330,7 +332,7 @@ def main():
             acc += wgt
             wt.append([w, round(t + a, 3), round(t + s0 + (s1 - s0) * acc / total_w, 3)])
         dur = len(audio) / SR
-        parts.append((len(track), bool(b.get('voice'))))
+        parts.append((len(track), bool(b.get('voice') or b.get('ref'))))
         track.append(audio)
         beats.append({'start': round(t, 3), 'dur': round(dur, 3), 'words': wt})
         t += dur
