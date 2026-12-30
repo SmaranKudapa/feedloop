@@ -1,12 +1,16 @@
 import { getChannel, getPosts } from '@/lib/data';
 import { compact, templateName, when } from '@/lib/format';
-import { PLATFORM_LABEL, type Post } from '@/lib/types';
+import { formatFamilyOf, PLATFORM_LABEL, type Post } from '@/lib/types';
 import { PLATFORM_COLOR, StatusTag } from '@/components/bits';
-import { PostButtons, UseIteration } from '@/components/client';
+import { EditVideo, PostButtons, UseIteration } from '@/components/client';
 import { Icon } from '@/components/icons';
 import { Empty, Fold } from '@/components/ui';
 
-function PostRow({ p, tz }: { p: Post; tz: string }) {
+/** Videos that can be changed shot by shot after they are made (worker/src/toon). */
+const EDITABLE = 'toon';
+
+function PostRow({ p, tz, editable }: { p: Post; tz: string; editable: boolean }) {
+  const changing = editable && !!p.video_url && ['queued', 'ideating', 'rendering'].includes(p.status);
   const tries = [...(p.iterations ?? [])].sort((a, b) => a.attempt - b.attempt);
   const pubs = p.publications ?? [];
   const more = p.idea?.why_viral || p.review || tries.length > 0 || (p.title && p.prompt);
@@ -17,7 +21,7 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         : <div className="qpic" aria-hidden="true"><Icon name={p.status === 'rendering' ? 'render' : 'idea'} size={24} /></div>}
       <div className="qmain">
         <div className="qtags">
-          {p.status === 'scheduled' ? <span className="tag live"><Icon name="clock" size={13} />{when(p.scheduled_for, tz)}</span> : <StatusTag status={p.status} />}
+          {p.status === 'scheduled' ? <span className="tag live"><Icon name="clock" size={13} />{when(p.scheduled_for, tz)}</span> : changing ? <span className="tag test">Changing</span> : <StatusTag status={p.status} />}
           {p.origin === 'user' && <span className="tag you">Yours</span>}
           {p.series && <span className="tag test">{p.series.title} {p.episode ?? '?'}{p.series.total_episodes ? `/${p.series.total_episodes}` : ''}</span>}
         </div>
@@ -32,9 +36,10 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
       <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} />
+      {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditVideo postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} />}
       {more && (
         <details className="iters">
-          <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} rejected version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
+          <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} ${tries.some((t) => t.issues.length) ? 'rejected' : 'earlier'} version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
           <div className="iters-body">
             {p.title && p.prompt && <p><b>Brief</b> {p.prompt}</p>}
             {p.idea?.why_viral && <p><b>Why</b> {p.idea.why_viral}</p>}
@@ -63,16 +68,16 @@ export default async function Queue({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const [channel, all] = await Promise.all([getChannel(id), getPosts(id)]);
   if (!channel) return null;
-  const posts = all.slice(0, 100);
+  const posts = all.slice(0, 100), editable = formatFamilyOf(channel) === EDITABLE;
   const order = ['awaiting_approval', 'failed', 'publishing', 'rendering', 'ideating', 'scheduled', 'queued'];
   const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || +new Date(a.scheduled_for ?? 0) - +new Date(b.scheduled_for ?? 0));
   const done = posts.filter((p) => p.status === 'published' || p.status === 'rejected');
   return (
     <div className="stack">
       <h2 className="sr-only">Up next</h2>
-      {upcoming.length ? <ul className="qlist">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul>
+      {upcoming.length ? <ul className="qlist">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} editable={editable} />)}</ul>
         : <Empty icon="queue">Nothing queued. Turn on Autopilot or make a video on HQ.</Empty>}
-      {done.length > 0 && <Fold title="Posted" icon="check" meta={done.length}><ul className="qlist">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} />)}</ul></Fold>}
+      {done.length > 0 && <Fold title="Posted" icon="check" meta={done.length}><ul className="qlist">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} editable={editable} />)}</ul></Fold>}
     </div>
   );
 }

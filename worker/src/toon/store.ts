@@ -40,8 +40,14 @@ interface State { bits?: Bit[]; pick?: Pick3; script?: Script; punched?: boolean
 const key = (post: Post) => `toon:post:${post.id}`;
 /** A finished plan is kept until its video passed or was dropped, so an episode is never written twice because its drawing took several runs. */
 const readyKey = (postId: string) => `toon:ready:${postId}`;
-export const keepPlan = (postId: string, idea: Omit<Idea, 'spec'>, ep: Episode) => write(readyKey(postId), { idea: { ...idea, spec: undefined }, ep });
+export const keepPlan = (postId: string, idea: Omit<Idea, 'spec'>, ep: Episode, edited = false) => write(readyKey(postId), { idea: { ...idea, spec: undefined }, ep, ...(edited ? { edited } : {}) });
 export const dropPlan = async (postId: string) => { await db.from('worker_state').delete().eq('key', readyKey(postId)); };
+const editKey = (postId: string) => `toon:edit:${postId}`;
+/** The video as it was stays one tap away ("Use this one" in the queue). */
+async function keepVersion(post: Post) {
+  const { count } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
+  await db.from('post_iterations').insert({ post_id: post.id, attempt: (count ?? 0) + 1, video_url: post.video_url, thumbnail_url: (post as any).thumbnail_url, spec: post.spec, score: (post as any).review?.score ?? null, issues: [] });
+}
 const read = async <T,>(k: string): Promise<T | null> => ((await db.from('worker_state').select('value').eq('key', k).maybeSingle()).data as any)?.value ?? null;
 const write = async (k: string, value: unknown) => { const { error } = await db.from('worker_state').upsert({ key: k, value, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't save the episode's progress: ${error.message}`); };
 
@@ -54,7 +60,7 @@ const scriptSchema = { type: 'object', required: ['title', 'channels', 'cast', '
   title: str, channels: { type: 'array', items: { type: 'object', required: ['no', 'name', 'look', 'sky'], properties: { no: num, name: { ...str, description: 'the kind of show in plain words, max 22 letters' }, look: { type: 'string', enum: LOOKS }, sky: { type: 'string', enum: SKIES } } } }, cast: { type: 'object', description: 'key: description of the voice', additionalProperties: str },
   lines: { type: 'array', items: { type: 'object', required: ['id', 'who', 'text', 'tone'], properties: { id: str, who: str, text: str, tone: str, say: str, speed: num } } }, shots: { type: 'array', items: shotPlan },
   video_title: { ...str, description: 'max 60 characters, exactly as the channel\'s instructions say. When they say nothing: a funny summary of the most absurd channel in it, told as a plain fact; it never gives the last laugh away' }, caption: { ...str, description: 'one or two short sentences, no hashtags, exactly as the channel\'s instructions say. When they say nothing: the same absurd channel summed up in a funny way, not the title again' }, hashtags: strs, concept: str, why_viral: str, predicted_score: { ...num, description: '0 to 100, calibrated' } } };
-const codeSchema = (fix = false) => ({ type: 'object', required: ['shots', ...(fix ? ['saw'] : [])], properties: { ...(fix ? { saw: { ...str, description: 'what was wrong in the pictures and what you changed, short' } } : {}), shots: { type: 'array', items: { type: 'object', required: ['id', 'code'], properties: { id: str, code: { ...str, description: 'the body of shot(s), Python, 4 spaces, not indented at the top' } } } }, helpers: { ...str, description: 'only when new or changed: ALL shared Python (costumes as dicts, sets, props as functions) used by several shots, whole' } } });
+const codeSchema = (fix = false) => ({ type: 'object', required: ['shots', ...(fix ? ['saw'] : [])], properties: { ...(fix ? { saw: { ...str, description: 'what was wrong in the pictures and what you changed, short' } } : {}), shots: { type: 'array', items: { type: 'object', required: ['id', 'code'], properties: { id: str, code: { ...str, description: 'the body of shot(s), Python, 4 spaces, not indented at the top' }, ...(fix ? { pre: { ...num, description: 'only to change it: seconds before the first line' }, post: { ...num, description: 'only to change it: seconds after the last line' } } : {}) } } }, helpers: { ...str, description: 'only when new or changed: ALL shared Python (costumes as dicts, sets, props as functions) used by several shots, whole' } } });
 
 /** The owner wants a completely absurd channel in every episode (Dec 30 2026). */
 const hasAbsurd = (p: Pick3) => p.bits.some((b) => b.sort === 'pure absurdity');
@@ -75,7 +81,7 @@ async function see(ep: Episode, dir: string, ids: string[], per?: number) {
 }
 const broken = (n: string) => /does not run|nothing could|was not written/.test(n);
 
-export async function planToon(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+export async function planToon(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string; owner?: boolean }): Promise<{ idea: Idea; spec: SimSpec }> {
   const meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const }, t0 = Date.now(), dir = join(config.workDir, `toon-${post.id}`), o = { model: config.storyModel };
   const rules = `${instructionsFor('ideator', channel, { format: getFormat(FORMAT), family: TOON_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(await lessonsFor(channel, FORMAT))}`;
   const writer = `You write for "${channel.name}", a comedy channel. You are a professional comedy writer: observant, exact, economical, and embarrassed by a weak joke.`;
@@ -85,9 +91,17 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
   const eng = () => `${tools()}\n\n${example}`;
 
   if (redo) return repair(redo);
-  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode; film?: string }>(readyKey(post.id));
+  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode; film?: string; edited?: boolean }>(readyKey(post.id));
   if (ready?.film && !ready.ep) ready.ep = JSON.parse(readFileSync(join(TOON, 'films', `${ready.film.replace(/\W/g, '')}.json`), 'utf8')) as Episode;      // an episode made with the owner, kept in the repo
-  if (ready?.ep?.shots?.length) return pack(ready.idea, { ...tidy(ready.ep), set: channel.name });
+  // ---- the owner watched it and wants something changed (dashboard, Queue > Edit): only that changes
+  const edit = await read<{ notes: string }>(editKey(post.id)), made = ready?.ep ?? ((post.spec as any)?.custom?.toon as Episode | undefined);
+  if (edit?.notes && made?.shots?.length) {
+    const idea = ready?.idea ?? { ...(post.idea as any), title: post.title ?? made.title, caption: (post.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, ''), hashtags: post.hashtags ?? [], predicted_score: Number(post.predicted_score ?? 50) };
+    const r = await repair({ idea: idea as Idea, spec: { custom: { toon: made } } as any, problems: edit.notes, owner: true }), ep = (r.spec.custom as any).toon as Episode;
+    if (post.video_url) await keepVersion(post);
+    await keepPlan(post.id, r.idea, ep, true); await db.from('worker_state').delete().eq('key', editKey(post.id)); return pack(r.idea, ep, true);
+  }
+  if (ready?.ep?.shots?.length) return pack(ready.idea, { ...tidy(ready.ep), set: channel.name }, ready.edited);
 
   // ---- 1. many bits, then a comedian who is hard to please
   if (!st.bits) {
@@ -146,13 +160,13 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
 
   /** The reviewer turned it down: only what it is about changes. */
   async function repair(r: NonNullable<typeof redo>): Promise<{ idea: Idea; spec: SimSpec }> {
-    const ep = tidy(structuredClone((r.spec.custom as any).toon)), ids = ep.shots.map((s) => s.id); let notes: string[] = [], images: string[] = [], changed: string[] = [];
+    const ep = tidy(structuredClone((r.spec.custom as any).toon)); let notes: string[] = [], images: string[] = [], changed: string[] = [];
     for (let round = 0; round < 2; round++) {
-      const out = await askJSON<any>(`${rules}\n\n${COMEDY}\n\n${DIRECTING}\n\n${eng()}\n\nTHE EPISODE\n${JSON.stringify({ ...ep, helpers: undefined, shots: ep.shots.map(({ code, ...x }) => x) })}\nHELPERS\n${ep.helpers}\n${ep.shots.map((s) => `# ---- ${s.id}\n${s.code}`).join('\n')}\n\nIT WAS RENDERED AND TURNED DOWN: ${r.problems}\n${notes.length ? `AFTER YOUR LAST CHANGE:\n- ${notes.join('\n- ')}\n` : ''}\n${EYES}\nFix every problem at its root and change nothing else. Return only the shots, lines or voices you changed, whole.`, { ...codeSchema(true), properties: { ...codeSchema(true).properties, lines: scriptSchema.properties.lines, cast: scriptSchema.properties.cast } }, director, 14000, meta, { ...o, images }), was = structuredClone(ep);
-      for (const s of out.shots ?? []) { const x = ep.shots.find((q) => q.id === s.id); if (x && clean(s.code)) { x.code = clean(s.code); changed.push(x.id); } } if (clean(out.helpers)) ep.helpers = clean(out.helpers); for (const l of out.lines ?? []) { const x = ep.lines.find((q) => q.id === l.id); if (x) Object.assign(x, l); } Object.assign(ep.cast, out.cast ?? {});
-      changed = [...new Set(changed)]; const p = await see(ep, join(dir, `r${round}`), out.helpers ? ids : changed.length ? changed : ids.slice(0, 1)); if (round && p.notes.some(broken)) Object.assign(ep, was); notes = p.notes; images = p.sheets; await run.log(`Fixed ${changed.join(', ') || 'the words'}: ${String(out.saw ?? '').slice(0, 300)}`); if (!notes.length) break;
+      const out = await askJSON<any>(`${rules}\n\n${COMEDY}\n\n${DIRECTING}\n\n${eng()}\n\nTHE EPISODE\n${JSON.stringify({ ...ep, helpers: undefined, shots: ep.shots.map(({ code, ...x }) => x) })}\nHELPERS\n${ep.helpers}\n${ep.shots.map((s) => `# ---- ${s.id}\n${s.code}`).join('\n')}\n\n${r.owner ? `IT IS FINISHED. THE OWNER WATCHED IT AND WANTS EXACTLY THIS CHANGED:\n"""${r.problems}"""` : `IT WAS RENDERED AND TURNED DOWN: ${r.problems}`}\n${notes.length ? `AFTER YOUR LAST CHANGE:\n- ${notes.join('\n- ')}\n` : ''}\n${EYES}\nFix every problem at its root and change nothing else: every shot you touch is drawn again, the others stay exactly as they are. So change a shared helper only when the thing itself is wrong everywhere; for one shot, fix it in that shot. A new line or voice is recorded again with all other lines of that character. Return only the shots, lines or voices you changed, whole.${r.owner ? ' Shots that should go entirely: "drop".' : ''}`, { ...codeSchema(true), properties: { ...codeSchema(true).properties, drop: { ...strs, description: 'ids of shots to cut out, only when the owner asks for that; usually empty' }, lines: scriptSchema.properties.lines, cast: scriptSchema.properties.cast } }, director, 14000, meta, { ...o, images }), was = structuredClone(ep);
+      for (const s of out.shots ?? []) { const x = ep.shots.find((q) => q.id === s.id); if (x && clean(s.code)) { x.code = clean(s.code); changed.push(x.id); if (Number.isFinite(s.pre)) x.pre = s.pre; if (Number.isFinite(s.post)) x.post = s.post; } } if (r.owner && out.drop?.length) { const rest = ep.shots.filter((q) => !out.drop.includes(q.id)); if (rest.length >= 3) { ep.shots = rest; const said = new Set(rest.flatMap((q) => q.say ?? [])); ep.lines = ep.lines.filter((l) => said.has(l.id)); ep.channels = ep.channels.filter((c) => rest.some((q) => q.ch === c.no)); } } if (clean(out.helpers)) ep.helpers = clean(out.helpers); for (const l of out.lines ?? []) { const x = ep.lines.find((q) => q.id === l.id); if (x) Object.assign(x, l); } Object.assign(ep.cast, out.cast ?? {});
+      const there = ep.shots.map((q) => q.id); changed = [...new Set(changed)].filter((id) => there.includes(id)); const p = await see(ep, join(dir, `r${round}`), out.helpers ? there : changed.length ? changed : there.slice(0, 1)); if (round && p.notes.some(broken)) Object.assign(ep, was); notes = p.notes; images = p.sheets; await run.log(`Fixed ${changed.join(', ') || 'the words'}: ${String(out.saw ?? '').slice(0, 300)}`); if (!notes.length) break;
     }
-    rmSync(dir, { recursive: true, force: true }); return pack(r.idea, { ...ep, set: channel.name });
+    rmSync(dir, { recursive: true, force: true }); return pack(r.idea, { ...ep, set: channel.name }, r.owner);
   }
 }
-const pack = (idea: Omit<Idea, 'spec'>, ep: Episode): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.round(seconds(ep)), hook: ep.title, competitors: [], custom: { toon: ep }, palette: { bg: '#10131f', fg: '#ffffff', accent: '#ffe23c' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };
+const pack = (idea: Omit<Idea, 'spec'>, ep: Episode, edited = false): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.round(seconds(ep)), hook: ep.title, competitors: [], custom: { toon: ep, ...(edited ? { edited } : {}) }, palette: { bg: '#10131f', fg: '#ffffff', accent: '#ffe23c' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };

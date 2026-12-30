@@ -16,7 +16,7 @@ const run = (cmd: string, args: string[], ms: number) => new Promise<void>((res,
 export async function renderToon(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   const ep = tidy((spec.custom as any)?.toon as Episode); if (!ep.shots.length) throw new Error('This episode has no shots');
   const vdir = join(outDir, 'voice');
-  if (elsewhere()) await fetchDrawn(ep, outDir); else await drawHere(ep, outDir, vdir, opts);
+  if (elsewhere()) await fetchDrawn(ep, outDir, (spec.custom as any)?.post); else await drawHere(ep, outDir, vdir, opts);
   const said = JSON.parse(readFileSync(join(vdir, 'voice.json'), 'utf8')) as Record<string, { match: number; heard: string }>;
   const tl = JSON.parse(readFileSync(join(outDir, 'timeline.json'), 'utf8')) as { end: number; frames: number; shots: { t0: number; flip: boolean }[] }, sound = JSON.parse(readFileSync(join(outDir, 'sound.json'), 'utf8')) as { voice_over_sound_db: Record<string, number> };
   // the reviewer finds the cuts here (agents/reviewer.ts cutTimes)

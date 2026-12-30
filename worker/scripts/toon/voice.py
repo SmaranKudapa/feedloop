@@ -97,7 +97,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     m = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', device_map='cpu', dtype=torch.float32)
     ear = WhisperModel('small.en', device='cpu', compute_type='int8')
-    res = {}
+    kept = f'{out}/voice.json'   # reuse.py may have left the recordings that are still right
+    res = json.load(open(kept)) if os.path.exists(kept) else {}
     for who in dict.fromkeys(l['who'] for l in job['lines']):
         lines = [l for l in job['lines'] if l['who'] == who]
         end = lambda t: t if t[-1:] in '.!?' else t + '.'

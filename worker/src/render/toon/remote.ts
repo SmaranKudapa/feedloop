@@ -2,6 +2,7 @@
  * An episode is too much drawing for the machine the worker runs on: it hit GitHub's time limit, and every other channel waited (Dec 30 2026).
  * So the worker only asks for it. Other jobs of the same workflow (worker.yml: toon-voice, toon-draw on eight machines, toon-join) make the video,
  * put it in storage and say so in worker_state "toon:draw:<hash>". Until then the post waits as "rendering", held by "drawing", and wakeDrawn() puts it back in line.
+ * What every run drew stays on GitHub for two weeks. worker_state "toon:runs:<post id>" lists those runs, so an edit only draws the shots that changed (scripts/toon/reuse.py).
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -29,8 +30,16 @@ const lost = (d: Drawing) => d.status === 'asked' && Date.now() - Date.parse(d.a
 export const elsewhere = () => !!(process.env.TOON_BRIEF && process.env.GITHUB_OUTPUT);
 let asked = ''; // one episode per run: the workflow has one set of drawing jobs
 
+const runsKey = (postId: string) => `toon:runs:${postId}`;
+/** Runs whose pictures this post can use again, and this run added to them. */
+async function runsOf(postId?: string): Promise<string[]> {
+  if (!postId) return [];
+  const was = (((await db.from('worker_state').select('value').eq('key', runsKey(postId)).maybeSingle()).data as any)?.value ?? []) as string[], me = process.env.GITHUB_RUN_ID;
+  if (me) await db.from('worker_state').upsert({ key: runsKey(postId), value: [...was.filter((r) => r !== me), me].slice(-8), updated_at: new Date().toISOString() });
+  return was.filter((r) => r !== me && /^\d+$/.test(String(r))).slice(-7);
+}
 /** Puts the finished video in outDir, or asks for it and throws DrawPause. */
-export async function fetchDrawn(ep: Episode, outDir: string): Promise<void> {
+export async function fetchDrawn(ep: Episode, outDir: string, postId?: string): Promise<void> {
   const name = nameOf(ep), d = await read(name);
   if (d?.status === 'drawn' && d.file) {
     const { data, error } = await db.storage.from('videos').download(d.file); if (error || !data) throw new Error(`Couldn't fetch the drawn episode: ${error?.message ?? 'nothing there'}`);
@@ -43,7 +52,7 @@ export async function fetchDrawn(ep: Episode, outDir: string): Promise<void> {
   if (asked) throw new DrawPause('Another episode is being drawn; this one is next.');
   const { error } = await db.from('worker_state').upsert({ key: key(name), value: { status: 'asked', at: new Date().toISOString(), tries } satisfies Drawing, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't ask for the drawing: ${error.message}`);
   const file = process.env.TOON_BRIEF!; mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(ep)); writeFileSync(join(dirname(file), 'job.json'), JSON.stringify({ cast: ep.cast, lines: ep.lines })); appendFileSync(process.env.GITHUB_OUTPUT!, `toon=${name}\ntoon_tries=${tries}\n`); asked = name;
+  writeFileSync(file, JSON.stringify(ep)); writeFileSync(join(dirname(file), 'job.json'), JSON.stringify({ cast: ep.cast, lines: ep.lines, version: TOON_VERSION })); appendFileSync(process.env.GITHUB_OUTPUT!, `toon=${name}\ntoon_tries=${tries}\ntoon_runs=${(await runsOf(postId)).join(' ')}\n`); asked = name;
   throw new DrawPause('Sent to eight machines to be drawn. The other channels go on meanwhile.');
 }
 /** After the review: the video lives with its post or its iteration now. */

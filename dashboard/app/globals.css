@@ -575,6 +575,12 @@ details[open] > summary .clamp { -webkit-line-clamp: unset; }
 .iters { grid-column: 1 / -1; }
 .iters > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 4px; color: var(--trace); font-size: 13.5px; font-weight: 600; }
 .iters > summary > .icon { transition: transform 220ms var(--ease); }
+.editvid { display: grid; gap: 12px; padding-bottom: 8px; font-size: 14px; }
+.editvid > label:not(.sr-only) { display: grid; gap: 5px; color: var(--trace); font-size: 13px; font-weight: 600; }
+.editvid fieldset { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.editvid legend { margin-bottom: 4px; padding: 0; color: var(--trace); font-size: 13px; font-weight: 600; }
+.editvid fieldset label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; min-height: 40px; padding: 8px 0; font-weight: 400; cursor: pointer; }
+.editvid input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--ball); }
 .iters-body { display: grid; gap: 10px; padding-bottom: 6px; font-size: 14px; }
 .iters-body > p b { margin-right: 4px; color: var(--trace); font-weight: 600; }
 .iters-body > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
