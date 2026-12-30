@@ -1,0 +1,104 @@
+[
+ {
+  "name": "false",
+  "notes": "Say it happened at an IKEA in New York.",
+  "err": "NotChanged: ABC News says it happened at the IKEA in North York, which is a part of Toronto, Canada, not New York, so the line still says Toronto.",
+  "minutes": 0.22108333333333333,
+  "steps": [
+   "ideator 0.2 min failed: ABC News says it happened at the IKEA in North York, which is a part of Toronto, Canada, not New York, so the line still says Toronto."
+  ],
+  "changed": [],
+  "status": "scheduled",
+  "time_kept": true,
+  "text_kept": true,
+  "new_video": false,
+  "shown": "Not changed. ABC News says it happened at the IKEA in North York, which is a part of Toronto, Canada, not New York, so the line still says Toronto.",
+  "review": {
+   "minor": [
+    "In the lost children desk shot the sign has black letters on dark blue, so 'LOST CHILDREN' is hard to read on a phone. The narrator says it aloud, so the joke still lands.",
+    "In the wide part of the desk shot (about 7.6-10.3s) the monkey and the worker are small under a large empty wall, and the monkey's face only becomes readable after the zoom at 'owner'.",
+    "In 'He came to pick her up' the ball pit runs off the right edge, with its sign and the owner's raised arm cropped, while the monkey is squeezed to the left and mostly covered by the blue coat he holds.",
+    "The owner's eyewear changes: her photo at the desk shows black sunglasses, but in the ball pit she wears clear round glasses. Her red hair and pink top still identify her."
+   ],
+   "score": 7.7,
+   "summary": "A clear, well-threaded role-reversal story (the monkey reports his owner lost, and she wants five more minutes in the ball pit) with a readable silent joke, a clean reveal and a cow ending that pays off the pit; only small framing and contrast nitpicks remain.",
+   "attempts": 1
+  },
+  "voice": false,
+  "open": false
+ },
+ {
+  "name": "line",
+  "notes": "In the ball pit, she should want ten more minutes, not five.",
+  "err": "",
+  "minutes": 16.238533333333333,
+  "steps": [
+   "ideator 1.6 min succeeded: Wrote \"[test copy] This monkey went to IKEA in a winter coat\", predicted 66/100. The first picture sounds made up and needs no explaining, every parent knows th",
+   "renderer 14.1 min succeeded: Rendered 30s video (result: n/a). Sending it to the reviewer.",
+   "reviewer 0.5 min succeeded: Approved (8/10): A clear, well-built role reversal: the monkey reports his owner lost, she won't leave the ball pit, and the cow pays it off; the requested \"ten"
+  ],
+  "changed": [
+   {
+    "id": "shot 7 say",
+    "shot": 7,
+    "text": "\"She wanted *five more* minutes.\" -> \"She wanted *ten more* minutes.\""
+   }
+  ],
+  "status": "scheduled",
+  "time_kept": true,
+  "text_kept": true,
+  "new_video": true,
+  "shown": null,
+  "review": {
+   "minor": [
+    "In the lost children desk shot, the photo the monkey holds shows the owner with a dark bar like sunglasses and a flat mouth, while in the ball pit she wears round glasses. Red hair and the pink top still make her recognisable.",
+    "In the last shot and final frame, the cow's body rises behind the rows of balls, so it can read as standing behind the pit instead of sitting in it as the line says. The balls in front and the LOST sign keep the joke understandable."
+   ],
+   "score": 8,
+   "summary": "A clear, well-built role reversal: the monkey reports his owner lost, she won't leave the ball pit, and the cow pays it off; the requested \"ten more minutes\" line is in, and nothing glitches at the cuts.",
+   "attempts": 2
+  },
+  "voice": true,
+  "open": false
+ },
+ {
+  "name": "shot",
+  "notes": "At the lost children desk, make the worker look shocked with both hands on her head. What the narrator says stays the same.",
+  "err": "",
+  "minutes": 12.794833333333333,
+  "steps": [
+   "ideator 4.0 min succeeded: Wrote \"[test copy] This monkey went to IKEA in a winter coat\", predicted 66/100. The first picture sounds made up and needs no explaining, every parent knows th",
+   "renderer 8.3 min succeeded: Rendered 30s video (result: n/a). Sending it to the reviewer.",
+   "reviewer 0.5 min succeeded: Approved (5.5/10): The story is clear and the ball pit joke lands, but the owner's requested change is not properly there: the desk worker has a shocked face, b"
+  ],
+  "changed": [
+   {
+    "id": "shot 3 acts",
+    "shot": 3,
+    "text": "[{\"at\":\"desk\",\"do\":\"nod\",\"who\":\"worker\"},{\"at\":\"owner\",\"do\":\"shake\",\"to\":0.12,\"dur\":0.4,\"who\":\"photo\"},{\"at\":\"owner\",\"do\":\"face\",\"to\":\"sad\",\"who\":\"worker\"}] -> [{\"at\":\"owner\",\"do\":\"shake\",\"to\":0.12,\"dur\":0.4,\"who\":\"photo\"}]"
+   },
+   {
+    "id": "shot 3 cast",
+    "shot": 3,
+    "text": "[{\"y\":0,\"at\":[1.3,-1.9],\"id\":\"worker\",\"face\":\"worry\",\"look\":0,\"pose\":\"stand\",\"puff\":1,\"roll\":0,\"turn\":-25,\"scale\":1,\"hidden\":false}] -> [{\"y\":0,\"at\":[1.3,-1.9],\"id\":\"worker\",\"face\":\"shock\",\"look\":0,\"pose\":\"hands_on_head\",\"puff\":1,\"roll\":0,\"turn\":0,\"scale\":1,\"hidden\":false}]"
+   }
+  ],
+  "status": "scheduled",
+  "time_kept": true,
+  "text_kept": true,
+  "new_video": true,
+  "shown": "\"Both of the worker's hands on her head at the lost children desk\" didn't work out: The settings say hands_on_head and her face looks shocked, but the still doesn't show her hands on her head: only a bit of yellow arm appears low beside it, behind the desk machine.",
+  "review": {
+   "minor": [
+    "Lost children desk (about 7.6-11.0s): the owner asked for the worker to look shocked with both hands on the head. The worker's mouth is open, but only one raised hand can be seen, held out to the side in front of the cow's face and not touching the head. The other hand is not visible near the head; the cash register stands on that side.",
+    "In the same shot the worker is a tiny figure behind the desk, partly covered by the register, and the zoom at about 10.3s goes to the monkey and the photo, which pushes the worker out of frame except for a hand. Even a correct shocked pose would be hard to read on a phone.",
+    "At the desk the worker's raised hand covers most of the cow's face, so the cow, hand and worker read as one cluttered clump."
+   ],
+   "score": 5.5,
+   "summary": "The story is clear and the ball pit joke lands, but the owner's requested change is not properly there: the desk worker has a shocked face, but no frame shows both hands on the head.",
+   "attempts": 3
+  },
+  "voice": true,
+  "open": false
+ }
+]
