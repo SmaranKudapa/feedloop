@@ -2,7 +2,7 @@ import { db, must, type Channel } from '../db.js';
 import { nextSlot, slotTimes } from '../agents/schedule.js';
 import { singleFormatId } from '../agents/themes.js';
 import { AGENT_LABEL, type AgentKey } from '../instructions.js';
-import { getFormat, CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { getFormat, CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY, KATHA_FAMILY, STUDIO_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { channelFamily, channelFormats } from '../formats/lifecycle.js';
 import { ENGINE_PAUSE } from '../formats/engine-recover.js';
 import { DAY, freshen, iso, type Done } from './store.js';
@@ -98,7 +98,7 @@ export async function apply(ch: Channel, s: Step, round: number, caseId: string)
     }
     case 'new_format': {
       if (!s.brief?.trim()) return 'no brief given';
-      if (!singleFormatId(ch) && [MATH_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY].includes(channelFamily(ch))) return 'this channel\'s formats are fixed';
+      if (!singleFormatId(ch) && [MATH_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch))) return 'this channel\'s formats are fixed';
       await db.from('commands').insert({ channel_id: ch.id, type: 'invent_format', payload: { brief: s.brief.slice(0, 1500), from: 'overseer' } });
       return done(`Asked the Format Lab for something new: ${s.brief}`.slice(0, 500));
     }
@@ -130,7 +130,7 @@ export async function apply(ch: Channel, s: Step, round: number, caseId: string)
       return done(`Started the ${s.agent} again`);
     }
     case 'requeue': {
-      const { data } = await db.from('posts').update({ status: 'queued', locked_by: null, updated_at: iso() }).eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).lt('updated_at', iso(Date.now() - 3 * 3600_000)).select('id');
+      const { data } = await db.from('posts').update({ status: 'queued', locked_by: null, updated_at: iso() }).eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).or('locked_by.is.null,locked_by.neq.roblox-studio').lt('updated_at', iso(Date.now() - 3 * 3600_000)).select('id');
       return data?.length ? done(`Put ${data.length} stuck video${data.length > 1 ? 's' : ''} back in the queue`) : 'nothing is stuck';
     }
   }

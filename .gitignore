@@ -13,3 +13,7 @@ vault/.trash/
 samples-out/
 .scratch/
 __pycache__/
+
+# the owner's voice recordings: private storage only
+*-voices.tar
+voices.enc

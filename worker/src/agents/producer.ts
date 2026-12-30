@@ -9,10 +9,11 @@ import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY, STUDIO_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { keepDrawings } from '../katha/store.js';
+import { forgetTake, isStudioWait } from '../studio/record.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
@@ -129,7 +130,7 @@ export async function produce(channel: Channel, post: Post) {
         spec = own ?? { ...spec, seed: Math.floor(Math.random() * 1e9) };
         continue;
       }
-      await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, ...(isKatha(spec) || isToon(spec) ? {} : { spec }) });
+      await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, ...(isKatha(spec) || isToon(spec) || isStudio(spec) ? {} : { spec }) });
 
       // ---- review (skipped when the owner turned the reviewer off for this channel: queued unchecked)
       const off = !reviewerOn(channel);
@@ -160,6 +161,7 @@ export async function produce(channel: Channel, post: Post) {
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         if (isToon(spec)) { await dropPlan(post.id); await forgetDrawn((spec.custom as any).toon); }
         if (isKatha(spec)) await keepDrawings(channel, spec).catch((e) => rv.log(`Couldn't keep the film's drawings: ${e instanceof Error ? e.message : e}`, 'warn'));
+        if (isStudio(spec)) await forgetTake(post.id).catch(() => {});
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
         await rv.ok(`${off ? 'Queued without a review (the reviewer is off for this channel).' : `Approved (${verdict.score}/10): ${verdict.summary}`} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
         return;
@@ -197,6 +199,7 @@ export async function produce(channel: Channel, post: Post) {
       spec = await lookFirst(channel, spec, idea.title, post.id);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      if (isStudioWait(e)) { if ((e as any).fromRender) await run.ok(`The recording was broken. ${msg}`); throw e; } // fixed, and waiting to be recorded again
       if (isDrawPause(e)) await run.ok(msg).catch(() => {});
       else if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
       else if (!/^Review unavailable/.test(msg)) {
@@ -214,6 +217,7 @@ export async function produce(channel: Channel, post: Post) {
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
 }
 
+const isStudio = (spec: SimSpec) => getFormat(spec.template)?.family === STUDIO_FAMILY;
 const isToon = (spec: SimSpec) => getFormat(spec.template)?.family === TOON_FAMILY;
 const isKatha = (spec: SimSpec) => getFormat(spec.template)?.family === KATHA_FAMILY;
 const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMILY;
@@ -256,7 +260,7 @@ async function repairScenes(channel: Channel, spec: SimSpec, title: string, post
 function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
-  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
   if (isToon(spec)) lines.push('Voices are AI generated.');
   if (isKatha(spec)) lines.push('⚡ Contains flashing images. Instrument samples: FluidR3 GM (CC BY 3.0), VCSL (CC0).');
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)

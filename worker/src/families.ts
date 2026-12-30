@@ -2,6 +2,8 @@ import { humorText } from './render/news/humor.js';
 import { STARTER_RULES } from './katha/craft.js';
 import type { Film } from './render/katha/film.js';
 import { STARTER_RULES as TOON_RULES } from './toon/craft.js';
+import { STARTER_RULES as STUDIO_RULES } from './studio/craft.js';
+import type { StudioPlan } from './render/studio/render.js';
 import type { Episode } from './render/toon/film.js';
 import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
@@ -152,6 +154,25 @@ No competitors; optional hero ball + tagline.`,
         text: 'the name of the channel on a plate on the television, yellow caption boxes with the spoken words (2 to 5 at a time), one card per channel (Channel, number, kind of show) that is large first and then stays in the top left corner, green digits on the television while the remote types, viewfinder marks (REC and a time), news headlines on a strip, drawn sound words, and words that belong to the scene (a text message, a sign, a page)',
         extra: `The channels, in order: ${(e?.channels ?? []).map((c) => `Channel ${c.no} ${c.name}${c.premise ? ` (${c.premise})` : ''}`).join('; ')}. The style is flat, inked and dotted on purpose.`,
         script: (e?.shots ?? []).map((s) => `${s.id} (Channel ${s.ch}): ${s.see ?? ''}${s.say?.length ? ` | ${s.say.map(line).join(' ')}` : ''}`).join('\n'),
+      };
+    },
+  },
+  studio: {
+    id: 'studio', label: 'Roblox Studio skits', vaultGroup: 'Studio',
+    about: 'cartoon skits about Roblox scripting and Roblox life, animated and recorded inside Roblox Studio, with the characters Diggy and Nooby in the owner\'s cloned voice and real, checked Luau code on screen (One Million Studios)',
+    starterRules: STUDIO_RULES, ownLength: true,
+    ideator: `- The plan is a skit (custom.studio) that the skit planner writes: a topic, an object that shows it, a script, and animation code for every beat (worker/src/studio/). competitors, palette, params, twist and sound are ignored.
+- The engine is the owner's own Roblox Studio: a skit is Luau, previewed in the cloud, then recorded in Studio on his PC (once a day, so a skit is planned a day or more before it is posted). It speaks every line in the owner's cloned voice (Nooby is that voice pitched up), adds sounds, light music, the title, captions, and code cards with one line each. The complete scripts behind the cards are type-checked with Roblox's API; a skit whose code fails is never made.`,
+    formatLab: 'This family has five fixed formats; what varies is the topic and the object. The Format Lab does not invent formats for it.',
+    review: (spec) => {
+      const f = ((spec.custom as any)?.studio as StudioPlan | undefined)?.film, story = spec.template === 'studio_story', cards = ((f?.data as any)?.cards ?? []) as [number, number, string, string][];
+      return {
+        lastFrame: 'the end of the punchline, still moving: no end card and no closing words, on purpose',
+        sense: `${story ? 'somebody who plays Roblox gets the situation at once, it grows step by step, and the ending was set up earlier' : 'somebody who has opened Roblox Studio twice understands the idea and could say it back in one sentence; the object on the stage works like the real thing (client and server are never mixed up, nothing that is said about Roblox is wrong: a wrong claim is a blocker); each code card is up while its thing happens and matches what happens'}; whoever talks or acts is big enough and in the picture; hands hold what they hold, arms come out of their shoulders, feet stand on the ground unless somebody flies or falls, nothing is stuck inside another thing; hits land and what is hit answers; the camera travels from one place to the next instead of jumping (a hard cut without a reason is a blocker, fix_in: plan); at least one moment would make a 13 year old laugh, and the last seconds are a punchline`,
+        notRandom: 'Things that drop out of the sky, grow out of nothing, swell, burst, or get knocked across the stage, a town that hops when something heavy lands, and somebody hanging in the air before he falls are cartoon physics, planned.',
+        text: 'the title above the picture until the first code card, white code cards with one line of code and "LocalScript", "Script" or "ModuleScript" over them, captions with exactly the spoken words, and words on signs, screens and notes on the stage',
+        extra: `Everything on the stage was animated by the plan, so staging, timing, camera and prop problems are fix_in "plan": say which beat (by its id) and what exactly is wrong. A white or frozen picture is a problem of the recording: fix_in "engine". Every fix means recording it again on the owner's PC, so only turn it down for something a viewer would notice.`,
+        script: (f?.beats ?? []).map((b) => `${b.id} (${b.from.toFixed(1)} to ${Math.min(b.to, f!.dur).toFixed(1)} s): ${b.see ?? ''} | ${f!.lines.filter((l) => l.from >= b.from - .01 && l.from < b.to - .01).map((l) => `${l.who === 'n' ? 'Nooby' : 'Diggy'}: "${l.text}"`).join(' ')}`).join('\n') + (cards.length ? `\nCode cards: ${cards.map((c) => `${c[0].toFixed(1)} to ${c[1].toFixed(1)} s "${c[2]}" (${c[3]})`).join('; ')}` : ''),
       };
     },
   },
