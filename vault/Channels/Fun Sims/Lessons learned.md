@@ -10,40 +10,34 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Plan a tight vertical layout: no big empty areas or dead track stretches. Make competitors large relative to the arena or track width, and make flags readable on a phone. _(caught 204×)_
+- In data formats, pick a stat with clearly distinct values, avoiding ties and near-ties, so the placings can be read from the data. _(caught 223×)_
   - e.g. merged from earlier reviews
-- Title and caption name only the actual competitors, with a single call to action. Don't hint at the winner or answer, and don't use giant, tiny or underdog wording. For guess-the-shape videos, leave the answer's name and flag emoji out of the title and caption. _(caught 104×)_
+- Plan a tight vertical layout with no dead space or empty track stretches. Make competitors large relative to the arena or track, with flags readable on a phone. _(caught 204×)_
   - e.g. merged from earlier reviews
-- The hook, title and caption must name the same stat the fighters are sized by (e.g. "Does the biggest country win?" for land area). Never write a hook about a different stat than the data. _(caught 2×)_
-  - e.g. The hook says "Does the biggest population win?" and the title says "Population Arena". The sizes and the final leaderboard are LAND AREA. Viewers guess on population and then see a land-area board, and they feel cheated or confused. Vietnam wins with the smallest area, and its population is not the
-- Never reuse a melody that appeared in any format in the last 14 days, especially in a guess-the-song video. _(caught 1×)_
-  - e.g. The melody is korobeiniki, already used in Song string art on 2026-12-30 ("You Know This Tune...") and 2026-12-26 ("Which Note Gives This Song Away?"), and in Escape & Multiply #9 on 2026-12-29. Returning viewers will know the answer at once, so there is nothing left to guess.
+- Hook, title and caption must name the same stat the data uses, and the result must never contradict them. If the biggest value might not win, make the hook a question ("Does the biggest population win?") or clearly frame an upset. _(caught 105×)_
+  - e.g. merged from earlier reviews
+- Title and caption name only actual competitors and use one call to action. Don't hint at the winner or answer, or use giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 104×)_
+  - e.g. merged from earlier reviews
+- Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 1×)_
+  - e.g. merged from earlier reviews
 
 ## Elimination race
-- Pick a stat where the race placing matches the stat ordering, or make the reason for any difference obvious. Avoid stats with many ties (e.g. three countries with 1 language). Never pair a pure-luck physics race with a value column. _(caught 121×)_
+- Race placings should match the stat order, or the reason for any difference must be obvious. Never show a value column for a pure-luck physics race. _(caught 121×)_
   - e.g. merged from earlier reviews
-- Pick an Elimination race setup or seed where the lead changes hands several times and a rival stays visibly close to the leader until the final stretch. _(caught 3×)_
-  - e.g. NZ is in first from the second sampled frame (about 2s) to the end, and is often the only marble on screen (the three frames from about 8s to 11s, plus the one before the lines section). There is no visible challenger or lead change, so viewers can call the winner early and scroll away.
-- Choose a seed where the lead changes several times and a rival stays close until the final stretch (lesson 5). _(caught 2×)_
-  - e.g. Ireland is 1st in every sampled frame from the second (about 2s in) to the finish. In most mid-race frames it runs alone, with the chasers far behind, faded at the top edge or off screen. A viewer knows the answer early and has no reason to keep watching.
-- Use a seed where the lead changes several times and a rival stays close until the finish (lessons 5 and 6). _(caught 1×)_
-  - e.g. Japan is first in the top-3 board from frame 2 through frame 10. In frames 4 and 7 it is alone on screen with no rival near it. The 'which gets there first' guess is effectively settled within a few seconds.
-
-## Data showdown
-- Pick a stat with a spread of distinct values (no ties or near-ties) so every place follows from the data. Pick a setup where the result never contradicts the title or hook. If the biggest might not win, phrase the hook as a question ("Does the biggest population win?") or frame it clearly as an upset. _(caught 102×)_
-  - e.g. merged from earlier reviews
-- Plan each elimination as a large, clear fall off the edge. Keep survivors from overlapping and the pace tight. _(caught 48×)_
+- Choose a setup or seed where the lead changes several times and a rival stays visibly close to the leader until the final stretch. _(caught 6×)_
   - e.g. merged from earlier reviews
 
 ## Will it fit?
-- Zoom the camera on the final piece, show it dropping in and completing the shape, then hold a beat before the end card. On the end card keep the finished shape bright and visible, and place the country label and flag so they don't cover it. _(caught 50×)_
+- Center the shape at 70% or more of frame width or height, rotating or cropping elongated shapes so they're recognisable at a glance. Keep hole, pieces and wood high-contrast. Zoom on the final drop, hold a beat, then show the finished shape bright and uncovered by the flag and name. _(caught 93×)_
   - e.g. merged from earlier reviews
-- Scale and center the target shape to fill at least 70% of the frame width or height. Rotate or crop elongated shapes so the silhouette is recognisable at a glance. Give the hole and pieces strong contrast against the wood and each other, so every placement reads on a phone. _(caught 43×)_
+
+## Data showdown
+- Choose a setup with a tight pace, where each elimination is a large, clear fall off the edge and survivors don't bunch into an unreadable overlap. _(caught 48×)_
   - e.g. merged from earlier reviews
 
 ## Escape & multiply
-- In Escape & multiply, never claim every ring adds balls alongside the ring total, because the final ring adds none and the implied sum comes out wrong. _(caught 1×)_
-  - e.g. The title says "30 Rings, 3 New Balls Each" and the caption says "3 new balls for every ring broken", starting from one ball. That works out to 91, but the counter and end card show 88 (1 + 29×3), because the last ring adds no balls. A viewer who does the sum will think the count is wrong and feel c
+- Never say every ring adds balls while also giving the ring total: the final ring adds none, so the implied count is wrong. _(caught 1×)_
+  - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_

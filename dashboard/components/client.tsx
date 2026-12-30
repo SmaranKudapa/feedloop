@@ -117,7 +117,7 @@ export function PostButtons({ postId, status, hasVideo, editable = false }: { po
 }
 
 /** Edit a finished comic TV video: tap what the reviewer noticed or say it in your own words; title and caption are saved at once. */
-export function EditComic({ postId, title, caption, noticed }: { postId: string; title: string; caption: string; noticed: string[] }) {
+export function EditComic({ postId, title, caption, noticed, example = 'Put the phone in Gary’s hand', promise = 'Only the shots that change are drawn again.' }: { postId: string; title: string; caption: string; noticed: string[]; example?: string; promise?: string }) {
   const [state, action, pending] = useActionState(editComic.bind(null, postId), { error: null as string | null, ok: false as false | 'text' | 'video' });
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -128,14 +128,14 @@ export function EditComic({ postId, title, caption, noticed }: { postId: string;
       <summary>Edit<Icon name="chevron" size={16} /></summary>
       <form action={action} className="editvid">
         <label className="sr-only" htmlFor={`n-${postId}`}>What should change?</label>
-        <textarea id={`n-${postId}`} name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should change? Put the phone in Gary’s hand" />
+        <textarea id={`n-${postId}`} name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What should change? ${example}`} />
         {noticed.length > 0 && <fieldset><legend>Or fix what the reviewer saw</legend>
           {noticed.map((x) => <label key={x}><input type="checkbox" name="fix" value={x} checked={picked.includes(x)} onChange={(e) => setPicked((v) => (e.target.checked ? [...v, x] : v.filter((y) => y !== x)))} /><span>{x}</span></label>)}
         </fieldset>}
         <label>Title<input name="title" defaultValue={title} maxLength={90} required /></label>
         <label>Caption<textarea name="caption" rows={2} defaultValue={caption} maxLength={1000} /></label>
         <div className="row"><button className="btn primary sm" disabled={pending}>{pending ? 'Saving…' : redraw ? 'Change the video' : 'Save text'}</button>
-          {state.error ? <p className="form-error" role="alert">{state.error}</p> : state.ok && !pending ? <p className="form-ok" role="status">{state.ok === 'video' ? 'On it. Only the shots that change are drawn again.' : 'Saved.'}</p> : null}</div>
+          {state.error ? <p className="form-error" role="alert">{state.error}</p> : state.ok && !pending ? <p className="form-ok" role="status">{state.ok === 'video' ? `On it. ${promise}` : 'Saved.'}</p> : null}</div>
       </form>
     </details>
   );

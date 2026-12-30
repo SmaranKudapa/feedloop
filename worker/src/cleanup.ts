@@ -77,6 +77,10 @@ export async function cleanupStorage(force = false) {
     const films = await db.from('posts').select('state:spec->custom->ithihasa').in('status', ['queued', 'ideating', 'rendering', 'awaiting_approval', 'scheduled', 'publishing', 'failed']).not('spec->custom->ithihasa', 'is', null);
     if (films.error) throw new Error('Could not read which unfinished films are saved; skipped deleting leftovers.');
     for (const r of (films.data ?? []) as any[]) for (const u of [r.state?.resume, ...((r.state?.chapters ?? []) as any[]).flatMap((c) => [c.resume, c.thumb])]) { const k = keyOf(u); if (k) used.add(k); }
+    // the spoken lines of Moo News videos that can still be changed (news/edits.ts)
+    const voices = await db.from('posts').select('voice:spec->custom->>voice').neq('status', 'published').like('spec->custom->>voice', '%/voice/%');
+    if (voices.error) throw new Error('Could not read which voices are saved; skipped deleting leftovers.');
+    for (const r of (voices.data ?? []) as any[]) { const k = keyOf(r.voice); if (k) used.add(k); }
     if (posts.error || iters.error || formats.error) throw new Error('Could not read which files are in use; skipped deleting leftovers.');
     const objects = await allObjects();
     const sizes = new Map(objects.map((o) => [o.name, Number(o.bytes)]));
