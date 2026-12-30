@@ -8,6 +8,7 @@ import { brandFor } from '../src/brand.js';
 import { ideate } from '../src/agents/ideator.js';
 import { captionFor, produce } from '../src/agents/producer.js';
 import { loadRegistry, ITHIHASA_FAMILY } from '../src/formats/index.js';
+import { isFilmPause } from '../src/katha/store.js';
 import { filmBusy } from '../src/ithihasa/film.js';
 import { episodeSeed, isEpisodePost, settingsOf } from '../src/ithihasa/store.js';
 
@@ -19,7 +20,9 @@ const long = (settingsOf(ch).series ?? []).find((s) => s.long); if (episode && !
 const waiting = ((data ?? []) as Post[]).find((p) => isEpisodePost(p.spec) === episode);
 const post = (waiting ?? must(await db.from('posts').insert({ channel_id: ch.id, origin: episode ? 'agent' : 'user', status: 'ideating', ...(episode ? { priority: -1, title: `${long!.title}: next episode`, spec: episodeSeed(long!.title) } : {}) }).select('*').single())) as Post;
 if (only && !(post.spec as any)?.custom?.ithihasa?.plan) try {
-  const { idea, spec } = await ideate(ch, post); must(await db.from('posts').update({ status: 'queued', locked_by: null, error: null, title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags, idea: { concept: idea.concept, why_viral: idea.why_viral, format: spec.template }, spec: { ...spec, brand: brandFor(ch) }, predicted_score: idea.predicted_score }).eq('id', post.id)); console.log('written', post.id, idea.title);
+  // the writer stops after 45 minutes and keeps its draft (FilmPause); here it goes straight on
+  let r: Awaited<ReturnType<typeof ideate>> | null = null, now = post; for (let go = 0; !r; go++) try { r = await ideate(ch, now); } catch (e) { if (!isFilmPause(e) || go > 4) throw e; now = must(await db.from('posts').select('*').eq('id', post.id).single()) as Post; }
+  const { idea, spec } = r; must(await db.from('posts').update({ status: 'queued', locked_by: null, error: null, title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags, idea: { concept: idea.concept, why_viral: idea.why_viral, format: spec.template }, spec: { ...spec, brand: brandFor(ch) }, predicted_score: idea.predicted_score }).eq('id', post.id)); console.log('written', post.id, idea.title);
 } catch (e) { await db.from('posts').update({ status: 'failed', locked_by: null, error: String(e instanceof Error ? e.message : e).slice(0, 900) }).eq('id', post.id); throw e; }
 if (only) process.exit(0);
 try { await produce(ch, post); console.log('handed over', post.id); process.exit(0); } catch (e) { await db.from('posts').update({ status: 'failed', locked_by: null, error: String(e instanceof Error ? e.message : e).slice(0, 900) }).eq('id', post.id); throw e; }
