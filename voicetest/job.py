@@ -1,4 +1,3 @@
 import json
-T=[("This is a true story. A raccoon really did this in Virginia in 2025.","a news anchor who can't quite believe it, clear"),
-("This is a true story. It happened at a Toronto IKEA in 2012.","a news anchor who can't quite believe it, clear")]
-json.dump({'voice':'Aiden','keep_raw':True,'lines':[{'text':a,'tone':b} for a,b in T]},open('job.json','w'))
+R=json.load(open('voicetest/raccoon.json'))
+json.dump({'voice':'Aiden','lines':[{'text':(('This is a true story. ' if s['part']=='reveal' else '')+(s.get('say') or '')).replace('*',''),'tone':s.get('tone'),'cut':bool(s.get('cut'))} for s in R['shots']]},open('job.json','w'))
