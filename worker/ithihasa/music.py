@@ -39,6 +39,9 @@ def hit(big=1.): """The blow at the top of a scene: drum, low brass, crash."""; 
 def bed(m, t0, t1, mood='introduction', key=50, g=1., seed=1, lead=True, drums=True, build=0.):
     """Lays a piece between two moments. The last bar rings out at t1. build 0..1: starts quietly and grows. The pieces and when to use them: tracks.TRACKS."""
     import tracks; tracks.bed(m, t0, t1, mood, key - 50, g, build=build)
+def air(m, t0, t1, kind='forest', g=1.):
+    """Only the place: wind, birds, crickets, water. forest village night river palace mountain battlefield rain fire. Let it run under everything, and leave it alone where the music is silent."""
+    import tracks; tracks.air(m, t0, t1, kind, g)
 def sting(m, t, kind='big', key=50):
     """One accent: big (a blow), reveal (rising wonder), comic (two plucked notes and a wood block), dread, resolve."""
     if kind == 'big': m.fx(hit(), t, .9)

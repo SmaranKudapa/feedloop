@@ -44,11 +44,15 @@ def trumpet(d=.9, p=330):
 def verb(x, d, g): m = int(d * SR); ir = rng.normal(size=(m, 2)) * np.exp(-np.arange(m) / SR * 6.8 / d)[:, None]; ir[:int(.02 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); return x + g * np.stack([fftconvolve(x[:, i], ir[:, i])[:len(x)] for i in (0, 1)], 1)
 def finish(M, voicedir, places, out):
     """Mix music, noises and the narrator. places: when each spoken line starts. The music steps back while he speaks."""
-    mus, fxs = verb(M.m, 2.2, .3), verb(M.x, 1.2, .12); vo = np.zeros((M.n, 2)); duck = np.ones(M.n); ends = []
+    import tracks; tracks.well_put(M)
+    mus, fxs = verb(M.m, 1.6, .10), verb(M.x, 1.2, .12); vo = np.zeros((M.n, 2)); duck = np.ones(M.n); ends = []
     j = json.load(open(f'{voicedir}/say.json')) if voicedir and os.path.exists(f'{voicedir}/say.json') else {}
     if j.get('lines'):
         w, sr = sf.read(f"{voicedir}/{j['wav']}"); w = w.mean(1) if w.ndim > 1 else w; w = resample_poly(w, SR, sr) if sr != SR else w; free = 0
         for i, l in enumerate(j['lines']):
             c = w[int(max(0, l['start'] - .04) * SR):int((l['start'] + l['dur'] + .12) * SR)].copy(); k = int(.03 * SR); c[:k] *= np.linspace(0, 1, k); c[-k:] *= np.linspace(1, 0, k); at = max(places[i], free); free = at + len(c) / SR + .08; c *= .16 * {'quiet': .8, 'sad': .88, 'angry': 1.18, 'afraid': 1.06, 'happy': 1.08}.get(l.get('mood'), 1.) / (np.sqrt((c[np.abs(c) > .01] ** 2).mean()) + 1e-9); M.put(vo, c, at, .98); a, b = int((at - .15) * SR), int((at + len(c) / SR + .15) * SR); duck[max(0, a):b] = .42; ends.append(at + len(c) / SR); print(f"{places[i]:6.2f} -> {at:6.2f} .. {ends[-1]:6.2f}  {l['text']}")
-    k = int(.2 * SR); duck = np.convolve(np.pad(duck, k, 'edge'), np.ones(k) / k, 'same')[k:-k]; mus = np.tanh(mus / np.percentile(np.abs(mus), 99) * .85) * .46; tail = float(os.environ.get('TAIL', 0)); x = np.tanh((mus * duck[:, None] + fxs * .6 * (.45 + .55 * duck)[:, None]) * 1.05) + vo; x = x[:int((M.T + tail) * SR)] / max(1., np.abs(x).max() / .97);  # nothing is ever done to the voice but its loudness
+    # the music steps back once for a whole talk, slowly, and comes back slowly: it must not pump between two lines
+    low = np.where(duck < 1)[0]
+    if len(low): gap = np.where((np.diff(low) > 1) & (np.diff(low) < 2.2 * SR))[0]; [duck.__setitem__(slice(low[q], low[q + 1]), .42) for q in gap]
+    k = int(.9 * SR); w = np.hanning(k); duck = fftconvolve(np.pad(duck, k, 'edge'), w / w.sum(), 'same')[k:-k]; mus = mus / (np.percentile(np.abs(mus[np.abs(mus).max(1) > 1e-4]), 99.5) if np.abs(mus).max() > 1e-4 else 1.) * .40; mus = np.where(np.abs(mus) > .5, np.sign(mus) * (.5 + .2 * np.tanh((np.abs(mus) - .5) / .2)), mus); fxs = fxs + getattr(M, 'air_', 0.) * 8.; tail = float(os.environ.get('TAIL', 0)); x = np.tanh((mus * duck[:, None] + fxs * .6 * (.45 + .55 * duck)[:, None]) * 1.05) + vo; x = x[:int((M.T + tail) * SR)] / max(1., np.abs(x).max() / .97);  # nothing is ever done to the voice but its loudness
     e = int(max(.35, tail) * SR); x[-e:] *= np.linspace(1, 0, e)[:, None]; sf.write(out, x, SR); return ends

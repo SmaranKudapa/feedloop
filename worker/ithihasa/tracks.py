@@ -4,7 +4,7 @@ CC0: Versilian Community Sample Library, VSCO 2 Community Edition, Sonic Pi's ta
     python3 tracks.py <folder> [name ...]   writes every piece as a sound file, to listen to
 A melody is written in sargam: S r R g G m M P d D n N (small = the flat one, M = the sharp fourth), ' an octave up, , one down, then how many beats, then an ornament:
 ~ a slow shake, / a slide up into it, ^ a quick grace note from above. "-" is silence. Example: "S R G P2 D/ P2~ -"."""
-import json, os, re, sys
+import json, math, os, re, sys
 from sound import *
 HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'music')
 IDX = json.load(open(os.path.join(HOME, 'index.json'))); FS = 44100 / SR; _raw, _long = {}, {}
@@ -52,7 +52,10 @@ def tune(P, i, s, b, sa, t0=0., g=.2, pan=0., oct=0, legato=1.0, rest=0., vib=.1
         for n, d, o in N_:
             if t >= end - .05: break
             if n is not None:
-                m = sa + 12 * oct + n; dur = min(d * b * legato, end - t + .05); q = prev if prev is not None and held else None; from_ = (q - m) if q is not None and abs(q - m) <= 7 else 0.; w = glide * (2.6 if '/' in o else 1.); from_ = -2. if '/' in o and not from_ else from_
+                m = sa + 12 * oct + n; dur = min(d * b * legato, end - t + .05)
+                if until is None and end - t < BAR[0] * 1.02 and t > t0 + b and prev is not None:  # the last bar: the tune comes home to Sa and stays there, so a piece ends instead of stopping
+                    m = min((sa + 12 * o_ for o_ in range(-2, 4)), key=lambda x: abs(x - prev)); dur = end - t + .9; o = ''; d = 1e6
+                q = prev if prev is not None and held else None; from_ = (q - m) if q is not None and abs(q - m) <= 7 else 0.; w = glide * (2.6 if '/' in o else 1.); from_ = -2. if '/' in o and not from_ else from_
                 def bend(u, from_=from_, w=w, o=o, d_=dur): x = from_ * np.exp(-(u / w) ** 1.6 * 2.2); x = x + (2.0 * np.exp(-(u / .055) ** 2) if '^' in o else 0); return x + (.55 * np.sin(TAU * min(5.5, 3. / max(.3, d_) + 3.) * u) * np.clip((u - .12) / .25, 0, 1) if '~' in o else 0)
                 y = note(i, m, dur, bend, a, r if held else max(r, 1.0), vib if held and dur > .35 else 0., k); y = sitar_(y, m) if sitar else y; vel = 1 + .12 * R_.uniform(-1, 1) + (.12 if abs((t - t0) / b % 4) < .1 else 0)
                 if swell: u = np.linspace(0, 1, len(y)); y = y * (1 - swell + swell * np.sin(np.pi * u) ** .7 * 1.3)
@@ -75,6 +78,8 @@ def tabla_(P, s, b, sub=.5, t0=0., g=.3, pan=.1, low=1., until=None, build=0.):
         q = Q[k % len(Q)]; lv = 1 - build + build * (t - t0) / max(.1, end - t0)
         for nm, v in BOL.get(q.lower(), ()): x, _ = sample('tabla', nm); w = lo if nm[0] == 'g' else hi; y = np.interp(np.arange(0, len(x) / (FS * w)) * FS * w, np.arange(len(x)), x, right=0.); P.put(y, t + R_.uniform(-.004, .006) + .004, g * v * lv * (1.25 if q[0].isupper() else 1.) * R_.uniform(.85, 1.08), pan + (.12 if nm[0] == 'g' else -.12))
         t += sub * b; k += 1
+    if until is None and Q[0].lower() == 'dha':
+        for nm, v in BOL['dha']: x, _ = sample('tabla', nm); w = lo if nm[0] == 'g' else hi; P.put(np.interp(np.arange(0, len(x) / (FS * w)) * FS * w, np.arange(len(x)), x, right=0.), end, g * v, pan)
 def beat_(P, i, s, b, sub=.5, t0=0., g=.3, pan=0., tune_=1., until=None, build=0., ring=None):
     """Any other drum or bell: 'X . x .' one sign per `sub` beats; X strong, x soft, o softer."""
     tune_ = tuned(PITCH[i], tune_) if i in PITCH else tune_; Q = s.replace('|', '').replace(' ', ''); t, k, end = t0, 0, min(P.T, until or 1e9)
@@ -82,6 +87,7 @@ def beat_(P, i, s, b, sub=.5, t0=0., g=.3, pan=0., tune_=1., until=None, build=0
         q = Q[k % len(Q)]; lv = 1 - build + build * (t - t0) / max(.1, end - t0)
         if q in 'Xxo': x, _ = sample('perc', i, k); y = np.interp(np.arange(0, len(x) / (FS * tune_)) * FS * tune_, np.arange(len(x)), x, right=0.); y = y[:int(ring * SR)] * np.linspace(1, 0, min(len(y), int(ring * SR))) if ring else y; P.put(y, max(0, t + R_.uniform(-.004, .006)), g * dict(X=1., x=.6, o=.34)[q] * lv * R_.uniform(.88, 1.08), pan)
         t += sub * b; k += 1
+    if until is None and Q[0] == 'X' and i in ('big', 'frame', 'tom'): one(P, i, end, g * .8, pan, tune_ if i not in PITCH else 1.)
 def chords(P, i, C, b, sa, bars=4, t0=0., g=.1, oct=0, a=.25, r=.5, until=None, build=0., spread=.6):
     """Held notes under everything. C: 'S P S\\'' per bar, separated by |."""
     L = [[n for n, _, _ in parse(c)] for c in C.split('|')]; t, k, end = t0, 0, min(P.T, until or 1e9)
@@ -217,16 +223,46 @@ TRACKS = dict(  # name: (piece, beats a minute, sa, when to use it)
     vow=(vow, 66, 50, 'an oath, a sacrifice, fate'), rage=(rage, 104, 50, 'anger, injustice, revenge'), duel=(duel, 208, 50, 'one against one, a chase'), war=(war, 138, 50, 'armies, a great battle'), victory=(victory, 124, 50, 'triumph, the hero returns'), comedy=(comedy, 112, 48, 'jokes, eating, failing'),
     lesson=(lesson, 70, 50, 'the moral, the last picture'), cliffhanger=(cliffhanger, 120, 50, 'the last 8 to 15 seconds before a cut'))
 OLD = dict(heroic='victory', battle='war', tense='tension', sad='grief', devotional='devotion', mystery='night')
+BEATS = dict(love=3, duel=7, wedding=6, lullaby=3); BAR = [2.]
+def bar(name): name = OLD.get(name, name); return BEATS.get(name, 4) * 60 / TRACKS[name][1]
 def make(name, T, key=0, seed=7):
     """A piece of T seconds, stereo, with its room; it rings out for a few seconds more."""
-    global R_; R_ = np.random.default_rng(seed); fn, bpm, sa, _ = TRACKS[OLD.get(name, name)]; P = Piece(T); KEY[0] = sa + key - (2 if fn in (despair, demon) else 0); fn(P, 60 / bpm, sa + key); x = P.b + P.dry
-    if fn is not cliffhanger: k = int(T * SR); e = np.ones(len(x)); e[k:] = np.exp(-np.arange(len(x) - k) / SR * 2.2); x = x * e[:, None]
+    global R_; R_ = np.random.default_rng(seed); fn, bpm, sa, _ = TRACKS[OLD.get(name, name)]; P = Piece(T); BAR[0] = bar(name); KEY[0] = sa + key - (2 if fn in (despair, demon) else 0); fn(P, 60 / bpm, sa + key); x = P.b + P.dry
+    if fn is not cliffhanger: k = int(T * SR); e = np.ones(len(x)); e[k:] = np.exp(-np.arange(len(x) - k) / SR * 1.5); x = x * e[:, None]
     x = verb(sosfilt(butter(2, 32, 'high', fs=SR, output='sos'), x, axis=0), 2.6 if fn not in (cliffhanger, duel, practice, playful, comedy) else 1.4, .30 if fn is not cliffhanger else .0); loud = np.sqrt((x[:int(T * SR)] ** 2).mean()) + 1e-9; x = x / loud * .115; p = np.abs(x).max(); return np.tanh(x / max(1., p / .95) * 1.02)
-_made = {}
+_made = {}; SA = 50; SHORT = 7.
 def bed(m, t0, t1, name='introduction', key=0, g=1., lead=True, drums=True, build=0., seed=7):
-    """Lays a piece between two moments. It ends at t1 and rings on. build: it starts quietly and grows. (lead and drums are for the old beds; choose another piece instead.)"""
-    if t1 - t0 < .4: return
-    c = (name, round(t1 - t0, 2), key, seed); x = _made[c] if c in _made else _made.setdefault(c, make(name, t1 - t0, key, seed)); n = int((t1 - t0) * SR); u = np.clip(np.arange(len(x)) / n, 0, 1); e = (1 - build + build * u) * np.clip(np.arange(len(x)) / (.05 * SR), 0, 1) * g * .85; i = int(max(0, t0) * SR); k = min(len(x), m.n - i); m.m[i:i + k] += (x * e[:, None])[:k]
+    """Lays a piece between two moments. It ends on the last full bar before t1, its tune comes home, and it rings into what follows. Every piece of a film has the
+    same Sa, so one can follow another. Two pieces that touch are handed over: the new one comes in quietly under the last notes of the old one."""
+    name = OLD.get(name, name); last = name == 'cliffhanger'; T = t1 - t0 if last else max(1, math.floor((t1 - t0 + .35) / bar(name))) * bar(name); cues = m.__dict__.setdefault('cues', []); strict = not os.environ.get('MUSIC_LENIENT')
+    if strict and T < SHORT and not last: raise ValueError(f"mu.bed({t0:.1f}, {t1:.1f}, '{name}') is only {t1 - t0:.1f} s long. A piece needs at least {SHORT:.0f} s to say something: let the one before go on, or use mu.air (wind, birds) and noises alone here")
+    for a, e, n in cues:
+        if strict and min(t0 + T, e) - max(t0, a) > .6: raise ValueError(f"the pieces '{n}' ({a:.1f} to {e:.1f}) and '{name}' ({t0:.1f} to {t0 + T:.1f}) play at the same time: end one before the other begins")
+    touch_ = any(-.6 <= t0 - e < 1.5 for _, e, _ in cues); cues.append((t0, t0 + T, name)); sa = TRACKS[name][2]; c = (name, round(T, 2), key, seed); x = _made[c] if c in _made else _made.setdefault(c, make(name, T, key + SA - sa, seed))
+    n = int(T * SR); u = np.clip(np.arange(len(x)) / n, 0, 1); a = 2.2 if touch_ else .04 if t0 < .5 else .7; e = (1 - build + build * u) * np.clip(np.arange(len(x)) / (a * SR), 0, 1) ** .8 * g * .85; i = int(max(0, t0) * SR); k = min(len(x), m.n - i); m.m[i:i + k] += (x * e[:, None])[:k]
+def bird(kind, q):
+    """One call of one bird."""
+    if kind == 0: n = q.integers(2, 5); L = [(q.uniform(3300, 3900), q.uniform(4300, 5000), .09, .06)] * n                       # two or three short whistles up
+    elif kind == 1: n = q.integers(5, 10); f0 = q.uniform(4600, 5600); L = [(f0 * 1.05, f0 * .92, .035, .035)] * n               # a quick trill
+    elif kind == 2: f0 = q.uniform(1050, 1250); L = [(f0, f0 * 1.02, .16, .10), (f0 * 1.18, f0 * 1.45, .30, .5)]                 # the koel: ku-OOO
+    else: f0 = q.uniform(520, 600); L = [(f0, f0 * .94, .20, .12), (f0 * 1.02, f0 * .96, .34, .14), (f0 * .98, f0 * .92, .22, .1)]  # a dove far away
+    out = []
+    for a, b_, d, r in L: t = tt(d); u = t / d; ph = TAU * np.cumsum(a * (b_ / a) ** u * (1 + .004 * np.sin(TAU * 38 * t))) / SR; out += [(np.sin(ph) + .12 * np.sin(2 * ph)) * np.sin(np.pi * u) ** .8, np.zeros(int(r * SR))]
+    return np.concatenate(out)
+def air(m, t0, t1, kind='forest', g=1., seed=3):
+    """The sound of a place, with no music: forest, village, night, river, palace, mountain, battlefield, rain, fire. It may run under everything, and it is all there is when the music is silent."""
+    q = np.random.default_rng(seed); d = t1 - t0; n = int(d * SR); t = np.arange(n) / SR; gust = lambda s, lo, hi: bp(q.normal(size=n), lo, hi) * (.45 + .55 * np.clip(.5 + .5 * np.sin(TAU * .083 * t + s) + .4 * np.sin(TAU * .19 * t + 2 * s), 0, 1.4)); x = np.zeros((n, 2)); put = lambda y, at, gg, pan: (lambda i, y: x.__setitem__(slice(i, i + len(y)), x[i:i + len(y)] + y[:, None] * gg * np.array([np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)])))(int(at * SR), y[:max(0, n - int(at * SR))])
+    W_ = dict(forest=(.030, 220, 900), village=(.018, 200, 800), night=(.016, 150, 600), river=(.05, 350, 3200), palace=(.010, 90, 420), mountain=(.07, 160, 1100), battlefield=(.055, 130, 800), rain=(.07, 1500, 9000), fire=(.03, 80, 500))[kind]; [put(gust(s, *W_[1:]), 0, W_[0], p) for s, p in ((0., -.6), (2.1, .6))]
+    if kind in ('forest', 'village'):
+        put(gust(4., 2500, 7000), 0, .006, .1); at = q.uniform(.2, 1.)
+        while at < d - .6: k = q.choice(4, p=(.40, .26, .14, .20)); put(bird(k, q), at, (.030, .018, .020, .030)[k] * q.uniform(.4, 1.1), q.uniform(-.9, .9)); at += q.exponential(1.5 if kind == 'forest' else 2.4) + .35
+    if kind == 'night': cr = sum(np.sin(TAU * f_ * t) * np.clip(np.sin(TAU * w * t) - .2, 0, 1) * (np.sin(TAU * v * t + k) > .1) for k, (f_, w, v) in enumerate(((4300, 27, .55), (4750, 31, .41), (3900, 24, .33)))); put(cr, 0, .012, .5); put(np.roll(cr, SR // 3), 0, .009, -.6); [put(bird(3, q), a, .02, q.uniform(-.8, .8)) for a in np.arange(2., d - 1.5, 6.5)]
+    if kind == 'fire': import music; put(music.crackle(d)[:n], 0, .10, 0)
+    e = np.clip(t / min(1.2, d / 3), 0, 1) * np.clip((d - t) / min(1.5, d / 3), 0, 1); i = int(max(0, t0) * SR); x = verb(x, 1.8, .35) * e[:, None] * g; k = min(n, m.n - i); m.air_ = m.__dict__.get('air_', np.zeros((m.n, 2))); m.air_[i:i + k] += x[:k]
+def well_put(m):
+    """Is the music laid out with sense? Called before the mix."""
+    c = sorted(m.__dict__.get('cues', [])); most = 1 + int(m.T / 16)
+    if len(c) > most and not os.environ.get('MUSIC_LENIENT'): raise ValueError(f"{len(c)} pieces of music in {m.T:.0f} s ({', '.join(n for _, _, n in c)}): at most {most}. Fewer, longer pieces, and stretches with only mu.air and noises between them")
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     for n in sys.argv[2:] or TRACKS: T = 14. if n == 'cliffhanger' else 38.; x = make(n, T); x = x[:int((T + (0 if n == 'cliffhanger' else 3)) * SR)]; x[-int(.4 * SR):] *= np.linspace(1, 0, int(.4 * SR))[:, None]; sf.write(f'{out}/{n}.wav', x, SR); print(n, f'{len(x) / SR:.0f}s', f'peak {np.abs(x).max():.2f}', flush=True)

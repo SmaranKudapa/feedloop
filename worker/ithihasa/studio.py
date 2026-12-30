@@ -84,6 +84,7 @@ def lips(s, p):
     q = speaking(TALK['t'])
     if not q or p.get('mute') or q[1] not in called(s, p): return p
     f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f; return {**p, 'face': {**f, 'mo': max(f['mo'] * .30, q[2] * .85)}}
+def nrm_(v): return v / (np.linalg.norm(v) + 1e-9)
 REC = dict(on=False, people=[], movers=[], place=None)
 _name = lambda s: getattr(s, 'info', None) and s.info.get('name') or next((k for k, w in WHO.items() if w is s or w.skin == s.skin and w.wear == s.wear), 'someone')
 _draw = _T.Toon.draw
@@ -285,6 +286,9 @@ def check_shot(film, only, step=1 / 6):
             hid = [q for q in L_ if q[0]]; len(hid) > max(2, .30 * len(ts)) and add(k, hid[0][1], 'hidden', w[0], hid[0][2], len(hid)); off = [q for q in L_ if not (-.2 * q[5] < q[3] < W + .2 * q[5]) or q[4] < .2 * q[5]]; low = [q for q in L_ if abs(q[4] - _X.CAPTION_Y) < 60 + q[5] * .8 and 60 < q[3] < W - 60 and any(ws and ws[0][1] - .2 <= q[1] <= ws[-1][2] + .3 for _, _, ws in film.said)]
             len(off) > .6 * len(ts) and add(k, off[0][1], 'cut off', w[0], f"{w[0]}'s head is outside the picture for most of the shot", len(off), False); len(low) > .3 * len(ts) and add(k, low[0][1], 'caption', w[0], f"the caption (y about {_X.CAPTION_Y}) lies over {w[0]}'s face", len(low))
         for w, L_ in hist.items():
+            # walking: the arm goes with the leg of the other side
+            G_ = [(np.asarray(x[1]['foL']) - x[1]['foR'], np.asarray(x[1]['haL']) - x[1]['haR'], nrm_(np.array([math.sin(x[2]['p'].get('yaw', 0.)), 0, math.cos(x[2]['p'].get('yaw', 0.))]))) for x in L_]; fe, ha = (np.array([float(g[j] @ g[2]) for g in G_]) for j in (0, 1)); mv = float(np.linalg.norm((L_[-1][1]['hip'] - L_[0][1]['hip'])[[0, 2]]))
+            if len(G_) >= 6 and mv > .5 and np.ptp(fe) > .3 and np.ptp(ha) > .15 and np.std(ha) > 1e-6 and float(np.corrcoef(fe, ha)[0, 1]) > .5: add(k, L_[0][0], 'gait', w[0], f"{w[0]} walks with the arm and the leg of the same side together: the left arm swings forward with the right foot (walk(...) does it by itself)", 1)
             if d < 1.3 or len(L_) < 6 or L_[0][2]['head'][2] < 26: continue
             m = max(float(np.linalg.norm((x[1][j] - x[1]['hip']) - (L_[0][1][j] - L_[0][1]['hip']))) for x in L_ for j in ('haL', 'haR', 'head', 'foL', 'foR')); m = max(m, max(float(np.linalg.norm(x[1]['hip'] - L_[0][1]['hip'])) for x in L_)); hd = max(float(np.linalg.norm(np.asarray(x[2]['p'].get('head', (0, 0, 0)))[:2] - np.asarray(L_[0][2]['p'].get('head', (0, 0, 0)))[:2])) for x in L_) ; fc = any(x[2]['p'].get('face') != L_[0][2]['p'].get('face') for x in L_); N['life'][1] += 1; ok = m > .03 or (hd > .06 and fc); N['life'][0] += ok; ok or add(k, L_[0][0] + film.start[k], 'stiff', w[0], f'{w[0]} hardly moves in this whole {d:.1f}s shot: give the body something to do (breath, weight, gesture, look)', 1 - m, d >= 1.8 and L_[0][2]['p'].get('face') != 'asleep')
     # the picture itself
