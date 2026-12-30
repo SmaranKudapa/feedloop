@@ -1,7 +1,7 @@
 """Everything heard: the voices, a sound effect library and a music bed per kind of channel, all made here (no samples, nothing to license)."""
 import json, wave, sys
 import numpy as np
-from timeline import room
+from timeline import audible, room
 import tvset as TV
 from scipy.signal import butter, sosfilt, resample_poly
 import soundfile as sf
@@ -94,8 +94,8 @@ def build(ep, tl, fx, vdir, out):
         if k[0] == 'z' and f > 1 and 0 < far[f] < 1 and (far[f-1] == 0 or (far[f-1] == 1)): P(T0-.04, SFX['whoosh'](), .55)
     tt = np.arange(n)/sr*24+1; ax = np.arange(len(far)); far = np.interp(tt, ax, far); snow = np.interp(tt, ax, st)*(hiss/np.std(hiss)*.10); E += (snow+hum*.006*far)[:,None]; B = B*(1-far)[:,None]+lp(B.T, 1500).T*(far*.55)[:,None]
     t = np.arange(n)/sr
+    for e in audible(tl, [x for x in fx if x['k'] != 'sfx' or x['name'] in SFX]): P(e['t'], SFX[e['name']](), .85*min(1.3, float(e.get('gain',1))), float(e.get('pan',0)))
     for e in fx:
-        if e['k'] == 'sfx' and e['name'] in SFX: P(e['t'], SFX[e['name']](), .85*float(e.get('gain',1)), float(e.get('pan',0)))
         if e['k'] == 'music': gate *= np.interp(t,[e['t']-.03,e['t'],e['b'],e['b']+.08],[1,e['level'],e['level'],1])
     for id,l in tl['lines'].items():
         try: a, r = sf.read(f'{vdir}/{id}.wav')
