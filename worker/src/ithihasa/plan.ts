@@ -4,7 +4,7 @@ export interface IthihasaSource { claim: string; where: string; url: string; sta
 export interface IthihasaPlan {
   story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; spectacle: string[];
   lines: { text: string }[]; shots: IthihasaShot[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; ends_on: string;
-  series?: { title: string; part: number } | null;
+  series?: { title: string; part: number; /** how the part is called when it is not an episode: "Verse 5" */ label?: string } | null;
 }
 export const FORMAT_SHORT = 'ithihasa_short';
 /** Spoken words and shots of a Short. The gentle narrator speaks about 2.6 words a second at speed .75. */
@@ -47,17 +47,22 @@ export const scriptText = (p: IthihasaPlan) => p.shots.map((s, i) => `${i + 1}. 
 
 // ------------------------------------------------------------------ weekly episodes
 /**
- * A weekly episode (format ithihasa_episode): 5 to 6 minutes, wide picture, 5 or 6 chapters. Each chapter is made like a Short of its own
+ * A weekly episode (format ithihasa_episode): 8 to 10 minutes, some 5 to 6 (the story map says), wide picture, chapters of 60 to 75 seconds. Each chapter is made like a Short of its own
  * (own film job, director and critic), then cut.ts joins them. A chapter's plan has the same shape as a Short's, so both use the same studio.
  */
 export const FORMAT_EPISODE = 'ithihasa_episode';
 export interface IthihasaChapter { title: string; purpose: string; question: string; where: string; change: string; lines: { text: string }[]; shots: IthihasaShot[]; spectacle: string[]; comedy: string; view: string; ends_on: string }
 export interface IthihasaEpisode {
   kind: 'episode'; story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; set_piece: string; look: string; motif: string; ends_on: string;
-  chapters: IthihasaChapter[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; next: string; series?: { title: string; part: number } | null;
+  chapters: IthihasaChapter[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; next: string; /** planned length */ minutes?: number; series?: { title: string; part: number; /** how the part is called when it is not an episode: "Verse 5" */ label?: string } | null;
 }
 /** Per chapter: fewer words than a Short (the pictures act the story out), as many shots. The narrator may talk through at most half of an episode. */
-export const CHAPTER = { count: [5, 6] as const, words: [12, 95] as const, lines: [1, 9] as const, shots: [10, 18] as const, sec: 60, talk: 0.5 };
+export const CHAPTER = { words: [12, 110] as const, lines: [1, 10] as const, shots: [10, 20] as const, talk: 0.5 };
+/** How many chapters an episode of so many minutes has. Few long chapters: every chapter is a film job of its own. */
+export const chaptersFor = (minutes: number) => Math.min(8, Math.max(5, Math.round((minutes * 60) / 72)));
+/** Seconds one chapter runs: together never shorter than planned, never longer than 10 minutes. */
+export const chapterRange = (minutes: number, n: number) => { const s = (minutes * 60) / n, max = Math.floor(Math.min(s + 10, 600 / n - 0.5)); return { min: Math.min(Math.ceil(s), max - 4), max }; };
+const minutesOf = (e: Pick<IthihasaEpisode, 'minutes' | 'chapters'>) => e.minutes ?? e.chapters.length;
 export const isEpisode = (p: any): p is IthihasaEpisode => p?.kind === 'episode' && Array.isArray(p.chapters);
 const list = (items: object, description = '') => ({ type: 'array', items, description });
 const shotSchema = (planSchema.properties as any).plan.properties.shots.items, sourceSchema = (planSchema.properties as any).plan.properties.sources, soundSchema = (planSchema.properties as any).plan.properties.sounds;
@@ -71,17 +76,17 @@ export const episodeSchema = {
   properties: { ...planSchema.properties, title: str('YouTube title, under 70 characters, makes people need to know; never tells the ending'), caption: str('2-3 sentences for the description, no hashtags, names the source text and the parvas or kandas'),
     plan: { type: 'object', required: ['story', 'epic', 'title_card', 'hero', 'wants', 'stakes', 'lesson', 'comedy', 'set_piece', 'look', 'motif', 'ends_on', 'chapters', 'sources', 'sounds', 'next'], properties: {
       story: str('the episode in one plain sentence'), epic: str('Ramayana or Mahabharata'), title_card: (planSchema.properties as any).plan.properties.title_card, hero: str('who, and one human thing about them'), wants: str('what they want, concretely'), stakes: str('what is lost if they fail; it grows from chapter to chapter'), lesson: str('what it teaches, in under 14 plain words, earned by what happens'), comedy: str('the running joke or comic figure: who, how it comes back, how it pays off. Never at the expense of a god or saint'),
-      set_piece: str('the one grand scene people will talk about: which chapter, what happens, why it is huge'), look: str('colours and light of the episode and how they change with the story'), motif: str('one object or picture that returns in every chapter and means something else at the end'), ends_on: str('the last picture of the episode and the feeling it leaves'),
+      set_piece: str('the one grand scene people will talk about: which chapter, what happens, why it is huge'), look: str('colours and light of the episode and how they change with the story'), motif: str('one object or picture that returns in every chapter and means something else at the end'), ends_on: str('the last picture of the episode and what it does to the viewer: a cliffhanger, a hook, or a rest'),
       chapters: list(chapterSchema), sources: sourceSchema, sounds: soundSchema, next: str('the question the next episode of the series will answer'),
     } } },
 };
 const wordsOf = (lines: { text: string }[]) => lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
-export const episodeSeconds = (e: IthihasaEpisode) => e.chapters.reduce((m, c) => m + Math.max(CHAPTER.sec, wordsOf(c.lines) / 2.6 + 20), 0);
+export const episodeSeconds = (e: IthihasaEpisode) => e.chapters.reduce((m, c) => m + Math.max((minutesOf(e) * 60) / e.chapters.length, wordsOf(c.lines) / 2.6 + 20), 0);
 /** What is wrong with an episode's plan before anyone reads it. */
 export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   const out: string[] = [], n = e.chapters.length, all = e.chapters.reduce((m, c) => m + wordsOf(c.lines), 0);
-  if (n < CHAPTER.count[0] || n > CHAPTER.count[1]) out.push(`${n} chapters; an episode has ${CHAPTER.count[0]} or ${CHAPTER.count[1]}`);
-  if (all / 2.6 > n * CHAPTER.sec * CHAPTER.talk * (1 + slack)) out.push(`the narrator talks too much: ${all} words in all, at most ${Math.round(n * CHAPTER.sec * CHAPTER.talk * 2.6)} (more action, fewer words)`);
+  const want = chaptersFor(minutesOf(e)), talk = Math.round(minutesOf(e) * 60 * CHAPTER.talk * 2.6); if (n !== want && !(e.minutes == null && n === 6)) out.push(`${n} chapters; an episode of ${minutesOf(e)} minutes has ${want}`);
+  if (all > talk * (1 + slack)) out.push(`the narrator talks too much: ${all} words in all, at most ${talk} (more action, fewer words)`);
   e.chapters.forEach((c, i) => {
     const at = `chapter ${i + 1}: `, w = wordsOf(c.lines), L = c.lines.length, S = c.shots.length;
     if (w < CHAPTER.words[0] * (1 - slack) || w > CHAPTER.words[1] * (1 + slack)) out.push(`${at}${w} spoken words; needs ${CHAPTER.words[0]}-${CHAPTER.words[1]}`);
@@ -97,7 +102,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   if (e.chapters.filter((c) => c.comedy.trim()).length < 2) out.push('the comedy comes back in at least two chapters');
   if (!e.sources.length || e.sources.some((s) => s.status !== 'our staging' && !/^https?:\/\//.test(s.url))) out.push('every claim from a text needs the page it was checked on');
   if (!e.title_card.length || e.title_card.length > 2 || e.title_card.some((x) => x.length > 20)) out.push('title_card: one or two lines of max 20 letters');
-  const o = e.chapters[0]?.shots?.[0]; if (o && o.line != null) out.push('chapter 1, shot 1: the episode opens without a word (a slow look across the place where it happens and the people who matter in it, already busy with something, with the music and the title card (series, episode number, title), 4 to 5 seconds); the first spoken line belongs to a later shot');
+  const o = e.chapters[0]?.shots?.[0]; if (o && o.line != null) out.push('chapter 1, shot 1: the episode opens without a word (it drops us into the middle of the action: the place and the people who matter in it at a moment that cannot be left, with the music and the title card (series, episode number, title), 4 to 5 seconds); the first spoken line belongs to a later shot');
   return out;
 }
 /** One chapter as a film of its own, for the studio and the reviewer. */

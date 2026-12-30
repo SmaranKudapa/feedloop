@@ -11,16 +11,18 @@ import { db, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { channelDir } from '../vault.js';
 
-export interface MapPart { n: number; key: string; season: string; title: string; text: string; tells: string; must: string[]; opens: string; closes: string }
+export interface MapPart { n: number; key: string; season: string; title: string; text: string; /** how long the episode is, in minutes */ length: number; /** the first picture, in the middle of the action */ starts: string; tells: string; must: string[]; opens: string; closes: string; /** how it lets go of the viewer: a cliffhanger, a hook, or a rest */ ends: string }
 export interface StoryMap { title: string; note: string; parts: MapPart[] }
+/** Minutes of an episode (owner, Dec 30 2026: most at least 8, some 5 to 6, never more than 10). */
+export const LENGTH = { min: 5, usual: 8, max: 10 };
 export const keyOfTitle = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function parseMap(title: string, md: string): StoryMap {
   const parts: MapPart[] = []; let season = '', p: MapPart | null = null, note = '';
   for (const raw of md.split(/\r?\n/)) {
-    const l = raw.trim(), h = l.match(/^###\s+(?:\d+\s*[.):]\s*)?(.+)$/), f = l.match(/^[-*]\s*(text|tells|must|opens|closes)\s*:\s*(.*)$/i);
-    if (h) { p = { n: parts.length + 1, key: keyOfTitle(h[1]), season, title: h[1].trim(), text: '', tells: '', must: [], opens: '', closes: '' }; parts.push(p); }
+    const l = raw.trim(), h = l.match(/^###\s+(?:\d+\s*[.):]\s*)?(.+)$/), f = l.match(/^[-*]\s*(length|text|starts|tells|must|opens|closes|ends)\s*:\s*(.*)$/i);
+    if (h) { p = { n: parts.length + 1, key: keyOfTitle(h[1]), season, title: h[1].trim(), text: '', length: LENGTH.usual, starts: '', tells: '', must: [], opens: '', closes: '', ends: '' }; parts.push(p); }
     else if (/^##\s+/.test(l)) { season = l.replace(/^##\s+/, ''); p = null; }
-    else if (f && p) { const k = f[1].toLowerCase(), v = f[2].trim(); if (k === 'must') p.must = v.split(';').map((x) => x.trim()).filter(Boolean); else (p as any)[k] = v; }
+    else if (f && p) { const k = f[1].toLowerCase(), v = f[2].trim(); if (k === 'length') p.length = Math.min(LENGTH.max, Math.max(LENGTH.min, Number.parseFloat(v) || LENGTH.usual)); else if (k === 'must') p.must = v.split(';').map((x) => x.trim()).filter(Boolean); else (p as any)[k] = v; }
     else if (/^(Note|Source):/i.test(l) && !p) note += `${note ? '\n' : ''}${l.replace(/^(Note|Source):\s*/i, '')}`;
   }
   const seen = new Set<string>(); for (const q of parts) { if (seen.has(q.key)) q.key = `${q.key}-${q.n}`; seen.add(q.key); if (!q.text || !q.tells) throw new Error(`The story map of "${title}" is unfinished at part ${q.n}, "${q.title}": it needs a "text:" and a "tells:" line.`); }
@@ -90,8 +92,9 @@ export function nextPart(map: StoryMap, past: Past[], made = past.length): MapPa
 export function mapText(map: StoryMap, part: MapPart): string {
   const at = map.parts.indexOf(part), line = (p: MapPart) => `${p.n}. "${p.title}" [${p.text}]: ${p.tells}`;
   return `THE STORY MAP, set by the owner: this part is number ${part.n} of ${map.parts.length} (${part.season}).
-THIS PART: ${line(part)}
-It must show: ${part.must.join('; ') || '-'}${part.opens ? `\nIt opens: ${part.opens}` : ''}${part.closes ? `\nIt pays off (in brackets: the part that opened it): ${part.closes}` : ''}
+THIS PART: ${line(part)}${part.starts ? `
+It starts in the middle of this: ${part.starts}` : ''}
+It must show: ${part.must.join('; ') || '-'}${part.opens ? `\nIt opens: ${part.opens}` : ''}${part.closes ? `\nIt pays off (in brackets: the part that opened it): ${part.closes}` : ''}${part.ends ? `\nIt ends like this (${part.ends.split(':')[0]}): ${part.ends.split(':').slice(1).join(':').trim() || part.ends}` : ''}
 BEFORE IT: ${map.parts.slice(Math.max(0, at - 2), at).map(line).join(' | ') || '(nothing: this is the beginning)'}
 AFTER IT, not to be told yet (a hint is fine): ${map.parts.slice(at + 1, at + 4).map(line).join(' | ') || '(nothing: this is the last part, let the whole series come to rest)'}
 About the source: ${map.note}`;
@@ -114,6 +117,7 @@ export async function continuity(o: { series: string; script: string; map: Story
 - it skips something the viewer needs, or tells what belongs to a later part;
 - it tells an earlier part again (one short look back is good, a retelling is not);
 - somebody important comes back and a viewer who saw them months ago, or never, is not reminded in a few words or one picture who they are;
+- it does not start in the middle of what the map gives as its start, or does not end the way the map says (another picture with the same effect is fine);
 - an open thread this part should pay off is forgotten, or paid off without the viewer noticing;
 - a joke or a special view is used again;
 - the same person or thing gets another name than before.
