@@ -1,3 +1,4 @@
+import { TEAM_WIN } from './texts.js';
 import { db, Run, type Channel } from '../db.js';
 import type { FormatDef } from '../formats/index.js';
 import { plainMath } from '../render/math-glyph.js';
@@ -98,8 +99,11 @@ export function plainEnglish(text: string, balls: MathBall[]): string {
     const latin = /^[\x00-\x7f]+$/.test(k);
     return `(?<![\\p{L}\\p{N}^/${latin ? "\\-'’" : ''}])${esc(k)}(?![\\p{L}\\p{N}^/]${latin ? "|[-!][\\p{L}\\p{N}]|\\.[\\p{L}\\p{N}]|['’](?!s\\b)" : ''})`;
   }).join('|');
-  const re = new RegExp(`(?:\\b(the|a|an|one|this|that|our|every|which)(\\s+))?(${alt})`, 'giu');
-  return text.replace(re, (m: string, art: string | undefined, gap: string | undefined, k: string, at: number) => {
+  // a name that is already in words stays as it is: the "e" in "e to the x" is not Euler's number
+  const spoken = [...new Set([...said.values()].filter((v) => /\s/.test(v)))].sort((a, b) => b.length - a.length).map(esc).join('|');
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${spoken}|e to the(?= (?:power|minus|negative|[a-z](?![\\p{L}]))))(?![\\p{L}\\p{N}])|(?:\\b(the|a|an|one|this|that|our|every|which)(\\s+))?(${alt})`, 'giu');
+  return text.replace(re, (m: string, art: string | undefined, gap: string | undefined, k: string | undefined, at: number) => {
+    if (!k) return m;
     const v = said.get(k);
     if (v == null) return m; // the case differs ("E", "Sin"): a word or a name, not the symbol
     const start = !art && /(^|[.?!]\s+|\n\s*)$/.test(text.slice(0, at));
@@ -111,7 +115,7 @@ export const symbolsIn = (text: string) => [...new Set(text.match(/[\u0370-\u03f
 
 // ---------------------------------------------------------------- what the agents are told in season 2
 const TITLES = 'TITLE, CAPTION and HOOK are in PLAIN ENGLISH, never math symbols: write the name given as "say" in the roster ("the derivative", not d/dx; "e to the x", not eˣ; "sine", not sin x; "infinity", not ∞), so people can find the video by searching. The symbols only appear on the balls themselves.';
-const COMMON = `Math balls fight on a coordinate plane until one is left; every ball starts at 100 HP. EVERY BALL HAS EXACTLY ONE ATTACK, which is what that thing does in math. Fighters come from the MATH BALL ROSTER by key in custom.fighters. No competitors needed (they come from the fighters). The channel started over: records, debuts and used matchups count only videos made since then. Never repeat a matchup from the list. The hook is the TITLE idea only (nothing but the header, HP bars with one short explanation each, attack-name chips and the result is on screen). ${TITLES} The title and caption may only name the fighters in the video, may only describe an attack a fighter really has, and only mention a boss, a group or a bracket stage when this format shows it. Don't mention a season, restart or reset. durationSec 25-40 (the fight is tuned to end by knockout at ~80% of it, close).`;
+const COMMON = `Math balls fight on a coordinate plane until one is left; every ball starts at 100 HP. EVERY BALL HAS EXACTLY ONE ATTACK, which is what that thing does in math. Fighters come from the MATH BALL ROSTER by key in custom.fighters. No competitors needed (they come from the fighters). The channel started over: records, debuts and used matchups count only videos made since then. Never repeat a matchup from the list (one from before the restart may come back). The hook is the TITLE idea only (nothing but the header, HP bars with one short explanation each, attack-name chips and the result is on screen). ${TITLES} The title and caption may only name the fighters in the video, may only describe an attack a fighter really has, and only mention a boss, a group or a bracket stage when this format shows it. Don't mention a season, restart or reset. durationSec 25-40 (the fight is tuned to end by knockout at ~80% of it, close).`;
 /** The house style up to the winner screen; what comes after it differs (a tournament match goes on to the bracket). */
 const HOUSE = [
   'Math War house style (owner\'s choices, Dec 2026). A very dark green chalkboard; the arena is dark green graph paper with chalk-white x/y axes and tick numbers (-4..4).',
@@ -130,7 +134,7 @@ const TEXT: Record<string, { guide: string; design: string }> = {
   },
   math_boss: {
     guide: `${COMMON} custom.fighters = 3-4 keys: fighters[0] is the BOSS (bigger, more HP than the 100 the challengers start with), the rest team up against it. Only balls that already debuted can appear (balls marked NEW in the roster are not allowed here). Pick a boss people see as overpowered and challengers with a reason to team up. Title e.g. "Can sine, cosine and tangent take down infinity?".`,
-    design: 'Boss fight: the first fighter is the boss, drawn bigger with much more HP than the 100 the 2-3 challengers start with (the owner\'s exception); the challengers team up on it and share the win. Its header icon is biggest. ' + DESIGN,
+    design: 'Boss fight: the first fighter is the boss, drawn bigger with much more HP than the 100 the 2-3 challengers start with (the owner\'s exception); the challengers team up on it and share the win. Its header icon is biggest. ' + DESIGN + TEAM_WIN,
   },
   math_ffa: {
     guide: `${COMMON} custom.fighters = 3-4 keys, everyone for themselves. Only balls that already debuted can appear (balls marked NEW in the roster are not allowed here). Pick a group with a theme viewers argue about: a family (sine, cosine and tangent; addition, subtraction, multiplication and division), or a "which is the strongest" question. Title e.g. "Which is the strongest: pi, zero or infinity?".`,

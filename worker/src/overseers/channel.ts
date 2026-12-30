@@ -73,7 +73,7 @@ THE OWNER'S OTHER CHANNELS (same posting system, to see whether this is only thi
 ${others.filter(Boolean).join('\n') || '-'}
 
 FORMATS:
-${rows.map((r) => `${r.format_id} "${getFormat(r.format_id)?.label ?? '?'}": ${r.status}${r.locked ? ', locked in by the owner' : ''}, ${Math.round(r.weight * 100)}% of new videos, ${r.videos} videos, about ${Math.round(r.avg_views ?? 0)} views${r.status !== 'active' && r.reason ? ` (${r.reason.slice(0, 160)})` : ''}`).join('\n')}
+${rows.map((r) => `${r.format_id} "${getFormat(r.format_id)?.label ?? '?'}": ${r.status}${r.locked ? ', locked in by the owner' : ''}, ${Math.round(r.weight * 100)}% of new videos, ${r.videos} videos, about ${Math.round(r.avg_views ?? 0)} views, score ${r.lift == null ? 'not judged yet' : `${r.lift >= 0 ? '+' : ''}${Math.round(r.lift * 100)}% vs average`}${r.status !== 'active' && r.reason ? ` (${r.reason.slice(0, 160)})` : ''}`).join('\n')}
 
 WAITING IN THE QUEUE:
 ${(queue ?? []).map((p: any) => `${p.id} | ${when(Date.parse(p.scheduled_for))} | ${getFormat(p.spec?.template)?.label ?? '?'} | "${p.title}"${p.origin === 'user' ? ' (made by the owner)' : ''}`).join('\n') || '(empty)'}

@@ -2,6 +2,7 @@ import { familyOf } from './families.js';
 import { config } from './config.js';
 import { report } from './health.js';
 import { db, type Channel } from './db.js';
+import { addSeen, pickTrending, SCOUT_TAKE, SEEN_FILE, seenText, videoKey, withNumbers, type Seen } from './trending.js';
 
 /**
  * The Obsidian vault lives in the repo under vault/. The worker reads it through the
@@ -90,7 +91,7 @@ async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]
   let created = 0;
   // a new channel (no home note yet): copy the template's notes into Channels/<channel>/,
   // keeping any note the scout or strategist already wrote there
-  const have = new Set([...tree.map((t) => t.path), ...[...waiting.keys()].map(repoPath)]);
+  const have = new Set([...tree.map((t) => t.path), ...[...waiting].filter(([, n]) => n.content !== null).map(([p]) => repoPath(p))]);
   if (!have.has(`${root}/${dir}/${vaultFolder(ch)}.md`)) {
     for (const t of md.filter((t) => t.path.startsWith(`${root}/${TEMPLATE_DIR}/`))) {
       const text = await blobText(t.sha);
@@ -103,8 +104,11 @@ async function loadVaultInner(ch: Channel, dir: string): Promise<{ notes: Note[]
   // Shared/ is for every channel; Families/<group>/ only for channels whose engine family is in that group
   const group = familyOf((ch.style as any)?.format_family).vaultGroup;
   // notes written in this run count too, though GitHub doesn't have them yet (waiting)
-  const mine = new Set([...waiting].filter(([p, n]) => p.startsWith(`${dir}/`) && !(n.isNew && tree.some((t) => t.path === repoPath(p)))).map(([p]) => repoPath(p)));
-  for (const p of mine) notes.push(parseNote(p.slice(root.length + 1), waiting.get(p.slice(root.length + 1))!.content));
+  const mine = new Set([...waiting].filter(([p, n]) => p.startsWith(`${dir}/`) && p.endsWith('.md') && !(n.isNew && tree.some((t) => t.path === repoPath(p)))).map(([p]) => repoPath(p)));
+  for (const p of mine) {
+    const text = waiting.get(p.slice(root.length + 1))!.content;
+    if (text !== null) notes.push(parseNote(p.slice(root.length + 1), text)); // null: about to be removed
+  }
   for (const t of md.filter((t) => t.path.startsWith(`${root}/Shared/`) || t.path.startsWith(`${root}/${dir}/`) || (group && t.path.startsWith(`${root}/Families/${group}/`)))) {
     if (mine.has(t.path)) continue;
     const text = await blobText(t.sha);
@@ -145,9 +149,13 @@ export function briefing(notes: Note[], live: { def: { id: string }; row?: { sta
   return parts.filter(Boolean).join('\n\n');
 }
 
-/** Mirror vault references into the refs table so the dashboard shows them. */
+/**
+ * Mirror vault references into the refs table so the dashboard shows them. The scout's own notes stay out (unless you
+ * pinned one in Obsidian): their videos are in the table already, with their score, and writing them again would take
+ * them off the Trending list and undo pins made on the dashboard. Rows are never deleted here.
+ */
 export async function syncRefs(ch: Channel, notes: Note[]) {
-  const rows = notes.filter((n) => n.props.type === 'reference' && n.props.url).map((n) => ({
+  const all = notes.filter((n) => n.props.type === 'reference' && n.props.url && (n.props.source !== 'scout' || n.props.pinned === true)).map((n) => ({
     channel_id: ch.id, source: n.props.source === 'you' ? 'user' : 'vault', platform: /youtu/.test(n.props.url) ? 'youtube' : /tiktok/.test(n.props.url) ? 'tiktok' : 'web',
     url: /youtube\.com|youtu\.be|tiktok\.com/.test(n.props.url) ? n.props.url : `${n.props.url}#${encodeURIComponent(n.name)}`,
     title: n.name, views: typeof n.props.views === 'number' ? n.props.views : null,
@@ -155,7 +163,12 @@ export async function syncRefs(ch: Channel, notes: Note[]) {
     pinned: !!n.props.pinned, active: true,
     notes: (n.body.split('## Why it works')[1] ?? '').replace(/^[^\n]*\n/, '').trim().slice(0, 400) || null,
   }));
-  if (rows.length) await db.from('refs').upsert(rows, { onConflict: 'channel_id,url' });
+  // one row per link: the database refuses the whole batch when a link is in it twice
+  const rows = [...new Map(all.map((r) => [r.url, r])).values()];
+  if (rows.length) {
+    const { error } = await db.from('refs').upsert(rows, { onConflict: 'channel_id,url' });
+    if (error) { console.error('vault references not synced:', error.message); throw new Error(`Vault references: ${error.message}`); }
+  }
   return rows.length;
 }
 
@@ -164,7 +177,8 @@ export async function syncRefs(ch: Channel, notes: Note[]) {
  * against the free plan's 100 deployments a day, even the ones it skips, so one commit per note used them up
  * and blocked dashboard updates (Dec 25 2026).
  */
-const waiting = new Map<string, { content: string; isNew: boolean; message: string; at: number }>();
+// content null = remove the note. `was`: the version this change was made from; if it changed since (you edited it), yours stays.
+const waiting = new Map<string, { content: string | null; isNew: boolean; message: string; at: number; was?: string }>();
 const repoPath = (relPath: string) => `${config.github.vaultDir}/${relPath}`;
 const urlOf = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
@@ -199,13 +213,17 @@ export async function flushNotes(minAge = 0): Promise<void> {
       const head = (await call(`/git/ref/heads/${config.github.branch}`)).object.sha as string;
       const base = (await call(`/git/commits/${head}`)).tree.sha as string;
       const listed = await call(`/git/trees/${base}?recursive=1`);
-      const have = new Set((listed.tree as { path: string }[]).map((t) => t.path));
-      // a new note never replaces one that appeared meanwhile (you may have written it in Obsidian)
-      const save = batch.filter(([p, n]) => !(n.isNew && have.has(repoPath(p))));
+      const have = new Map((listed.tree as { path: string; sha: string }[]).map((t) => [t.path, t.sha]));
+      // a new note never replaces one that appeared meanwhile (you may have written it in Obsidian), a change or removal
+      // never undoes an edit made meanwhile, and what is gone already can't be removed
+      const save = batch.filter(([p, n]) => {
+        const sha = have.get(repoPath(p));
+        return !(n.isNew && sha) && !(n.was && n.was !== sha) && !(n.content === null && !sha);
+      });
       if (save.length) {
-        const tree = await post('/git/trees', { base_tree: base, tree: save.map(([p, n]) => ({ path: repoPath(p), mode: '100644', type: 'blob', content: n.content })) });
+        const tree = await post('/git/trees', { base_tree: base, tree: save.map(([p, n]) => ({ path: repoPath(p), mode: '100644', type: 'blob', ...(n.content === null ? { sha: null } : { content: n.content }) })) });
         if (tree.sha !== base) { // the same text again is no commit
-          const message = save.length === 1 ? save[0][1].message : `notes: ${save.length} from the agents\n\n${save.map(([, n]) => `- ${n.message}`).join('\n')}`;
+          const message = save.length === 1 ? save[0][1].message : `notes: ${save.length} from the agents\n\n${[...new Set(save.map(([, n]) => `- ${n.message}`))].join('\n')}`;
           const commit = await post('/git/commits', { message, tree: tree.sha, parents: [head] });
           // not forced: if someone else saved to main meanwhile, GitHub refuses and we start again from theirs
           await call(`/git/refs/heads/${config.github.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
@@ -219,6 +237,64 @@ export async function flushNotes(minAge = 0): Promise<void> {
       await new Promise((r) => setTimeout(r, tries * 1500));
     }
   }
+}
+
+/** The scout's finds, newest numbers included. */
+export interface Find { title: string; url: string; views: number; published_at: string; velocity: number; score: number }
+
+/**
+ * Save the scout's best finds in References/Trending/ and keep that folder near KEEP notes (trending.ts has the rule).
+ * `best` may become new notes; notes that exist already get their newest numbers from `all`. A video whose note was
+ * removed before is never saved again (seen.json). Everything waits for the run's one commit (flushNotes).
+ */
+export async function saveTrending(ch: Channel, best: Find[], all: Find[], pinnedUrls: string[] = []) {
+  if (!enabled()) return { added: 0, updated: 0, removed: 0 };
+  const dir = `${channelDir(ch)}/References/Trending`, root = config.github.vaultDir;
+  const res = await api(`/git/trees/${config.github.branch}?recursive=1`);
+  if (!res.ok) throw new Error(`Vault tree: ${res.status}`);
+  const listed = await res.json() as { tree: { path: string; type: string; sha: string }[]; truncated?: boolean };
+  // never judge a folder that was only partly read
+  if (listed.truncated) throw new Error('GitHub listed only part of the vault, so the trending notes were left as they are');
+  const files = new Map<string, { text: string; sha?: string }>(); // as they will be once the waiting notes are saved
+  for (const t of listed.tree.filter((t) => t.type === 'blob' && t.path.startsWith(`${root}/${dir}/`))) {
+    const text = await blobText(t.sha);
+    if (text === undefined) throw new Error(`Could not read ${t.path}, so the trending notes were left as they are`);
+    files.set(t.path.slice(root.length + 1), { text, sha: t.sha });
+  }
+  for (const [p, n] of waiting) if (p.startsWith(`${dir}/`)) { if (n.content === null) files.delete(p); else files.set(p, { text: n.content, sha: n.was }); }
+
+  const seenPath = `${dir}/${SEEN_FILE}`, before = files.get(seenPath)?.text;
+  const seen: Seen = before ? JSON.parse(before) : {};
+  const old = [...files].filter(([p]) => p.endsWith('.md')).map(([p, f]) => {
+    const n = parseNote(p, f.text);
+    const now = n.props.type === 'reference' && all.find((r) => videoKey(r.url) === videoKey(String(n.props.url ?? '')));
+    return now ? parseNote(p, withNumbers(f.text, now)) : n;
+  });
+  const here = new Set(old.filter((n) => n.props.url).map((n) => videoKey(String(n.props.url))));
+  const fresh = new Map<string, string>(); // path -> text
+  for (const r of best) {
+    const k = videoKey(r.url);
+    if (here.has(k) || seen[k]) continue;
+    here.add(k);
+    const note = referenceNote({ title: r.title, url: r.url, dir: channelDir(ch), niche: ch.niche, views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
+    if (!files.has(note.path)) fresh.set(note.path, note.content);
+  }
+  const { keep, drop } = pickTrending([...old, ...[...fresh].map(([p, t]) => parseNote(p, t))], new Set(pinnedUrls.map(videoKey)));
+  const at = Date.now(), dropped = new Set(drop.map((n) => n.path));
+  const added = [...fresh].filter(([p]) => !dropped.has(p)), gone = drop.filter((n) => !fresh.has(n.path));
+  const changed = old.filter((n) => !dropped.has(n.path)).flatMap((n) => {
+    const now = n.props.type === 'reference' && all.find((r) => videoKey(r.url) === videoKey(String(n.props.url ?? '')));
+    const f = files.get(n.path)!, text = now ? withNumbers(f.text, now) : f.text;
+    return text === f.text ? [] : [{ path: n.path, text, sha: f.sha }];
+  });
+  const message = `scout: ${vaultFolder(ch)} trending: ${added.length} new, ${changed.length} updated, ${gone.length} removed`;
+  for (const [p, content] of added) waiting.set(p, { content, isNew: true, message, at });
+  for (const c of changed) waiting.set(c.path, { content: c.text, isNew: !c.sha, message, at, was: c.sha });
+  for (const n of gone) { const sha = files.get(n.path)!.sha; if (sha) waiting.set(n.path, { content: null, isNew: false, message, at, was: sha }); else waiting.delete(n.path); }
+  // a new find that got no place was never saved, so it isn't listed: it may still earn one later
+  const list = seenText(addSeen(seen, [...old, ...keep]));
+  if (list !== before) waiting.set(seenPath, { content: list, isNew: false, message, at });
+  return { added: added.length, updated: changed.length, removed: gone.length };
 }
 
 /** Create or overwrite a note right away, in a commit of its own. For channel instructions: the dashboard's Updates tab reads those commits (changelog.ts). */
@@ -242,6 +318,6 @@ export function referenceNote(r: { title: string; url: string; dir: string; nich
     path: r.source === 'scout'
       ? `${r.dir}/References/Trending/${new Date().toISOString().slice(0, 10)} ${safe(r.title)}.md`
       : `${r.dir}/References/${safe(r.title || r.url)}.md`,
-    content: `---\n${fmLines.join('\n')}\n---\n# ${r.title}\n\n- **Link:** ${r.url}\n${r.views ? `- **Views:** ${r.views.toLocaleString()}\n` : ''}${r.velocity ? `- **Views/hour:** ${Math.round(r.velocity).toLocaleString()}\n` : ''}${r.score ? `- **Viral potential:** ${r.score}/100\n` : ''}\n## Why it works / what to take from it\n${r.notes || (r.source === 'scout' ? 'Found by the scout. Add your take here; the ideator reads it.' : '')}\n`,
+    content: `---\n${fmLines.join('\n')}\n---\n# ${r.title}\n\n- **Link:** ${r.url}\n${r.views ? `- **Views:** ${r.views.toLocaleString()}\n` : ''}${r.velocity ? `- **Views/hour:** ${Math.round(r.velocity).toLocaleString()}\n` : ''}${r.score ? `- **Viral potential:** ${r.score}/100\n` : ''}\n## Why it works / what to take from it\n${r.notes || (r.source === 'scout' ? SCOUT_TAKE : '')}\n`,
   };
 }

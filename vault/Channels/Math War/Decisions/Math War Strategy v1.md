@@ -5,6 +5,8 @@ tags: [decision, strategy]
 ---
 # Math War Strategy v1
 
+Replaced by [[Math War Strategy v2]] after the restart. Kept for history.
+
 **Formats (all locked in):** [[Math duel]] 40% (the core, and where new balls debut), [[Boss fight]] 20%, [[Free-for-all]] 20%, [[Tournament]] 20%. Until enough balls have had their 1v1 debut, Boss fight / Free-for-all / Tournament fall back to a Math duel automatically (a tournament needs 8 debuted balls).
 
 **Picking matchups:** a math story people get instantly.

@@ -25,6 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
 import { isFilmPause } from './katha/store.js';
+import { HELD_BY, isDrawPause, wakeDrawn } from './render/toon/remote.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
@@ -190,6 +191,7 @@ async function tick(): Promise<boolean> {
     else if (verdicts.length >= 4) void report(`reviewer_rate:${ch.id}`, 'Video quality', 'ok', `${ch.name}: the reviewer passed ${verdicts.length - rejected} of the last ${verdicts.length} videos.`, undefined, ch.id);
   }
 
+  await wakeDrawn().catch((e) => console.error('waking drawn episodes failed', e));
   // make one video per tick (user prompts first, thanks to priority)
   const { data: claimed } = (failing.size === chans.length && chans.length) || !(await canMake()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
@@ -205,6 +207,7 @@ async function tick(): Promise<boolean> {
         // no reviewer available (e.g. AI usage limit): never post unreviewed; try again next run
         // a film that isn't finished yet lets the other channels go first, then goes on where it stopped
         if (isFilmPause(e)) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+        else if (isDrawPause(e)) await db.from('posts').update({ status: 'rendering', locked_by: HELD_BY }).eq('id', post.id); // other machines draw it (render/toon/remote.ts)
         else if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
         else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
@@ -219,7 +222,7 @@ async function tick(): Promise<boolean> {
     try { busy = (await repairEngines((runDeadline - Date.now()) / 60_000)) || busy; } catch (e) { if (!isPlanLimit(e)) console.error('engine repair failed', e); }
   }
 
-  // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
+  // keep the video bucket under the free 1 GB (no-op unless 2 hours have passed)
   await cleanupStorage();
 
   // story channels: every character has a portrait on the dashboard (new and changed designs are drawn here)
