@@ -8,7 +8,7 @@ One comic episode, from its plan (JSON, or a .py film with EP and shot_<id> func
 """
 import argparse, inspect, json, math, os, re, subprocess, sys, textwrap, traceback
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from timeline import timeline, room, room_for
+from timeline import timeline, room
 import tvset as TV
 QUIET = 1.5      # seconds a new channel gets to be seen (the way into the picture included) before anything big happens
 
@@ -63,7 +63,7 @@ def main():
             n = a.per; d = q['t1']-q['t0']; hits = [e['t']+.05 for e in fx if e['shot'] == s['id'] and e['k'] in ('impact','word')]; fr = sorted({min(F(q['t1'])-1, F(q['t0']+.04+(d-.08)*i/max(1,n-1))) for i in range(n)}); [os.remove(f'{a.out}/look/{f:04d}.exr') for f in fr if os.path.exists(f'{a.out}/look/{f:04d}.exr')]; G.render(fr, f'{a.out}/look'); ims = []
             for f in fr: im = L.frame(f); ims.append(cv2.resize(im[...,::-1], (360,640), interpolation=cv2.INTER_AREA))
             sh = np.concatenate(ims, 1); cv2.rectangle(sh, (0,0), (250,26), (0,0,0), -1); cv2.putText(sh, f"{s['id']}  {q['t0']:.1f}-{q['t1']:.1f}s", (6,19), 0, .55, (255,255,255), 1, cv2.LINE_AA); p = f"{a.out}/sheet-{s['id']}.jpg"; cv2.imwrite(p, sh, [1,88]); sheets.append(p); g = [im.mean() for im in ims]; mv = float(np.mean([np.abs(ims[i].astype(float)-ims[i-1]).mean() for i in range(1,len(ims))])) if len(ims) > 1 else 0
-            notes = ['passes through: '+c for c in G.CLASH.get(s['id'], [])]; (min(g) < 14) and notes.append('nearly black picture'); early = QUIET if q is tl['shots'][0] or q['flip'] else 0; soon = sorted([(e['t']-q['t0'], e.get('text') or e['k']) for e in fx if e['shot'] == s['id'] and (e['k'] in ('impact','burst') or e['k'] == 'word' and not e['small'])]+[(l['t']-q['t0'], l['text']) for l in tl['lines'].values() if l['shot'] == s['id']]); notes += [f'too early: "{w}" comes {x:.2f} s after the channel comes on. Before {early} s the scene is only set up' for x, w in soon if x < early-.02]; ns = sum(e['k'] == 'sfx' and e['shot'] == s['id'] for e in fx); most = room_for(q['t1']-q['t0']); (ns > most) and notes.append(f'{ns} sound effects in {q["t1"]-q["t0"]:.1f} s is noise: keep the {most} that matter most, the mixer throws the rest away'); (mv < 2.2) and notes.append('almost nothing moves in this shot'); rep.append({'id': s['id'], 'sheet': p, 'moves': round(mv,1), 'notes': notes})
+            notes = ['passes through: '+c for c in G.CLASH.get(s['id'], [])]; (min(g) < 14) and notes.append('nearly black picture'); early = QUIET if q is tl['shots'][0] or q['flip'] else 0; soon = sorted([(e['t']-q['t0'], e.get('text') or e['k']) for e in fx if e['shot'] == s['id'] and (e['k'] in ('impact','burst') or e['k'] == 'word' and not e['small'])]+[(l['t']-q['t0'], l['text']) for l in tl['lines'].values() if l['shot'] == s['id']]); notes += [f'too early: "{w}" comes {x:.2f} s after the channel comes on. Before {early} s the scene is only set up' for x, w in soon if x < early-.02]; (mv < 2.2) and notes.append('almost nothing moves in this shot'); rep.append({'id': s['id'], 'sheet': p, 'moves': round(mv,1), 'notes': notes})
         big = []
         for i in range(0, len(sheets), 3):      # three strips on a picture: fewer pictures to open
             r = [cv2.imread(p) for p in sheets[i:i+3]]; w = max(x.shape[1] for x in r); r = [cv2.copyMakeBorder(x, 0, 6, 0, w-x.shape[1], cv2.BORDER_CONSTANT) for x in r]; p = f'{a.out}/look-{i//3}.png'; cv2.imwrite(p, np.concatenate(r)); big.append(p)

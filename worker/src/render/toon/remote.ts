@@ -10,7 +10,7 @@ import { db } from '../../db.js';
 import { tidy, type Episode } from './film.js';
 
 /** Bump when the drawing, the sound or the voices change (formats/index.ts RENDER_VERSIONS). */
-export const TOON_VERSION = 'toon-3';
+export const TOON_VERSION = 'toon-4';
 export const HELD_BY = 'drawing';
 /** A drawing that was asked for this long ago is lost: a run takes about an hour. */
 const LOST = 170 * 60_000, TRIES = 3;
