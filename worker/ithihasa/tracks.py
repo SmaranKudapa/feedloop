@@ -1,5 +1,5 @@
 """The soundtracks of Ithihasa: composed pieces, each in a raga that carries its feeling, played by real recorded instruments (music/: all public domain,
-CC0: Versilian Community Sample Library, VSCO 2 Community Edition, Sonic Pi's tabla). A piece can have any length: its parts loop, the last bar rings out.
+CC0: Versilian Community Sample Library, VSCO 2 Community Edition, Sonic Pi's tabla). A piece can have any length: its parts loop and change from round to round, and the last bar rings out.
     bed(m, t0, t1, 'war')           lay a piece between two moments of a film (names: TRACKS)
     python3 tracks.py <folder> [name ...]   writes every piece as a sound file, to listen to
 A melody is written in sargam: S r R g G m M P d D n N (small = the flat one, M = the sharp fourth), ' an octave up, , one down, then how many beats, then an ornament:
@@ -44,8 +44,11 @@ class Piece:
         i = int(max(0, t) * SR); x = x[:max(0, s.n - i)]; b = s.dry if dry else s.b; b[i:i + len(x), 0] += x * g * np.cos((pan + 1) * np.pi / 4) * 1.2; b[i:i + len(x), 1] += x * g * np.sin((pan + 1) * np.pi / 4) * 1.2
 def tune(P, i, s, b, sa, t0=0., g=.2, pan=0., oct=0, legato=1.0, rest=0., vib=.10, a=.03, r=.22, once=False, sitar=False, double=None, swell=0., glide=.085, until=None):
     """A melody. Played notes run into each other: each one starts at the pitch of the one before and slides, the way a voice or a bamboo flute does."""
-    N_ = parse(s); t, prev, end = t0, None, min(P.T, until or 1e9); k = 0; held = i in HELD
+    N_ = parse(s); t, prev, end = t0, None, min(P.T, until or 1e9); k = turn = 0; held = i in HELD; len_ = (sum(d for _, d, _ in N_) + rest) * b; long = len_ > 12
     while t < end - .05:
+        # a long scene: the tune first as it is, then with its shadow an octave away, then it is silent for a round and only the others play
+        if long and turn % 3 == 2: t += len_; turn += 1; prev = None; continue
+        shade = double if double is not None else (12 if oct <= 0 else -12) if long and turn % 3 == 1 else None; turn += 1
         for n, d, o in N_:
             if t >= end - .05: break
             if n is not None:
@@ -54,7 +57,7 @@ def tune(P, i, s, b, sa, t0=0., g=.2, pan=0., oct=0, legato=1.0, rest=0., vib=.1
                 y = note(i, m, dur, bend, a, r if held else max(r, 1.0), vib if held and dur > .35 else 0., k); y = sitar_(y, m) if sitar else y; vel = 1 + .12 * R_.uniform(-1, 1) + (.12 if abs((t - t0) / b % 4) < .1 else 0)
                 if swell: u = np.linspace(0, 1, len(y)); y = y * (1 - swell + swell * np.sin(np.pi * u) ** .7 * 1.3)
                 P.put(y, t + R_.uniform(0, .008), g * vel, pan)
-                if double is not None: P.put(note(i, m + double, dur, bend, a, r, vib, k + 1), t + .012, g * .5, -pan)
+                if shade is not None: P.put(note(i, m + shade, dur, bend, a, r, vib, k + 1), t + .012, g * .5, -pan)
                 prev = m
             else: prev = None
             t += d * b; k += 1
