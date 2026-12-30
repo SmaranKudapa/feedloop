@@ -124,5 +124,5 @@ def music(k, quiet=(), tune='bounce', bpm=104):
 
 
 def mix(k):
-    e = np.convolve(np.abs(k.v), np.ones(4800) / 4800, 'same'); duck = 1 - .42 * np.clip(e * 10, 0, 1)
+    e = np.convolve(np.abs(k.v), np.ones(4800) / 4800, 'same'); duck = 1 - .56 * np.clip(e * 10, 0, 1)
     return np.tanh((k.fx * .78 * duck + k.mu * duck + k.v * 1.15) * 1.05), k.fx * .78 * duck + k.mu * duck
