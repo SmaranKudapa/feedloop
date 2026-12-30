@@ -1,3 +1,4 @@
+import { searchTags } from '../ithihasa/plan.js';
 import { createReadStream } from 'node:fs';
 import { google } from 'googleapis';
 import { config } from '../config.js';
@@ -22,7 +23,8 @@ export async function checkYouTube(acct: PlatformAccount): Promise<boolean> {
 
 export async function publishYouTube(acct: PlatformAccount, post: Post, file: string): Promise<PublishResult> {
   const yt = client(acct);
-  const tags = (post.hashtags ?? []).map((h) => h.replace(/^#/, ''));
+  // names of characters and events first (Ithihasa); YouTube takes 500 characters of tags in all
+  let room = 460; const tags = [...searchTags((post.spec?.custom as any)?.ithihasa?.plan?.search), ...(post.hashtags ?? []).map((h) => h.replace(/^#/, ''))].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i && (room -= t.length + 3) > 0);
   const episode = !!(post.spec?.custom as any)?.ithihasa?.master, at = (post as { publish_at?: string }).publish_at; // a weekly episode is a normal wide video; at = goes public then
   const title = episode ? `${post.title ?? 'Episode'}`.slice(0, 100) : `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
   const description = `${post.caption ?? ''}\n\n${(post.hashtags ?? []).join(' ')}`.trim();

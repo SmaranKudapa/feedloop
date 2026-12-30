@@ -16,6 +16,7 @@ import { keepDrawings } from '../katha/store.js';
 import { forgetTake, isStudioWait } from '../studio/record.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { handOver } from '../ithihasa/film.js';
+import { searchText } from '../ithihasa/plan.js';
 import { readKept } from '../ithihasa/store.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { linkPlannedSeries } from '../series.js';
@@ -272,6 +273,7 @@ export function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
   if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  const names = searchText((spec.custom as any)?.ithihasa?.plan?.search); if (names) lines.push('', names); // Ithihasa: characters and famous events, so people find it
   if (isToon(spec)) lines.push('Voices are AI generated.');
   if (isKatha(spec)) lines.push('⚡ Contains flashing images. Instrument samples: FluidR3 GM (CC BY 3.0), VCSL (CC0).');
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
@@ -279,5 +281,5 @@ export function captionFor(caption: string, spec: SimSpec) {
   if (extra.includes('#ad')) lines[0] = `#ad ${lines[0]}`; // campaigns want the paid label first, where nobody can miss it
   lines.push(...extra.filter((l) => l !== '#ad'));
   if (spec.stat?.source) lines.push(`Data: ${spec.stat.label} (${spec.stat.source})`);
-  return lines.filter(Boolean).join('\n');
+  return lines.filter((l) => l || names).join('\n');
 }

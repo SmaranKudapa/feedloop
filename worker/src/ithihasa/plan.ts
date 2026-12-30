@@ -4,9 +4,11 @@ import { NARRATOR, person, voiceOf, CAST, MOODS, type Speaker } from './voices.j
 export interface IthihasaLine { text: string; who?: string; mood?: string; how?: string }
 export interface IthihasaShot { name: string; see: string; camera: string; sound: string; line: number | null; job: 'hook' | 'story' | 'comedy' | 'spectacle' | 'climax' | 'lesson' | 'ending' }
 export interface IthihasaSource { claim: string; where: string; url: string; status: 'original' | 'later telling' | 'our staging' }
+/** What people type into YouTube: goes into the description and the tags of every video (Smaran, Dec 30 2026). */
+export interface Search { people: string[]; events: string[] }
 export interface IthihasaPlan {
   story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; spectacle: string[];
-  lines: IthihasaLine[]; speakers?: Speaker[]; shots: IthihasaShot[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; ends_on: string;
+  search?: Search; lines: IthihasaLine[]; speakers?: Speaker[]; shots: IthihasaShot[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; ends_on: string;
   series?: { title: string; part: number; /** how the part is called when it is not an episode: "Verse 5" */ label?: string } | null;
 }
 export const FORMAT_SHORT = 'ithihasa_short';
@@ -14,12 +16,20 @@ export const FORMAT_SHORT = 'ithihasa_short';
 export const SHORT = { words: [70, 118] as const, lines: [6, 12] as const, shots: [11, 17] as const };
 
 const str = (description: string) => ({ type: 'string', description });
+const searchSchema = { type: 'object', required: ['people', 'events'], description: 'what people search for on YouTube; it goes into the description', properties: {
+  people: { type: 'array', items: { type: 'string' }, description: 'everybody in this video whom people know by name, the most famous first, each with the other common spelling in brackets when there is one: "Karna (Karn)", "Bhima (Bheem)", "Garuda"; 2 to 12' },
+  events: { type: 'array', items: { type: 'string' }, description: 'the famous events, places and things of this story by the names people search for: "Draupadi Swayamvara", "Kurukshetra War", "Samudra Manthan (churning of the ocean)", "Janamejaya\'s snake sacrifice (Sarpa Satra)"; only what is really in the video or what it directly leads to; 1 to 8' } } };
+/** The line under every description: who is in it and which famous events. */
+export const searchText = (s?: Search) => (s ? [s.people.length ? `Characters: ${s.people.slice(0, 12).join(', ')}` : '', s.events.length ? `Events: ${s.events.slice(0, 8).join(', ')}` : ''].filter(Boolean).join('\n') : '');
+/** The same names as tags, plain, each spelling on its own. */
+export const searchTags = (s?: Search) => [...new Set((s ? [...s.people, ...s.events] : []).flatMap((x) => x.split(/[()]/)).map((x) => x.trim()).filter((x) => x.length > 2 && x.length <= 30))];
+const unsearchable = (s?: Search) => (!s || s.people.length < 2 || !s.events.length ? ['"search" needs at least two characters and one famous event by the names people search for'] : []);
 export const planSchema = {
   type: 'object', required: ['title', 'hook', 'caption', 'hashtags', 'why_viral', 'predicted_score', 'plan'],
   properties: {
     title: str('YouTube title, under 60 characters, makes people need to know; never tells the ending'), hook: str('the promise of the first second, max 9 words'), caption: str('1-2 lines, no hashtags, names the source text (e.g. "From the Mahabharata, Vana Parva")'), hashtags: { type: 'array', items: { type: 'string' } }, why_viral: str('one sentence'), predicted_score: { type: 'number' },
-    plan: { type: 'object', required: ['story', 'epic', 'title_card', 'hero', 'wants', 'stakes', 'lesson', 'comedy', 'spectacle', 'lines', 'shots', 'sources', 'sounds', 'ends_on'], properties: {
-      story: str('the story in one plain sentence'), epic: str('the text it comes from: Ramayana, Mahabharata, Hanuman Chalisa'), title_card: { type: 'array', items: { type: 'string' }, description: 'the title on screen, one or two short lines, max 18 letters each' },
+    plan: { type: 'object', required: ['story', 'epic', 'title_card', 'hero', 'wants', 'stakes', 'lesson', 'comedy', 'spectacle', 'lines', 'shots', 'sources', 'sounds', 'ends_on', 'search'], properties: {
+      search: searchSchema, story: str('the story in one plain sentence'), epic: str('the text it comes from: Ramayana, Mahabharata, Hanuman Chalisa'), title_card: { type: 'array', items: { type: 'string' }, description: 'the title on screen, one or two short lines, max 18 letters each' },
       hero: str('who, and one human thing about them'), wants: str('what they want, concretely'), stakes: str('what is lost if they fail'), lesson: str('what it teaches, in under 12 plain words, growing out of what happens'), comedy: str('the funny moment: who, the setup, the turn, whose face we cut to. Never at the expense of a god or saint'), spectacle: { type: 'array', items: { type: 'string' }, description: 'at least three moments people will rewatch, each a picture nobody has seen before' },
       lines: { type: 'array', items: { type: 'object', required: ['text'], properties: { text: str('what the narrator says: one or two short spoken sentences') } } },
       shots: { type: 'array', items: { type: 'object', required: ['name', 'see', 'camera', 'sound', 'line', 'job'], properties: { name: str('one lowercase word, unique: used as a function name'), see: str('exactly what happens on screen, second by second: who, where, what they do with their body and face, light and colour'), camera: str('size, angle and move, different from the shot before'), sound: str('music mood and the noises we hear'), line: { type: ['integer', 'null'], description: 'number of the spoken line (0 = first) that starts in this shot, or null' }, job: { type: 'string', enum: ['hook', 'story', 'comedy', 'spectacle', 'climax', 'lesson', 'ending'] } } } },
@@ -40,6 +50,7 @@ export function problems(p: IthihasaPlan, slack = 0): string[] {
   if (placed.some((x, i) => i && x <= placed[i - 1])) out.push('the lines must be spoken in order');
   const names = p.shots.map((s) => s.name); if (new Set(names).size !== S || names.some((x) => !/^[a-z][a-z0-9_]*$/.test(x))) out.push('every shot needs its own one-word lowercase name');
   for (const j of ['hook', 'comedy', 'climax', 'lesson'] as const) if (!p.shots.some((s) => s.job === j)) out.push(`no shot does the job "${j}"`);
+  if (p.search) out.push(...unsearchable(p.search));
   if (p.spectacle.length < 3) out.push('needs three moments of spectacle');
   if (!p.sources.length || p.sources.some((s) => s.status !== 'our staging' && !/^https?:\/\//.test(s.url))) out.push('every claim from a text needs the page it was checked on');
   if (p.lines.some((l) => l.text.split(/(?<=[.!?])\s+/).some((x) => x.split(/\s+/).length > 22))) out.push('a spoken sentence is longer than 22 words');
@@ -57,7 +68,7 @@ export const scriptText = (p: IthihasaPlan) => p.shots.map((s, i) => `${i + 1}. 
 export const FORMAT_EPISODE = 'ithihasa_episode';
 export interface IthihasaChapter { title: string; purpose: string; question: string; where: string; change: string; lines: IthihasaLine[]; shots: IthihasaShot[]; spectacle: string[]; comedy: string; view: string; ends_on: string }
 export interface IthihasaEpisode {
-  kind: 'episode'; speakers?: Speaker[]; story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; set_piece: string; look: string; motif: string; ends_on: string;
+  kind: 'episode'; search?: Search; speakers?: Speaker[]; story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; set_piece: string; look: string; motif: string; ends_on: string;
   chapters: IthihasaChapter[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; next: string; /** planned length */ minutes?: number; series?: { title: string; part: number; /** how the part is called when it is not an episode: "Verse 5" */ label?: string } | null;
 }
 /** Per chapter. An episode is a balance of three things (Smaran, Dec 30 2026): what the characters say, what the narrator tells, and what is only shown, with nothing but sounds and music. talk: the share of the time with any speech in it, from .. to; told: the narrator's share, from .. to; the rest has no words. quiet: a chapter has at least one stretch of so many shots in a row without a word. */
@@ -78,8 +89,8 @@ export const chapterSchema = { type: 'object', required: ['title', 'purpose', 'q
 export const episodeSchema = {
   type: 'object', required: ['title', 'hook', 'caption', 'hashtags', 'why_viral', 'predicted_score', 'plan'],
   properties: { ...planSchema.properties, title: str('YouTube title, under 70 characters, makes people need to know; never tells the ending'), caption: str('2-3 sentences for the description, no hashtags, names the source text and the parvas or kandas'),
-    plan: { type: 'object', required: ['story', 'epic', 'title_card', 'hero', 'wants', 'stakes', 'lesson', 'comedy', 'set_piece', 'look', 'motif', 'ends_on', 'chapters', 'sources', 'sounds', 'next', 'speakers'], properties: {
-      story: str('the episode in one plain sentence'), epic: str('Ramayana or Mahabharata'), title_card: (planSchema.properties as any).plan.properties.title_card, hero: str('who, and one human thing about them'), wants: str('what they want, concretely'), stakes: str('what is lost if they fail; it grows from chapter to chapter'), lesson: str('what it teaches, in under 14 plain words, earned by what happens'), comedy: str('the running joke or comic figure: who, how it comes back, how it pays off. Never at the expense of a god or saint'),
+    plan: { type: 'object', required: ['story', 'epic', 'title_card', 'hero', 'wants', 'stakes', 'lesson', 'comedy', 'set_piece', 'look', 'motif', 'ends_on', 'chapters', 'sources', 'sounds', 'next', 'speakers', 'search'], properties: {
+      search: searchSchema, story: str('the episode in one plain sentence'), epic: str('Ramayana or Mahabharata'), title_card: (planSchema.properties as any).plan.properties.title_card, hero: str('who, and one human thing about them'), wants: str('what they want, concretely'), stakes: str('what is lost if they fail; it grows from chapter to chapter'), lesson: str('what it teaches, in under 14 plain words, earned by what happens'), comedy: str('the running joke or comic figure: who, how it comes back, how it pays off. Never at the expense of a god or saint'),
       set_piece: str('the one grand scene people will talk about: which chapter, what happens, why it is huge'), look: str('colours and light of the episode and how they change with the story'), motif: str('one object or picture that returns in every chapter and means something else at the end'), ends_on: str('the last picture of the episode and what it does to the viewer: a cliffhanger, a hook, or a rest'),
       chapters: list(chapterSchema), sources: sourceSchema, sounds: soundSchema, next: str('the question the next episode of the series will answer'),
       speakers: list({ type: 'object', required: ['who', 'voice'], properties: { who: str('the name as in the lines'), voice: { type: 'string', enum: Object.keys(CAST), description: 'which of THE VOICES' } } }, 'everybody who speaks, without the narrator'),
@@ -97,6 +108,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   if (e.speakers && told < most(CHAPTER.told[0]) * (1 - slack)) out.push(`the narrator is hardly there: ${told} words, at least ${most(CHAPTER.told[0])}; he opens a door now and then, says what no picture can, and tells the lesson`);
   if (e.speakers) e.chapters.forEach((c, i) => { let run = 0, best = 0; for (const s of c.shots) { run = s.line == null ? run + 1 : 0; best = Math.max(best, run); } if (best < CHAPTER.quiet) out.push(`chapter ${i + 1}: nowhere ${CHAPTER.quiet} shots in a row without a word; show something with only sounds and music`); });
   if (told > most(CHAPTER.told[1]) * (1 + slack)) out.push(`the narrator talks too much: ${told} words, at most ${most(CHAPTER.told[1])}; let the characters say it or show it`);
+  if (e.search) out.push(...unsearchable(e.search));
   // an episode written before the characters had voices (no speakers) stays as it is
   if (e.speakers) {
     if (all - told < all * 0.5 * (1 - slack)) out.push(`the characters speak only ${all - told} of ${all} words; at least half belongs to them`);
