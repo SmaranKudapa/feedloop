@@ -1,0 +1,164 @@
+name: edit-test
+'on':
+  push:
+    branches:
+    - edit-test
+permissions:
+  contents: read
+jobs:
+  run:
+    if: '!contains(github.event.head_commit.message, ''[skip]'')'
+    runs-on: ubuntu-latest
+    outputs:
+      toon: test
+      toon_tries: '1'
+      toon_runs: '52755088288'
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/upload-artifact@v4
+      with:
+        name: toon-brief
+        path: try
+        retention-days: 1
+  toon-voice:
+    needs: run
+    if: needs.run.outputs.toon != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/download-artifact@v4
+      with:
+        name: toon-brief
+        path: brief
+    - if: needs.run.outputs.toon_runs != ''
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUNS: ${{ needs.run.outputs.toon_runs }}
+      run: "for r in $RUNS; do\n  n=$(gh api \"repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts?per_page=100\" --jq '[.artifacts[] | select(.expired == false) | .name] | unique | map(select(test(\"^toon-(part-[0-7]|voice|brief)$\"))) | length' || echo 0)\n  if [ \"$n\" = 10 ]; then gh run download \"$r\" -R \"$GITHUB_REPOSITORY\" -n toon-brief -D \"old/$r/brief\" && gh run download \"$r\" -R \"$GITHUB_REPOSITORY\" -n toon-voice -D \"old/$r/voice\" || rm -rf \"old/$r\"; fi\ndone\n"
+    - id: keep
+      run: pip install -q numpy soundfile && mkdir -p old && python worker/scripts/toon/reuse.py voices brief voice old >> $GITHUB_OUTPUT
+    - if: steps.keep.outputs.need == 'true'
+      run: (sudo apt-get install -y -qq ffmpeg sox || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox)) > /dev/null
+    - if: steps.keep.outputs.need == 'true'
+      run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1 faster-whisper soundfile
+    - if: steps.keep.outputs.need == 'true'
+      run: cd worker/scripts/toon && python voice.py $GITHUB_WORKSPACE/voice/todo.json $GITHUB_WORKSPACE/voice
+    - run: python worker/scripts/toon/reuse.py plan brief voice old
+    - uses: actions/upload-artifact@v4
+      with:
+        name: toon-voice
+        path: voice
+        retention-days: 14
+        if-no-files-found: error
+  toon-draw:
+    needs:
+    - run
+    - toon-voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        part:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - uses: actions/download-artifact@v4
+      with:
+        name: toon-brief
+        path: brief
+    - uses: actions/download-artifact@v4
+      with:
+        name: toon-voice
+        path: voice
+    - run: (sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1)) > /dev/null
+    - run: pip install -q bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR soundfile
+    - env:
+        PART: ${{ matrix.part }}/8
+      run: 'cd worker/scripts/toon
+
+        python toon.py render $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice --part $PART --size 80
+
+        python toon.py room $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice --part $PART
+
+        '
+    - uses: actions/upload-artifact@v4
+      with:
+        name: toon-part-${{ matrix.part }}
+        path: out
+        retention-days: 14
+        compression-level: 1
+        if-no-files-found: error
+  toon-join:
+    needs:
+    - run
+    - toon-voice
+    - toon-draw
+    if: always() && needs.run.outputs.toon != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: read
+    env:
+      DRAWN: ${{ needs.toon-draw.result == 'success' }}
+    steps:
+    - if: env.DRAWN == 'true'
+      uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - if: env.DRAWN == 'true'
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - if: env.DRAWN == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        name: toon-brief
+        path: brief
+    - if: env.DRAWN == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        name: toon-voice
+        path: voice
+    - if: env.DRAWN == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        path: out
+        pattern: toon-part-*
+        merge-multiple: true
+    - if: env.DRAWN == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: '. voice/runs.txt
+
+        for r in $runs; do gh run download "$r" -R "$GITHUB_REPOSITORY" -p ''toon-part-*'' -D "old/$r"; done
+
+        '
+    - if: env.DRAWN == 'true'
+      run: (sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra)) > /dev/null
+    - if: env.DRAWN == 'true'
+      run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile && python worker/scripts/toon/reuse.py copy brief voice old out && rm -rf old && cd worker/scripts/toon && python toon.py finish $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice
+    - run: mkdir -p toon-out && cp out/video.mp4 out/timeline.json out/sound.json voice/voice.json voice/have.json toon-out/ && ls out/frames | wc -l && git config user.name t && git config user.email t@users.noreply.github.com && git add -f toon-out && git commit -qm "episode [skip]" && git push https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY HEAD:edit-test
