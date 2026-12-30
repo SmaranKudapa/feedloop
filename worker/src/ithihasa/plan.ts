@@ -114,6 +114,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
     if (all - told < all * 0.5 * (1 - slack)) out.push(`the characters speak only ${all - told} of ${all} words; at least half belongs to them`);
     if (who.length < 3) out.push(`only ${who.length} characters speak; at least three do`);
     const mute = who.filter((x) => !voiceOf(x, e.speakers)); if (mute.length) out.push(`no voice in "speakers" for: ${mute.join(', ')}`);
+    const by = new Map<string, string[]>(); for (const x of who) { const v = voiceOf(x, e.speakers); if (v) by.set(v, [...(by.get(v) ?? []), x]); } for (const [v, l] of by) if (l.length > 1) out.push(`${l.join(' and ')} have the same voice (${v}); in one episode everybody sounds different: give all but one another of THE VOICES`);
     const sexes = new Set(who.map((x) => CAST[voiceOf(x, e.speakers) ?? '']?.sex)); if (!sexes.has('female')) out.push('no woman speaks: give a woman of this story her own lines (a queen, a mother, a goddess, a maid who saw it)');
     if (e.chapters.filter((c) => c.lines.some((l) => person(l.who) !== NARRATOR)).length < n - 1) out.push('in all chapters but one, somebody in the story speaks');
   }

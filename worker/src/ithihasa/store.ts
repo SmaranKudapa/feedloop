@@ -103,6 +103,8 @@ export async function readKept(channel: Channel, post: Post, spec: SimSpec): Pro
     const out = { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, plan: now, checked: true, problems: [...news, ...(e.problems ?? [])] } } } as SimSpec; await db.from('posts').update({ spec: out }).eq('id', post.id); await run.ok(news.length ? 'The script was corrected before it goes on being filmed.' : 'The script is right.'); return out;
   } catch (x) { await run.fail(x); throw x; }
 }
+/** The title without the series and number the writer may have put behind it: the code adds them. */
+const bare = (t: string, series: string) => t.split(/\s*[|·]\s*/).filter((x, i) => !i || !(x.toLowerCase().includes(series.toLowerCase()) || /\bep(isode)?\.? ?\d+/i.test(x))).join(' | ').trim();
 export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   if (isEpisodePost(post.spec)) return planEpisode(channel, post, run);
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
@@ -136,7 +138,7 @@ export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?
   const at = part, line = series ?? (at && before ? { title: at.title, ...(await standingOf(channel, at.title, post.id)) } : null);
   const record = await writeRecord({ series: at?.title ?? '', part: at?.part ?? 0, key: at ? line?.part?.key ?? (redo?.spec as any)?.custom?.ithihasa?.record?.key ?? '' : '', title: d.title, script: scriptText(d.plan), past: line?.past ?? [], meta });
   const set = settingsOf(channel), plan: IthihasaPlan = { ...d.plan, series: part }, note = plan.sources.some((s) => s.status === 'later telling') ? '\nSome details come from later tellings.' : '';
-  const idea = { title: part ? `${d.title} | ${part.title} ${part.label ?? part.part}`.slice(0, 95) : d.title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${note}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
+  const idea = { title: part ? `${bare(d.title, part.title)} | ${part.title} ${part.label ?? part.part}`.slice(0, 95) : d.title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${note}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
   const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, ithihasa: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, checked: true, record } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
 }
@@ -221,7 +223,7 @@ ${voicesText(before)}
   // who speaks with which voice, fixed here: the cast and earlier parts win over what the script chose
   plan.speakers = [...new Set(plan.chapters.flatMap((c) => c.lines.map((l) => person(l.who))))].filter((x) => x !== NARRATOR).map((who) => ({ who, voice: voiceOf(who, d.plan.speakers, before) ?? 'steady' }));
   const record = await writeRecord({ series: s.title, part, key: here.part?.key ?? '', title: d.title, script: `${episodeText(plan)}\nLook: ${plan.look}\nReturning object: ${plan.motif}\nThe next part answers: ${plan.next}`, past: here.past, meta });
-  const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = `${d.title} | ${s.title} Ep. ${part}`.slice(0, 98);
+  const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = `${bare(d.title, s.title)} | ${s.title} Ep. ${part}`.slice(0, 98);
   const idea = { title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${later}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
   const spec = { template: FORMAT_EPISODE, hook: d.hook, durationSec: Math.round(episodeSeconds(plan)), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title, ithihasa: { episode: true, series: s.title, plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, checked: true, chapters: plan.chapters.map(() => ({})), record: { ...record, voices: plan.speakers } } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };

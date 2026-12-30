@@ -180,9 +180,98 @@
     200,
     370
    ]
+  },
+  "minister": {
+   "sex": "male",
+   "like": "sixties, dry careful old courtier, worried, precise",
+   "design": "Indian man, sixty, a dry, careful, slightly hoarse voice in his natural middle register, natural Indian English accent, a worried old court minister who chooses every word, precise and sorry.",
+   "calm": "My king, I have served your family for forty years. I have never lied to you, and I will not begin today.",
+   "hz": [
+    85,
+    165
+   ]
+  },
+  "priest": {
+   "sex": "male",
+   "like": "fifties, stern, round, ceremonial voice",
+   "design": "Indian man, fifty-five, a round, firm, resonant voice, natural Indian English accent, a stern head priest used to being obeyed, slow, exact, ceremonial.",
+   "calm": "The fire is ready. The words have been spoken. Nobody leaves this place until it is done, and nobody comes in.",
+   "hz": [
+    80,
+    160
+   ]
+  },
+  "storyteller": {
+   "sex": "male",
+   "like": "eighty, warm smiling grandfather, unhurried",
+   "design": "Indian man, eighty, a warm, soft, smiling, slightly shaky grandfather's voice, natural Indian English accent, wise, unhurried, kind, loves to tell a story.",
+   "calm": "Come closer, all of you. This story is older than the mountains, and I was there when it began.",
+   "hz": [
+    80,
+    165
+   ]
+  },
+  "soldier": {
+   "sex": "male",
+   "like": "thirties, gruff loud guard, simple, good-hearted",
+   "design": "Indian man, thirty-five, a gruff, rough, loud soldier's voice, natural Indian English accent, simple, blunt, good-hearted, a palace guard.",
+   "calm": "Halt! Who goes there? Nobody told me about any visitors. Nobody ever tells me anything.",
+   "hz": [
+    95,
+    180
+   ]
+  },
+  "youth": {
+   "sex": "male",
+   "like": "eighteen, fiery, quick, hot-headed",
+   "design": "Indian young man, eighteen, a clear, quick, fiery voice, natural Indian English accent, hot-headed, proud, full of feeling.",
+   "calm": "You call that fair? I do not care who he is. If he will not say sorry, then I will make him.",
+   "hz": [
+    110,
+    220
+   ]
+  },
+  "merchant": {
+   "sex": "male",
+   "like": "forties, cheerful, brisk, clever tradesman",
+   "design": "Indian man, forty-five, a cheerful, brisk, nasal, lively voice, natural Indian English accent, a clever travelling healer and trader, friendly, always calculating.",
+   "calm": "Good morning, good morning! A fine day for business. Tell me what hurts, and I will tell you what it costs.",
+   "hz": [
+    100,
+    200
+   ]
+  },
+  "queen": {
+   "sex": "female",
+   "like": "thirties, cool, elegant, sharp, commanding",
+   "design": "Indian woman, thirty-five, a cool, elegant, clear, commanding voice, natural Indian English accent, a proud queen, sharp, controlled, dangerous when she is quiet.",
+   "calm": "I asked for one thing, and you gave me your word. Are the promises of kings so cheap now?",
+   "hz": [
+    165,
+    270
+   ]
+  },
+  "maid": {
+   "sex": "female",
+   "like": "twenties, lively, warm, talkative",
+   "design": "Indian woman, twenty-five, a lively, warm, quick, talkative voice, natural Indian English accent, a palace maid, friendly, curious, a little breathless.",
+   "calm": "You will not believe what I just heard! No, sit down first. The whole kitchen is talking about it.",
+   "hz": [
+    180,
+    310
+   ]
   }
  },
- "approved": ["wounded", "dark", "sly", "fire", "mother", "goddess", "gentle_lady", "crone"],
+ "approved": [
+  "wounded",
+  "dark",
+  "sly",
+  "fire",
+  "mother",
+  "goddess",
+  "gentle_lady",
+  "crone"
+ ],
  "people": {
   "rama": "hero",
   "lakshmana": "proud",
