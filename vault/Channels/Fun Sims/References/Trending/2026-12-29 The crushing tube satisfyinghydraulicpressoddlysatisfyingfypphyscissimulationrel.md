@@ -3,19 +3,19 @@ type: "reference"
 niche: "2D Simulations"
 source: "scout"
 url: "https://www.tiktok.com/@gravityrush7/video/7723913589735623966"
-views: 970236
+views: 1709546
 published: "2026-12-27"
-velocity: 18760
-score: 73
+velocity: 22035
+score: 62
 pinned: false
 tags: ["reference","trending"]
 ---
 # The crushing tube #satisfying#hydraulicpress#oddlysatisfying#fyp#physcis#simulation#relaxing#duplication 
 
 - **Link:** https://www.tiktok.com/@gravityrush7/video/7723913589735623966
-- **Views:** 970,236
-- **Views/hour:** 18,760
-- **Viral potential:** 73/100
+- **Views:** 1,709,546
+- **Views/hour:** 22,035
+- **Viral potential:** 62/100
 
 ## Why it works / what to take from it
 Found by the scout. Add your take here; the ideator reads it.
