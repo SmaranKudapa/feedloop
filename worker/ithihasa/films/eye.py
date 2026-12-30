@@ -123,7 +123,7 @@ def last(c, t, d):
 LIBRARY = {'drona\'s grove': dict(kind='place', code='grove', at='teacher:4.4', about='a clearing in the forest: one big tree on the right with a long low bough, hills and a pale sky behind', use="grove(c, cam, t, mood='day')"),
            'the wooden bird': dict(kind='thing', code='woodbird', at='focus:4.6', about='a small carved bird, white head, yellow beak, brown body, green wings', use='woodbird(c, cam, place, t=t)')}
 # who says what: films/eye_say.json. Lines 1-12 are spoken by the people in the picture, and their mouths move by themselves
-SHOTS = [(4.6, opening), (5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .5)]), (3.4, lineup), (3.4, ask, [(2, .3)]), (5.4, sees, [(3, .3)]), (2.8, aside, [(4, .1)]), (8.4, others, [(5, .5), (6, 3.3), (7, 6.2)]), (4.4, ready, [(8, 1.5)]), (7.6, focus, [(9, .5), (10, 2.2), (11, 4.0)]), (2.1, loose, [(12, .1)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(13, .5)]), (6.0, last, [(14, .5)])]
+SHOTS = [(4.6, opening), (6.1, perch, [(0, .5)]), (5.4, teacher, [(1, .5)]), (3.4, lineup), (3.4, ask, [(2, .3)]), (6.2, sees, [(3, .3)]), (2.8, aside, [(4, .1)]), (9.9, others, [(5, .5), (6, 4.35), (7, 7.45)]), (4.4, ready, [(8, 1.5)]), (8.2, focus, [(9, .5), (10, 2.5), (11, 4.0)]), (2.1, loose, [(12, .1)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(13, .5)]), (6.0, last, [(14, .5)])]
 
 def score(m, S, L):
     T = sum(q[0] for q in SHOTS); B = mu.bed; f = m.fx
