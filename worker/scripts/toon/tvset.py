@@ -25,7 +25,7 @@ def state(k, no):
         return f'p{j}-{P[i]}-{nxt}', typed, P[i] == 'OK' and j >= 2, P[i] if j == 1 else None
     return f'd{min(DROP, k-n)}', str(no), True, None
 # ---- drawing (inside Blender) ----
-def scene():
+def scene(label=''):
     import bpy
     from mathutils import Vector
     D = math.radians; S = bpy.data.scenes.new('TV'); col = S.collection; T = {}
@@ -46,7 +46,7 @@ def scene():
         if bump:
             nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = bump; bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .12; bp.inputs['Distance'].default_value = .002; L.new(nz.outputs[0], bp.inputs['Height']); L.new(bp.outputs[0], I['Normal'])
         return m
-    M = dict(body=mat('body',(.72,.13,.015),.28,coat=.6,bump=300), cream=mat('cream',(.62,.50,.33),.38,coat=.3), black=mat('black',(.012,.012,.014),.32), rubber=mat('rubber',(.05,.05,.058),.55), glass=mat('glass',(.006,.007,.008),.10,coat=1), chrome=mat('chrome',(.8,.8,.82),.16,1), wood=mat('wood',(.30,.12,.045),.36,coat=.35,wood=True), wall=mat('wall',(.028,.075,.085),.85,bump=60), stripe=mat('stripe',(.040,.105,.115),.8), skin=mat('skin',(.16,.46,.10),.42,sss=.35,bump=500), nail=mat('nail',(.40,.62,.30),.25,coat=.5), sleeve=mat('sleeve',(.10,.12,.34),.9,bump=250), sleeve2=mat('sleeve2',(.70,.62,.48),.9,bump=250), white=mat('white',(.86,.86,.84),.5), ok=mat('ok',(.75,.035,.02),.35,coat=.4), shade=mat('shade',(1,.52,.20),.8,emit=2.6), leaf=mat('leaf',(.03,.13,.035),.5), pot=mat('pot',(.42,.16,.07),.7), b1=mat('b1',(.35,.05,.04),.7), b2=mat('b2',(.05,.12,.30),.7), b3=mat('b3',(.50,.36,.10),.7), bulb=mat('bulb',(1,.62,.25),.5,emit=14), ink=mat('ink',(.9,.9,.88),.5))
+    M = dict(body=mat('body',(.72,.13,.015),.28,coat=.6,bump=300), cream=mat('cream',(.62,.50,.33),.38,coat=.3), black=mat('black',(.012,.012,.014),.32), rubber=mat('rubber',(.05,.05,.058),.55), glass=mat('glass',(.006,.007,.008),.10,coat=1), chrome=mat('chrome',(.8,.8,.82),.16,1), wood=mat('wood',(.30,.12,.045),.36,coat=.35,wood=True), wall=mat('wall',(.028,.075,.085),.85,bump=60), stripe=mat('stripe',(.040,.105,.115),.8), skin=mat('skin',(.16,.46,.10),.42,sss=.35,bump=500), nail=mat('nail',(.40,.62,.30),.25,coat=.5), sleeve=mat('sleeve',(.10,.12,.34),.9,bump=250), sleeve2=mat('sleeve2',(.70,.62,.48),.9,bump=250), white=mat('white',(.86,.86,.84),.5), ok=mat('ok',(.75,.035,.02),.35,coat=.4), shade=mat('shade',(1,.52,.20),.8,emit=2.6), leaf=mat('leaf',(.03,.13,.035),.5), pot=mat('pot',(.42,.16,.07),.7), b1=mat('b1',(.35,.05,.04),.7), b2=mat('b2',(.05,.12,.30),.7), b3=mat('b3',(.50,.36,.10),.7), bulb=mat('bulb',(1,.62,.25),.5,emit=14), ink=mat('ink',(.9,.9,.88),.5), plate=mat('plate',(.05,.006,.008),.3,coat=.5), name=mat('name',(1,.66,.16),.4,emit=.9))
     def rbox(c, d, m, r=.02, par=None, seg=5, rot=None):
         me = bpy.data.meshes.new('b'); a, b, e = [v/2 for v in d]; V = [(x,y,z) for x in (-a,a) for y in (-b,b) for z in (-e,e)]; me.from_pydata(V, [], [(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]); me.materials.append(M[m]); o = link(bpy.data.objects.new('b', me), par); o.location = c
         if rot: o.rotation_euler = [D(v) for v in rot]
@@ -63,14 +63,15 @@ def scene():
         n, k = 28, 16; V = [(sq[0]*r*math.sin(math.pi*j/k)*math.cos(2*math.pi*i/n), sq[1]*r*math.sin(math.pi*j/k)*math.sin(2*math.pi*i/n), sq[2]*r*math.cos(math.pi*j/k)) for j in range(k+1) for i in range(n)]; F = [(j*n+i,(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n) for j in range(k) for i in range(n)]
         me = bpy.data.meshes.new('s'); me.from_pydata(V, [], F); me.materials.append(M[m]); [setattr(p,'use_smooth',True) for p in me.polygons]; o = link(bpy.data.objects.new('s', me), par); o.location = c; return o
     def text(t, size, loc, par, m='ink', font='DejaVuSans-Bold.ttf'):
-        c = bpy.data.curves.new('t','FONT'); c.body = t; c.size = size; c.align_x = c.align_y = 'CENTER'; c.extrude = .00025; p = f'/usr/share/fonts/truetype/dejavu/{font}'; os.path.exists(p) and setattr(c, 'font', bpy.data.fonts.load(p, check_existing=True)); c.materials.append(M[m]); o = link(bpy.data.objects.new('t', c), par); o.location = loc; return o
+        c = bpy.data.curves.new('t','FONT'); c.body = t; c.size = size; c.align_x = c.align_y = 'CENTER'; c.extrude = .00025; p = font if os.path.isabs(font) else f'/usr/share/fonts/truetype/dejavu/{font}'; os.path.exists(p) and setattr(c, 'font', bpy.data.fonts.load(p, check_existing=True)); c.materials.append(M[m]); o = link(bpy.data.objects.new('t', c), par); o.location = loc; return o
     # the room
     rbox((0,1.10,1.4), (6,.1,3.4), 'wall', .001)
     for i in range(-9,10): rbox((i*.26,1.045,1.4), (.11,.008,3.4), 'stripe', .001)
     rbox((0,.36,.50), (2.5,.80,.10), 'wood', .02); rbox((0,.40,-.10), (2.4,.70,1.12), 'wood', .02); [rbox((x,.045,.12), (.70,.02,.56), 'wood', .012) for x in (-.74,0,.74)]; [ballo((x,.02,.30), .020, 'chrome') for x in (-.45,.28,.45)]
     # the television: screen .80 x .60, centre (0, 0, 1.0), facing -y
     W2, H2 = .40, .30
-    rbox((0,.392,1.0), (1.02,.52,.86), 'body', .07, seg=8)
+    up = .150 if label else 0                          # with a name on it the set is that much taller, above the screen
+    rbox((0,.392,1.0+up/2), (1.02,.52,.86+up), 'body', .07, seg=8)
     def ring(a, b, y0, y1, m, r_o, r_i, n=14):       # a rounded frame around the screen
         def loop(w, h, r, y): return [Vector((sx*(w-r)+r*math.cos(t), y, 1.0+dz+sz*(h-r)+r*math.sin(t))) for sx, sz, t0 in ((1,1,0),(-1,1,90),(-1,-1,180),(1,-1,270)) for t in [D(t0+90*i/n) for i in range(n+1)]]
         dz = 0; L = [loop(a[0], a[1], r_o, y0+.03), loop(a[0], a[1], r_o, y0+.006), loop(a[0]-.008, a[1]-.008, r_o-.004, y0), loop(b[0]+.008, b[1]+.008, r_i+.004, y0), loop(b[0], b[1], r_i, y0+.006), loop(b[0], b[1], r_i, y1)]; k = len(L[0]); me = bpy.data.meshes.new('r'); me.from_pydata([tuple(v) for l in L for v in l], [], [(j*k+i, j*k+(i+1)%k, (j+1)*k+(i+1)%k, (j+1)*k+i) for j in range(len(L)-1) for i in range(k)]); me.materials.append(M[m]); [setattr(p,'use_smooth',True) for p in me.polygons]; return link(bpy.data.objects.new('r', me))
@@ -79,8 +80,12 @@ def scene():
     for j in range(n+1):
         for i in range(n+1): x, z = -1+2*i/n, -1+2*j/n; V.append((x*(W2+.01), .112-.022*(1-(x*x+z*z)/2), 1.0+z*(H2+.01)))
     F = [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(n) for i in range(n)]; me = bpy.data.meshes.new('g'); me.from_pydata(V, [], F); me.materials.append(M['glass']); [setattr(p,'use_smooth',True) for p in me.polygons]; T['glass'] = link(bpy.data.objects.new('glass', me))
-    for sx in (-1,1): cyl((sx*.34,.30,.60),(sx*.38,.28,.548),.026,'wood',.018); cyl((sx*.05,.34,1.42),(sx*.36,.40,1.98),.005,'chrome',.003); ballo((sx*.36,.40,1.98),.011,'chrome')
-    ballo((0,.34,1.425),.085,'black',(1,.8,.42))
+    for sx in (-1,1): cyl((sx*.34,.30,.60),(sx*.38,.28,.548),.026,'wood',.018); cyl((sx*.05,.34,1.42+up),(sx*.36,.40,1.98+up),.005,'chrome',.003); ballo((sx*.36,.40,1.98+up),.011,'chrome')
+    ballo((0,.34,1.425+up),.085,'black',(1,.8,.42))
+    if label:                                          # the name of the channel on a plate, like the maker's name on an old set
+        rbox((0,.130,1.468), (.925,.030,.148), 'chrome', .012); rbox((0,.118,1.468), (.900,.022,.124), 'plate', .008)
+        o = text(label.upper(), .118, (0,.1045,1.466), None, 'name', os.path.join(HERE, 'bangers.ttf')); o.rotation_euler = (D(90),0,0); o.data.extrude = .0025; o.data.space_character = 1.10
+        bpy.context.view_layer.update(); w = o.dimensions.x; k = min(1, .840/w) if w else 1; o.scale = (k,k,1)
     for i in range(9): rbox((-.30+.026*i,.092,.597), (.011,.012,.020), 'black', .004)
     for x in (.22,.33): cyl((x,.105,.597),(x,.075,.597),.020,'chrome',bev=.003)
     # what stands around it
@@ -143,9 +148,9 @@ def outline(T, key, n=10):
     def px(x, z, yy=.080): d = yy-y; return [360+x/d*f, 640-(z/d*f)-sh*1280]
     r = .055; W2, H2 = .40, .30; o = [px(sx*(W2-r)+r*math.cos(t), sz*(H2-r)+r*math.sin(t)) for sx, sz, t0 in ((1,1,0),(-1,1,90),(-1,-1,180),(1,-1,270)) for t in [math.radians(t0+90*i/n) for i in range(n+1)]]
     return {'edge': o, 'box': [px(-W2,H2), px(W2,-H2)]}
-def render(keys, out, part=(0,1), pct=75):
+def render(keys, out, part=(0,1), pct=75, label=''):
     import time
-    os.makedirs(out, exist_ok=True); keys = sorted(set(keys)); json.dump({k: outline(None, k) for k in keys}, open(f'{out}/screen.json', 'w')); T = scene(); S = T['S']; S.render.resolution_percentage = pct; import bpy
+    os.makedirs(out, exist_ok=True); keys = sorted(set(keys)); json.dump({k: outline(None, k) for k in keys}, open(f'{out}/screen.json', 'w')); T = scene(label); S = T['S']; S.render.resolution_percentage = pct; import bpy
     for k in keys[part[0]::part[1]]:
         if all(os.path.exists(f'{out}/{k}-{q}.exr') for q in 'AB'): continue
         pose(T, k); t = time.time()
