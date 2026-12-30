@@ -1,0 +1,65 @@
+[
+ {
+  "beat": 0,
+  "text": "Who ate all the food? It was not Bhima. Ha! It was Bhima.",
+  "spoken": "Who ate all the food? It was not भीमा. Ha! It was भीमा.",
+  "right": 1.0,
+  "human": 3.03
+ },
+ {
+  "beat": 1,
+  "text": "Get away from my brothers! All of you!",
+  "spoken": "Get away from my brothers! All of you!",
+  "right": 1.0,
+  "human": 3.24
+ },
+ {
+  "beat": 2,
+  "text": "Look at them, smiling in my father's house. Why should I be the one who bows?",
+  "spoken": "Look at them, smiling in my father's house. Why should I be the one who bows?",
+  "right": 1.0,
+  "human": 3.89
+ },
+ {
+  "beat": 3,
+  "text": "I will not give them a kingdom. I will not give them one needle of land!",
+  "spoken": "I will not give them a kingdom. I will not give them one needle of land!",
+  "right": 1.0,
+  "human": 4.12
+ },
+ {
+  "beat": 4,
+  "text": "I gave my word before you were born, child. I cannot take it back.",
+  "spoken": "I gave my word before you were born, child. I cannot take it back.",
+  "right": 1.0,
+  "human": 4.03
+ },
+ {
+  "beat": 5,
+  "text": "Good. Now do it again, and this time, do not think about winning.",
+  "spoken": "Good. Now do it again, and this time, do not think about winning.",
+  "right": 1.0,
+  "human": 4.4
+ },
+ {
+  "beat": 6,
+  "text": "Krishna, I cannot fight them. They taught me to hold this bow.",
+  "spoken": "कृष्णा, I cannot fight them. They taught me to hold this bow.",
+  "right": 1.0,
+  "human": 2.91
+ },
+ {
+  "beat": 7,
+  "text": "Lanka has never fallen. And you send me Hanuman?",
+  "spoken": "लंका has never fallen. And you send me हनुमान?",
+  "right": 1.0,
+  "human": 2.06
+ },
+ {
+  "beat": 8,
+  "text": "Be quiet, and listen. Somebody is outside the door.",
+  "spoken": "Be quiet, and listen. Somebody is outside the door.",
+  "right": 1.0,
+  "human": 3.51
+ }
+]
