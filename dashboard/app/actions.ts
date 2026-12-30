@@ -153,6 +153,28 @@ export async function postAction(postId: string, action: PostAction) {
   refresh();
 }
 
+/**
+ * "Edit": change a finished film in plain words. Only the shots it is about are redrawn (worker/src/katha/edits.ts); the reviewer checks it,
+ * and the video as it is now stays until the new one passes.
+ */
+export async function editVideo(postId: string, _: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
+  await guard();
+  const ask = str(f, 'ask').slice(0, 2000);
+  if (ask.length < 4) return { error: 'Say what should change.', ok: false };
+  if (isDemo) return { error: null, ok: true };
+  const { data } = await db().from('posts').select('status,video_url,template:spec->>template').eq('id', postId).single();
+  const p = data as { status: string; video_url: string | null; template: string | null } | null;
+  if (!p?.video_url || p.template !== 'katha_film' || !['scheduled', 'awaiting_approval', 'failed', 'rejected'].includes(p.status)) return { error: 'This video can’t be changed any more.', ok: false };
+  const key = `katha:post:${postId}`;
+  must(await db().from('worker_state').upsert({ key, value: { ask, was: p.status }, updated_at: now() }).select('key'));
+  // only if it hasn't started going out in the meantime
+  const moved = must(await db().from('posts').update({ status: 'queued', priority: 20, error: null }).eq('id', postId).eq('status', p.status).select('id')) as { id: string }[];
+  if (!moved.length) { await db().from('worker_state').delete().eq('key', key); return { error: 'It is being posted right now.', ok: false }; }
+  void kickWorker();
+  refresh();
+  return { error: null, ok: true };
+}
+
 export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format') {
   await guard();
   if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });

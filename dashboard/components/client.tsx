@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
-import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, retireChannel, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
+import { useCallback, useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { accountAction, addRef, createUserPost, deleteChannel, editVideo, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, retireChannel, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
 import type { OverseerKey } from '@/lib/types';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
@@ -85,17 +85,35 @@ export function AgentButton({ channelId, type, children }: { channelId: string; 
   );
 }
 
-export function PostButtons({ postId, status, hasVideo }: { postId: string; status: string; hasVideo: boolean }) {
-  const [pending, start] = useTransition();
-  const act = (a: Parameters<typeof postAction>[1]) => start(() => postAction(postId, a));
+/** What should be different about this video, in his own words. */
+function EditVideo({ postId, onDone }: { postId: string; onDone: () => void }) {
+  const [state, action, pending] = useActionState(editVideo.bind(null, postId), { error: null as string | null, ok: false });
+  useEffect(() => { if (state.ok) onDone(); }, [state, onDone]);
   return (
+    <form action={action} className="qedit">
+      <textarea name="ask" aria-label="What should change" rows={2} placeholder="Hold the dance longer, and make the sea darker" required minLength={4} autoFocus />
+      <button className="btn primary" disabled={pending}>{pending ? 'Sending…' : 'Change it'}</button>
+      {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+export function PostButtons({ postId, status, hasVideo, editable = false }: { postId: string; status: string; hasVideo: boolean; editable?: boolean }) {
+  const [pending, start] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const close = useCallback(() => setEditing(false), []);
+  const canEdit = editable && hasVideo && ['scheduled', 'awaiting_approval', 'failed', 'rejected'].includes(status);
+  const act = (a: Parameters<typeof postAction>[1]) => start(() => postAction(postId, a));
+  return (<>
     <div className="actions">
+      {canEdit && <button className="btn sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit</button>}
       {(status === 'scheduled' || status === 'awaiting_approval') && <button className="btn sm" disabled={pending} onClick={() => act('publish_now')}>Post now</button>}
       {status === 'failed' && <button className="btn sm" disabled={pending} onClick={() => act('retry')}>{hasVideo ? 'Retry posting' : 'Retry'}</button>}
       {status === 'scheduled' && <button className="btn ghost sm" disabled={pending} onClick={() => act('reject')}>Don’t post</button>}
       {(status === 'queued' || status === 'rejected' || status === 'failed') && <button className="btn ghost sm" disabled={pending} onClick={() => act('delete')}>Remove</button>}
     </div>
-  );
+    {canEdit && editing && <EditVideo postId={postId} onDone={close} />}
+  </>);
 }
 
 export function AddRef({ channelId }: { channelId: string }) {
