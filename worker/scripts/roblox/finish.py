@@ -57,7 +57,7 @@ def chunks(l):
         said = ' '.join(w[a:i])
         if i == n or len(said) + 1 + len(w[i]) > 34 or (re.search(r'[.?!]$', w[i - 1]) and i - a > 1) or (w[i - 1].endswith(',') and len(said) > 12 and n - i > 2):
             out.append((said, t[a])); a = i
-    if len(out) > 1 and len(out[-1][0].split()) == 1 and len(out[-2][0]) + len(out[-1][0]) < 40 and not re.search(r'[.?!]$', out[-2][0]): out[-2:] = [(out[-2][0] + ' ' + out[-1][0], out[-2][1])]
+    if len(out) > 1 and len(out[-1][0].split()) == 1 and len(out[-2][0]) + len(out[-1][0]) < 46 and not re.search(r'[.?!]$', out[-2][0]): out[-2:] = [(out[-2][0] + ' ' + out[-1][0], out[-2][1])]
     return [(re.sub(r'[.,!]+$', '', s) if not s.endswith('...') else s, t0, out[k + 1][1] if k + 1 < len(out) else l['to'] + .18) for k, (s, t0) in enumerate(out)]
 
 
