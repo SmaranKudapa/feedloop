@@ -15,3 +15,5 @@ Makes comedy shorts that flip through made-up TV channels in a comic-book 3D loo
 - **The sound.** `sound.py` makes every effect and all the music itself: nothing to license.
 - **Time.** On GitHub's free runner a finished plan takes roughly 45 to 60 minutes to voice and render.
 - **Safety.** The shots' code runs without any keys and may only use the stage's tools (`check()` in `stage.py`).
+- **File size.** Kept under 50 MB (Supabase's free storage takes no bigger file).
+- **Fonts.** Bangers (Open Font License) and Luckiest Guy (Apache 2.0); name cards also use DejaVu.

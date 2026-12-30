@@ -30,7 +30,7 @@ def main():
         import cv2, fx as X, sound
         fx = json.load(open(f'{a.out}/fx.json')); L = X.Layer(ep, tl, fx, f'{a.out}/frames'); w = h = None
         clear = sound.build(ep, tl, fx, a.voices, f'{a.out}/mix.wav')
-        p = subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','720x1280','-r','24','-i','-','-i',f'{a.out}/mix.wav','-vf','scale=1080:1920:flags=lanczos,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','20','-maxrate','14M','-bufsize','28M','-c:a','aac','-b:a','192k','-af','loudnorm=I=-14:TP=-1.5','-ar','48000','-shortest','-movflags','+faststart',f'{a.out}/video.mp4'], stdin=subprocess.PIPE)
+        p = subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','720x1280','-r','24','-i','-','-i',f'{a.out}/mix.wav','-vf','scale=1080:1920:flags=lanczos,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','21','-maxrate','7M','-bufsize','12M','-c:a','aac','-b:a','192k','-af','loudnorm=I=-14:TP=-1.5','-ar','48000','-shortest','-movflags','+faststart',f'{a.out}/video.mp4'], stdin=subprocess.PIPE)
         for f in range(1, tl['frames']+1): p.stdin.write(L.frame(f).tobytes())
         p.stdin.close()
         if p.wait(): raise SystemExit('ffmpeg could not write the video')
