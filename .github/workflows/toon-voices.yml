@@ -14,9 +14,14 @@ jobs:
         with: { python-version: '3.13' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 > /dev/null
       - run: pip install -q bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR soundfile
-      - run: cd worker/scripts/toon && python toon.py render films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 --size 80 | grep -E "FRAMES|DONE|Error" && python toon.py room films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 | grep -E "ROOM|DONE|Error"
+      - run: |
+          cd worker/scripts/toon && python toon.py render films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 --size 80 | grep -E "FRAMES|DONE|Error" && python toon.py room films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 | grep -E "ROOM|DONE|Error"
       - uses: actions/upload-artifact@v4
-        with: { name: part-${{ matrix.part }}, path: out, include-hidden-files: false, retention-days: 1, compression-level: 0 }
+        with:
+          name: part-${{ matrix.part }}
+          path: out
+          retention-days: 1
+          compression-level: 0
   join:
     needs: draw
     runs-on: ubuntu-latest
@@ -28,7 +33,8 @@ jobs:
       - run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile
       - uses: actions/download-artifact@v4
         with: { path: out, pattern: part-*, merge-multiple: true }
-      - run: ls out/frames | wc -l; ls out/room | wc -l; cd worker/scripts/toon && python toon.py finish films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice
+      - run: |
+          ls out/frames | wc -l; ls out/room | wc -l; cd worker/scripts/toon && python toon.py finish films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice
       - run: |
           mkdir -p toon-out && cp out/video.mp4 out/timeline.json out/sound.json out/fx.json toon-out/
           git config user.name "toon-voices" && git config user.email "toon-voices@users.noreply.github.com"
