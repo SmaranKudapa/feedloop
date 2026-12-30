@@ -222,7 +222,7 @@ async function tick(): Promise<boolean> {
     try { busy = (await repairEngines((runDeadline - Date.now()) / 60_000)) || busy; } catch (e) { if (!isPlanLimit(e)) console.error('engine repair failed', e); }
   }
 
-  // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
+  // keep the video bucket under the free 1 GB (no-op unless 2 hours have passed)
   await cleanupStorage();
 
   // story channels: every character has a portrait on the dashboard (new and changed designs are drawn here)

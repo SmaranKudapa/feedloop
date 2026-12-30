@@ -307,8 +307,9 @@ export async function mathBeforePublish(channel: Channel, spec: SimSpec, postId:
   const keys: string[] = c.fighters.map(String);
   const truth = Object.fromEntries(keys.map((k) => [k, { w: rec.get(k)?.w ?? 0, l: rec.get(k)?.l ?? 0 }]));
   const wi = c.result ? (spec.competitors ?? []).findIndex((x) => x.label === c.result) : -1;
-  const shown = wi >= 0 ? keys[wi] : null; // only the winner's record is drawn
-  let stale = !!shown && !sameRec(c.records?.[shown], truth[shown]);
+  // only the winner's record is drawn; challengers who beat the boss win as a team, so each of theirs is
+  const shown = wi < 0 ? [] : MODE_BY_FORMAT[spec.template] === 'boss' && wi > 0 ? keys.slice(1) : [keys[wi]];
+  let stale = shown.some((k) => !sameRec(c.records?.[k], truth[k]));
   let bracket = c.bracket;
   if (bracket && c.tour?.id) {
     const { data: s } = await db.from('series').select('id,data').eq('id', c.tour.id).maybeSingle();
