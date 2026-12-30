@@ -1,41 +1,63 @@
-# TEMPORARY (branch toon-voices only, never merged): renders one comic episode on several machines
+# TEMPORARY (branch toon-voices only, never merged): tries out drawing an episode on several machines
 name: toon-voices
 on: { push: { branches: [toon-voices] } }
 permissions: { contents: write }
 jobs:
-  draw:
+  voice:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
+      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1 faster-whisper soundfile
+      - run: cd worker/scripts/toon && python voice.py $GITHUB_WORKSPACE/try/job.json $GITHUB_WORKSPACE/voice 2>&1 | grep -v Warning | tail -40 && test -s $GITHUB_WORKSPACE/voice/voice.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: voice
+          retention-days: 1
+  draw:
+    needs: voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
     strategy: { matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 > /dev/null
+      - uses: actions/download-artifact@v4
+        with: { name: voice, path: voice }
+      - run: sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 > /dev/null)
       - run: pip install -q bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR soundfile
       - run: |
-          cd worker/scripts/toon && python toon.py render films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 --size 80 | grep -E "FRAMES|DONE|Error" && python toon.py room films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice --part ${{ matrix.part }}/8 | grep -E "ROOM|DONE|Error"
+          cd worker/scripts/toon
+          python toon.py render ../../../try/ep.json ../../../out --voices ../../../voice --part ${{ matrix.part }}/8 --size 80 | grep -vE "Saved|render  "
+          python toon.py room ../../../try/ep.json ../../../out --voices ../../../voice --part ${{ matrix.part }}/8 | grep -vE "Saved|render  "
       - uses: actions/upload-artifact@v4
         with:
           name: part-${{ matrix.part }}
           path: out
           retention-days: 1
-          compression-level: 0
+          compression-level: 1
   join:
     needs: draw
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra > /dev/null
+      - run: sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra > /dev/null)
       - run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile
       - uses: actions/download-artifact@v4
         with: { path: out, pattern: part-*, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: voice, path: voice }
+      - run: cd worker/scripts/toon && python toon.py finish ../../../try/ep.json ../../../out --voices ../../../voice
       - run: |
-          ls out/frames | wc -l; ls out/room | wc -l; cd worker/scripts/toon && python toon.py finish films/ep3.py $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/ep3voice
-      - run: |
-          mkdir -p toon-out && cp out/video.mp4 out/timeline.json out/sound.json out/fx.json toon-out/
+          mkdir -p toon-out && cp out/video.mp4 out/timeline.json out/sound.json voice/voice.json toon-out/
           git config user.name "toon-voices" && git config user.email "toon-voices@users.noreply.github.com"
           git add -f toon-out && git commit -qm "episode [skip]" && git push
