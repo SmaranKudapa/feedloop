@@ -1,0 +1,28 @@
+# TEMPORARY (branch studio-try only, never merged): one skit for One Million Studios
+name: studio-try
+on: { push: { branches: [studio-try] } }
+permissions: { contents: read }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-noto-color-emoji > /dev/null
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10\n3.13\n3.12" }
+      - run: npx tsx scripts/studio-try.ts c78a60d9-2939-409d-ad9b-f45740ad5b6d
+        env:
+          WORKER_ID: studio-try
+          GITHUB_REPO: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
