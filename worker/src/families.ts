@@ -1,6 +1,8 @@
 import { humorText } from './render/news/humor.js';
 import { STARTER_RULES } from './katha/craft.js';
 import type { Film } from './render/katha/film.js';
+import { STARTER_RULES as TOON_RULES } from './toon/craft.js';
+import type { Episode } from './render/toon/film.js';
 import type { Edit } from './clips/edit.js';
 import type { SimSpec } from './render/types.js';
 
@@ -131,6 +133,25 @@ No competitors; optional hero ball + tagline.`,
         sense: (Number((spec.custom as any)?.season) >= 2 ? 'each ball has exactly ONE attack, which it repeats (by design), and ' : '') + 'each ball\'s moves visibly fit its math idea (a graph move is the ball\'s own function, possibly negated, flipped, stretched or shifted to reach the enemy: that is correct, never a bug; graphs have no equation label on purpose), hits lower HP, and the winner shown at the end is the ball still standing',
         notRandom: 'The balls\' own moves are NOT random events: teleports, shrinking ε-zones, pulls and pushes, growing or shrinking balls, walls, minions, orbiting satellites, shields, beams and graph attacks are all abilities of the ball that casts them, and its move name shows when it fires.',
         text: `the fighter header${tourney ? ' with the stage chip' : ''} (icons, names, VS), HP bars with "hp/max" and short move explanations above them, attack-name chips above a ball while it casts, damage numbers, "FIGHT!" at the start and the winner screen with the record. There is no hook text on screen${Number((spec.custom as any)?.season) >= 2 ? '. Symbols are right on the balls, but a TITLE or CAPTION with a math symbol instead of words is a blocker (fix_in: plan)' : ''}`,
+      };
+    },
+  },
+  toon: {
+    id: 'toon', label: 'Comic TV', vaultGroup: 'Comic TV',
+    about: 'comedy shorts that zap through made-up TV channels: a real-looking television and a remote between them, and everything on its screen in a comic-book 3D look with drawn sound words and acted character voices',
+    starterRules: TOON_RULES,
+    ideator: `- The plan is an episode (custom.toon) that the episode planner writes: bits, a script, voices described in words, and staging code for every shot (worker/src/toon/). competitors, palette, params, twist and sound are ignored.
+- The engine stages people, sets and props in 3D, inks and colours them like a comic, speaks every line with the voice described for that character, moves mouths with it, writes the captions, shows the television, the hand with the remote, the typed number and static at every channel change, keeps a card (Channel, number, kind of show) on the picture, and gives each channel its own music and lettering.`,
+    formatLab: 'This family has one fixed format; the Format Lab does not invent formats for it.',
+    review: (spec) => {
+      const e = (spec.custom as any)?.toon as Episode | undefined, line = (id: string) => { const l = e?.lines.find((x) => x.id === id); return l ? `${l.who}: "${l.text}"` : id; };
+      return {
+        lastFrame: 'the television in the dark living room with static on it, after the remote typed the first channel again: the video loops into its first frame, the same television (no end card, no fade)',
+        sense: 'every channel is a world with one absurd rule that is clear from the first picture, and a teenager who has never seen the channel gets each joke at once; it is instantly clear what kind of show it is; the funny thing is big and readable in the picture when it is supposed to land; people sit on seats, hold what they hold, and stand on the ground; nobody is cut off or hidden behind letters, nobody passes through a thing or another person, and blows land where they are drawn. It has to be FUNNY: an episode where fewer than two of the three channels would make a stranger laugh is a blocker (fix_in: plan), and so is a joke that is only random',
+        notRandom: 'Jumping from one show to a completely different one is the format, and a character or thing from an earlier channel turning up in a later one is a planned callback. Worlds that are the opposite of ours, aliens, and toasters, printers or sofas that talk are the point; the hand with the remote is green on purpose.',
+        text: 'yellow caption boxes with the spoken words (2 to 5 at a time), one card per channel (Channel, number, kind of show) that is large first and then stays in the top left corner, green digits on the television while the remote types, viewfinder marks (REC and a time), news headlines on a strip, drawn sound words, and words that belong to the scene (a text message, a sign, a page)',
+        extra: `The channels, in order: ${(e?.channels ?? []).map((c) => `Channel ${c.no} ${c.name}${c.premise ? ` (${c.premise})` : ''}`).join('; ')}. The style is flat, inked and dotted on purpose.`,
+        script: (e?.shots ?? []).map((s) => `${s.id} (Channel ${s.ch}): ${s.see ?? ''}${s.say?.length ? ` | ${s.say.map(line).join(' ')}` : ''}`).join('\n'),
       };
     },
   },
