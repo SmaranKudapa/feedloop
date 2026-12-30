@@ -64,7 +64,7 @@
   "dark": {
    "sex": "male",
    "like": "forties, very deep rumbling bass, menacing king",
-   "design": "Indian man, forties, very deep powerful rumbling bass, natural Indian English accent, clear diction, menacing king, slow, amused, terrifying calm.",
+   "design": "Indian man, fifty, an extremely deep, low, rumbling bass voice, natural Indian English accent, a menacing demon king, slow, amused, terrifying calm. His voice stays very deep and low in every line, also when he shouts, laughs or is afraid.",
    "calm": "Ten thousand years I stood in the fire, and the gods themselves came down to me. And you send me a monkey? How very brave of you.",
    "hz": [
     55,
@@ -84,7 +84,7 @@
   "sage": {
    "sex": "male",
    "like": "sixties, calm wise teacher, a little amused",
-   "design": "Indian man, sixties, resonant calm wise teacher's voice, medium low, natural Indian English accent, clear diction, patient, a little amused, slow.",
+   "design": "Indian man, sixty-five, a deep, resonant, calm, low teacher's voice, natural Indian English accent, patient, a little amused, slow. His voice stays low in every line, also when he shouts or laughs.",
    "calm": "Sit down, and tell me what you see. Not the sky. Not the tree. Look again, and this time, do not hurry.",
    "hz": [
     80,
@@ -134,7 +134,7 @@
   "mother": {
    "sex": "female",
    "like": "forties, warm low tender voice, tired but strong",
-   "design": "Indian woman, forties, warm low tender voice, natural Indian English accent, clear diction, loving mother, tired, strong, holding back tears.",
+   "design": "Indian woman, fifty, a low, warm, dark alto voice, natural Indian English accent, loving mother, tired and strong. Her voice stays low and warm in every line, also when she shouts, laughs or is afraid.",
    "calm": "Come here, my son. Let me look at you. You were so small the day I carried you out of that forest, and you never once cried.",
    "hz": [
     150,

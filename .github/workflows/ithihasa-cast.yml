@@ -7,7 +7,7 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[skip]')"
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { voice: ["mighty", "proud"] } }
+    strategy: { fail-fast: false, matrix: { voice: ["dark", "mother", "sage"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
