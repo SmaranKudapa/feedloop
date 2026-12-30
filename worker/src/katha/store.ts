@@ -20,6 +20,7 @@ import { GROOVES, RAGAS, REFERENCE, SECONDS, tidy, wholeFilm, type Film, type Fi
 import { look } from '../render/katha/sandbox.js';
 import type { SimSpec } from '../render/types.js';
 import { CRAFT, tools } from './craft.js';
+import { asOwner, openEdit, type EditState } from './edits.js';
 
 const FORMAT = 'katha_film';
 /** Minutes one run spends on planning a film before it makes room for the other channels. */
@@ -35,7 +36,7 @@ interface BoardShot { id: string; at: number; music: number; see: string; feel: 
 interface Board { title: string; beats: number; beatFrames?: number; raga: string; groove: string; names: string[]; uses?: string[]; needs?: { name: string; what: string }[]; people?: { key: string; what: string }[]; impacts: number[]; silence?: number[]; bells?: number[]; conches?: number[]; thumb?: number; shots: BoardShot[]; video_title: string; caption: string; hashtags: string[]; concept: string; why_viral: string; predicted_score: number }
 interface Drawing { name: string; about: string; how: string; code: string; test?: string }
 interface Library { drawings: Drawing[]; people: Record<string, { about: string; look: Record<string, unknown> }> }
-interface State { tale?: Tale; board?: Board; directed?: boolean; drawings?: Drawing[]; people?: Library['people']; shots?: Record<string, Partial<FilmShot>>; seen?: string[]; watched?: number; at?: string }
+interface State extends EditState { tale?: Tale; board?: Board; directed?: boolean; drawings?: Drawing[]; people?: Library['people']; shots?: Record<string, Partial<FilmShot>>; seen?: string[]; watched?: number; at?: string }
 
 const key = (post: Post) => `katha:post:${post.id}`, libKey = (ch: Channel) => `katha:lib:${ch.id}`;
 const read = async <T,>(k: string): Promise<T | null> => ((await db.from('worker_state').select('value').eq('key', k).maybeSingle()).data as any)?.value ?? null;
@@ -52,6 +53,11 @@ const boardSchema = { type: 'object', required: ['title', 'beats', 'raga', 'groo
   video_title: { ...str, description: 'max 70 characters, makes people curious' }, caption: { ...str, description: '1 to 2 lines, no hashtags' }, hashtags: strs, concept: str, why_viral: str, predicted_score: { type: 'number', description: '0 to 100, calibrated' },
 } };
 const shotProps = { id: str, code: { ...str, description: 'the body of draw(k, t, b)' }, cam: { ...str, description: '"[zoom, dx, dy, tilt]" as an expression of k and b' }, shake: nums, flash: { type: 'number' }, grade: { type: 'array', items: {} }, soft: { type: 'number' }, raw: { type: 'number' }, impactY: { type: 'number' }, bend: { type: 'number' }, start: obj, acts: obj, flying: obj, sway: obj };
+/** A change the owner asked for may also move cuts, add or drop shots, change the music or the texts; a repair may not. */
+const wholeSchema = { type: 'object', description: 'only when the change needs it: what is different about the film as a whole. Leave out everything that stays', properties: {
+  times: { type: 'array', items: { type: 'object', required: ['id', 'at'], properties: { id: str, at: { type: 'number' } } }, description: 'when cuts move, or a shot is added or dropped: EVERY shot of the film with its new start beat, in order (a shot that is not in here is dropped). Impacts and score have to move with them' },
+  beats: { type: 'number', description: 'the length of the film' }, beatFrames: { type: 'number', description: 'frames a beat lasts: 11 fast to 13 slow' }, impacts: nums, thumb: { type: 'number' }, names: strs,
+  score: { ...obj, description: 'only the parts of the score that change, in the form they have now: groove, raga, levels, swells, silences, hits, bells, conches' }, title: str, video_title: str, caption: str } };
 const codeSchema = (fix = false) => ({ type: 'object', required: ['shots', ...(fix ? ['saw'] : [])], properties: { ...(fix ? { saw: { ...str, description: 'what was wrong in the pictures and what you changed, short' } } : {}), shots: { type: 'array', items: { type: 'object', required: ['id', 'code', 'grade'], properties: shotProps } }, drawings: { type: 'array', items: { type: 'object', required: ['name', 'code'], properties: { name: str, code: str } }, description: 'only a drawing that is new or changed: the whole function' } } });
 const drawingSchema = { type: 'object', required: ['drawings', 'people'], properties: { drawings: { type: 'array', items: { type: 'object', required: ['name', 'about', 'how', 'code', 'test'], properties: { name: str, about: { ...str, description: 'what it is, one line' }, how: { ...str, description: 'how it is called: "garuda(x, y, s, t, open) , foot at x, y; open 0 to 1 spreads the wings"' }, code: { ...str, description: 'the whole function, "function garuda(...) { ... }", drawing on c' }, test: { ...str, description: 'code that shows it large in the middle of the picture on paper(), moving with t; if it can do something, let k do it' } } } }, people: { type: 'array', items: { type: 'object', required: ['key', 'about', 'look'], properties: { key: str, about: str, look: { ...obj, description: 'the cast entry' } } } } } };
 
@@ -98,7 +104,17 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
   const example = `HANUMAN'S LEAP, THE WHOLE FILM (this is the standard. Learn how the shots are built, lit, staged and timed. Never copy its pictures into another story)\n${readFileSync(REFERENCE, 'utf8')}`;
   const st: State = redo ? {} : (await read<State>(key(post))) ?? {}, save = async (what: string) => { if (!redo) { st.at = new Date().toISOString(); await write(key(post), st); } if (!redo && Date.now() - t0 > SLICE_MIN * 60_000) throw new FilmPause(what); };
 
-  if (redo) return repair(redo);
+  if (redo) {
+    const { spec: _, ...idea } = redo.idea as Idea, was = (await read<State>(key(post))) ?? {}, film = (redo.spec.custom as any).katha as Film, problems = was.ask ? `${redo.problems}\nThis film was just changed because the owner asked for it. Keep that change: """${was.ask}"""` : redo.problems, keep = { ask: was.ask, was: was.was, before: was.before };
+    await write(key(post), { ...keep, finished: { idea, film }, fix: problems });
+    return finish(keep, await repair({ ...redo, problems }));
+  }
+  // the owner asked for a change, or an earlier run stopped after this film was finished: go on with it
+  if (st.ask && !st.before) { await openEdit(post, st); await write(key(post), st); }
+  if (st.finished) {
+    const ready = pack(st.finished.idea, st.finished.film); if (!st.fix) { await run.log('This film was already finished; going on with it.'); return ready; }
+    return finish({ ask: st.ask, was: st.was, before: st.before }, await repair({ ...ready, problems: st.fix }, st.ask && st.fix === asOwner(st.ask) ? st.ask : undefined));
+  }
 
   // ---- 1. the tale
   if (!st.tale) {
@@ -174,19 +190,33 @@ export async function planFilm(channel: Channel, post: Post, run: Run, redo?: { 
   const { film, problems } = assemble(st, lib), last = await see(film, join(dir, 'end'), film.shots.map((s) => s.id), 1), dead = last.notes.filter((n) => /does not run|nothing could/.test(n)); rmSync(dir, { recursive: true, force: true });
   if (dead.length) { st.watched = 1; await write(key(post), st); throw new Error(`The film isn't finished: ${dead.join('; ').slice(0, 400)}`); }
   if (problems.length) await run.log(`Still open: ${problems.join('; ')}`, 'warn');
-  await db.from('worker_state').delete().eq('key', key(post));
-  const b = st.board!, n = Number(b.predicted_score); return pack({ title: String(b.video_title || b.title).slice(0, 90), concept: b.concept ?? '', why_viral: b.why_viral ?? '', predicted_score: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50, caption: b.caption ?? '', hashtags: (b.hashtags ?? []).slice(0, 6).map(String) }, film);
+  const b = st.board!, n = Number(b.predicted_score); return finish({}, pack({ title: String(b.video_title || b.title).slice(0, 90), concept: b.concept ?? '', why_viral: b.why_viral ?? '', predicted_score: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50, caption: b.caption ?? '', hashtags: (b.hashtags ?? []).slice(0, 6).map(String) }, film));
 
-  /** The reviewer turned it down: only the shots it is about change. */
-  async function repair(r: NonNullable<typeof redo>): Promise<{ idea: Idea; spec: SimSpec }> {
-    const film = structuredClone((r.spec.custom as any).katha) as Film, ids = film.shots.map((s) => s.id); let notes: string[] = [], images: string[] = [], changed: string[] = [];
+  /** Saved until it is approved: a run that stops after this goes on with this film. */
+  async function finish(keep: EditState, r: { idea: Idea; spec: SimSpec }) { const { spec: _, ...idea } = r.idea as Idea; await write(key(post), { ...keep, finished: { idea, film: (r.spec.custom as any).katha } }); return r; }
+
+  /** The reviewer turned it down, or the owner wants something else (ask): only the shots it is about change. */
+  async function repair(r: NonNullable<typeof redo>, ask?: string): Promise<{ idea: Idea; spec: SimSpec }> {
+    let film = structuredClone((r.spec.custom as any).katha) as Film; const first = structuredClone(film), idea = { ...r.idea }, ids = film.shots.map((s) => s.id); let notes: string[] = [], images: string[] = [], changed: string[] = [];
     for (let round = 0; round < 2; round++) {
-      const out = await askJSON<any>(`${rules}\n\n${CRAFT}\n\n${tools()}\n\nTHE FILM (drawings, then its shots)\n${film.helpers}\n${film.shots.map(({ code, ...s }) => `//# shot ${JSON.stringify(s)}\n${code}`).join('\n')}\n\nThe score: ${JSON.stringify(film.score)}\n\nIT WAS RENDERED AND TURNED DOWN: ${r.problems}\n${notes.length ? `AFTER YOUR LAST CHANGE:\n- ${notes.join('\n- ')}\n` : ''}${images.length ? 'The pictures show the shots you changed.\n' : ''}\n${EYES}\nFix every problem at its root and change nothing else: the timing, the framing and the shots that work stay as they are. Return only the shots you changed, whole.`, codeSchema(true), system, 16000, meta, { ...o, images });
-      const was = structuredClone(film.shots); for (const s of out.shots ?? []) { const x = film.shots.find((q) => q.id === s.id); if (x && !banned(`${clean(s.code)} ${s.cam ?? ''}`)) { Object.assign(x, s, { id: x.id, at: x.at, code: clean(s.code) }); changed.push(x.id); } } for (const d of out.drawings ?? []) if (!banned(clean(d.code))) film.helpers = `${film.helpers ?? ''}\n${new RegExp(`^function ${d.name}\\b`, 'm').test(film.helpers ?? '') ? clean(d.code).replace(new RegExp(`^function ${d.name}\\b`), `${d.name} = function`) : clean(d.code)}`;
-      changed = [...new Set(changed)]; const p = await see(film, join(dir, `r${round}`), changed.length ? changed : ids.slice(0, 1)); if (p.notes.some((n) => /does not run|nothing could/.test(n)) && round) film.shots = was; notes = p.notes; images = p.sheets; await run.log(`Fixed ${changed.join(', ')}: ${String(out.saw ?? '').slice(0, 300)}`); if (!notes.length) break;
+      const out = await askJSON<any>(`${rules}\n\n${CRAFT}\n\n${tools()}\n\nTHE FILM (drawings, then its shots)\n${film.helpers}\n${film.shots.map(({ code, ...s }) => `//# shot ${JSON.stringify(s)}\n${code}`).join('\n')}\n\nThe score: ${JSON.stringify(film.score)}\n\n${ask ? `${r.problems}\nDo exactly that, everywhere in the film it applies, and so that he sees the difference at once. If it is about timing, shots to add or drop, music or texts, return "whole" too.` : `IT WAS RENDERED AND TURNED DOWN: ${r.problems}`}\n${notes.length ? `AFTER YOUR LAST CHANGE:\n- ${notes.join('\n- ')}\n` : ''}${images.length ? 'The pictures show the shots you changed.\n' : ''}\n${EYES}\n${ask ? 'Change nothing he did not ask for: every other shot stays exactly as it is.' : 'Fix every problem at its root and change nothing else: the timing, the framing and the shots that work stay as they are.'} Return only the shots you changed, whole.`, ask ? { ...codeSchema(true), properties: { ...codeSchema(true).properties, whole: wholeSchema } } : codeSchema(true), system, 16000, meta, { ...o, images });
+      const was = structuredClone(film); if (ask && out.whole) { film = change(film, idea, out); changed.push(...film.shots.filter((s) => !ids.includes(s.id)).map((s) => s.id)); } for (const s of out.shots ?? []) { const x = film.shots.find((q) => q.id === s.id); if (x && !banned(`${clean(s.code)} ${s.cam ?? ''}`)) { Object.assign(x, s, { id: x.id, at: x.at, code: clean(s.code) }); changed.push(x.id); } } for (const d of out.drawings ?? []) if (!banned(clean(d.code))) film.helpers = `${film.helpers ?? ''}\n${new RegExp(`^function ${d.name}\\b`, 'm').test(film.helpers ?? '') ? clean(d.code).replace(new RegExp(`^function ${d.name}\\b`), `${d.name} = function`) : clean(d.code)}`;
+      changed = [...new Set(changed)].filter((id) => film.shots.some((s) => s.id === id)); const p = await see(film, join(dir, `r${round}`), changed.length ? changed : ids.slice(0, 1)); if (p.notes.some((n) => /does not run|nothing could/.test(n)) && round) film = was; notes = [...p.notes, ...(ask ? tidy(structuredClone(film)).problems.filter((x) => !tidy(structuredClone(first)).problems.includes(x)) : [])]; images = p.sheets; await run.log(`Fixed ${changed.join(', ')}: ${String(out.saw ?? '').slice(0, 300)}`); if (!notes.length) break;
     }
-    rmSync(dir, { recursive: true, force: true }); return pack(r.idea, film);
+    rmSync(dir, { recursive: true, force: true });
+    if (ask) { film = tidy(film).film; if (JSON.stringify([film.shots, film.score, film.helpers, film.title, idea]) === JSON.stringify([tidy(first).film.shots, tidy(first).film.score, first.helpers, tidy(first).film.title, { ...r.idea }])) throw new Error('Nothing in the film changed. Say it another way, for example which moment and what should be different.'); }
+    return pack(idea, film);
   }
+}
+/** The owner's change to the film as a whole. New shots come in with their time, dropped ones go, the rest keeps its drawing. */
+export function change(film: Film, idea: { title: string; caption: string }, out: { whole: any; shots?: any[] }): Film {
+  const w = out.whole, f = { ...film }; let shots = film.shots;
+  if (Array.isArray(w.times) && w.times.length >= 10) shots = w.times.flatMap((x: any) => { const s = film.shots.find((q) => q.id === x.id) ?? out.shots?.find((q) => q.id === x.id && !banned(`${clean(q.code)} ${q.cam ?? ''}`)); return s ? [{ ...s, code: clean(s.code), at: Number(x.at) }] : []; });
+  for (const k of ['beats', 'beatFrames', 'thumb'] as const) if (Number.isFinite(Number(w[k] ?? NaN))) f[k] = Number(w[k]);
+  if (Array.isArray(w.impacts)) f.impacts = w.impacts; if (Array.isArray(w.names)) f.names = w.names; if (w.title) f.title = String(w.title);
+  if (w.score && typeof w.score === 'object') f.score = { ...f.score, ...w.score };
+  if (w.video_title) idea.title = String(w.video_title).slice(0, 90); if (w.caption) idea.caption = String(w.caption);
+  return tidy({ ...f, shots }).film;
 }
 const pack = (idea: Omit<Idea, 'spec'>, film: Film): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.min(SECONDS.max, (film.beats * film.beatFrames) / 30), hook: film.title, competitors: [], custom: { katha: film }, palette: { bg: '#07090c', fg: '#ebe5d8', accent: '#dca23a' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };
 
