@@ -1,0 +1,20 @@
+# TEMPORARY (never merged): how does the voice put the weight on a word?
+name: ithihasa stress
+on: { push: { branches: [ithihasa-stress] } }
+permissions: { contents: write }
+jobs:
+  t:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { v: [plain, caps, nohow, capsnohow, note] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q voxcpm==2.0.3 torchcodec==0.7.0 soundfile faster-whisper scipy
+      - run: python3 scripts/stress_try.py ${{ matrix.v }} 2>&1 | grep '^{\|Error\|error' 
+      - run: |
+          cd .. && git config user.name s && git config user.email s@users.noreply.github.com && git add -f said && git commit -qm "${{ matrix.v }} [skip]"
+          for t in 1 2 3 4 5 6; do git pull --rebase -q && git push -q && break; sleep $((RANDOM % 8 + 2)); done
