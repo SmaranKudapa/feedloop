@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 exec(compile(open(os.path.join(HERE, 'kit.py'), encoding='utf-8').read(), 'kit.py', 'exec'))
 from bpy_extras.object_utils import world_to_camera_view
 
-SHOT = [None]
+SHOT = [None]; CLASH = {}
 # ---- how a body stands and what a face does ----
 _st = dict(hip=(0,0,0), thL=(0,-3,0), knL=(0,0,0), ftL=(0,0,0), thR=(0,3,0), knR=(0,0,0), ftR=(0,0,0))
 _si = dict(hip=(0,0,0), thL=(-88,-9,0), knL=(88,0,0), ftL=(0,0,0), thR=(-88,9,0), knR=(88,0,0), ftR=(0,0,0))
@@ -36,7 +36,7 @@ def act(C, t, how=None, face=None, loc=None, turn=None, look=None, hair=None, **
     if loc is not None: C['at'] = tuple(loc)
     pose(C, t, loc=loc, rot=(0,0,turn) if turn is not None else None, hair=hair, **a, **J)
 def actor(name, smile=(), alive=1.0, **look):
-    """A person. look: skin, top, trim, pants, shoes, hairc = colours; hair bowl quiff bun tufts bob none; eyes 1 2 3; stache; tie = colour; nose size; bare=True no clothes drawn (put towel(C) on). smile = [(from, to)] a closed smile instead of a mouth."""
+    """A person. look: skin, top, trim, pants, shoes, hairc = colours; hair short quiff messy curly bun bob long tufts none; eyes 1 2 3; stache; tie = colour; nose size; bare=True no clothes drawn (put towel(C) on). smile = [(from, to)] a closed smile instead of a mouth."""
     bare = look.pop('bare', False)
     if bare: look['top'] = look['pants'] = look['shoes'] = look.get('skin', 'peach')
     C = person(name, **look); s = SHOT[0]
@@ -45,8 +45,10 @@ def actor(name, smile=(), alive=1.0, **look):
     s.people.append((C, alive)); C['smile'].hide_render = True
     C['smile_at'] = list(smile); return C
 def beard(C, colour='hairb', long=1.0):
-    b = Bag()
-    for i in range(46): a = rnd.uniform(-1.25, 1.25); d = rnd.random(); b.ball((math.sin(a)*.135*(1-d*.55), -.118*math.cos(a)-.02, .055-d*.30*long), .040*(1-d*.45), n=8, m=6)
+    b = Bag().loft([(.052,.128,.085,0,-.050),(.0,.125,.085,0,-.075),(-.06,.105,.070,0,-.110),(-.06-.13*long,.072,.052,0,-.150),(-.06-.23*long,.034,.028,0,-.165),(-.06-.28*long,.006,.006,0,-.168)], 26)
+    for x in (-1,1):
+        for i in range(4): b.ball((x*(.128+.008*i), -.050+.016*i, .062+.030*i), .034-.003*i, n=10, m=8)
+    for i in range(int(7*long)+4): u = i/(7*long+4); w = .11*(1-u); [b.ball((x*w*.62, -.105-.075*min(1, u*2.2)-.012, .01-u*.27*long), .030*(1-u*.55), (.8,.7,1.5), 8, 6) for x in (-1,0,1)]
     return b.make('beard', m_[colour], C['head'])
 def cap(C, colour='sky'):
     b = Bag().ball((0,.02,.235), .185, (1,1,.82), 24, 14)
@@ -112,7 +114,7 @@ def lights(kind='warm'):
     for l, e, c, z in P[kind]: Lt('AREA', l, (0,0,1.1), e, c, z)
 def spot(at, frm=(-.5,-3.0,2.6), power=260, colour=(1,.86,.66), wide=26): o = Lt('SPOT', frm, at, power, colour, wide); o.data.spot_blend = .8; return o
 # ---- props: an empty you can move, with everything on it ----
-def prop(loc=(0,0,0), turn=0): e = empty('prop', loc); e.rotation_euler = (0,0,D(turn)); return e
+def prop(loc=(0,0,0), turn=0): e = empty('prop', loc); e.rotation_euler = (0,0,D(turn)); SHOT[0].things.append(e); return e
 def couch(loc=(0,0,0), body='teal', cush='orange', turn=0):
     P = sofa('couch', body, 'gold', cush); P['root'].location = loc; P['root'].rotation_euler = (0,0,D(turn))
     for o in list(P['b'].children_recursive):
@@ -191,14 +193,132 @@ def crowd(n, x0, x1, y, seed=1, z=0, sit=False, face='neutral', t0=0):
     """People in a row who watch; returns them so you can make them all gasp."""
     g = random.Random(seed); out = []; sk = ['lemon','sky','mint','peach','tan','pinkc','lime']; tp = ['red','blue','green','orange','teal','yellow','maroon']
     for i in range(n):
-        C = actor('cr%d' % i, skin=sk[(i*3+seed)%7], top=tp[(i*2+seed)%7], pants='navy', hair=['bowl','quiff','bun','tufts','bob'][(i+seed)%5], hairc=['hairb','hairo','hairw','brown'][(i*3+seed)%4], stache=(i+seed)%4 == 0); x = x0+(x1-x0)*(i+.5)/n
+        C = actor('cr%d' % i, skin=sk[(i*3+seed)%7], top=tp[(i*2+seed)%7], pants='navy', hair=['short','quiff','bun','curly','bob','messy','long'][(i+seed)%7], hairc=['hairb','hairo','hairw','brown'][(i*3+seed)%4], stache=(i+seed)%4 == 0); x = x0+(x1-x0)*(i+.5)/n
         act(C, t0, 'sit' if sit else 'stand', face, (x, y+g.uniform(-.06,.06), z-(.42 if sit else 0)), g.uniform(-10,10)); out.append(C)
     return out
 
+# ---- outside, film crews, news and shows ----
+def street(grass='green', walk_='cream', road='dark'):
+    """A park path in daylight: sky, lawn, path (y -1.2 to 1.0), trees far away."""
+    box((0,4,-.08), (40,30,.1), grass); box((0,-.1,-.05), (40,2.3,.1), walk_); g = random.Random(2); b = Bag()
+    for i in range(24): b.box((-9.6+.8*i,-.1,.001), (.02,2.3,.004))
+    b.make('lines', m_['sand'], None, False)
+    for i in range(9): tree((-7.5+1.9*i+g.uniform(-.4,.4), 6+g.uniform(0,3), 0), 1.0+g.random()*.4, i)
+def tree(loc, s=1.0, seed=0):
+    e = prop(loc); rod((0,0,0), (0,0,1.5*s), .13*s, 'brown', e, .08*s); g = random.Random(seed); b = Bag()
+    for i in range(9): b.ball((g.uniform(-.55,.55)*s, g.uniform(-.4,.4)*s, (1.9+g.uniform(-.3,.75))*s), g.uniform(.38,.58)*s, n=14, m=10)
+    b.make('leaves', m_['green'], e); return e
+def bush(loc, w=1.4, h=.8, seed=1, colour='green'):
+    e = prop(loc); g = random.Random(seed); b = Bag(); n = int(w*16)
+    for i in range(n): x = -w/2+w*(i+.5)/n; z = g.uniform(.05,1)*h*(1-.35*abs(2*x/w)**2); b.ball((x, g.uniform(-.13,.13), z*.86), g.uniform(.12,.19), (1,.8,.9), 12, 8)
+    b.make('bush', m_[colour], e); k = Bag()
+    for i in range(int(w*14)): x = g.uniform(-w/2,w/2); q = Vector((x, -.24+g.uniform(-.03,.03), g.uniform(.1,.8)*h)); k.ball(q, .035, (1,.4,1.7), 8, 6)
+    k.make('leaf', m_['lime'], e); return e
+def lamp_post(loc, h=3.0):
+    """A thin street lamp, radius .05. For a blow: rattle(post, t)."""
+    e = prop(loc); rod((0,0,0),(0,0,.22),.11,'dark',e,.075); rod((0,0,.2),(0,0,h),.05,'teal2',e); rod((0,0,h),(0,0,h+.08),.09,'dark',e); ball((0,0,h+.24),.19,'glow',e); rod((0,0,h+.40),(0,0,h+.48),.11,'dark',e,.03); return e
+def rattle(o, t, deg=3.0, dur=.9, axis=1):
+    """Something stiff that was hit swings to and fro and calms down."""
+    n = int(dur*24)
+    for i in range(n+1): r = [math.degrees(v) for v in o.rotation_euler]; r[axis] = deg*math.exp(-i/24*4.2)*math.sin(i/24*2*math.pi*7+.9)*(i < n); move(o, 'rotation', [(t+i/24, tuple(r))])
+def where(C, joint, point, t):
+    """Where a point of a body part is in the world at time t: to let a blow land exactly (a nose on a post, a hand on a table)."""
+    tidy(C); S.frame_set(T(t)); return C[joint].matrix_world@Vector(point)
+def walk(C, a, b, p0, p1, face='tired', turn=None, lean=6, arms=True, look=None):
+    """Walks from p0 to p1 between a and b with steps that fit the distance, feet do not slide."""
+    p0, p1 = Vector(p0), Vector(p1); d = p1-p0; L = d.length; tn = math.degrees(math.atan2(d.x, -d.y)) if turn is None else turn; n = max(1, int(round((b-a)*24))); A = 25; cyc = max(1, round(L/(4*.85*math.sin(D(A))*.97)*2))/2
+    for i in range(n+1):
+        u = i/n; ph = 2*math.pi*cyc*u; sn = math.sin(ph); c = math.cos(ph); bend = lambda v: 4+46*max(0, v)**1.4; q = dict(thL=(-A*sn-6*max(0,c),-2,0), knL=(bend(c),0,0), ftL=(-8*sn,0,0), thR=(A*sn-6*max(0,-c),2,0), knR=(bend(-c),0,0), ftR=(8*sn,0,0), torso=(lean,0,3*sn))
+        if arms: q.update(shL=(20*sn,-9,0), elL=(-22-8*c,0,0), shR=(-20*sn,9,0), elR=(-22+8*c,0,0))
+        p = p0.lerp(p1, u); act(C, a+i/24, None, face if i == 0 else None, (p.x, p.y, p.z-.035*abs(sn)), tn, look, hip=(0,0,0), **q)
+def texting(C, a, b, side='R', out=.30, up=.21, dx=.16, s=1.25, glow=True):
+    """A phone in the hand in front of the chest, lit from below by it. Returns (phone, light)."""
+    k = 1 if side == 'L' else -1; ph = phone((k*dx, -out, up), '', C['torso'], s); ph.rotation_euler = (D(-50), 0, D(180)); hand(C, side, a, b, lambda t: C['torso'].matrix_world@Vector((k*(dx+.012), -out+.035, up-.055)), (k*.9,.2,-.6)); l = None
+    if glow: l = Lt('POINT', (k*dx*.6, -out-.05, up+.10), (0,0,0), 3.2, (.25,.8,1), .05, C['torso'])
+    return ph, l
+def dim(l, keys):
+    """The brightness of a light over time."""
+    for t, v in keys: l.data.energy = v; l.data.keyframe_insert('energy', frame=T(t))
+    interp(l.data, 'CONSTANT')
+def safari(C, colour='sand', band='maroon'):
+    """An explorer's hat."""
+    Bag().loft([(.262,.245,.255,0,0),(.268,.262,.275,0,0),(.280,.250,.260,0,0),(.300,.172,.170,0,.004),(.36,.160,.158,0,.006),(.41,.125,.122,0,.008),(.435,.060,.060,0,.008)], 32).make('hat', m_[colour], C['head']); Bag().loft([(.292,.178,.176,0,.004),(.325,.172,.170,0,.005)], 32).make('band', m_[band], C['head'])
+def antennae(C, colour='lime', tip='red', z=.40):
+    b = Bag(); k = Bag()
+    for x in (-1,1): p = [Vector((x*.055,0,z-.05)), Vector((x*.085,-.01,z+.06)), Vector((x*.135,-.03,z+.13))]; b.cyl(p[0],p[1],.011,n=8); b.cyl(p[1],p[2],.010,n=8); k.ball(p[2],.032,n=12,m=8)
+    b.make('ant', m_[colour], C['head']); k.make('tip', m_[tip], C['head'])
+def alien(name, hat=True, **look):
+    """Somebody from another planet: three eyes, antennae, usually in an explorer's hat and shirt."""
+    C = actor(name, **{**dict(skin='lime', top='sand', trim='maroon', pants='brown', hair=None, hairc='green2', eyes=3, nose=.012), **look}); hat and safari(C); antennae(C, look.get('skin', 'lime'), z=.43 if hat else .36); return C
+def film_camera(loc, turn=0, h=1.25):
+    """A big documentary camera on a tripod, its lens points where a person with the same turn looks. e['top'] is not needed: everything hangs on the prop."""
+    e = prop(loc, turn)
+    for a in (90,210,330): rod((0,0,h-.16),(math.cos(D(a))*.38,math.sin(D(a))*.38,0),.020,'dark',e,.014)
+    rod((0,0,h-.2),(0,0,h-.08),.045,'dark',e); box((0,.02,h+.04),(.17,.42,.22),'grey',e); rod((0,-.18,h+.04),(0,-.40,h+.04),.062,'black',e,.080); rod((0,-.395,h+.04),(0,-.405,h+.04),.066,'cyan',e); box((0,-.42,h+.145),(.22,.10,.012),'black',e); rod((.03,.15,h+.15),(.03,.15,h+.17),.01,'dark',e)
+    for y in (-.04,.17): rod((-.035,y,h+.255),(.035,y,h+.255),.105,'black',e); rod((-.042,y,h+.255),(.042,y,h+.255),.030,'steel',e)
+    rod((-.10,.16,h+.10),(-.10,.30,h+.10),.028,'black',e); ball((.088,-.10,h+.10),.018,'red',e); box((.087,.05,h+.03),(.006,.20,.09),'yellow',e); return e
+def boom_mic(a, b):
+    """A long pole from a (the hands) to b (the furry microphone)."""
+    e = prop((0,0,0)); rod(a, b, .014, 'black', e); d = (Vector(b)-Vector(a)).normalized(); k = Bag(); g = random.Random(4)
+    for i in range(26): k.ball(Vector(b)+Vector((g.uniform(-.13,.13),g.uniform(-.05,.05),g.uniform(-.05,.05)))-Vector((0,0,.07)), .048, n=8, m=6)
+    k.make('fur', m_['grey'], e); return e
+def mic(C, side, a, b, to, colour='red', at=None, elbow=None):
+    """A microphone in that hand from a to b: to = where the fist is (a point or a function of t), at = whose mouth it points at (a point or a function; their own mouth if not given)."""
+    f = to if callable(to) else (lambda t: Vector(to)); g = (at if callable(at) else (lambda t: Vector(at))) if at is not None else (lambda t: C['head'].matrix_world@Vector((0,-.15,.075))); hand(C, side, a, b, f, elbow)
+    e = empty('mic'); e.rotation_mode = 'QUATERNION'; rod((0,0,-.09),(0,0,.09),.015,'black',e,.021); ball((0,0,.12),.040,'steel',e); box((0,0,.060),(.060,.060,.05),colour,e)
+    for i in range(int((b-a)*24)+1): t = a+i/24; S.frame_set(T(t)); p = Vector(f(t)); e.location = p; e.rotation_quaternion = (Vector(g(t))-p).to_track_quat('Z','Y'); e.keyframe_insert('location', frame=T(t)); e.keyframe_insert('rotation_quaternion', frame=T(t))
+    return e
+def scoreboard(text, loc, size=.6, colour='red'):
+    """A board hanging from the ceiling with big letters."""
+    e = prop(loc); w = size*(.62*len(text)+.45); box((0,.05,0), (w,.08,size*1.35), 'black', e); box((0,.07,0), (w+.10,.08,size*1.35+.10), 'gold', e); [rod((x*w*.35,.06,size*.7), (x*w*.35,.06,3.5), .015, 'steel', e) for x in (-1,1)]; letters(text, size*1.45, colour, (0,-.02,-.02*size), (90,0,0), e, 'bangers.ttf'); return e
+def desk(loc=(0,0,0), w=2.4, h=.98, colour='blue', top='white', tag=None):
+    """A studio desk to stand or sit behind: they are behind it at y + .55."""
+    e = prop(loc); box((0,0,h/2), (w,.55,h), colour, e); box((0,-.02,h+.025), (w+.12,.70,.05), top, e); box((0,-.285,h*.5), (w-.2,.02,h*.55), 'navy', e); box((0,-.30,.05), (w,.03,.10), 'red', e); tag and letters(tag, .30, 'white', (0,-.315,h*.5), (90,0,0), e, 'bangers.ttf'); return e
+def toaster(loc, body='steel', turn=0, crown=True, cape=True, s=1.0):
+    """A toaster with a face and a crown. P: root, b (body), eye (use lids), mouth (scale z 0 to 1), slices [two empties: move their location, z 0 is inside, .30 out], lever."""
+    P = {'root': empty('toaster', loc)}; P['root'].rotation_euler = (0,0,D(turn)); P['root'].scale = (s,s,s); b = P['b'] = empty('tb', (0,0,0), P['root']); UID[0] += 4; u = UID[0]
+    def soft(c, d, q, col, i=None):
+        g = Bag(); x, y, z = c; a, e, h = [v/2 for v in d]; g.loft([(z-h,a-q*.5,e-q*.5,x,y),(z+h,a,e,x,y)], 4) if False else None
+        for sx in (-1,1):
+            for sy in (-1,1): g.cyl((x+sx*(a-q),y+sy*(e-q),z-h+q),(x+sx*(a-q),y+sy*(e-q),z+h-q),q,n=16,cap=False); g.ball((x+sx*(a-q),y+sy*(e-q),z+h-q),q,n=16,m=10); g.ball((x+sx*(a-q),y+sy*(e-q),z-h+q),q,n=16,m=10)
+        for sz in (-1,1):
+            for k in (-1,1): g.cyl((x-a+q,y+k*(e-q),z+sz*(h-q)),(x+a-q,y+k*(e-q),z+sz*(h-q)),q,n=16); g.cyl((x+k*(a-q),y-e+q,z+sz*(h-q)),(x+k*(a-q),y+e-q,z+sz*(h-q)),q,n=16)
+        g.box(c,(d[0],d[1]-2*q,d[2]-2*q)); g.box(c,(d[0]-2*q,d[1],d[2]-2*q)); g.box(c,(d[0]-2*q,d[1]-2*q,d[2])); return g.make('to', m_[col], b, True, i)
+    soft((0,0,.33), (.86,.50,.58), .12, body, u); box((0,0,.055), (.80,.46,.07), 'black', b)
+    for x in (-.32,.32):
+        for y in (-.17,.17): rod((x,y,0),(x,y,.04),.035,'black',b)
+    for y in (-.095,.095): box((0,y,.618), (.56,.085,.012), 'void', b)
+    P['slices'] = []
+    for y in (-.095,.095): e = empty('slice', (0,y,0), b); q = Bag(); q.box((0,0,.40),(.44,.055,.36)); q.ball((-.13,0,.58),.105,(1,.27,.75),14,10).ball((.13,0,.58),.105,(1,.27,.75),14,10); q.make('crust', m_['tan'], e, False); box((0,-.029,.40),(.38,.004,.31),'sand2',e); P['slices'].append(e)
+    P['lever'] = empty('lever', (.445,0,.45), b); box((.02,0,0),(.07,.12,.04),'black',P['lever']); rod((.33,-.25,.17),(.33,-.275,.17),.045,'red',b)
+    P['eye'] = []
+    for sx in (-1,1): e = empty('te', (sx*.16,-.245,.42), b); Bag().ball((0,0,0),.092,(1,.42,1),22,14).make('w',m_['white'],e); p = empty('tp',(0,-.034,0),e); Bag().ball((0,0,0),.040,(.9,.45,1),14,10).make('q',m_['void'],p); l = empty('tl',(0,-.012,0),e); Bag().box((0,-.02,.100),(.21,.070,.20)).make('lid',m_[body],l,False); l.rotation_euler = (0,D(sx*14),0); P['eye'].append((e,p,l))
+    m = P['mouth'] = empty('tm', (0,-.248,.235), b); Bag().ball((0,0,0),.105,(1.25,.22,.62),22,12).make('mo',m_['void'],m); box((0,-.018,.040),(.15,.012,.022),'white',m); m.scale = (1,1,.12)
+    if cape: Bag().loft([(.56,.40,.03,0,.27),(.30,.52,.05,0,.34),(.02,.62,.07,0,.42)],24).make('cape',m_['maroon'],b)
+    if crown:
+        k = P['crown'] = empty('crown', (-.20,.0,.62), b); k.rotation_euler = (0,D(-12),0); g = Bag(); g.cyl((0,0,0),(0,0,.09),.135,.145,24)
+        for i in range(8): a = i*math.pi/4; g.cyl((.135*math.cos(a),.135*math.sin(a),.07),(.158*math.cos(a),.158*math.sin(a),.20),.045,.006,8); g.ball((.160*math.cos(a),.160*math.sin(a),.205),.020,n=8,m=6)
+        g.make('crown', m_['gold'], k); [ball((.14*math.cos(a),.14*math.sin(a),.045),.024,'red',k) for a in (-1.57,-.6,-2.5)]
+    return P
+def paper_hill(loc, w=1.5, h=1.6, seed=1):
+    """A mountain of printed pages; somebody can sit on top at height h."""
+    e = prop(loc); g = random.Random(seed); b = Bag(); k = Bag(); n = int(h/.055)
+    for j in range(n):
+        u = j/n; r = w*(1-u)**.8*.62+.24
+        for i in range(max(2, int(r*9))): a = g.uniform(0,6.28); q = r*g.uniform(.55,1.0); (b if (i+j)%4 else k).box((q*math.cos(a)*1.05, q*math.sin(a)*.8, u*h), (.30,.22,.05), Euler((g.uniform(-.14,.14),g.uniform(-.14,.14),g.uniform(0,3.1))).to_matrix())
+    Bag().loft([(0,w*.60,w*.46,0,0),(h*.5,w*.42+.06,w*.32+.05,0,0),(h-.03,.24,.20,0,0)], 20).make('core', m_['cream'], e); b.make('pages', m_['white'], e, False); k.make('pages2', m_['cream'], e, False); return e
+def sheets(a, b, n=12, x=1.6, y0=-.6, y1=1.4, z0=0, z1=3.2, seed=3, wind=1.6):
+    """Loose pages in the wind."""
+    g = random.Random(seed)
+    for i in range(n):
+        o = box((0,0,0), (.21,.004,.28), 'white'); p = Vector((g.uniform(-x,x), g.uniform(y0,y1), g.uniform(z0,z1))); v = Vector((wind*g.uniform(.6,1.2), 0, g.uniform(-.7,.3))); r = [g.uniform(0,360) for _ in range(3)]; w = [g.uniform(-260,260) for _ in range(3)]; m = [(t, tuple(p+v*(t-a))) for t in (a, b)]; move(o, 'location', m, 'line'); move(o, 'rotation', [(t, tuple(r[k]+w[k]*(t-a) for k in range(3))) for t in (a, b)], 'line')
+def confetti(a, b, n=60, x=1.6, y0=-1.2, y1=1.4, top=3.4, seed=6):
+    g = random.Random(seed); cs = ('red','yellow','cyan','lime','orange')
+    for i in range(n): o = box((0,0,0), (.045,.004,.07), cs[i%5]); p = Vector((g.uniform(-x,x), g.uniform(y0,y1), top+g.uniform(0,1.6))); sp = g.uniform(1.4,2.3); move(o, 'location', [(a, tuple(p)), (b, (p.x+g.uniform(-.3,.3), p.y, p.z-sp*(b-a)))], 'line'); move(o, 'rotation', [(a, (0,0,0)), (b, (g.uniform(-900,900), g.uniform(-900,900), 0))], 'line')
 class Shot:
-    """s.dur, s.at('line id', word number) when it is said, s.end('line id'), and what the page draws over the picture (720 x 1280, x right, y down; or near=(x, y, z) a point of the scene)."""
-    def __init__(s, d, T0, dur, lines):
-        s.id, s.d, s.T0, s.dur, s.lines, s.fx, s.people, s.cams = d['id'], d, T0, dur, lines, [], [], []
+    """s.dur; s.cut = when the camera leaves the television (only the last shot of a channel lives on after it, small on the set); s.at('line id', word number) when it is said, s.end('line id'), and what the page draws over the picture (720 x 1280, x right, y down; or near=(x, y, z) a point of the scene)."""
+    def __init__(s, d, T0, dur, lines, cut=None):
+        s.id, s.d, s.T0, s.dur, s.lines, s.fx, s.people, s.cams, s.things, s.fine = d['id'], d, T0, dur, lines, [], [], [], [], set(); s.cut = dur if cut is None else cut
     def at(s, id, word=0): l = s.lines[id]; w = l['words']; return l['t']-s.T0+(w[word][1] if w and word else 0)
     def end(s, id, word=None): l = s.lines[id]; return l['t']-s.T0+(l['words'][word][2] if word is not None and l['words'] else l['dur'])
     def _f(s, k, at, **a): s.fx.append({'k': k, 't': float(at), **a})
@@ -208,11 +328,17 @@ class Shot:
     def sparks(s, at, x=360, y=600, near=None, n=30): s._f('sparks', at, x=x, y=y, near=near, n=n)
     def focus(s, a, b, x=360, y=560, strong=.6, near=None): s._f('focus', a, b=float(b), x=x, y=y, strong=strong, near=near)
     def rush(s, a, b): s._f('rush', a, b=float(b))
+    def touch(s, a, b):
+        """These two are meant to be into each other (somebody on a chair, a hand in a glove): the check for collisions leaves them alone."""
+        k = lambda o: o['root'].name if isinstance(o, dict) else o.name
+        s.fine.add(frozenset((k(a), k(b))))
+    def finder(s, a, b): s._f('finder', a, b=float(b))
+    def banner(s, text, a, b, top='BREAKING NEWS'): s._f('banner', a, b=float(b), text=text, top=top)
     def sfx(s, name, at, gain=1.0, pan=0.0): s._f('sfx', at, name=name, gain=gain, pan=pan)
     def music(s, a, b, level=0.0): s._f('music', a, b=float(b), level=level)
     def camera(s, keys, lens=28, shake=0, hits=()):
         """keys = [(t, where, looks at, tilt degrees, ease)], ease s | in | out | l. lens 20 wide, 28 normal, 50 close. hits = [(t, how hard .1 to .4)]."""
-        K = [tuple(k)+((0,) if len(k) < 4 else ()) for k in keys]
+        K = [tuple(k)+((0,) if len(k) < 4 else ()) for k in keys]; K = K if len(K) > 1 else K+[(K[0][0]+s.dur,)+K[0][1:]]
         cam('cam_'+s.id, 0, s.dur+.02, K, lens, lambda t: shake+sum(a*math.exp(-(t-h)/.13) for h, a in hits if t >= h)); s.cams.append(1)
     def talk(s, C, id, wide=.95, big=1.5):
         l = s.lines[id]; e = l['env']; t0 = l['t']-s.T0
@@ -224,14 +350,14 @@ def _noise(e, amp, sp):
             m = fc.modifiers.new('NOISE'); m.strength = D(amp); m.scale = sp; m.phase = rnd.random()*100
 def build(ep, tl):
     """Builds every shot of the episode. Returns the drawn words and sounds with their frame positions."""
-    out = []; ns = {k: v for k, v in globals().items() if not k.startswith('__') and k not in ('bpy','os','sys','json','ast','build','show','OFF','render','setup','scrap','check','HERE','SHOT','S','col')}
+    out = []; ns = {k: v for k, v in globals().items() if not k.startswith('__') and k not in ('bpy','os','sys','json','ast','build','show','OFF','render','setup','scrap','check','clashes','CLASH','HERE','SHOT','S','col')}
     ns['__builtins__'] = {k: getattr(__import__('builtins'), k) for k in 'abs all any bool dict enumerate float int isinstance len list map max min print range reversed round set sorted str sum tuple zip Exception True False None'.split() if hasattr(__import__('builtins'), k)}
     check(ep.get('helpers') or '')
     exec(compile(ep.get('helpers') or '', 'helpers', 'exec'), ns)
     global CUR
     for d, T_ in zip(ep['shots'], tl['shots']):
         if d.get('_skip'): continue
-        OFF[0] = T_['t0']; CUR[:] = []; s = SHOT[0] = Shot(d, T_['t0'], T_['t1']-T_['t0'], tl['lines']); code = d['code']; check(code)
+        OFF[0] = T_['t0']; CUR[:] = []; s = SHOT[0] = Shot(d, T_['t0'], T_['t1']-T_['t0'], tl['lines'], T_.get('cut', T_['t1'])-T_['t0']); code = d['code']; check(code)
         loc = {}; exec(compile('def shot(s):\n'+'\n'.join('    '+l for l in code.split('\n'))+'\n    return None', 'shot '+d['id'], 'exec'), ns, loc); loc['shot'](s)
         if not s.cams: s.camera([(0,(0,-4,1.4),(0,0,1.1),0)])
         for C, alive in s.people:
@@ -240,6 +366,7 @@ def build(ep, tl):
             if alive: _noise(C['torso'], 2.6*alive, 11); _noise(C['head'], 4.2*alive, 9)
         show([o for o in CUR if _ok(o) and not o.get('own') and not (o.name.startswith('L_smile'))], [(T(0), T(s.dur)-1)])
         camo = bpy.data.objects['C_cam_'+s.id] if 'C_cam_'+s.id in bpy.data.objects else None
+        CLASH[d['id']] = clashes(s) if ep.get('_check') else []
         for e in s.fx:
             if e.get('near') is not None and camo:
                 S.frame_set(T(e['t'])); v = world_to_camera_view(S, camo, Vector(e['near'])); e['x'], e['y'] = round(v.x*720), round((1-v.y)*1280)
@@ -256,6 +383,35 @@ def scrap():
     """A shot that failed leaves nothing behind."""
     for o in CUR:
         if _ok(o): o.hide_render = True; o.animation_data_clear()
+def clashes(s, n=7, deep=.035):
+    """Who is inside whom: people against people and against things, at n moments of the shot. Returns sentences."""
+    from mathutils.bvhtree import BVHTree
+    G = {C['root'].name: (C['root'].name[2:].split('.')[0], [o for o in C['root'].children_recursive if o.type == 'MESH' and _ok(o)]) for C, _ in s.people}; who = set(G); own = {o.name for _, l in G.values() for o in l}
+    for e in s.things:
+        if _ok(e) and not (e.parent and e.parent.name in own):
+            l = [o for o in e.children_recursive if o.type == 'MESH' and o.name not in own]
+            if l: G[e.name] = (e.get('name') or e.name[2:]+' at '+str(tuple(round(v,1) for v in e.location)), l)
+    worst = {}
+    for q in range(n):
+        t = s.dur*(q+.5)/n if s.cut >= s.dur else s.cut*(q+.5)/n; S.frame_set(T(t)); dg = bpy.context.evaluated_depsgraph_get(); W = {}
+        for k, (_, l) in G.items():
+            W[k] = []
+            for o in l:
+                m = o.matrix_world; v = [m@p.co for p in o.data.vertices]
+                if v and abs(m.determinant()) > 1e-9: W[k].append((o.name[2:].split('.')[0], v, [min(p[i] for p in v) for i in range(3)], [max(p[i] for p in v) for i in range(3)], [None, [tuple(f.vertices) for f in o.data.polygons]]))
+        for a in who:
+            for b in G:
+                if a == b or (b in who and b < a) or frozenset((a, b)) in s.fine: continue
+                for na, va, la, ha, _ in W[a]:
+                    for nb, vb, lb, hb, tb in W[b]:
+                        if any(la[i] > hb[i]-deep or lb[i] > ha[i]-deep for i in range(3)): continue
+                        tb[0] = tb[0] or BVHTree.FromPolygons(vb, tb[1]); d = 0
+                        for p in va[::3]:
+                            if all(lb[i] < p[i] < hb[i] for i in range(3)):
+                                c, nn, _, dist = tb[0].find_nearest(p)
+                                if c is not None and (p-c).dot(nn) < 0: d = max(d, dist)
+                        if d > deep and d > worst.get((a, b), (0,))[0]: worst[(a, b)] = (d, na, nb, t)
+    return [f"{G[a][0]} ({na}) is {d*100:.0f} cm inside {G[b][0]} ({nb}) at {t:.1f} s" for (a, b), (d, na, nb, t) in sorted(worst.items(), key=lambda x: -x[1][0])][:6]
 def _not(rs, dur):
     out, a = [], 0
     for x, y in sorted(rs):

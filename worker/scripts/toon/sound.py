@@ -1,6 +1,8 @@
 """Everything heard: the voices, a sound effect library and a music bed per kind of channel, all made here (no samples, nothing to license)."""
 import json, wave, sys
 import numpy as np
+from timeline import room
+import tvset as TV
 from scipy.signal import butter, sosfilt, resample_poly
 import soundfile as sf
 sr = 44100
@@ -81,8 +83,16 @@ def build(ep, tl, fx, vdir, out):
         if not runs or q['flip']: runs.append([q['t0'],q['t1'],q['ch']])
         else: runs[-1][1] = q['t1']
     for j,(a,b,c) in enumerate(runs):
-        a2 = a+(.24 if j else 0); m = bed(ch[c].get('music') or ch[c].get('look'), b-a2-(.12 if j < len(runs)-1 else 0), j); i = int(a2*sr); k = min(len(m),n-i); B[i:i+k] += m[:k]
-        if j: q = q_(.42); P(a-.13, nm(rg.standard_normal(len(q)))*np.interp(q,[0,.01,.13,.30,.42],[0,.30,.45,.34,0]), .8); P(a-.13, SFX['click'](), 1.2)
+        a2 = a+(.10 if j else 0); m = bed(ch[c].get('music') or ch[c].get('look'), b-a2-(.12 if j < len(runs)-1 else 0), j); i = int(a2*sr); k = min(len(m),n-i); B[i:i+k] += m[:k]
+    snow = np.zeros(n); far = np.zeros(tl['frames']+2); hiss = lp(hp(rg.standard_normal(n), 500), 9000); hum = np.sin(2*np.pi*120*np.arange(n)/sr)+.4*np.sin(2*np.pi*60*np.arange(n)/sr); st = np.zeros(tl['frames']+2)
+    for f in range(1, tl['frames']+1):       # the room: buttons, static, and the television heard from the sofa
+        r = room(tl, f)
+        if not r: continue
+        k, _, noise_, press = r; far[f] = 1-(int(k[1:])/32 if k[0] == 'z' else 0); st[f] = float(noise_); T0 = (f-1)/24
+        if press: P(T0, mix((0,noise(1500,8000,.010)*.9),(0,thump(520,210,.014)*.8),(.055,noise(2500,9000,.006)*.35)), 1.1 if press != 'OK' else 1.5); press != 'OK' and P(T0, (lambda q: np.sin(2*np.pi*(1180+90*int(press))*q)*np.minimum(1,q*300)*np.minimum(1,(.09-q)*90))(q_(.09)), .16); press == 'OK' and P(T0+.04, mix((0,thump(150,55,.05)),(0,noise(300,3000,.02)*.5)), 1.0)
+        if k == 'r0': P(T0, SFX['whoosh'](), .30)
+        if k[0] == 'z' and f > 1 and 0 < far[f] < 1 and (far[f-1] == 0 or (far[f-1] == 1)): P(T0-.04, SFX['whoosh'](), .55)
+    tt = np.arange(n)/sr*24+1; ax = np.arange(len(far)); far = np.interp(tt, ax, far); snow = np.interp(tt, ax, st)*(hiss/np.std(hiss)*.10); E += (snow+hum*.006*far)[:,None]; B = B*(1-far)[:,None]+lp(B.T, 1500).T*(far*.55)[:,None]
     t = np.arange(n)/sr
     for e in fx:
         if e['k'] == 'sfx' and e['name'] in SFX: P(e['t'], SFX[e['name']](), .85*float(e.get('gain',1)), float(e.get('pan',0)))

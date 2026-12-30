@@ -12,13 +12,23 @@ The model makes up a new throat every time it is asked. So a character speaks AL
 recording is cut into lines where the words say so (faster-whisper hears it back): one throat, and the acting builds from line to line.
 A few takes are made; the one with the right words, a real pause between the lines and the most life in it is kept.
 """
-import json, os, sys
+import json, os, re, sys
 import numpy as np
 import soundfile as sf
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from tts_moo import SR, broken, fit, pauses, soft, syllables, tempo, trim  # noqa: E402
 
 TRIES, RMS = 4, 0.09
+
+
+def throat(how):
+    """The pitches (Hz) this description can have: a man who is excited must not come out as a child."""
+    h = how.lower()
+    if re.search(r'child|\bkid|imp\b|squeak|tiny|falsetto|\bhigh\b', h):
+        return 150, 420
+    if re.search(r'\b(woman|female|girl|lady)\b', h):
+        return 140, 330
+    return (55, 200) if re.search(r'deep|\blow\b|gravel', h) else (70, 310)
 
 
 def pitch(a):
@@ -33,6 +43,31 @@ def pitch(a):
         if c[k] > 0.45 * c[0]:
             out.append(SR / k)
     return (float(np.median(out)), float(np.std(np.log2(np.array(out) / np.median(out))) * 12)) if len(out) > 4 else (0.0, 0.0)
+
+
+def tighten(a, words, most=0.26, floor=0.11):
+    """Comedy is quick: breaths and near silences longer than `most` seconds are cut down to it, also before the first and after the last word."""
+    n = SR // 50
+    lv = np.array([np.sqrt((a[i:i + n] ** 2).mean()) for i in range(0, len(a) - n, n)])
+    low, keep, i = lv < floor * np.percentile(lv, 90), np.ones(len(a), bool), 0
+    while i < len(low):
+        j = i
+        while j < len(low) and low[j]:
+            j += 1
+        if j > i:
+            want = int((0.04 if i == 0 else 0.10 if j == len(low) else most) / 0.02)
+            if j - i > want:
+                x, y = (i, j - want) if i == 0 else (i + want, len(low) + 2) if j == len(low) else (i + want // 2, j - want + want // 2)
+                keep[x * n:y * n] = False
+        i = max(j, i + 1)
+    at = np.concatenate([[0], np.cumsum(keep)]) / SR
+    to = lambda t: float(at[min(len(a), max(0, int(t * SR)))])
+    b, cuts, f = a[keep].copy(), np.where(np.diff(np.where(keep)[0]) > 1)[0] + 1, 120
+    for c in cuts:   # no clicks where it was joined
+        x, y = max(0, c - f), min(len(b), c + f)
+        b[x:c] *= np.linspace(1, 0, c - x)
+        b[c:y] *= np.linspace(0, 1, y - c)
+    return b, [[w, to(u), max(to(u) + 0.06, to(v))] for w, u, v in words]
 
 
 def split(a, words, counts):
@@ -85,13 +120,16 @@ def main():
             long = len(a) / sr / (syllables(text) / 4.0 + 0.5 * len(lines))
             gap = min(p[2] for p in parts)
             score = same * 2 + min(5, t[1]) * 0.04 - max(0, long - 1.8) * 0.4 - max(0, 0.55 - long) * 0.6 - max(0, 0.18 - gap) - 0.05 * len(broken(a, words))
+            lo, hi = throat(job['cast'][who])
+            wrong = max(0, t[0] / hi - 1, lo / t[0] - 1) if t[0] else 0
+            score -= min(1.5, wrong * 3)
             if best is None or score > best[0]:
-                best = (score, parts, same, ' '.join(h[0] for h in heard), t, k)
-            if k and best[2] > 0.95:   # two good takes to choose from are enough
+                best = (score, parts, same, ' '.join(h[0] for h in heard), t, k, wrong)
+            if k and best[2] > 0.95 and best[6] < 0.05:   # two good takes to choose from are enough
                 break
         if best is None:
             raise SystemExit(f'nothing was said for: {text}')
-        _, parts, same, heard, t, k = best
+        _, parts, same, heard, t, k, _ = best
         for l, (a, words, _) in zip(lines, parts):
             lv = np.sqrt((a[: len(a) // 240 * 240].reshape(-1, 240) ** 2).mean(1))
             on = np.where(lv > 0.015 * lv.max())[0]
@@ -99,6 +137,7 @@ def main():
             a, words = soft(a[x:y]), [[w, max(0.0, u - x / SR), max(0.0, v - x / SR)] for w, u, v in words]
             a = a / max(1e-6, np.sqrt((a[np.abs(a) > 0.02 * np.abs(a).max()] ** 2).mean())) * RMS
             a, words = pauses(a, words)
+            a, words = tighten(a, words)
             f = float(l.get('speed', 1))
             a = np.clip(tempo(a, f, out), -0.98, 0.98)
             words = [[w, round(u / f, 3), round(min(max(v, u + 0.08) / f, len(a) / SR), 3)] for w, u, v in words]

@@ -8,7 +8,8 @@ One comic episode, from its plan (JSON, or a .py film with EP and shot_<id> func
 """
 import argparse, inspect, json, math, os, re, subprocess, sys, textwrap, traceback
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from timeline import timeline
+from timeline import timeline, room
+import tvset as TV
 
 def load(p):
     if p.endswith('.json'): return json.load(open(p, encoding='utf-8'))
@@ -22,10 +23,13 @@ def ones(tl, fx):
     for e in fx:
         if e['k'] in ('impact','burst'): add(e['t']-.12, e['t']+.3)
     for q in tl['shots']: out.add(F(q['t0'])); add(q['t0']-.09, q['t0']+.1)
+    for q in tl['shots']:      # small on the set, behind the remote: a few pictures do
+        if q['to'] is not None: a, b = F(q['cut'])+TV.OUT, F(q['t1']); out -= {f for f in range(a, b) if (f-a)%5}
     return sorted(out)
 def main():
     A = argparse.ArgumentParser(); A.add_argument('do'); A.add_argument('ep'); A.add_argument('out'); A.add_argument('--voices'); A.add_argument('--shots'); A.add_argument('--per', type=int, default=4); A.add_argument('--part', default='0/1'); A.add_argument('--size', type=int, default=66); a = A.parse_args(); os.makedirs(a.out, exist_ok=True)
     ep = load(a.ep); tl = timeline(ep, a.voices); json.dump(tl, open(f'{a.out}/timeline.json', 'w'))
+    if a.do == 'room': TV.render([r[0] for r in (room(tl, f) for f in range(1, tl['frames']+1)) if r], f'{a.out}/room', tuple(map(int, a.part.split('/')))); print('DONE'); return
     if a.do == 'finish':
         import cv2, fx as X, sound
         fx = json.load(open(f'{a.out}/fx.json')); L = X.Layer(ep, tl, fx, f'{a.out}/frames'); w = h = None
@@ -47,7 +51,7 @@ def main():
             if s.get('_skip'): continue
             for q in ep['shots']: q['_x'] = q.get('_skip')
             try:
-                keep = {**ep, 'shots': [{**q, '_skip': 1 if q['id'] != s['id'] else 0} for q in ep['shots']]}; fx += G.build(keep, tl)
+                keep = {**ep, '_check': 1, 'shots': [{**q, '_skip': 1 if q['id'] != s['id'] else 0} for q in ep['shots']]}; fx += G.build(keep, tl)
             except Exception as e:
                 tb = traceback.extract_tb(e.__traceback__); ln = [f"line {x.lineno-1}" for x in tb if x.filename.startswith('shot ')] ; errs[s['id']] = f"{type(e).__name__}: {e} ({ln[-1] if ln else 'helpers'})"; s['_skip'] = 1; G.scrap()
         json.dump(fx, open(f'{a.out}/fx.json', 'w')); G.setup(tl['frames'], 40, 6); import cv2, numpy as np, fx as X; L = X.Layer(ep, tl, fx, f'{a.out}/look'); F = lambda t: int(round(1+t*24)); rep = []; sheets = []
@@ -57,7 +61,7 @@ def main():
             n = a.per; d = q['t1']-q['t0']; hits = [e['t']+.05 for e in fx if e['shot'] == s['id'] and e['k'] in ('impact','word')]; fr = sorted({min(F(q['t1'])-1, F(q['t0']+.04+(d-.08)*i/max(1,n-1))) for i in range(n)}); [os.remove(f'{a.out}/look/{f:04d}.exr') for f in fr if os.path.exists(f'{a.out}/look/{f:04d}.exr')]; G.render(fr, f'{a.out}/look'); ims = []
             for f in fr: im = L.frame(f); ims.append(cv2.resize(im[...,::-1], (360,640), interpolation=cv2.INTER_AREA))
             sh = np.concatenate(ims, 1); cv2.rectangle(sh, (0,0), (250,26), (0,0,0), -1); cv2.putText(sh, f"{s['id']}  {q['t0']:.1f}-{q['t1']:.1f}s", (6,19), 0, .55, (255,255,255), 1, cv2.LINE_AA); p = f"{a.out}/sheet-{s['id']}.jpg"; cv2.imwrite(p, sh, [1,88]); sheets.append(p); g = [im.mean() for im in ims]; mv = float(np.mean([np.abs(ims[i].astype(float)-ims[i-1]).mean() for i in range(1,len(ims))])) if len(ims) > 1 else 0
-            notes = []; (min(g) < 14) and notes.append('nearly black picture'); (mv < 2.2) and notes.append('almost nothing moves in this shot'); rep.append({'id': s['id'], 'sheet': p, 'moves': round(mv,1), 'notes': notes})
+            notes = ['passes through: '+c for c in G.CLASH.get(s['id'], [])]; (min(g) < 14) and notes.append('nearly black picture'); (mv < 2.2) and notes.append('almost nothing moves in this shot'); rep.append({'id': s['id'], 'sheet': p, 'moves': round(mv,1), 'notes': notes})
         big = []
         for i in range(0, len(sheets), 3):      # three strips on a picture: fewer pictures to open
             r = [cv2.imread(p) for p in sheets[i:i+3]]; w = max(x.shape[1] for x in r); r = [cv2.copyMakeBorder(x, 0, 6, 0, w-x.shape[1], cv2.BORDER_CONSTANT) for x in r]; p = f'{a.out}/look-{i//3}.png'; cv2.imwrite(p, np.concatenate(r)); big.append(p)

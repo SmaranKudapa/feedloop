@@ -21,7 +21,7 @@ import { clipOf } from '../render/clip.js';
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
   toon_words: { min: 0.93, problem: 'A character said the wrong words', rule: 'Every line is spoken word for word', fix_in: 'plan' },
   toon_clear: { min: 0.8, problem: 'The music or effects were louder than the voices', rule: 'Every spoken line can be understood', fix_in: 'plan' },
-  toon_cards: { min: 1, problem: 'A channel had no name card of its own', rule: 'Static and a name card in its own lettering at every channel', fix_in: 'plan' },
+  toon_cards: { min: 1, problem: 'A channel had no name card of its own', rule: 'The remote, static and a card (Channel, number, kind of show) in its own lettering at every channel', fix_in: 'plan' },
   katha_alive: { min: 0.8, problem: 'Somebody stood still when a shot ended', rule: 'Every action is still going when the cut comes', fix_in: 'plan' },
   katha_clear: { min: 0.93, problem: 'Characters covered each other\'s faces', rule: 'In a group everybody is seen', fix_in: 'plan' },
   katha_framed: { min: 0.85, problem: 'The main figure\'s face was outside the picture', rule: 'The face of whoever a shot is about is in the picture', fix_in: 'plan' },

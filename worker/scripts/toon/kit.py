@@ -99,7 +99,75 @@ MM={k:mat(k,c,r) for k,(c,r) in M_.items()};MM['void']=mat('void',(.012,0,.004),
 MM['glow']=mat('glow',(1,.65,.15),.4,emit=6);MM['glowc']=mat('glowc',(.1,.8,1),.4,emit=5);MM['sun']=mat('sun',(1,.62,.10),.5,emit=3.2);m_=MM
 JN=["hip","torso","head","shL","elL","wrL","shR","elR","wrR","thL","knL","ftL","thR","knR","ftR"]
 UID=[400]
-def person(name,skin='peach',top='blue',trim='gold',pants='navy',hair='bowl',hairc='hairb',eyes=2,stache=False,legs=True,tie=None,nose=.024,shoes='black'):
+def hairdo(style,k):
+    """Hair that sits on the skull: a scalp with a hairline, a side parting and locks. short quiff messy bob long bun curly tufts."""
+    C=Vector((0,.004,.168));AX=(.150,.147,.175);bump=lambda x,c,w:math.exp(-((x-c)/w)**2);wrap=lambda a:(a+math.pi)%(2*math.pi)-math.pi
+    def pt(a,ph,th):return C+Vector((AX[0]*(1+th)*math.sin(ph)*math.sin(a),-AX[1]*(1+th)*math.sin(ph)*math.cos(a),AX[2]*(1+th)*math.cos(ph)))
+    def shell(a0,a1,top,low,thick,n=64,m=16,drop=None):
+        """a: 0 is the face, round the head; from the angle top(a) to low(a) down from the crown; drop(a): how far it hangs below"""
+        b=len(k.v);closed=a1-a0>6.28;N=n if closed else n+1;rows=[]
+        for i in range(N):
+            a=a0+(a1-a0)*i/n;w=wrap(a);r=[]
+            for j in range(m+1):q=j/m;ph=top(w)+(low(w)-top(w))*q;r.append(pt(w,ph,thick(w,ph)*min(1,((1-q)*7+.25))**.5))
+            if drop and drop(w)>0:
+                e=r[-2]
+                r=r[:-1]
+                for j in range(1,8):u=j/7;o=1+.10*math.sin(u*2.4)-.10*u**4;r.append(Vector((e.x*o,(e.y-C.y)*o+C.y,e.z-drop(w)*u)))
+                l=r[-1];r.append(Vector((l.x*.90,l.y*.90,l.z-.004)))
+                for u in (.7,.35,0):r.append(Vector((e.x*.93,e.y*.93,e.z-drop(w)*u)))
+            r.append(pt(w,low(w),-.10));rows.append(r)
+        L=max(len(r) for r in rows)
+        for r in rows:
+            while len(r)<L:r.insert(-1,r[-1].copy())
+            k.v+=r
+        for i in range(n):
+            i2=(i+1)%N
+            for j in range(L-1):k.f.append([b+i*L+j,b+i*L+j+1,b+i2*L+j+1,b+i2*L+j])
+    def lock(path,w,flat=.55,n=9):
+        """a tapered lock along points, fat in the first half"""
+        P=[Vector(p) for p in path];M=len(P)-1;b=len(k.v);S_=14
+        def at(u):i=min(M-1,int(u*M));f=u*M-i;p0,p1,p2,p3=P[max(0,i-1)],P[i],P[i+1],P[min(M,i+2)];return .5*((2*p1)+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f**3)
+        for j in range(S_+1):
+            u=j/S_;c=at(u);d=(at(min(1,u+.03))-at(max(0,u-.03))).normalized();o=(c-C).normalized();x=d.cross(o).normalized();y=x.cross(d);r=w*(math.sin(math.pi*min(1,u*.75+.22))**.8 if u<.96 else .12)
+            for i in range(n):t=2*math.pi*i/n;k.v.append(c+x*(r*math.cos(t))+y*(r*flat*math.sin(t)))
+        for j in range(S_):
+            for i in range(n):k.f.append([b+j*n+i,b+j*n+(i+1)%n,b+(j+1)*n+(i+1)%n,b+(j+1)*n+i])
+        k.f.append([b+i for i in range(n)][::-1]);k.f.append([b+S_*n+i for i in range(n)])
+    on=lambda a,ph,th=.10:pt(D(a),D(ph),th)
+    zero=lambda a:.001
+    # the hairline: high over the forehead, in front of the ears, low in the neck
+    line=lambda a:D(50+34*(1-math.cos(min(abs(a),1.45)/1.45*math.pi))/2+(26*(1-math.cos(min(1,(abs(a)-1.45)/.7)*math.pi))/2 if abs(a)>1.45 else 0))
+    if style in('short','bowl','quiff','messy'):
+        base=lambda a,ph:.085+.035*bump(ph,.3,.6)+.010*math.cos(a*13+ph*3)*(ph>.3)
+        up={'quiff':.34,'messy':.06}.get(style,.10);th=lambda a,ph:base(a,ph)+up*bump(a,.10,.75)*bump(ph,.62,.36)
+        shell(-math.pi,math.pi,zero,line,th)
+        if style=='quiff':
+            for i,a in enumerate((-34,-17,0,17,34)):h=.30-.10*abs(a-5)/34;lock([on(a,54,.02),on(a*.95,46,h*.85),on(a*.9+4,34,h*1.12),on(a*.7+8,16,h*.72),on(a+10,-6,.12)],.040,.62)
+        elif style=='messy':
+            g=random.Random(5)
+            for a,ph,t in ((-52,48,20),(-30,40,-26),(-8,36,24),(14,36,28),(36,42,22),(58,50,18),(100,48,30),(-100,48,-30),(150,52,20),(-150,52,-20),(180,46,10),(60,16,40),(-60,16,-40),(180,14,30)):lock([on(a*.6,ph*.45,.06),on(a*.85,ph*.8,.20),on(a+t*.6,ph+10,.22),on(a+t,ph+20+g.uniform(-3,6),.13)],.044,.5)
+        else:       # a side parting: the fringe is combed over from one side
+            for i in range(6):lock([on(-46+4*i,30-4*i,.10),on(-24+13*i,37-2*i,.20),on(0+13*i,47-i,.17),on(26+11*i,58+3*i,.08)],.036,.5)
+            for i in range(2):lock([on(-46,28+10*i,.09),on(-58,42+8*i,.15),on(-72,62+8*i,.09)],.032,.5)
+    elif style in('bob','long'):
+        cut=.235 if style=='bob' else .40;fr=lambda a:D(50+38*min(1,(abs(a)/1.05)**2));low=lambda a:fr(a) if abs(a)<1.0 else D(88)
+        shell(-math.pi,math.pi,zero,low,lambda a,ph:.12+.05*bump(ph,.4,.6)+.012*math.cos(a*17),n=84,drop=lambda a:cut*min(1,max(0,(abs(a)-1.0)/.12))*(1+.03*math.cos(a*17)))
+        for i in range(5):lock([on(-34+4*i,22-3*i,.13),on(-10+14*i,38-i,.22),on(16+13*i,52+2*i,.19),on(44+9*i,76+3*i,.13)],.040,.5)
+        for i in range(2):lock([on(-34,22+8*i,.13),on(-52,44+6*i,.20),on(-66,78+4*i,.13)],.038,.5)
+    elif style=='bun':
+        shell(-math.pi,math.pi,zero,line,lambda a,ph:.080+.012*math.cos(a*16))
+        c=Vector((0,.085,.355))
+        k.ball(c,.078,(1,1,.88),24,14)
+        for i in range(3):lock([c+Vector((-.075,-.02+.03*i,-.03)),c+Vector((-.04,-.055+.05*i,.045)),c+Vector((.03,-.05+.05*i,.062)),c+Vector((.078,-.01+.03*i,-.01))],.022,.7)
+        k.cyl(c+Vector((0,-.02,-.075)),c+Vector((0,-.01,-.045)),.055,.060,16)
+    elif style=='curly':
+        shell(-math.pi,math.pi,zero,line,lambda a,ph:.10);g=random.Random(4);n=95
+        for i in range(n):
+            ph=math.acos(1-1.45*(i+.5)/n);a=wrap(i*2.39996)
+            if ph<line(a)-.02:k.ball(pt(a,ph,.22+g.uniform(-.03,.05)),g.uniform(.038,.050),n=10,m=8)
+    elif style=='tufts':
+        shell(D(68),D(292),lambda a:D(66+8*math.cos(a)),lambda a:D(112),lambda a,ph:.11+.02*math.cos(a*14),n=48,m=8)
+def person(name,skin='peach',top='blue',trim='gold',pants='navy',hair='short',hairc='hairb',eyes=2,stache=False,legs=True,tie=None,nose=.024,shoes='black'):
     UID[0]+=5;u=UID[0];r=empty(name);P={"root":r,"m":[],"smile":None};P["hip"]=empty("hip",(0,0,.90),r);t=P["torso"]=empty("torso",(0,0,0),P["hip"]);m=P["m"];SK=m_[skin];TP=m_[top];HC=m_[hairc]
     m.append(Bag().loft([(-.08,.150,.118,0,0),(-.02,.150,.115,0,0),(.10,.142,.115,0,-.004),(.24,.150,.115,0,-.006),(.35,.150,.108,0,-.004),(.42,.125,.092,0,0),(.455,.07,.065,0,0),(.48,.052,.052,0,0)],28).make("top",TP,t,True,u));m.append(Bag().loft([(-.10,.145,.114,0,0),(-.05,.154,.121,0,0)],28).make("belt",m_['black'],t));m.append(Bag().loft([(.42,.078,.076,0,-.008),(.475,.063,.062,0,-.002)],20).make("collar",m_['white'],t))
     if tie:m.append(Bag().loft([(.10,.012,.012,0,-.128),(.15,.040,.014,0,-.130),(.40,.018,.014,0,-.100),(.43,.026,.018,0,-.085)],12).make("tie",m_[tie],t))
@@ -108,29 +176,9 @@ def person(name,skin='peach',top='blue',trim='gold',pants='navy',hair='bowl',hai
         for z in(.06,.15,.24,.33):k.ball((0,-.116-.004*(z>.1),z),.014,n=10,m=8)
         m.append(k.make("btn",m_[trim],t))
     h=P["head"]=empty("head",(0,0,.485),t);m.append(Bag().ball((0,0,.165),.152,(.98,.95,1.14),30,20).ball((0,-.150,.142),nose,(1,1.1,.95)).ball((-.150,0,.15),.030,(.5,1,1.25)).ball((.150,0,.15),.030,(.5,1,1.25)).cyl((0,.01,-.05),(0,.005,.06),.042).make("face",SK,h,True,u+1));k=Bag()
-    if hair=='bowl':
-        k.ball((0,.022,.200),.160,(1.04,1,1.03),24,14)
-        for i in range(9):a=math.pi*(.06+.88*i/8);k.ball((math.cos(a)*.138,-.075-.045*math.sin(a),.268+.018*math.sin(a)),.040,(1,1,.9),12,8)
-    elif hair=='quiff':
-        k.ball((0,.03,.205),.157,(1.03,.97,1.0),22,14)
-        for i in range(6):k.ball((-.085+.034*i,-.095-.01*(i%2),.305+.02*i),.052,(1,1.1,1),12,8)
-    elif hair=='bun':k.ball((0,.03,.205),.157,(1.03,.97,1.0),22,14).ball((0,.07,.40),.085,(1,1,.95),18,12)
-    elif hair=='tufts':
-        for s in(-1,1):
-            for q in range(4):k.ball((s*(.150+.01*q),.02+.03*(q%2),.16+.035*q),.036,n=10,m=8)
-    elif hair=='bob':
-        k.ball((0,.025,.200),.160,(1.04,1,1.02),24,14)
-        for i in range(9):a=math.pi*(.12+.76*i/8);k.ball((math.cos(a)*.137,-.085-.035*math.sin(a),.262+.022*math.sin(a)),.043,(1,1,.9),12,8)
-    P["hair"]=None
+    P["hair"]=None;P["bald"]=hair in(None,"tufts")
+    if hair:hairdo(hair,k)
     if k.v:m.append(k.make("hair",HC,h,True,u+2))
-    if hair=='bob':
-        k=Bag()
-        for i in range(17):
-            a=math.pi*(-.10+1.2*i/16)
-            for j in range(4):k.ball((math.cos(a)*(.150+.014*j),.02+math.sin(a)*(.13+.012*j),.175-.060*j),.047,(1,1,1),12,8)
-        ho=k.make("bob",HC,h,True,u+2);ho.shape_key_add(name="B");hk=ho.shape_key_add(name="up")
-        for i,v in enumerate(k.v):d=max(0,.20-v.z);hk.data[i].co=Vector((v.x*(1+d*1.6),v.y*(1+d),.17+d*1.6+.02*math.sin(v.x*30)))
-        P["hair"]=hk;m.append(ho)
     if stache:
         k=Bag()
         for s in(-1,1):
@@ -141,7 +189,7 @@ def person(name,skin='peach',top='blue',trim='gold',pants='navy',hair='bowl',hai
     for x,rr in ex:
         z=.185+(.030 if eyes==3 and x==0 else 0);y=-.130+abs(x)*.12*(eyes==3)
         e=empty("eye",(x,y,z),h);P["eyes"].append(e);m.append(Bag().ball((0,0,0),rr,(.95,.5,1.2),18,12).make("eye",m_['white'],e));p=empty("pup",(0,-rr*.42,0),e);P["pup"].append(p);m.append(Bag().ball((0,0,0),rr*.42,(1,.6,1.2),14,10).make("pupil",m_['void'],p));m.append(Bag().ball((-rr*.14,-rr*.24,rr*.2),rr*.13,n=8,m=6).make("glint",m_['white'],p));b_=empty("brow",(x,y-.016,z+rr*1.2+.022),h);b_["x"]=x;b_["z"]=z+rr*1.2+.022;P["brow"].append(b_);m.append(Bag().cyl((-rr*.8,0,0),(rr*.8,0,0),.010,n=8).make("brow",HC,b_))
-    mo=P["mouth"]=empty("mouth",(0,-.140,.075),h);m.append(Bag().ball((0,.004,0),.044,(1,.26,1)).make("lips",m_['lip'] if hair in('bob','bun') else SK,mo));m.append(Bag().ball((0,-.004,0),.038,(1,.27,1.02)).make("mouthi",m_['void'],mo));m.append(Bag().box((0,-.0105,.024),(.040,.008,.012)).make("teeth",m_['white'],mo,False));k=Bag();pp=None
+    mo=P["mouth"]=empty("mouth",(0,-.140,.075),h);m.append(Bag().ball((0,.004,0),.044,(1,.26,1)).make("lips",m_['lip'] if hair in('bob','bun','long') else SK,mo));m.append(Bag().ball((0,-.004,0),.038,(1,.27,1.02)).make("mouthi",m_['void'],mo));m.append(Bag().box((0,-.0105,.024),(.040,.008,.012)).make("teeth",m_['white'],mo,False));k=Bag();pp=None
     for i in range(15):
         a=-1+2*i/14;q=Vector((a*.062,-.146+a*a*.026,.066+.034*a*a))
         if pp:k.cyl(pp,q,.0085-.002*abs(a),n=8)
@@ -167,7 +215,7 @@ def pose(C,t,loc=None,rot=None,eye=None,pup=None,mouth=None,brow=None,hair=None,
         for e in C["pup"]:e.location[0]=pup[0];e.location[2]=pup[1];e.scale=(pup[2],)*3;e.keyframe_insert("location",frame=f);e.keyframe_insert("scale",frame=f)
     if mouth is not None:C["mouth"].scale=(mouth[0],1,mouth[1]);C["mouth"].keyframe_insert("scale",frame=f)
     if brow is not None:
-        for b in C["brow"]:s=(b["x"]>.01)-(b["x"]<-.01);b.location[2]=b["z"]+brow[0];b.rotation_euler=(0,D(s*brow[1]),0);b.keyframe_insert("location",frame=f);b.keyframe_insert("rotation_euler",frame=f)
+        for b in C["brow"]:s=(b["x"]>.01)-(b["x"]<-.01);z=b["z"]+brow[0]*(.55 if C['bald'] else 1);b.location[2]=z;b.location[1]=(-.144*math.sqrt(max(0,1-((z-.165)/.173)**2-(b['x']/.149)**2))-.008) if C['bald'] else b.location[1];b.rotation_euler=(0,D(s*brow[1]),0);b.keyframe_insert("location",frame=f);b.keyframe_insert("rotation_euler",frame=f)
     if hair is not None and C["hair"]:C["hair"].value=hair;C["hair"].keyframe_insert("value",frame=f)
 def tidy(C):
     for e in [C["root"]]+[C[j] for j in JN if j in C]+C["eyes"]+C["pup"]+C["brow"]+[C["mouth"]]:
