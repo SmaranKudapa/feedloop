@@ -32,7 +32,7 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
 import { filmBusy, overBudget } from './ithihasa/film.js';
 import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { footageHealth, footageLeft } from './clips/store.js';
@@ -121,8 +121,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News, the katha films and Ithihasa find their stories themselves (news/store.ts, katha/store.ts, ithihasa/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News, the katha films, Comic TV and Ithihasa find their stories themselves (news/store.ts, katha/store.ts, ithihasa/store.ts); the scout's trend search costs money and nothing there would read it
+    if (![NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save

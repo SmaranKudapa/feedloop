@@ -34,6 +34,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
   { id: 'ithihasa_short', family: 'ithihasa', label: 'Ithihasa Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', tags: ['v1', 'ithihasa'] },
   { id: 'ithihasa_episode', family: 'ithihasa', label: 'Ithihasa episode', pitch: 'The weekly part of the Ramayana or the Mahabharata: 5 to 6 minutes in wide picture.', tags: ['v1', 'ithihasa', 'wide'] },
+  { id: 'toon_tv', family: 'toon', label: 'Comic TV episode', pitch: 'Flipping through TV channels from other dimensions: three absurd worlds where the impossible is completely normal, each a different kind of show.', tags: ['v1', 'toon'] },
   { id: 'katha_film', family: 'katha', label: 'Katha film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', tags: ['v1', 'katha'] },
   { id: 'moo_news', family: 'news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', tags: ['v1', 'news'] },
   { id: 'battle_royale', family: 'physics-sim', label: 'Battle royale', pitch: 'Balls bump and lose health until one is left.', tags: ['legacy'] },

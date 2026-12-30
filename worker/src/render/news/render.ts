@@ -13,7 +13,7 @@ import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-11';
+export const NEWS_VERSION = 'news-12';
 /** The narrator the owner picked by ear on Dec 29 2026 (voice 2 of 5): it takes a tone for every line. */
 export const NEWS_VOICE = 'Aiden';
 
@@ -42,7 +42,7 @@ const frame = async (page: Page, t: number, q = 0.93) => Buffer.from(((await pag
  * (a few minutes with the model's 4.5 GB, which stays out of the shared Hugging Face cache). NEWS_PYTHON points at an existing one.
  */
 let python: Promise<string> | null = null;
-const newsPython = () => (python ??= (async () => {
+export const newsPython = () => (python ??= (async () => {
   if (process.env.NEWS_PYTHON && existsSync(process.env.NEWS_PYTHON)) return process.env.NEWS_PYTHON;
   const dir = join(homedir(), 'moo-venv'), py = join(dir, 'bin', 'python'), done = join(dir, 'ready-1'); if (existsSync(done)) return py;
   const run = (cmd: string, args: string[]) => new Promise<void>((res, rej) => execFile(cmd, args, { timeout: 15 * 60_000, maxBuffer: 1 << 25 }, (e, _o, err) => (e ? rej(new Error(`Couldn't set up the narrator: ${e.message}\n${String(err).slice(-800)}`)) : res())));
