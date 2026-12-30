@@ -8,5 +8,5 @@ def stay(c, t, d):
     glow(c, cam((1.2, .7, -1.)), 1300, '#ff5a1e', .95); ray(c, cam((1.1, 1.1, -1.)), 2200, 16, '#ffb04a', .12, .2); [fire(c, cam, (x, -.05, z), h, t + x, 9, w, i) for i, (x, z, h, w) in enumerate(((1.25, -.9, 1.7, 2.6), (1.45, -.45, 1.15, 2.2), (1.30, .05, .72, 1.7)))]
     snake(pen, cam, [(1.6, 6.0, -.6), (2.5, 4.8, -.6), (2.95, 3.5, -.55), (2.75, 2.45, -.4), (2.0, 1.92, -.18), H_], '#d8283c', '#ffd98a', .27, .95, t)
     BOY.draw(pen, cam, {**stand(-.02, .30, .70, .56), 'handL': V(.36, 1.13, .50), 'gripL': 'flat', 'handR': ('rel', -.15, -.85, .1), 'head': (.80, -.10, -.05), 'face': {**MOOD['angry'], 'mo': .9}, 'wind': (-.5, .2, 0), 'hairwind': (-.3, .1)}, t)
-    motes(c, cam, t, 70, (3.4, 2.4, 2), V(.8, 1.2, .3), '#ffb04a', 3, .010, 1.); cover(c, ['stay!'], 'bottom left', key='stay')
+    motes(c, cam, t, 70, (3.4, 2.4, 2), V(.8, 1.2, .3), '#ffb04a', 3, .010, 1.); cover(c, ['Mahabharata', 'Episode 1'], 'bottom left', key='Episode')
 SHOTS = [(1., stay)]
