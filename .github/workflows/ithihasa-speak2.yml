@@ -1,0 +1,24 @@
+# TEMPORARY (branch ithihasa-speak2 only, never merged): speaks lines with the real voice code
+name: ithihasa speak2
+on: { push: { branches: [ithihasa-speak2] } }
+permissions: { contents: write }
+jobs:
+  speak:
+    if: "!contains(github.event.head_commit.message, '[skip]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy: { fail-fast: false, matrix: { film: [eye, men] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox > /dev/null
+      - run: npm ci
+      - run: npx tsx ithihasa/voice.ts ithihasa/films/${{ matrix.film }}_say.json ../said/${{ matrix.film }} 2>&1 | grep -v "it/s" | tail -60
+      - run: |
+          cd .. && git config user.name speak && git config user.email speak@users.noreply.github.com
+          cd said/${{ matrix.film }} && ffmpeg -v error -y -i narration.wav -c:a flac narration.flac && cd ../.. && git add -f said/${{ matrix.film }}/*.json said/${{ matrix.film }}/*.flac && git commit -qm "said ${{ matrix.film }} [skip]"
+          for t in 1 2 3 4 5; do git pull --rebase -q && git push && break; sleep 5; done

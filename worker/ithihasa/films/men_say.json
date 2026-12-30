@@ -1,0 +1,6 @@
+{"voice":"gentle","speed":0.75,"sounds":{"bhima":"भीम","krishna":"कृष्ण"},"speakers":[{"who":"guard","voice":"soldier"},{"who":"sage_son","voice":"youth"}],"lines":[
+{"text":"*Who* ate all the *food?* Not *me!* ...Ha! All right. It *was* me.","who":"bhim","mood":"happy","how":"laughing, caught"},
+{"text":"Get *away* from my *brothers!* *All* of you!","who":"bhim","mood":"angry","how":"furious"},
+{"text":"Krishna... I *can't.* They *taught* me to hold this bow.","who":"arjuna","mood":"sad","how":"voice breaking"},
+{"text":"Who *goes* there? Oh. A boy. *Go* home, boy.","who":"guard","mood":"calm","how":"gruff"},
+{"text":"You *can't* just stand there! He's *hurt!*","who":"sage_son","mood":"angry","how":"hot, quick"}]}
