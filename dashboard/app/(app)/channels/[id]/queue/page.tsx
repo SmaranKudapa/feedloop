@@ -2,7 +2,7 @@ import { getChannel, getPosts } from '@/lib/data';
 import { compact, templateName, when } from '@/lib/format';
 import { formatFamilyOf, PLATFORM_LABEL, type Post } from '@/lib/types';
 import { PLATFORM_COLOR, StatusTag } from '@/components/bits';
-import { EditVideo, PostButtons, UseIteration } from '@/components/client';
+import { EditComic, PostButtons, UseIteration } from '@/components/client';
 import { Icon } from '@/components/icons';
 import { Empty, Fold } from '@/components/ui';
 
@@ -35,8 +35,8 @@ function PostRow({ p, tz, editable }: { p: Post; tz: string; editable: boolean }
         </p>
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
-      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} />
-      {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditVideo postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} />}
+      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} editable={p.spec?.template === 'katha_film'} />
+      {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditComic postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} />}
       {more && (
         <details className="iters">
           <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} ${tries.some((t) => t.issues.length) ? 'rejected' : 'earlier'} version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>

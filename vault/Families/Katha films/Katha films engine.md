@@ -15,3 +15,10 @@ Makes old Indian tales into wordless one-minute films (`worker/src/render/katha/
 - **Music** is composed for each film (`worker/scripts/katha_score.py`): the urumi groove Smaran sent as a reference (or kuthu), played on real drum samples, a melody in the drums' rhythm in one of seven ragas, hits on the impact frames and the smooth urumi groan where something grows or bursts out.
 - **The channel's own drawings.** What was designed for an approved film is kept, so the next film can use the same Garuda again.
 - **Safety.** Shots are code an agent wrote, so they run in a child process without keys that can only touch its own folder.
+
+## Changing a finished film
+
+- The reviewer never starts a film over: only the shots it is about are redrawn, up to 3 tries.
+- The owner can do the same: Queue, **Edit**, and say it in his own words. Shots, timing, music, words and the caption can all change. The reviewer checks that the change is there. The film keeps its posting time if it is ready before then, and the version from before stays until the new one passes (it can be brought back for a day under earlier versions).
+- A finished film stays saved until it is approved, so a run that stops goes on with the same film.
+- Code: `worker/src/katha/edits.ts` and `repair` in `worker/src/katha/store.ts`.
