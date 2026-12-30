@@ -1152,7 +1152,8 @@ export class MathDuel extends Sim {
     ctx.save();
     ctx.fillStyle = `rgba(9,12,19,${0.72 * k})`; ctx.fillRect(ARX, ARY, ARS, ARS);
     const bracketK = this.bracket ? clamp((this.t - this.finishT - 1.6) / 0.4, 0, 1) : 0;
-    if (w && bracketK < 1) {
+    if (w && this.mode === 'boss' && !w.boss) this.drawTeamWin(ctx, k);
+    else if (w && bracketK < 1) {
       ctx.globalAlpha = k * (1 - bracketK);
       const bounce = 1 + Math.sin(Math.min(1, (this.t - this.finishT) / 0.6) * Math.PI) * 0.15;
       this.drawToken(ctx, w.sym, w.color, ACX, ACY - 110, 130 * bounce);
@@ -1166,6 +1167,23 @@ export class MathDuel extends Sim {
       ctx.strokeText(wl, ACX, ACY + 262); ctx.fillText(wl, ACX, ACY + 262);
     }
     if (this.bracket && bracketK > 0) { ctx.globalAlpha = bracketK; ctx.fillStyle = this.look.paper; ctx.fillRect(ARX + 2, ARY + 2, ARS - 4, ARS - 4); this.drawBracket(ctx, clamp((this.t - this.finishT - 2.1) / 0.8, 0, 1)); }
+    ctx.restore();
+  }
+
+  /** The challengers beat the boss: they share the win, so all of them are on the winner screen, each with its own record. */
+  private drawTeamWin(ctx: SKRSContext2D, k: number) {
+    const team = this.mains.filter((e) => !e.boss), gap = Math.min(300, (ARS - 60) / team.length);
+    const bounce = 1 + Math.sin(Math.min(1, (this.t - this.finishT) / 0.6) * Math.PI) * 0.15;
+    ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    team.forEach((e, i) => {
+      const x = ACX + (i - (team.length - 1) / 2) * gap;
+      this.drawToken(ctx, e.sym, e.color, x, ACY - 130, Math.min(112, gap * 0.4) * bounce);
+      const rec = e.ball ? this.records[e.ball.key] : undefined, wl = `${(rec?.w ?? 0) + 1}–${rec?.l ?? 0}`;
+      ctx.font = '800 26px Inter'; ctx.fillStyle = DIM; ctx.fillText('RECORD', x, ACY + 174);
+      ctx.font = '900 72px Inter'; ctx.fillStyle = e.color; ctx.lineWidth = 10; ctx.strokeStyle = BG;
+      ctx.strokeText(wl, x, ACY + 236); ctx.fillText(wl, x, ACY + 236);
+    });
+    ctx.font = '900 96px Inter'; ctx.fillStyle = INK; this.glow(ctx, INK, 24); ctx.fillText('TEAM WINS', ACX, ACY + 80); ctx.shadowBlur = 0;
     ctx.restore();
   }
 

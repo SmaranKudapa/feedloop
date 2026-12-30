@@ -19,7 +19,7 @@ tags: ["format", "experimental", "countries"]
 - The engine tries several string counts/seeds headlessly and keeps the one that ends near the planned length with the outs spread out.
 - Last 3 strings: ball and chip pulse red.
 
-**What works:** 3-6 countries; underdog vs giants, neighbours, rivals, a region. Distinct bright colours (the colour is the strings).
+**What works:** 3-6 countries; one against several, neighbours, rivals, a region. Distinct bright colours (the colour is the strings). Titles name the countries and never call one giant, tiny or an underdog.
 
 **Hooks:** [[Hook - Pick your side]], [[Hook - Question in the first second]]
 

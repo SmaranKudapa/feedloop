@@ -44,7 +44,7 @@ Templates/New channel/      the folder a new channel starts from
 ```
 
 ## How the agents use this
-- **Read:** before each idea, the agents load the channel's folder, everything in Shared and its family's folder under Families/. The channel's rules (dashboard) always win over any note. Notes with `draft: true` are skipped.
+- **Read:** before each idea, the agents load the channel's folder, Shared and its family's folder under Families/. What reaches their prompt: the channel's home note, its newest decision and research note, formats, hooks and references. Principles and platform notes are for people; a rule the agents must follow belongs in the channel's rules. The channel's rules (dashboard) always win over any note. Notes with `draft: true` are skipped.
 - **Write:** the scout saves trending finds to `Channels/<channel>/References/Trending/` and keeps about 50 there: one note per video, ranked by views that count half as much for every week since the video was published. Notes that are pinned, that you added, or where you wrote your own take always stay. A removed video (by the scout or by you) doesn't come back; `seen.json` in that folder lists every video saved there. References you add on the dashboard land in `Channels/<channel>/References/` with `source: you`. Strategy reports and lessons go into the same folder.
 - **You:** add or edit any note here. Set `pinned: true` in a reference's properties to make sure the ideator always sees it.
 
