@@ -5,7 +5,7 @@ tags: ["how-it-works"]
 ---
 # How Ithihasa works
 
-1. **Writer** (`worker/src/ithihasa/store.ts`, hourly run). Picks a moment that was never told, reads the passage in a translation of the source text, writes three versions, keeps the best. Then the script reviewer reads it (below). On a series day (channels.style.ithihasa) it writes the next part of that series. A Short of its own never takes a scene that the weekly episodes are about to tell.
+1. **Writer** (`worker/src/ithihasa/store.ts`, hourly run). Picks a moment that was never told, reads the passage in a translation of the source text, writes three versions, keeps the best. The narrator leads and the characters say 2 to 5 lines in their own voices. Then the script reviewer reads it (below). On a series day (channels.style.ithihasa) it writes the next part of that series. A Short of its own never takes a scene that the weekly episodes are about to tell.
 2. **Film job** (`worker/scripts/ithihasa-film.ts`, its own GitHub job, takes hours). The narrator speaks. The director writes the film with the kit in `worker/ithihasa/`, sees a sheet of every shot plus exact measurements, and fixes it over several looks. A critic compares the drafts with the Bhim film (`worker/ithihasa/reference.jpg`, which counts as an 8) up to three times, so the director can improve them. That is advice: it never turns a film down.
 3. **Delivery** (`worker/scripts/ithihasa-deliver.ts`). The finished film is uploaded and scheduled. Nobody reviews it and nobody turns it down (Smaran, Dec 30 2026). Only a film that technically could not be finished goes back in line, three times at most.
 
