@@ -58,3 +58,4 @@ def lightning(c, a, b, t, seed=0, w=10., col='#dff0ff', k=1.):
     """A bolt from a to b (screen), flickering."""
     q = np.random.default_rng(seed + int(t * 18)); a, b = np.asarray(a, float)[:2], np.asarray(b, float)[:2]; L_ = np.linalg.norm(b - a); n = perp(uni(b - a)); P = [a] + [lerp(a, b, u) + n * q.uniform(-1, 1) * L_ * .07 for u in np.linspace(.08, .92, 11)] + [b]; [c.drawPath(poly(P, False), paint(cc, al * k, stroke=w * ww, blur=bl, mode='Screen' if bl else None)) for cc, al, ww, bl in (('#5a9aff', .6, 6, 22), (col, .8, 2.4, 6), ('#ffffff', 1, 1, 0))]
     for i in (3, 6, 8): e = P[i] + (uni(b - a) * .5 + n * q.uniform(-1, 1)) * L_ * .14; c.drawPath(poly([P[i], (P[i] + e) / 2 + n * q.uniform(-1, 1) * L_ * .03, e], False), paint(col, .8 * k, stroke=w * .6))
+dual(globals())

@@ -3,110 +3,40 @@ what is in front is decided point by point, so nothing can lie in the wrong orde
 SOLID=1 in the environment (or solid.on()) draws everybody this way; the film itself does not change."""
 import math, os, copy
 import numpy as np, skia, cv2
-from numba import njit
+import scene, anatomy
+from scene import *
 from cast import *
-from epic import away
-
-# ---------------------------------------------------------------- the painter's eye: which triangle is nearest in each point
-@njit(cache=True, fastmath=True)
-def _raster(P, N, U, T, M, Z, I, NB, UB):
-    h, w = Z.shape
-    for q in range(T.shape[0]):
-        a, b, c = T[q, 0], T[q, 1], T[q, 2]; x0, y0, z0 = P[a, 0], P[a, 1], P[a, 2]; x1, y1, z1 = P[b, 0], P[b, 1], P[b, 2]; x2, y2, z2 = P[c, 0], P[c, 1], P[c, 2]
-        if z0 < .06 or z1 < .06 or z2 < .06: continue
-        ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
-        if abs(ar) < 1e-6: continue
-        lx = max(0, int(math.floor(min(x0, x1, x2)))); hx = min(w - 1, int(math.ceil(max(x0, x1, x2)))); ly = max(0, int(math.floor(min(y0, y1, y2)))); hy = min(h - 1, int(math.ceil(max(y0, y1, y2))))
-        i0, i1, i2 = 1 / z0, 1 / z1, 1 / z2
-        for y in range(ly, hy + 1):
-            for x in range(lx, hx + 1):
-                px, py = x + .5, y + .5; w1 = ((px - x0) * (y2 - y0) - (x2 - x0) * (py - y0)) / ar; w2 = ((x1 - x0) * (py - y0) - (px - x0) * (y1 - y0)) / ar; w0 = 1 - w1 - w2
-                if w0 < -1e-5 or w1 < -1e-5 or w2 < -1e-5: continue
-                iz = w0 * i0 + w1 * i1 + w2 * i2; z = 1 / iz
-                if z < Z[y, x]:
-                    Z[y, x] = z; I[y, x] = M[q]; k0, k1, k2 = w0 * i0 * z, w1 * i1 * z, w2 * i2 * z
-                    for j in range(3): NB[y, x, j] = N[a, j] * k0 + N[b, j] * k1 + N[c, j] * k2
-                    for j in range(2): UB[y, x, j] = U[a, j] * k0 + U[b, j] * k1 + U[c, j] * k2
-@njit(cache=True, fastmath=True)
-def _soften(NB, Z, G, r, tol, ax):
-    """Where two parts of the same skin meet, their light runs together: an arm grows out of a shoulder without a seam."""
-    h, w = Z.shape; O = NB.copy()
-    for y in range(h):
-        for x in range(w):
-            if G[y, x] == 0: continue
-            s0 = s1 = s2 = 0.; z = Z[y, x]; g = G[y, x]
-            for i in range(-r, r + 1):
-                yy, xx = (y + i, x) if ax == 0 else (y, x + i)
-                if yy < 0 or xx < 0 or yy >= h or xx >= w or G[yy, xx] != g or abs(Z[yy, xx] - z) > tol: continue
-                k = 1 - abs(i) / (r + 1.); s0 += NB[yy, xx, 0] * k; s1 += NB[yy, xx, 1] * k; s2 += NB[yy, xx, 2] * k
-            O[y, x, 0] = s0; O[y, x, 1] = s1; O[y, x, 2] = s2
-    return O
-
-def _look(tx, x, y):
-    """Colours of a painted sheet at points, nothing outside it."""
-    n = tx.shape[0]; ok = (x > 0) & (y > 0) & (x < n - 1) & (y < n - 1); g = np.zeros((len(x), 4), np.float32)
-    if not ok.any(): return g
-    x, y = x[ok], y[ok]; i, j = x.astype(int), y.astype(int); fx, fy = (x - i)[:, None], (y - j)[:, None]; T = tx * np.array([1, 1, 1, 1], np.float32); A = [(T[j + b, i + a], (fx if a else 1 - fx) * (fy if b else 1 - fy)) for a in (0, 1) for b in (0, 1)]; al = sum(c[:, 3:] * w for c, w in A); g[ok] = np.concatenate([sum(c[:, :3] * c[:, 3:] * w for c, w in A) / (al + 1e-6), al], 1); return g
-# ---------------------------------------------------------------- shapes
-RGB = lambda h: np.array([int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
-def crv(P, n=6):
-    P = np.asarray(P, float); Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); u = np.linspace(0, 1, n, endpoint=False)[None, :, None]; a, b, c, d = Q[:-3, None], Q[1:-2, None], Q[2:-1, None], Q[3:, None]
-    return np.vstack([(.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (3 * b - a - 3 * c + d) * u ** 3)).reshape(-1, 3), P[-1:]])
-nrm = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
-class Body:
-    def __init__(s): s.V, s.N, s.U, s.T, s.M, s.n, s.mats = [], [], [], [], [], 0, []
-    def mat(s, col, group=0, line=1., tex=None, shade=.26, gloss=0.): s.mats.append(dict(col=col, group=group, line=line, tex=tex, shade=shade, gloss=gloss)); return len(s.mats)
-    def grid(s, R, m, closed=True, caps=True, uv=None):
-        """R: rings (n, k, 3)."""
-        R = np.asarray(R, float); n, k = R.shape[:2]; du = np.roll(R, -1, 1) - np.roll(R, 1, 1) if closed else np.gradient(R, axis=1); dv = np.gradient(R, axis=0); N = np.cross(du, dv); c = R.mean(1, keepdims=True)
-        if closed: N = N * np.sign(np.sum(N * (R - c), axis=(1, 2), keepdims=True) + 1e-12)
-        N = nrm(N); b = s.n; i = np.arange(n - 1)[:, None] * k; j = np.arange(k if closed else k - 1)[None]; j2 = (j + 1) % k; q = np.stack([i + j, i + j2, i + k + j2, i + k + j], -1).reshape(-1, 4) + b
-        s.V.append(R.reshape(-1, 3)); s.N.append(N.reshape(-1, 3)); s.U.append(np.zeros((n * k, 2)) - 9 if uv is None else uv(R.reshape(-1, 3))); s.T.append(q[:, [0, 1, 2]]); s.T.append(q[:, [0, 2, 3]]); s.n += n * k; t = 2 * len(q)
-        if closed and caps:
-            for e, sg in ((0, -1), (n - 1, 1)):
-                d = R[min(n - 1, e + 1)].mean(0) - R[max(0, e - 1)].mean(0); s.V.append(np.vstack([R[e], R[e].mean(0)])); s.N.append(np.tile(nrm(d * sg), (k + 1, 1))); s.U.append(np.zeros((k + 1, 2)) - 9); a = np.arange(k); s.T.append(np.stack([a, (a + 1) % k, np.full(k, k)], 1) + s.n); s.n += k + 1; t += k
-        s.M.append(np.full(t, m, np.int32))
-    def tube(s, P, R, m, n=14, up=None, flat=1.):
-        P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); T = nrm(np.gradient(P, axis=0)); a = np.asarray(up if up is not None else (V(0, 1, 0) if abs(T[0][1]) < .8 else V(1, 0, 0)), float); A = np.zeros_like(P)
-        for i in range(len(P)): a = a - T[i] * (a @ T[i]); a = a / (np.linalg.norm(a) + 1e-9); A[i] = a
-        B = np.cross(T, A); h = np.linspace(0, TAU, n, endpoint=False)[None, :, None]; s.grid(P[:, None] + R[:, None, None] * (np.cos(h) * A[:, None] * flat + np.sin(h) * B[:, None]), m)
-    def capsule(s, P, R, m, n=14):
-        """A tube with round ends."""
-        P = np.asarray(P, float); R = np.broadcast_to(np.asarray(R, float), (len(P),)); d0, d1 = nrm(P[0] - P[1]), nrm(P[-1] - P[-2]); a = np.array([.98, .8, .5, .22]); s.tube(np.vstack([P[0] + d0 * R[0] * a[:, None], P, P[-1] + d1 * R[-1] * a[::-1, None]]), np.concatenate([R[0] * np.sqrt(1 - a ** 2), R, R[-1] * np.sqrt(1 - a[::-1] ** 2)]), m, n)
-    def ball(s, p, ax, rad, m, n=18, k=11, uv=None):
-        b = np.linspace(.03, math.pi - .03, k)[:, None]; h = np.linspace(0, TAU, n, endpoint=False)[None]; L = np.stack([np.sin(b) * np.cos(h), np.cos(b) * np.ones_like(h), np.sin(b) * np.sin(h)], -1) * np.broadcast_to(np.asarray(rad, float), (3,)); s.grid(np.asarray(p, float) + L @ np.asarray(ax, float).T, m, uv=uv)
-    def loft(s, rows, m, n=36, bump=None, uv=None, caps=True):
-        """rows: (middle, x axis, z axis, half width, half depth)."""
-        h = np.linspace(0, TAU, n, endpoint=False); R = []
-        for i, (c, x, z, rx, rz) in enumerate(rows): b = 1 if bump is None else 1 + bump(i / (len(rows) - 1), h)[:, None]; R.append(np.asarray(c) + (np.sin(h)[:, None] * rx * np.asarray(x) + np.cos(h)[:, None] * rz * np.asarray(z)) * b)
-        s.grid(R, m, uv=uv, caps=caps)
-    def ribbon(s, P, W, w, th, m, wave=None):
-        P = np.asarray(P, float); T = nrm(np.gradient(P, axis=0)); w = np.broadcast_to(np.asarray(w, float), (len(P),)); A = np.asarray(W, float); A = nrm(A - T * (A * T).sum(1, keepdims=True)); B = np.cross(T, A); xs = np.linspace(-1, 1, 9); f = np.zeros((len(P), 9)) if wave is None else np.array([wave(i / (len(P) - 1), xs) for i in range(len(P))])
-        top = P[:, None] + A[:, None] * (w[:, None] * xs)[..., None] + B[:, None] * (f + th)[..., None]; bot = top - B[:, None] * 2 * th; s.grid(np.concatenate([top, bot[:, ::-1]], 1), m)
-        return top
-    def ring(s, c, x, z, rx, rz, r, m, n=36): h = np.linspace(0, TAU, n + 1); s.tube(np.asarray(c) + np.outer(np.sin(h) * rx, x) + np.outer(np.cos(h) * rz, z), r, m, 10)
+from epic import NagaE, GOLDD, INKC
+from props import flame
 
 # ---------------------------------------------------------------- one painted person
 class Flat:
     """What the drawn face needs to be drawn on a sheet of its own."""
-def facesheet(s, p, t, HR, R=230, size=560):
+def facesheet(s, p, t, HR, R=230, size=560, nose=False):
     sf = skia.Surface(size, size); c = sf.getCanvas(); c.clear(0); pen = Soft(c, (.6, -.8)); o = size / 2; F = lambda a, b: V(o + a * R, o - b * R); f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f
-    G = dict(F=F, r=R, f=f, sy=0., yw=0., pt=0., lw=2.6, t=t, back=False, p={**p, 'camyaw': 0.}, x=V(1, 0), u=V(0, -1)); G['skull'] = s.skull(F, 0, max(0, f['mo']) * .17, s.headw * 1.06, s.headh, f); s.blush(c, G); nose = s.__dict__.get('nose_'); s.__dict__['nose_'] = lambda *a: None
+    G = dict(F=F, r=R, f=f, sy=0., yw=0., pt=0., lw=2.6, t=t, back=False, p={**p, 'camyaw': 0.}, x=V(1, 0), u=V(0, -1)); G['skull'] = s.skull(F, 0, max(0, f['mo']) * .17, s.headw * 1.06, s.headh, f); s.blush(c, G); had = s.__dict__.get('nose_'); nose or s.__dict__.__setitem__('nose_', lambda *a: None)
     try: s.face_(pen, G)
-    finally: s.__dict__.pop('nose_') if nose is None else s.__dict__.__setitem__('nose_', nose)
+    finally: nose or (s.__dict__.pop('nose_') if had is None else s.__dict__.__setitem__('nose_', had))
     return sf.makeImageSnapshot().toarray().astype(np.float32)  # b g r a
 def chestsheet(s, R=700, size=420):
     if 'chest3' in s.__dict__: return s.__dict__['chest3']
     sf = skia.Surface(size, size); c = sf.getCanvas(); c.clear(0); o = size / 2; q = lambda x, y: V(o + x * R, o - y * R); dk = mix(s.skin, '#2a0f18', .55); w, h = s.chest[0], s.torso
     for k in (-1, 1): c.drawPath(smooth([q(k * .06 * w, -.10 * h), q(k * .42 * w, -.155 * h), q(k * .86 * w, -.08 * h)], False), paint(dk, .60, stroke=4.6)); c.drawPath(smooth([q(k * .10 * w, .17 * h), q(k * .5 * w, .20 * h), q(k * .85 * w, .17 * h)], False), paint(dk, .30, stroke=3.6)); [c.drawPath(smooth([q(k * .1 * w, y * h), q(k * .36 * w, (y + .012) * h)], False), paint(dk, .28, stroke=3.4)) for y in (-.28, -.38)]
     c.drawPath(smooth([q(0, -.12 * h), q(0, -.3 * h), q(0, -.42 * h)], False), paint(dk, .40, stroke=3.6)); c.drawPath(oval(q(0, -.50 * h), 4, 6), paint(dk, .8)); s.__dict__['chest3'] = a = sf.makeImageSnapshot().toarray().astype(np.float32); return a
-def crown3(s, b, F, X, U, Z, r, gold, gem):
+def crown3(s, b, F, X, U, Z, r, gold, gem, t=0.):
     k = s.crown; HR = np.stack([X, U, Z], 1); col = getattr(s, 'crowncol', None)
-    if k is None: return
+    if getattr(s, 'moon', False): A = np.linspace(-1.9, 1.9, 21); b.tube([F(.36 + .24 * math.sin(a), 1.30 + .24 * math.cos(a) * -1, .30) for a in A], np.maximum(.004, .075 * np.cos(A * .80)) * r, b.mat('#fff8dc', gloss=.6, shade=.1), 10)
+    if k in (None, 'crest'): return
     if k == 'silver' or col: gold = b.mat(col or '#d8d8dc')
     loft = lambda Y, m=gold, n=40, bump=None: b.loft([(F(0, y, -.02), X, Z, w * r, w * 1.05 * r) for y, w in Y], m, n, bump)
+    if k == 'turban':
+        m, d = b.mat(col or s.wear, shade=.30), b.mat(mix(col or s.wear, '#1a0a14', .35), line=0); b.loft([(F(0, y, -.04), X, Z, w * r, w * 1.04 * r) for y, w in ((.44, .90), (.52, 1.03), (.80, 1.14), (1.08, 1.02), (1.30, .74), (1.42, .40), (1.46, .06))], m, 40); [b.tube(crv([F(-1.05 * math.cos(a) , .55 + .10 * k_, 1.05 * math.sin(a) - .04) * 1. for a in (0.,)] + [F(math.sin(a) * w, y, math.cos(a) * w * 1.04 - .04) for a, y, w in ((-1.0, .72 + .10 * k_, 1.13), (-.4, .86 + .11 * k_, 1.14 - .03 * k_), (.3, 1.02 + .10 * k_, 1.07 - .06 * k_), (.9, 1.18 + .06 * k_, .92 - .10 * k_))], 5), .014 * r, d, 6) for k_ in range(3)]; b.ball(F(0, .92, 1.10), np.stack([X, U, Z], 1), V(.12, .15, .06) * r, gold); b.ball(F(0, .92, 1.15), np.stack([X, U, Z], 1), V(.06, .08, .05) * r, gem); b.ribbon(crv([F(0, 1.0, 1.08), F(-.05, 1.45, 1.08), F(.06, 1.78, .92)], 5), [X] * 11, np.interp(np.linspace(0, 1, 11), [0, .5, 1], [.03, .12, .02]) * r, .004, b.mat('#f4ead0')); return
+    if k == 'helmet': m = b.mat(col or '#c8a04a', shade=.36, gloss=.8); b.loft([(F(0, y, -.03), X, Z, w * r, w * 1.05 * r) for y, w in ((.40, .95), (.46, 1.0), (.80, .98), (1.08, .78), (1.26, .46), (1.34, .16), (1.72, .015))], m, 40); b.ring(F(0, .54, -.03), X, Z, .995 * r, 1.045 * r, .055 * r, b.mat(lite(col or '#c8a04a', .3), gloss=.8, shade=.3)); [b.box(F(k_ * .92, .05, .10), V(.03, .30, .22) * r, m, np.stack([X, U, Z], 1)) for k_ in (-1, 1)]; return
     if k in ('band', 'sun', 'peacock', 'tiara'): loft([(.57, .90), (.58, .955), (.68, .975), (.78, .955), (.79, .88)])
     if k in ('band', 'peacock', 'tiara'): b.ball(F(0, .68, .99), HR, V(.07, .07, .05) * r, gem)
+    if k == 'tiara': b.ribbon(crv([F(0, .74, .98), F(0, 1.0, .93), F(0, 1.24, .80)], 5), [X] * 11, np.interp(np.linspace(0, 1, 11), [0, .35, 1], [.30, .18, .02]) * r, .006, gold); b.ball(F(0, .92, 1.0), HR, V(.07, .08, .05) * r, gem)
+    if k == 'peacock':
+        a = getattr(s, 'feather', -.35) + .06 * math.sin(t * 1.8); d = U * math.cos(a) + X * math.sin(a) - Z * .25; q0 = F(.12, .78, .60); e = q0 + nrm(d) * r * getattr(s, 'featherlen', 1.5); b.tube([q0, lerp(q0, e, .5), e], .018 * r, b.mat('#6a8a3a'), 7); fx = nrm(np.cross(nrm(d), Z)); fz = np.cross(fx, nrm(d)); fz = fz * (1 if fz @ Z > 0 else -1); fa = np.stack([fx, nrm(d), fz], 1); [b.ball(e + nrm(d) * r * oo, fa, V(a_, a_ * 1.28, .035 + .016 * j) * r, b.mat(cc, line=1. if j == 0 else 0), 20, 9) for j, (a_, cc, oo) in enumerate(((.33, '#3f9a5a', 0), (.24, '#e8b84a', -.02), (.17, '#1f9ab0', -.04), (.10, '#1a2a7a', -.06)))]; fr = b.mat('#4a9a5a', line=.3); [b.ribbon([lerp(q0, e, v), lerp(q0, e, v) + (nrm(d) * .28 + fa[:, 0] * g * .14) * r, lerp(q0, e, v) + (nrm(d) * .5 + fa[:, 0] * g * .34) * r], [fa[:, 0]] * 3, np.array([.03, .035, .006]) * r, .002, fr) for v in np.linspace(.2, .85, 6) for g in (-1, 1)]
     if k == 'sun':
         for i in range(17):
             a = -2.2 + 4.4 * i / 16; h = (.62 if i % 2 == 0 else .42) * (1 - .30 * abs(a) / 2.2); q = lambda y, e, w: F(math.sin(a) * w, y, math.cos(a) * w * 1.05 - .02) + X * r * e * math.cos(a) - Z * r * e * math.sin(a)
@@ -119,8 +49,13 @@ def crown3(s, b, F, X, U, Z, r, gold, gem):
         if hh < .8: [b.tube(crv([F(k_ * .90, .62, -.02), F(k_ * 1.07, .68, -.02), F(k_ * 1.19, .86, -.02), F(k_ * 1.15, 1.06, -.02)], 5), np.interp(np.linspace(0, 1, 16), [0, .5, 1], [.12, .10, .02]) * r, gold, 10) for k_ in (-1, 1)]
         else: [b.ball(F(math.sin(a) * .98, .64, math.cos(a) * 1.02), HR, V(.05, .05, .05) * r, gem) for a in (-1.2, -.6, .6, 1.2)]
 def hair3(s, b, F, X, U, Z, r, m, t):
-    k = getattr(s, 'hairdo', 'long') or 'long'; hl = s.hairlen * {'boy': .62, 'tuft': .55, 'short': .3}.get(k, 1.); cr = .90 if s.crown else 1.; top = [(1.12 * cr, -.10, .10, .10), (1.08 * cr, -.12, .40 * cr, .44 * cr), (.98 * cr, -.14, .64 * cr, .66 * cr), (.80, -.17, .84 * cr, .80 * cr), (.52, -.22, .935 * lerp(1, cr, .8), .80 * cr), (.15, -.32, .97, .72)]
+    k = getattr(s, 'hairdo', 'long') or 'long'; hl = s.hairlen * {'boy': .62, 'tuft': .55, 'short': .3}.get(k, 1.); fem = isinstance(s, Lady); cr = .90 if s.crown and s.crown != 'tiara' else 1.; top = [(1.12, -.06, .10, .10), (1.08, -.07, .42, .46), (.98, -.08, .66, .70), (.82, -.09, .85, .84), (.62, -.16, .93, .86), (.15, -.32, .97, .72)] if s.crown in (None, 'tiara', 'band', 'peacock') else [(1.12 * cr, -.10, .10, .10), (1.08 * cr, -.12, .40 * cr, .44 * cr), (.98 * cr, -.14, .64 * cr, .66 * cr), (.80, -.17, .84 * cr, .80 * cr), (.52, -.22, .935 * lerp(1, cr, .8), .80 * cr), (.15, -.32, .97, .72)]
     low = [(lerp(.0, -1.86 * hl, u), lerp(-.36, -.52, u), w, d) for u, w, d in ((.1, .99, .66), (.4, 1.0, .60), (.7, .97, .52), (.9, .80, .40), (1., .45, .22))]; b.loft([(F(math.sin(t * 1.7 - y) * .02 * (y < 0), y, z), X, Z, w * r, d * r) for y, z, w, d in top + low], m, 44, lambda u, h: .034 * ease(u, .35, .8) * np.sin(h * 13))
+    if k == 'bun' and not getattr(s, 'veil', False): b.ball(F(0, .30, -1.12), np.stack([X, U, Z], 1), V(.40, .40, .32) * r, m, 24, 16); [b.ball(F(.44 * math.sin(a), .30 + .44 * math.cos(a), -1.02), np.eye(3), .055 * r, b.mat('#fff4e0', line=.5), 8, 6) for a in np.linspace(0, TAU, 12, endpoint=False)]
+    if k == 'braid':
+        P = crv([F(.30, -.55, -.85), F(.80, -1.0, -.35), F(.86, -1.55, .15), F(.80 + .04 * math.sin(t * 1.2), -2.3, .22), F(.78 + .07 * math.sin(t * 1.2), -3.0, .20)], 6); [b.ball(P[i], np.stack([X, U, Z], 1) @ rotZ((.5, -.5)[i % 2]), V(.17, .13, .13) * r * (1.1 - .016 * i), m, 14, 9) for i in range(0, len(P), 1) if i % 2 == 0]; b.ring(P[-1], X, Z, .11 * r, .11 * r, .035 * r, b.mat(GOLDC, gloss=1.), 16); b.puff(P[-1] - U * .14 * r, .13 * r, m, 3, 14, 9, 7)
+    if k == 'jata' or getattr(s, 'moon', False):
+        [b.capsule(crv([F(math.sin(a) * .70, .72, math.cos(a) * .62 - .2), F(math.sin(a + .5) * .46, 1.12, math.cos(a + .5) * .42 - .18), F(math.sin(a + 1.2) * .22, 1.40, math.cos(a + 1.2) * .20 - .18)], 5), .19 * r, m, 10) for a in np.linspace(0, TAU, 8, endpoint=False)]; b.ball(F(0, 1.52, -.18), np.stack([X, U, Z], 1), V(.36, .34, .36) * r, m, 20, 13); be = b.mat('#7a3a1e', line=.5); [b.ball(F(.40 * math.sin(a), 1.24, .40 * math.cos(a) - .18), np.eye(3), .058 * r, be, 9, 7) for a in np.linspace(0, TAU, 16, endpoint=False)]
     if s.knot or k == 'topknot': b.ball(F(0, 1.22, -.30), np.stack([X, U, Z], 1), V(.36, .32, .36) * r, m)
 def beard3(s, b, F, X, U, Z, r, m, mo, t):
     L = s.beard; pt_ = getattr(s, 'beardkind', '') == 'pointed'; o = mo * .20; w = .05 * math.sin(t * 1.7); short = L < 1.2; Y = np.array([-.20, -.45, -.70, -.95]) if not short else np.array([-.30, -.5, -.7, -.95]); rows = []
@@ -163,6 +98,132 @@ def bow3(b, h, o, k, nocked, wood, gold, white, red, steel, fire=False):
         tip = h + f * k * .16; b.tube([nk, lerp(nk, tip, .5), tip], .0055, wood, 8); b.tube([tip - f * .006, tip + f * .012, tip + f * .066], [.006, .020, .0008], steel, 10); w = np.cross(f, u)
         for a in (u, w): b.ribbon([nk + f * q for q in (.015, .045, .080)], [a] * 3, [.018, .018, .010], .0015, red)
     return f
+def head3(s, b, p, t, hd, J, gold, gem, hair, r=None):
+    """Skull, face, ears, hair, crown and beard of anybody: people, monkeys, bears, nagas."""
+    hy, pt, rl = (*p.get('head', (0, 0, 0)), 0, 0)[:3]; HR = rotY(hy) @ rotX(pt) @ rotZ(-rl); r = r or s.head; hX, hU, hZ = HR.T; F = lambda a, b_, c=0.: hd + (hX * a + hU * b_ + hZ * c) * r; f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f; mo = max(0, f['mo']); jaw = mo * .17; beast = isinstance(s, Vanara)
+    sheet = facesheet(s, p, t, HR, nose=beast); RS = 230 / 560; uvf = lambda V_: np.where((((V_ - hd) @ hZ) > .10 * r)[:, None], np.stack([.5 + ((V_ - hd) @ hX) / r * RS, .5 - ((V_ - hd) @ hU) / r * RS], 1), -9.); face = b.mat(s.skin, group=2, tex=sheet, shade=.26); hw = s.headw; rows = []
+    for y in np.linspace(-1., 1., 26): e = ease(-y, .10, 1.); w = max(0, 1 - abs(y) ** 2.7) ** .5; rows.append((F(0, y * s.headh - jaw * e, .08 * e), hX, hZ, (w * hw * (1.02 - .20 * e)) * r + .001, (max(0, 1 - abs(y) ** 2.9) ** .5 * (.90 - .12 * e)) * r + .001))
+    b.loft(rows, face, 48, uv=uvf); nz = b.mat(mix(s.skin, '#b0502a', .07), group=2, shade=.24, line=.55)
+    if beast:
+        bear = s.kind == 'bear'; fur, dkf = b.mat(s.fur, shade=.32), b.mat(mix(s.fur, '#1a0a10', .45), shade=.2); b.ball(F(0, -.50 - jaw * .5, .62), HR, V(.50, .40 + jaw * .5, .42 if bear else .36) * r, face, 30, 18, uv=uvf)
+        if bear: b.ball(F(0, -.24, 1.0), HR, V(.17, .11, .10) * r, b.mat('#1a1014', gloss=1.)); [(b.ball(F(k * .72, .84, -.10), HR, V(.28, .28, .16) * r, fur), b.ball(F(k * .72, .82, .02), HR, V(.16, .16, .08) * r, dkf)) for k in (-1, 1)]
+        else: [(b.ball(F(k * hw * 1.12, .02, -.02), HR @ rotY(-k * .5), V(.26, .30, .09) * r, fur), b.ball(F(k * hw * 1.12, .02, .05), HR @ rotY(-k * .5), V(.17, .20, .06) * r, nz)) for k in (-1, 1)]; [b.ball(F(k * hw * 1.14, -.36, .06), HR, V(.10, .10, .10) * r, gold, 12, 8) for k in (-1, 1)]
+        # fur all round the face: a cap behind it and a fringe of tufts
+        b.loft([(F(0, y, z), hX, hZ, w * r, d * r) for y, z, w, d in ((-1.05, -.30, .30, .20), (-.85, -.28, .72, .50), (-.4, -.26, .95, .66), (.1, -.22, 1.0, .74), (.5, -.20, .94, .74), (.82, -.16, .72, .62), (1.02, -.12, .40, .38), (1.10, -.10, .08, .08))], fur, 40)
+        for ring_, (z0, L, n) in enumerate(((.30, .30, 22), (.05, .38, 24), (-.25, .36, 20))):
+            for i in range(n):
+                a = -2.55 + 5.1 * (i + .5 * (ring_ % 2)) / (n - 1); d = V(math.sin(a), math.cos(a))
+                if s.crown and d[1] > .42: continue
+                q0 = F(d[0] * hw * 1.0, d[1] * .92 - .05, z0); q1 = F(d[0] * (hw * 1.0 + L), d[1] * (.92 + L * .9) - .05 + .015 * math.sin(t * 2 + i), z0 - .22); b.tube([q0 + (q0 - q1) * .3, lerp(q0, q1, .45), q1], np.array([.15, .12, .006]) * r, fur, 7)
+    else: b.capsule([F(0, .14, .80), F(0, .02, .875), F(0, -.12, .955), F(0, -.215, .985)], np.array([.060, .078, .112, .128]) * r * (.86 if isinstance(s, Lady) else 1), nz, 14); [b.ball(F(k * .095, -.225, .87), HR, V(.085, .078, .10) * r * (.86 if isinstance(s, Lady) else 1), nz, 12, 8) for k in (-1, 1)]
+    if s.ears and not beast: [b.ball(F(k * hw * 1.03, -.08, -.04), HR @ rotY(-k * .25), V(.06, .21, .125) * r, nz) for k in (-1, 1)]; [b.ball(F(k * hw * 1.10, -.42, -.02), HR, V(.11, .11, .11) * r, gold) for k in (-1, 1)]
+    if not beast: hair3(s, b, F, hX, hU, hZ, r, hair, t)
+    crown3(s, b, F, hX, hU, hZ, r, gold, gem, t)
+    if s.beard: beard3(s, b, F, hX, hU, hZ, r, b.mat(s.browc or s.hair, shade=.20), mo, t)
+    if getattr(s, 'veil', False):
+        vm, bd = b.mat(mix(s.wear, '#fff0d8', .12), shade=.28), b.mat(s.border, shade=.3); w = .03 * math.sin(t * 1.7); out = []
+        for y, x, zf, zb in ((1.20, .05, .02, -.20), (1.17, .55, .46, -.74), (.95, .98, .62, -1.08), (.45, 1.16, .52, -1.22), (-.2, 1.20, .36, -1.25), (-1.0, 1.26, .10, -1.18), (-1.8, 1.36, -.10, -1.02), (-2.6, 1.42 + w, -.30, -1.05)): A = np.linspace(-math.pi / 2, math.pi / 2, 25); out.append([F(math.sin(a) * x, y, zf + (zb - zf) * math.cos(a) ** .8) for a in A])
+        out = np.array(out); inn = out - nrm(out - F(0, 0, -.2)) * .012; b.grid(np.concatenate([out, inn[:, ::-1]], 1), vm); E = np.vstack([out[::-1, 0], out[1:, -1]]); b.tube(crv(E, 4), .045 * r, bd, 8)
+def sideheads3(s, b, p, t, J, gold, gem, hair):
+    """The other heads of the ten-headed king, in one row along his shoulders; they turn with him."""
+    q = copy.copy(s); q.__dict__.update(manyheads=0, crownh=.5); f = p.get('face', 'calm'); moods = ('angry', 'sly', 'smug', 'roar', 'angry', 'calm'); hy, pt = p.get('head', (0, 0))[0], (p.get('head', (0, 0)) + (0,))[1]; X, Up, Z = J['TT'].T; dk = b.mat(mix(s.skin, '#2a0f18', .14), group=1, shade=.3)
+    for i in sorted(((i // 2 + 1) * (1 if i % 2 else -1) for i in range(s.manyheads)), key=abs):
+        r = s.head * (1 - .055 * abs(i)); hd = J['head'] + X * s.head * 1.42 * i * (1 - .035 * abs(i)) - Up * .010 * abs(i) - Z * .035 * abs(i); b.capsule(crv([J['chest'] + Up * s.torso * .16 + X * s.head * .30 * i, lerp(J['neck'], hd, .55) - Up * .05, hd], 5), r * .40, dk, 12); f_ = f if isinstance(f, dict) or f in ('roar', 'shock') else moods[abs(i) % 6]; head3(q, b, {**p, 'head': (hy + .10 * i + .06 * math.sin(t * 1.3 + i), pt, 0), 'face': f_}, t + i, hd, J, gold, gem, hair, r)
+def upperarms3(s, b, p, t, J, skin, gold, gem):
+    """The second pair of arms, from just behind the first, with what they hold."""
+    z = s.size_(); tr = anatomy._Trunk(z, J)
+    for sd, k in (('L', 1), ('R', -1)):
+        a = J['sh' + sd] + J['TT'] @ V(-k * .02, .01, -.05); h = p.get('up' + sd); h = np.asarray(h, float) if h is not None else a + J['TT'] @ V(k * .34, .20 + .012 * math.sin(t * 1.4 + k), .02); a, e, h = anatomy.arm(z, tr, a, h, k, J['TT'] @ V(k * .7, -.7, -.2), True); J2 = {'sh' + sd: a, 'el' + sd: e, 'ha' + sd: h}; P, R = limb3(s, J2, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra); b.capsule(P, R, skin, 16); w = (s.arms4 or {}).get(sd); an = p.get('upang' + sd, 0.); ax = V(math.sin(an), math.cos(an), 0)
+        for fr, e_ in ((.25, 1.12), (.90, 1.18)): i = int(fr * (len(P) - 1)); d = nrm(P[i + 1] - P[i - 1]); u = nrm(np.cross(d, V(.2, 1, .1))); rr = float(np.interp(fr, np.linspace(0, 1, len(s.ra)), s.ra)) * e_; b.ring(P[i], u, np.cross(d, u), rr, rr, .010, gold, 24)
+        hand3(b, J, sd, P, skin, 'fist' if w else 'open', ax if w else None); w and item3(b, P[-1] + nrm(P[-1] - P[-4]) * .03, ax, w, 1., t, J['TT'][:, 2])
+def tail3(s, b, p, t, J):
+    b0 = J['hip'] + J['B'] @ V(0, .02, -s.hip[1]); T = p.get('tailpts')
+    if T is None: r = J['B'] @ nrm(V(.80, 0, -.60)); w = math.sin(t * 1.9); T = [b0 + r * .16 - V(0, .10, 0), b0 + r * .42 - V(0, .06 - .02 * w, 0), b0 + r * (.58 + .02 * w) + V(0, .26, 0), b0 + r * (.50 + .05 * w) + V(0, .60, 0), b0 + r * (.62 + .08 * w) + V(0, .86, 0), b0 + r * (.80 + .08 * w) + V(0, .84 + .03 * w, 0)]
+    Q = crv([b0] + [np.asarray(q, float) for q in T], 9); u = np.linspace(0, 1, len(Q)); R = np.interp(u, [0, .7, .92, 1], [.034, .028, .046, .012]); n = int(len(Q) * .82); b.capsule(Q[:n + 2], R[:n + 2], b.mat(s.fur, shade=.32), 12); b.capsule(Q[n:], R[n:] * 1.08, b.mat(mix(s.fur, '#3a1408', .45), shade=.3), 12)
+def neckserpent3(s, b, p, t, J):
+    q = lambda x, y, z=1.1: J['chest'] + J['TT'] @ V(x * s.chest[0], y * s.torso, z * s.chest[1] + .015); m = b.mat('#4a7a4a', shade=.34); P = crv([q(.55, .28, -.6), q(.60, .30, .1), q(.40, .12), q(0, .02, 1.25), q(-.46, .10), q(-.70, .24, .7), q(-.92, .38, .7)], 6); b.capsule(P, np.interp(np.linspace(0, 1, len(P)), [0, .2, 1], [.008, .019, .020]), m, 10); d = nrm(P[-1] - P[-4]); fr = np.stack([J['TT'][:, 0], np.cross(J['TT'][:, 0], d) * -1, d], 1); b.ball(P[-1] + d * .02, fr, V(.040, .014, .038), m); [b.ball(P[-1] + d * .04 + J['TT'][:, 0] * k * .014 + V(0, .012, 0), np.eye(3), .006, b.mat('#ffd86a', gloss=1.), 8, 6) for k in (-1, 1)]
+def serpent3(s, b, p, t, J, gold, gem):
+    """From the waist down a serpent; behind the head a cobra's hood."""
+    P = p.get('tail') or [J['hip'] + V(0, -.3, 0), J['hip'] + V(.1, -.62, .1), J['hip'] + V(.5, -.7, .1), J['hip'] + V(.9, -.55, 0)]; Q = crv([J['hip'] - J['T'] @ V(0, .01, 0), J['hip'] - J['T'] @ V(0, .06, 0)] + [np.asarray(q, float) for q in P], 12); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); u = L / L[-1]; R = s.tube * np.interp(u, *s.tubeprof(.3)) * (.78 + .22 * np.clip(u / .12, 0, 1)); sk, bl, sp = b.mat(s.scale, shade=.34, gloss=.25), b.mat(s.belly_, shade=.24), b.mat(s.spot, shade=.2, line=.4); b.capsule(Q, R, sk, 26)
+    T = nrm(np.gradient(Q, axis=0)); front = J['T'][:, 2]; k = np.clip((u - .22) / .25, 0, 1)[:, None]; D = front * (1 - k) + V(0, -1, 0) * k; D = nrm(D - T * (D * T).sum(1, keepdims=True)); S_ = np.cross(T, D); a = np.linspace(-1.02, 1.02, 13); n = int(len(Q) * .93); rr = (R * 1.018)[:n, None, None]; G = Q[:n, None] + rr * (np.cos(a)[None, :, None] * D[:n, None] + np.sin(a)[None, :, None] * S_[:n, None]); b.grid(G, bl, closed=False, N=nrm(G - Q[:n, None])); ln = b.mat(mix(s.belly_, '#7a3a2a', .45), line=0, shade=.1); [b.tube(G[i] + nrm(G[i] - Q[i]) * .001, .0030, ln, 5) for i in range(5, n - 4, 4)]
+    for i in range(8, n - 6, 8):
+        for v in (0, 1.25, -1.25): d = -D[i] * math.cos(v) + S_[i] * math.sin(v); b.ball(Q[i] + d * R[i] * .985, np.stack([np.cross(T[i], d), d, T[i]], 1), V(R[i] * .22, .006, R[i] * .34), sp, 4 if v == 0 else 6, 5)
+    hu = J['T'][:, 1]; hx, hz = J['T'][:, 0], J['T'][:, 2]; pw, pd = s.hip; b.loft([(J['hip'] + hu * .045, hx, hz, pw * 1.02, pd * 1.02), (J['hip'], hx, hz, pw * 1.12, pd * 1.14), (J['hip'] - hu * .07, hx, hz, max(pw * 1.16, s.tube * 1.14), max(pd * 1.20, s.tube * 1.14)), (J['hip'] - hu * .13, hx, hz, max(pw * 1.2, s.tube * 1.20), max(pd * 1.24, s.tube * 1.20))], b.mat(s.wear, shade=.28), 60, lambda v, h: .05 * v * np.sin(h * 14)); b.ring(J['hip'] - hu * .13, hx, hz, max(pw * 1.21, s.tube * 1.21), max(pd * 1.25, s.tube * 1.21), .008, b.mat('#f2c04a', shade=.3), 60)
+    hy, pt, rl = (*p.get('head', (0, 0, 0)), 0, 0)[:3]; HR = rotY(hy) @ rotX(pt * .5) @ rotZ(-rl); r = s.head; hd = J['head']; F = lambda a, b_, c=0.: hd + HR @ V(a, b_, c) * r; o = .86 + .22 * p.get('flare', .5) + .02 * math.sin(t * 2.2); ys = np.linspace(-2.05, 1.86, 24); w = np.interp(ys, [-2.1, -1.35, -.25, .85, 1.62, 1.90], [.50, 1.35, 1.95, 1.80, 1.10, .10]) * o; w = np.convolve(np.pad(w, 2, mode='edge'), np.ones(5) / 5, 'valid'); xs = np.linspace(-1, 1, 21); zf = lambda x, y: -1.04 + .40 * x * x + .10 * y * (y > 0); th = .07
+    out = np.array([[F(x * w_, y, zf(x, y)) for x in xs] for y, w_ in zip(ys, w)]); bk = np.array([[F(x * w_ * 1.03, y * 1.02, zf(x, y) - th * 2 * (1 - x ** 4)) for x in xs] for y, w_ in zip(ys, w)]); b.grid(np.concatenate([bk, (bk * .5 + out * .5)[:, ::-1]], 1), sk); q = slice(2, -2); inn = np.array([[F(x * w_ * .80, y * .90, zf(x * .8, y) + .05) for x in xs] for y, w_ in zip(ys, w)]); b.grid(inn, bl, closed=False); [b.tube(inn[i] + HR[:, 2] * .004, .0032, ln, 5) for i in range(2, 22, 2)]
+    for k in (-1, 1): e = F(k * 1.22 * o, .55, zf(.65, .5) + .10); [b.ball(e + HR[:, 2] * .004 * j, HR, V(q_, q_, .02) * r, m_, 18, 7) for j, (q_, m_) in enumerate(((.25, sp), (.16, gold), (.08, b.mat(INKC, line=0))))]
+    [b.tube(crv([F(-w_ * o, y + .34, zf(.8, y) - .20), F(-w_ * .5 * o, y + .04, zf(.4, y) - .24), F(0, y - .16, zf(0, y) - .25), F(w_ * .5 * o, y + .04, zf(.4, y) - .24), F(w_ * o, y + .34, zf(.8, y) - .20)], 5), .055 * r, m_, 7) for w_, y, m_ in ((1.15, .72, sp), (1.25, .28, bl), (1.10, -.16, sp), (.85, -.60, bl))]
+    if s.heads > 1:
+        for i in range(s.heads):
+            a = (i - 2) * .52 + .05 * math.sin(t * 1.7 + i); e = F(math.sin(a) * 2.7, .55 + math.cos(a) * 2.3 + .06 * math.sin(t * 2 + i), .25); N_ = crv([F(math.sin(a) * .7, -.2, -.8), F(math.sin(a) * 1.9, .35 + math.cos(a) * 1.35, -.85), F(math.sin(a) * 2.55, .5 + math.cos(a) * 2.15, -.45), e], 7); b.capsule(N_, np.linspace(.46, .30, len(N_)) * r, sk, 14); ax = HR @ rotX(.25); b.ball(e + ax[:, 2] * .25 * r, ax, V(.46, .30, .66) * r, sk, 20, 14); b.ball(e + ax @ V(0, -.13, .30) * r, ax, V(.38, .18, .58) * r, bl, 18, 12)
+            for k in (-1, 1): b.ball(e + ax @ V(k * .30, .14, .52) * r, ax, V(.10, .10, .10) * r, b.mat('#ffe06a', gloss=1.), 12, 8); b.ball(e + ax @ V(k * .345, .15, .585) * r, ax, V(.03, .08, .05) * r, b.mat(INKC, line=0), 8, 6)
+def sari3(s, b, p, t, J, trunk, H, skin, gold, gem):
+    """Blouse with sleeves, the long pleated skirt with its border, and the free end over the left shoulder."""
+    ch, hip, nk = J['chest'], J['hip'], J['neck']; X, Up, Z = J['TT'].T; hx, hu, hz = J['T'].T; to = s.torso; cw, cd = s.chest; pw, pd = s.hip; bl, bd, cl_ = b.mat(s.blouse, group=5, shade=.30), b.mat(s.border, shade=.32, gloss=.5), b.mat(s.wear, group=6, shade=.26); out = []
+    hh = np.cumsum([0] + [np.linalg.norm(trunk[i + 1][0] - trunk[i][0]) for i in range(len(trunk) - 1)]); at = lambda y, k: np.interp(y, hh, [r_[k] for r_ in trunk]); at3 = lambda y, k: np.array([np.interp(y, hh, [np.asarray(r_[k], float)[j] for r_ in trunk]) for j in range(3)]); y0 = float(hh[5]) + .035 * (to / .46); A = np.linspace(0, TAU, 49)
+    for u in np.linspace(0, 1, 9):
+        row = []
+        for a in A: fr = math.cos(a); top = y0 + to * (.215 - (.20 * math.exp(-(math.sin(a) / .50) ** 2) if fr > 0 else .05 * math.exp(-(math.sin(a) / .5) ** 2))); y = lerp(y0 - to * .27, top, u); c = at3(y, 0); g = math.exp(-((y - y0 + .005) / .055) ** 2) * max(0, fr); row.append(c + at3(y, 1) * math.sin(a) * (at(y, 3) * (1 + .02 * g) + .006) + at3(y, 2) * math.cos(a) * (at(y, 4) + .006 + .034 * g))
+        out.append(row)
+    out = np.array(out); b.grid(out, bl, closed=False); [b.tube(out[i], .0065, bd, 7) for i in (0, -1)]; [b.ball(ch + X * k * cw * .44 + Z * cd * .60 - Up * .012, J['TT'], (cw * .43, to * .125, cd * .62), bl, 22, 14) for k in (-1, 1)]
+    for sd in 'LR': P = H[sd]; n = max(3, int(len(P) * .46)); R = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(s.ra)), s.ra); b.capsule(P[:n], R[:n] * 1.13, bl, 16); d = nrm(P[n - 1] - P[n - 2]); a = nrm(np.cross(d, V(.2, 1, .1))); b.ring(P[n - 1] + d * R[n] * .9, a, np.cross(d, a), R[n] * 1.0, R[n] * 1.0, .0075, bd, 22); [b.ring(lerp(P[int(k * (len(P) - 1))], P[int(k * (len(P) - 1)) + 1], .5), *(lambda e: (e, np.cross(d2, e)))(nrm(np.cross(d2, V(.2, 1, .1)))), .036, .036, .0062, gold, 20) for k in (.80, .85, .90) for d2 in (nrm(P[int(k * (len(P) - 1)) + 1] - P[int(k * (len(P) - 1)) - 1]),)]
+    # skirt: round both legs, wherever they are
+    B = J['B']; bx, _, bz = B.T; mk, mf = (J['knL'] + J['knR']) / 2, (J['foL'] + J['foR']) / 2; C = crv([hip + hu * .04, hip - V(0, .07, 0), lerp(hip, mk, .62), mk, lerp(mk, mf, .55), mf + V(0, .015, 0)], 5); n = len(C); u = np.linspace(0, 1, n); D = nrm(np.gradient(C, axis=0)); rows = []; sp = lambda a, c, e: max(abs((J[a + 'L'] - J[a + 'R']) @ e) / 2, .0) + c
+    wx = np.interp(u, [0, .2, .6, 1], [pw * 1.03, pw * 1.17, sp('kn', s.rl[2] * 1.7, bx), sp('fo', .115, bx)]); 
+    for i in range(n): e1 = nrm(bx - D[i] * (bx @ D[i])); e2 = np.cross(e1, D[i]); wz = np.interp(u[i], [0, .2, .6, 1], [pd * 1.03, pd * 1.20, sp('kn', s.rl[2] * 1.7, e2), sp('fo', .125, e2)]); rows.append((C[i], e1, e2, wx[i], wz))
+    sway = .02 * math.sin(t * 2.1); bump = lambda v, h: (.004 + .050 * v) * np.sin(h * 15) * (.55 + .45 * np.cos(h)) + sway * v * np.sin(h); b.loft(rows, cl_, 90, bump); fold = b.mat(mix(s.wear, '#1a0a14', .28), line=0, shade=.1)
+    [b.tube(np.array([r_[0] + (r_[1] * math.sin(a_) * r_[3] + r_[2] * math.cos(a_) * r_[4]) * (1 + bump(j / (n - 1), np.array([a_]))[0]) * 1.004 for j, r_ in enumerate(rows)][int(n * f0):]), np.linspace(.0010, .0030, n - int(n * f0)), fold, 6) for i in range(15) for a_, f0 in (((-math.pi / 2 + i * TAU) / 15, .06 + .3 * ((i * 7) % 5) / 5),)]
+    h = np.linspace(0, TAU, 91)
+    for v, r_ in ((n - 1, .017), (n - 3, .0045)): c, x_, z_, rx, rz = rows[v]; b.tube(c + (np.outer(np.sin(h) * rx, x_) + np.outer(np.cos(h) * rz, z_)) * (1 + bump(v / (n - 1), h))[:, None] * 1.012, r_, bd, 8)
+    # pallu: from the right hip up across the chest, over the left shoulder, down the back
+    A = np.linspace(-math.pi * .10, math.pi, 44); g = np.linspace(0, 1, 44); yb, yt = float(hh[1]) + .05, lerp(float(hh[7]), float(hh[8]), .80); a_ = lerp(-1.75, 1.35, 1) ; Q, Nn = [], []
+    for k in g:
+        a = lerp(-1.75, 1.22, k); y = lerp(yb, yt, ease(k) * .35 + k * .65); c = at3(y, 0); gx = math.exp(-((y - y0 + .005) / .06) ** 2) * max(0, math.cos(a)); q = c + at3(y, 1) * math.sin(a) * (at(y, 3) + .014) + at3(y, 2) * math.cos(a) * (at(y, 4) + .016 + .046 * gx); Q.append(q); Nn.append(nrm(at3(y, 1) * math.sin(a) / at(y, 3) + at3(y, 2) * math.cos(a) / at(y, 4) + Up * .6 * ease(k, .8, 1)))
+    w = np.asarray(p.get('wind', (.1, 0, 0)), float); q = Q[-1] + Up * .012 - Z * .05; Q += [q, q - Z * .045 - Up * .03]; Nn += [Up, nrm(Up - Z)]; m0 = len(Q); q = Q[-1]
+    for i in range(12): v = i / 11; q = q + nrm(V(0, -1, 0) + w * .9 * v - Z * .30 * (1 - v) + X * .05) * .058; Q.append(q); Nn.append(-Z)
+    Q, Nn = np.array(Q), np.array(Nn); tn = nrm(np.gradient(Q, axis=0)); W_ = np.cross(tn, Nn); wd = np.interp(np.linspace(0, 1, len(Q)), [0, .35, .72, .80, 1], [.080, .072, .046, .060, .095]); b.ribbon(Q, W_, wd, .0045, b.mat(s.wear, shade=.26), lambda v, xs: .006 * np.sin(xs * 7)); [b.tube(Q + nrm(W_) * (wd * k * .97)[:, None] + Nn * .004, .0052, bd, 6) for k in (-1, 1)]; b.ribbon(Q[-3:], W_[-3:], wd[-3:] * 1.02, .008, bd, lambda v, xs: .006 * np.sin(xs * 7))
+def feet3(s, b, p, J, skin, gold):
+    for sd, k in (('L', 1), ('R', -1)): fo, kn, B = J['fo' + sd], J['kn' + sd], J['B']; toe = nrm(np.asarray(p['toe' + sd], float)) if p.get('toe' + sd) is not None else nrm(B @ V(k * .16, 0, 1)); up_ = nrm(V(0, 1, 0) - toe * toe[1]); sx = np.cross(up_, toe); fr = np.stack([sx, up_, toe], 1); L_ = s.foot; b.ball(fo + toe * L_ * .42 - up_ * .020, fr, (L_ * .40, L_ * .30, L_ * .98), skin); [b.ball(fo + toe * L_ * (1.28 - .07 * abs(i - 1)) + sx * k * (.024 - .012 * i) - up_ * .030, fr, V(.0078, .008, .012) * (1.25 if i == 4 else 1), skin, 10, 7) for i in range(5)]; b.capsule([lerp(kn, fo, .55), fo], [s.rl[3], s.rl[-1]], skin, 14); b.ring(lerp(fo, kn, .10), V(1, 0, 0), V(0, 0, 1), s.rl[-1] * 1.22, s.rl[-1] * 1.22, .0072, gold, 22)
+STEEL, WOOD = '#c8d4e0', '#8a5a2e'
+def item3(b, h, d, kind, k=1., t=0., face=None):
+    """What a hand holds, as a real thing: h the middle of the fist, d the way it points, face: which way its flat side looks."""
+    d = nrm(np.asarray(d, float)); f = np.asarray(face if face is not None else V(0, 0, 1), float); f = f - d * (f @ d); f = nrm(f) if np.linalg.norm(f) > .1 else nrm(np.cross(d, V(1, .2, .1))); n = np.cross(d, f); at = lambda a, b_=0., c=0.: h + (d * a + n * b_ + f * c) * k; AX = np.stack([n, d, f], 1); g, st, wd = b.mat(GOLDC, shade=.36, gloss=1.), b.mat(STEEL, shade=.34, gloss=.8), b.mat(WOOD, shade=.32); gd = b.mat(GOLDD, line=0, shade=.2)
+    bar = lambda a, c, r0, r1, m: b.capsule([at(a), at((a + c) / 2), at(c)], np.array([r0, (r0 + r1) / 2, r1]) * k, m, 14); blade = lambda P, m=st, th=.008: b.ribbon([at(a, c0) for a, c0, _ in P], [n] * len(P), np.array([w for *_, w in P]) * k, th * k, m)
+    if kind == 'gada': bar(-.16, .46, .019, .024, g); b.loft([(at(.62 + .165 * y), n, f, .150 * k * math.sqrt(max(.0004, 1 - y * y)), .150 * k * math.sqrt(max(.0004, 1 - y * y))) for y in np.linspace(-1, 1, 19)], g, 40, lambda v, a: .045 * np.abs(np.sin(a * 4))); b.lathe(at(.76), [(.035 * k, 0), (.020 * k, .05 * k), (.002 * k, .14 * k)], g, 16, AX); b.ball(at(-.18), AX, .034 * k, g); b.ring(at(.62), n, f, .152 * k, .152 * k, .008 * k, gd, 40)
+    elif kind == 'sword': blade([(a, .010 * math.sin(a * 4), w) for a, w in ((.05, .026), (.2, .028), (.4, .027), (.58, .024), (.68, .014), (.74, .001))]); b.tube([at(.07, 0, .009), at(.35, .010, .009), at(.62, .006, .008)], .003 * k, b.mat('#ffffff', line=0, shade=0.), 5); b.capsule([at(.04, -.075), at(.05), at(.04, .075)], .014 * k, g, 10); bar(-.09, .03, .015, .015, b.mat('#7a2a1e')); b.ball(at(-.105), AX, .024 * k, g)
+    elif kind in ('spear', 'staff'):
+        bar(-.75, .85 if kind == 'spear' else .75, .012, .013, wd)
+        if kind == 'spear': blade([(.85, 0, .012), (.92, 0, .044), (1.0, 0, .030), (1.12, 0, .001)]); b.ball(at(.85), AX, .022 * k, g); [b.ribbon([at(.82), at(.76, q * .03), at(.68, q * .05 + .01 * math.sin(t * 5))], [f] * 3, .014 * k, .002, b.mat('#d8281e')) for q in (-1, 1)]
+    elif kind == 'trishul': bar(-.80, .78, .012, .012, g); blade([(.76, 0, .014), (.95, 0, .024), (1.04, 0, .020), (1.14, 0, .001)]); [b.capsule(crv([at(.80), at(.81, q * .10), at(.93, q * .125), at(1.07, q * .105)], 6), np.interp(np.linspace(0, 1, 19), [0, .8, 1], [.014, .016, .003]) * k, st, 10) for q in (-1, 1)]; b.ball(at(.79), AX, .026 * k, g)
+    elif kind == 'axe': bar(-.30, .45, .014, .016, wd); b.grid([[at(.33 + v * (.045 + .11 * u), .012 + .16 * u - .03 * abs(v) ** 2 * u, z * (.012 * (1 - u) + .001)) for v, z in ((-1, 0), (-.5, 1), (0, 1), (.5, 1), (1, 0), (.5, -1), (0, -1), (-.5, -1))] for u in np.linspace(0, 1, 6)], st)
+    elif kind == 'vajra': bar(-.10, .10, .020, .020, g); m = b.mat('#fff0b0', gloss=1.); [b.capsule(crv([at(q * .09), at(q * .15, .055 * math.cos(a), .055 * math.sin(a)), at(q * .24, .045 * math.cos(a), .045 * math.sin(a)), at(q * .33)], 5), .010 * k, m, 8) for q in (-1, 1) for a in (0, TAU / 4, TAU / 2, TAU * .75)]
+    elif kind == 'chakra': c = at(.16); b.ring(c, n, d, .118 * k, .118 * k, .020 * k, g, 40); a0 = t * 9; [b.tube([c, c + (n * math.cos(a) + d * math.sin(a)) * .11 * k], .006 * k, gd, 6) for a in a0 + np.arange(8) * TAU / 8]; [b.tube([c + (n * math.cos(a) + d * math.sin(a)) * .13 * k, c + (n * math.cos(a + .10) + d * math.sin(a + .10)) * .165 * k], np.array([.016, .001]) * k, g, 6) for a in a0 + np.arange(24) * TAU / 24]; b.ball(c, AX, .028 * k, g)
+    elif kind == 'conch': k *= .8; m = b.mat('#fff6ea', shade=.2, gloss=.5); b.loft([(at(a), n, f, w * k, w * .85 * k) for a, w in ((-.05, .008), (0, .034), (.05, .058), (.10, .068), (.14, .062), (.155, .050), (.18, .046), (.195, .030), (.215, .026), (.24, .003))], m, 26); [b.ring(at(a), n, f, w * k, w * .86 * k, .003 * k, b.mat('#d8a890', line=0), 26) for a, w in ((.02, .046), (.08, .067), (.14, .063), (.18, .047))]
+    elif kind == 'lotus':
+        b.tube([at(-.14), at(0, .006), at(.06)], .008 * k, b.mat('#4a8a3a'), 8); c = at(.07)
+        for j, (m_, tilt, L) in enumerate(((6, .25, .12), (8, .75, .13), (9, 1.25, .12))): pm = b.mat(mix('#fff0f0', '#ff8fb0', .25 + .3 * j), shade=.18); [b.ribbon(crv([c, c + (o * math.sin(tilt) * .5 + d * math.cos(tilt) * .5) * L * k, c + (o * math.sin(tilt) * .85 + d * (math.cos(tilt) + .12)) * L * k], 4), [np.cross(d, o)] * 9, np.interp(np.linspace(0, 1, 9), [0, .55, 1], [.012, .036, .002]) * k, .002, pm) for a in (np.arange(m_) + .5 * (j % 2)) * TAU / m_ for o in (n * math.cos(a) + f * math.sin(a),)]
+        b.ball(c + d * .02 * k, AX, .022 * k, g)
+    elif kind == 'flute': bar(-.34, .34, .013, .013, b.mat('#d8a04a', shade=.32)); [b.ball(at(-.02 + i * .05, 0, .012), np.eye(3), .0045 * k, b.mat('#4a2a10', line=0), 8, 6) for i in range(6)]; [b.ring(at(q), n, f, .013 * k, .013 * k, .005 * k, b.mat('#d8281e'), 16) for q in (-.30, -.27, .27, .30)]
+    elif kind == 'noose': b.tube(crv([at(-.05), at(.05, .02), at(.12, .03), at(.22, .12), at(.36, .06), at(.36, -.08), at(.22, -.11), at(.12, -.02)], 6), .010 * k, b.mat('#c8a05a'), 9)
+    elif kind == 'shield': c = h + f * .05; b.loft([(c + f * z * k, n, d, w * k, w * 1.04 * k) for w, z in ((.245, -.03), (.25, -.015), (.235, .01), (.15, .05), (.06, .068), (.055, .09), (.01, .105))], b.mat('#8a2a1e', shade=.34), 44); b.ring(c - f * .015 * k, n, d, .25 * k, .26 * k, .014 * k, g, 44); b.ball(c + f * .085 * k, AX, .055 * k, g); [b.ball(c + (n * math.cos(a) + d * math.sin(a)) * .15 * k + f * .052 * k, np.eye(3), .018 * k, g, 10, 7) for a in np.arange(6) * TAU / 6]
+    elif kind == 'book': b.box(at(.06), V(.10, .08, .014) * k, b.mat('#e8d0a0'), AX); [b.box(at(.06, 0, q * .017), V(.105, .085, .004) * k, b.mat('#8a3a24'), AX) for q in (-1, 1)]
+    elif kind == 'mala': [b.ball(h + (n * math.sin(a) * .045 + V(0, -.07 + math.cos(a) * .075, 0)) * k, np.eye(3), .0095 * k, b.mat('#7a3a1e'), 8, 6) for a in np.linspace(0, TAU, 20)]
+    elif kind == 'kamandalu': c = h - V(0, .13, 0) * k; m = b.mat('#b8743a', shade=.34, gloss=.4); b.lathe(c - V(0, .06, 0) * k, [(r_ * k, y * k) for r_, y in ((.03, 0), (.066, .02), (.076, .055), (.060, .095), (.028, .115), (.030, .125), (.040, .132))], m, 26); b.tube(crv([c + V(-.04, .06, 0) * k, c + V(-.045, .10, 0) * k, h, c + V(.045, .10, 0) * k, c + V(.04, .06, 0) * k], 5), .006 * k, b.mat('#8a5226'), 8); b.capsule([c + n * .06 * k, c + n * .10 * k + V(0, .05, 0) * k], .011 * k, m, 8)
+    elif kind == 'damaru': m = b.mat('#b8432e', shade=.34); b.lathe(at(-.09), [(.07 * k, 0), (.066 * k, .015 * k), (.014 * k, .09 * k), (.066 * k, .165 * k), (.07 * k, .18 * k)], m, 26, AX); [b.ball(at(q * .09), AX, V(.068, .004, .068) * k, b.mat('#fff0d8')) for q in (-1, 1)]
+    elif kind == 'veena': m = b.mat('#a8622a', shade=.34); bar(-.45, .55, .018, .014, m); [b.ball(at(q, .06), AX, r_ * k, b.mat('#c8843a', shade=.34, gloss=.4), 24, 16) for q, r_ in ((-.42, .13), (.42, .10))]; [b.tube([at(-.4, .004 * i, .018), at(.5, .004 * i, .018)], .0012 * k, b.mat('#fff6e0', line=0), 4) for i in (-1, 0, 1)]
+    elif kind == 'diya': c = h + V(0, .045, 0) * k; b.lathe(c - V(0, .03, 0) * k, [(.02 * k, 0), (.05 * k, .012 * k), (.066 * k, .035 * k), (.058 * k, .034 * k), (.01 * k, .022 * k)], b.mat('#c8743a', shade=.32), 24); fl = b.mat('#ffc04a', flat=True, line=0); b.loft([(c + V(.004 * math.sin(t * 9 + y * 30), y, 0) * k, V(1, 0, 0), V(0, 0, 1), w * k, w * k) for y, w in ((.0, .006), (.02, .018), (.04, .016), (.065, .007), (.085, .001))], fl, 14)
+    elif kind in ('arrow',): a, e = at(-.2), at(.55); b.tube([a, e], .0062 * k, b.mat('#d8a04a'), 8); b.tube([e - d * .006, e + d * .015, e + d * .07], np.array([.007, .022, .001]) * k, st, 10); [b.ribbon([a + d * q for q in (.0, .04, .09)], [w] * 3, np.array([.026, .026, .008]) * k, .0015, b.mat('#e8432e', line=.6)) for w in (n, f)]
+    elif kind == 'bow': bow3(b, h, h - n * .001 - f * .19 * k, k, False, b.mat('#a8622a', shade=.34), g, b.mat('#fff6e0', line=0, shade=.1), st, st)
+    else: bar(-.2, .2, .012, .012, wd)
+def item(pen, J, sd, kind, ang=0., k=1., t=0., dir=None):
+    """angle 0 = straight up, + = leaning to +x in the world (screen right when the camera looks from the front); or dir=(x, y, z)."""
+    if skip() or 'cam' not in J: return
+    b = Body(); H = J['H3' + sd]; d = np.asarray(dir, float) if dir is not None else V(math.sin(ang), math.cos(ang), 0); h = H[-1] + nrm(H[-1] - H[-4]) * .030; item3(b, h, d, kind, k, t, J['TT'][:, 2]); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+def bow(pen, J, sd, draw=None, ang=0., k=1., nocked=True, col='#a8622a', fire=False, t=0.):
+    if skip() or 'cam' not in J: return
+    b = Body(); w = lambda s_: J['H3' + s_][-1] + nrm(J['H3' + s_][-1] - J['H3' + s_][-4]) * .030; h = w(sd); f = V(math.cos(ang), -math.sin(ang), 0); o = w(draw) if draw else h - f * .19 * k; f = bow3(b, h, o, k, nocked and bool(draw), b.mat(col, shade=.34), b.mat(GOLDC, shade=.36, gloss=1.), b.mat('#fff6e0', line=0, shade=.1), b.mat('#e8432e', line=.6), b.mat('#dfe6f2', line=.7, shade=.3)); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+    if fire: q = J['cam'](h + f * .2); S = q[2] * k; glow(pen.c, q[:2], S * .5, '#ff9a2a', .9); flame(pen.c, q[:2], S * .16, t)
+    return f
 def build(s, p, t):
     J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; b = Body(); T, TT, B = J['T'], J['TT'], J['B']; X, Up, Z = TT.T; hx, hu, hz = T.T; bx, _, bz = B.T; hip, ch, nk = J['hip'], J['chest'], J['neck']; to = s.torso; cw, cd = s.chest; ww, wd = s.waist; pw, pd = s.hip
     skin = b.mat(s.skin, group=1, shade=.30); gold = b.mat(GOLDC, shade=.36, gloss=1.); gem = b.mat(s.gem, line=.7, gloss=1.); hair = b.mat(s.hair, shade=.40); cloth = b.mat(s.wear, group=3, shade=.26); silk = b.mat(s.sash, shade=.32) if s.sash else 0; hem = b.mat('#f2c04a', shade=.3)
@@ -172,20 +233,22 @@ def build(s, p, t):
     [b.ball(ch + X * k * cw * .44 + Z * cd * .50 - Up * .006, TT, (cw * .47, to * .115, cd * .46), chm, uv=uvc) for k in (-1, 1)]
     H = {}; F_ = {}
     for sd, k in (('L', 1), ('R', -1)):
-        P, R = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra); H[sd] = P; b.capsule(P, R, skin, 18); b.ball(lerp(J['sh' + sd], ch, .10) + V(0, .002, 0), TT, V(1.10, 1.08, 1.06) * s.ra[0], skin)
+        P, R = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra); H[sd] = P; b.capsule(P, R, skin, 18); b.ball(lerp(J['sh' + sd], ch, .10) + V(0, .002, 0), TT, V(1.10, 1.08, 1.06) * s.ra[0] * (1.10 if isinstance(s, Lady) else 1), b.mat(s.blouse, group=5, shade=.30) if isinstance(s, Lady) else skin)
         if s.armlet:
             for fr, e in ((.25, 1.12), (.90, 1.18)):
                 i = int(fr * (len(P) - 1)); d = nrm(P[i + 1] - P[i - 1]); a = nrm(np.cross(d, V(.2, 1, .1))); c = np.cross(d, a); rr = float(np.interp(i / (len(P) - 1), np.linspace(0, 1, len(s.ra)), s.ra)) * e; b.ring(P[i], a, c, rr, rr, .0105 * (1 if fr < .5 else .85), gold, 26); o = X * k; o = nrm(o - d * (o @ d) + Z * .3); b.ball(P[i] + o * (rr + .007), np.eye(3), .0088, gem, 10, 7)
-    # head: the skull, the nose, the ears
-    hy, pt, rl = (*p.get('head', (0, 0, 0)), 0, 0)[:3]; HR = rotY(hy) @ rotX(pt) @ rotZ(-rl); hd = J['head']; r = s.head; hX, hU, hZ = HR.T; F = lambda a, b_, c=0.: hd + (hX * a + hU * b_ + hZ * c) * r; f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f; mo = max(0, f['mo']); jaw = mo * .17
-    sheet = facesheet(s, p, t, HR); RS = 230 / 560; uvf = lambda V_: np.where((((V_ - hd) @ hZ) > .10 * r)[:, None], np.stack([.5 + ((V_ - hd) @ hX) / r * RS, .5 - ((V_ - hd) @ hU) / r * RS], 1), -9.); face = b.mat(s.skin, group=2, tex=sheet, shade=.26); hw = s.headw; rows = []
-    for y in np.linspace(-1., 1., 26): e = ease(-y, .10, 1.); w = max(0, 1 - abs(y) ** 2.7) ** .5; rows.append((F(0, y * s.headh - jaw * e, .08 * e), hX, hZ, (w * hw * (1.02 - .20 * e)) * r + .001, (max(0, 1 - abs(y) ** 2.9) ** .5 * (.90 - .12 * e)) * r + .001))
-    b.loft(rows, face, 48, uv=uvf); nz = b.mat(s.skin, group=2, shade=.22, line=.55); b.capsule([F(0, .14, .80), F(0, .02, .875), F(0, -.12, .955), F(0, -.215, .985)], np.array([.060, .078, .112, .128]) * r, nz, 14); [b.ball(F(k * .095, -.225, .87), HR, V(.085, .078, .10) * r, nz, 12, 8) for k in (-1, 1)]
-    if s.ears: [b.ball(F(k * hw * 1.03, -.08, -.04), HR @ rotY(-k * .25), V(.06, .21, .125) * r, nz) for k in (-1, 1)]; [b.ball(F(k * hw * 1.10, -.42, -.02), HR, V(.11, .11, .11) * r, gold) for k in (-1, 1)]
-    hair3(s, b, F, hX, hU, hZ, r, hair, t); crown3(s, b, F, hX, hU, hZ, r, gold, gem)
-    if s.beard: beard3(s, b, F, hX, hU, hZ, r, b.mat(s.hair, shade=.20), mo, t)
+    head3(s, b, p, t, J['head'] + (rotY(p.get('head', (0, 0))[0]) @ V(0, 0, .42) * s.head if getattr(s, 'faces', 1) == 4 else 0), J, gold, gem, hair)
+    if getattr(s, 'faces', 1) == 4:  # the creator looks to all four sides
+        q = copy.copy(s); q.hairdo = 'short'; hy, pt = p.get('head', (0, 0))[0], (p.get('head', (0, 0)) + (0,))[1]
+        for k in (1, -1, 2): head3(q, b, {**p, 'head': (hy + k * math.pi / 2, pt * .3, 0)}, t + k, J['head'] + rotY(hy + k * math.pi / 2) @ V(0, 0, .42) * s.head, J, gold, gem, hair, s.head * .90)
+    if getattr(s, 'manyheads', 0): sideheads3(s, b, p, t, J, gold, gem, hair)
+    if getattr(s, 'arms4', None): upperarms3(s, b, p, t, J, skin, gold, gem)
+    if isinstance(s, NagaE): serpent3(s, b, p, t, J, gold, gem)
+    if getattr(s, 'tail2', False): tail3(s, b, p, t, J)
+    if getattr(s, 'snake_', False): neckserpent3(s, b, p, t, J)
+    lady = isinstance(s, Lady)
     # belt, necklace, breastplate, silk
-    b.ring(hip + hu * .035, hx, hz, lerp(pw, ww, .5) + .008, lerp(pd, wd, .5) + .008, .0165, gold); b.ball(hip + hu * .035 + hz * (lerp(pd, wd, .5) + .024), T, (.015, .015, .008), gem)
+    b.ring(hip + hu * .035, hx, hz, lerp(pw, ww, .5) + .013, lerp(pd, wd, .5) + .013, .0165, gold); b.ball(hip + hu * .035 + hz * (lerp(pd, wd, .5) + .024), T, (.015, .015, .008), gem)
     q = lambda x, y, z: ch + X * x * cw + Up * y * to + Z * z * cd; plate = bool(s.armor); e = .10 if plate else 0
     if plate:
         A = np.linspace(-1.05, 1.05, 27); out = []
@@ -197,7 +260,7 @@ def build(s, p, t):
         for yy in (3, 6, 9): b.tube(out[yy] + nrm(out[yy] - ch) * .001, .0030, b.mat('#c08a2c', line=0), 6)
         b.tube(np.vstack([out[-1]]), .006, gold, 8); s.sash or b.ball(out[7][13] + Z * .004, TT, (.016, .016, .007), gem)
     nec = crv([q(x, y, z) for x, y, z in ((-.40, .37, -.35), (-.42, .29, .30), (-.24, .14, .98 + e), (0, .075, 1.12 + e), (.24, .14, .98 + e), (.42, .29, .30), (.40, .37, -.35))], 6); b.tube(nec, .0080, gold, 10); [b.ball(nec[i] - Up * .013 + Z * .004, np.eye(3), .0066, gem, 10, 7) for i in range(9, 29, 3)]
-    if s.sash:
+    if s.sash and not lady:
         # it lies on the body: at every height we know how wide the body is there
         A = np.linspace(0, TAU, 73); sa, ca = np.sin(A), np.cos(A); g = (1 + sa) / 2; pf = .020 if plate else 0; hh = np.cumsum([0] + [np.linalg.norm(trunk[i + 1][0] - trunk[i][0]) for i in range(len(trunk) - 1)]); top_ = lerp(float(hh[7]), float(hh[8]), .72); bot_ = float(hh[1]) + .040; yy = top_ + (bot_ - top_) * g
         I_ = lambda k: np.stack([np.interp(yy, hh, [np.asarray(r_[k], float)[j] for r_ in trunk]) for j in range(3)], 1) if k < 3 else np.interp(yy, hh, [r_[k] for r_ in trunk]); C_, X_, Z_, rx, rz = (I_(k) for k in range(5)); bust = np.exp(-((yy - float(hh[5]) - .03) / .07) ** 2) * np.maximum(0, ca); e_ = .009 + pf * np.maximum(0, ca) + .012 * bust
@@ -212,11 +275,13 @@ def build(s, p, t):
                     if 0 < v < 1 or c0 is ch: l = q_ - (c0 + ax * v); lx, lz = l @ bx / wx, l @ bz / wz; m_ = math.hypot(lx, lz); m_ < 1 and (q_ := q_ + (l @ bz * bz + l @ bx * bx) * (1 / max(m_, .05) - 1) if m_ > .15 else q_ + bk * wz)
                 P.append(q_)
             P = crv(P, 4); W_ = np.interp(np.linspace(0, 1, len(P)), [0, .2, 1], [.034, .058, .078]); top = b.ribbon(P, [X + Z * .25 * math.sin(i * .2 + t * 3) for i in range(len(P))], W_, .0045, silk, lambda u, xs: .010 * u * np.sin(xs * 5 + t * 2)); b.ribbon(P[-4:] + nrm(P[-1] - P[-2]) * .004, [X + Z * .25 * math.sin(i * .2 + t * 3) for i in range(len(P) - 4, len(P))], W_[-4:] + .003, .008, hem, lambda u, xs: .010 * np.sin(xs * 5 + t * 2))
+    if lady: sari3(s, b, p, t, J, trunk, H, skin, gold, gem)
     # legs, dhoti, feet
-    if s.legs:
-        b.loft([(hip + hu * .045, hx, hz, lerp(pw, ww, .5) * 1.035 + .003, lerp(pd, wd, .5) * 1.035 + .003), (hip - hu * .012, hx, hz, pw * 1.09, pd * 1.10), (hip - hu * .020 - V(0, .025, 0), nrm(hx + bx), nrm(hz + bz), pw * 1.14, pd * 1.16), (hip - V(0, .08, 0), bx, bz, pw * 1.15, pd * 1.18), (hip - V(0, .135, 0), bx, bz, pw * 1.02, pd * 1.02), (hip - V(0, .175, 0), bx, bz, pw * .70, pd * .70)], cloth, 44); full = s.pants; panel = b.mat(mix(s.wear, '#fff6e0', .10), shade=.26, line=.8)
+    if s.legs and lady: feet3(s, b, p, J, skin, gold)
+    elif s.legs:
+        b.loft([(hip + hu * .045, hx, hz, lerp(pw, ww, .5) * 1.06 + .004, lerp(pd, wd, .5) * 1.06 + .004), (hip - hu * .012, hx, hz, pw * 1.09, pd * 1.10), (hip - hu * .020 - V(0, .025, 0), nrm(hx + bx), nrm(hz + bz), pw * 1.14, pd * 1.16), (hip - V(0, .08, 0), bx, bz, pw * 1.15, pd * 1.18), (hip - V(0, .135, 0), bx, bz, pw * 1.02, pd * 1.02), (hip - V(0, .175, 0), bx, bz, pw * .70, pd * .70)], cloth, 44); full = s.pants; panel = b.mat(mix(s.wear, '#fff6e0', .10), shade=.26, line=.8)
         for sd, k in (('L', 1), ('R', -1)):
-            a, kn, fo = J['th' + sd], J['kn' + sd], J['fo' + sd]; P, R = limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl); b.capsule(P, R, skin, 16); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]; n = max(6, int(np.searchsorted(L, full * .97))); Pp = P[:n + 1]; u = np.linspace(0, 1, len(Pp)); fl = s.flare; Rp = np.interp(u, [0, .25, .55, 1], [s.rl[0] * 1.16, s.rl[0] * 1.22, s.rl[1] * 1.22, s.rl[2] * lerp(1.5, fl, .62) * (1.12 if full > .8 else 1.25)]); D = nrm(np.gradient(Pp, axis=0)); rows = []
+            a, kn, fo = J['th' + sd], J['kn' + sd], J['fo' + sd]; P, R = limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl); b.capsule(P, R * np.interp(np.linspace(0, 1, len(P)), [0, .25, s.pants * .8, min(1, s.pants * .95 + .001)], [.74, .84, .94, 1.]), skin, 16); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]; n = max(6, int(np.searchsorted(L, full * .97))); Pp = P[:n + 1]; u = np.linspace(0, 1, len(Pp)); fl = s.flare; Rp = np.interp(u, [0, .25, .55, 1], [s.rl[0] * 1.16, s.rl[0] * 1.22, s.rl[1] * 1.22, s.rl[2] * lerp(1.5, fl, .62) * (1.12 if full > .8 else 1.25)]); D = nrm(np.gradient(Pp, axis=0)); rows = []
             for i in range(len(Pp)): x_ = nrm(bx - D[i] * (bx @ D[i])); rows.append((Pp[i], x_, np.cross(x_, D[i]), Rp[i], Rp[i] * .94))
             bump = lambda v, h, k=k: (.010 + .040 * v) * np.sin(h * 11 + k); b.loft(rows, cloth, 77, bump); fold = b.mat(mix(s.wear, '#2a0f28', .20), line=0, shade=.1); [b.tube(np.array([r_[0] + (r_[1] * math.sin(a_) * r_[3] + r_[2] * math.cos(a_) * r_[4]) * (1 + bump(j / (len(rows) - 1), a_)) * 1.004 for j, r_ in enumerate(rows)][int(len(rows) * f0):]), np.linspace(.0012, .0032, len(rows) - int(len(rows) * f0)), fold, 6) for i_ in range(11) for a_, f0 in (((-math.pi / 2 - k + i_ * TAU) / 11, .12 + .30 * ((i_ * 7) % 5) / 5),)]; c, x_, z_, rx, rz = rows[-1]; h = np.linspace(0, TAU, 78); bb = (1 + bump(1., h))[:, None] * 1.015; b.tube(c + (np.outer(np.sin(h) * rx, x_) + np.outer(np.cos(h) * rz, z_)) * bb, .0085, hem, 8)
             fw = nrm(fo - kn); toe = np.asarray(p['toe' + sd], float) if p.get('toe' + sd) is not None else B @ V(k * .16, 0, 1); toe = nrm(toe - fw * 0); up_ = nrm(V(0, 1, 0) - toe * toe[1]); sx = np.cross(up_, toe); fr = np.stack([sx, up_, toe], 1); L_ = s.foot; b.ball(fo + toe * L_ * .42 - up_ * .020, fr, (L_ * .40, L_ * .30, L_ * .98), skin); [b.ball(fo + toe * L_ * (1.28 - .07 * abs(i - 1)) + sx * k * (.026 - .0135 * i) - up_ * .030, fr, V(.0085, .009, .013) * (1.25 if i == 4 else 1), skin, 10, 7) for i in range(5)]; b.ring(lerp(fo, kn, .10), nrm(np.cross(fw, V(0, 0, 1))), nrm(np.cross(fw, np.cross(fw, V(0, 0, 1)))), s.rl[-1] * 1.22, s.rl[-1] * 1.22, .0078, gold, 24)
@@ -224,7 +289,12 @@ def build(s, p, t):
     # what hands do
     pr = p.get('prop3'); ax = {}
     if pr and pr['kind'] == 'bow': w = lambda sd: H[sd][-1] + nrm(H[sd][-1] - H[sd][-4]) * .030; h_, o_ = w(pr['far']), w(pr['near']); f_ = bow3(b, h_, o_, pr['k'], pr['nocked'], b.mat('#a8622a', shade=.34), gold, b.mat('#fff6e0', line=0, shade=.1), b.mat('#e8432e', line=.6), b.mat('#dfe6f2', line=.7, shade=.3)); u_ = nrm(V(0, 1, 0) - f_ * f_[1]); ax = {pr['far']: u_, pr['near']: u_}
-    for sd in 'LR': hand3(b, J, sd, H[sd], skin, p.get('grip' + sd, 'relax') or 'relax', ax.get(sd))
+    hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs
+    for h_ in hs if not pr else ():
+        for sd, w_ in h_['hands'].items():
+            if isinstance(w_, tuple) and w_ and w_[0] == 'dir': ax[sd] = nrm(V(w_[2], w_[1], 0) + 1e-6)
+            else: ax[sd] = V(0, 1, 0)
+    for sd in 'LR': hand3(b, J, sd, H[sd], skin, 'fist' if sd in ax else p.get('grip' + sd, 'relax') or 'relax', ax.get(sd))
     if getattr(s, 'quiver', None) and p.get('quiver', 1):
         q = lambda x, y, z: ch + TT @ V(x * cw, y * to, -cd - z); a, c = q(.35, -.45, .055), q(-1.0, .56, .050); d = nrm(c - a); m = b.mat('#8a4a24', shade=.36); b.capsule([a, lerp(a, c, .5), c], [.037, .045, .050], m, 18); [b.tube([lerp(a, c, k_) - d * .008, lerp(a, c, k_) + d * .008], lerp(.037, .050, k_) + .004, gold, 18) for k_ in (.10, .5, .93)]; x_ = nrm(np.cross(d, Z)); z_ = np.cross(d, x_); st = b.mat('#a8702e', line=.5); fe = [b.mat('#e8432e', line=.6), b.mat('#fff0d0', line=.6)]
         for i in range(5): c_ = c + d * .03 + (x_ * math.cos(i * 1.257) + z_ * math.sin(i * 1.257)) * .026; e_ = c_ + d * (.12 + .02 * (i % 2)); b.tube([c_, e_], .0042, st, 7); b.ribbon([e_ - d * .058, e_ - d * .02, e_ + d * .004], [x_ + z_ * .3] * 3, [.012, .016, .003], .003, fe[i % 2])
@@ -233,46 +303,24 @@ def build(s, p, t):
 LAMP = None
 def draw(s, pen, cam, p, t=0.):
     """The same call as the drawn draw()."""
-    p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p; b, J = build(s, p, t); c = pen.c; tm = c.getTotalMatrix(); zoom = math.sqrt(abs(tm.getScaleX() * tm.getScaleY() - tm.getSkewX() * tm.getSkewY())) or 1.; SS = float(np.clip(zoom, .15, 1.6)) * 2.
-    J['S'] = cam(J['chest'])[2]; S = J['S']; J['lw'] = cl(s.lw * S, 2.2, 13); J['camyaw'] = p['camyaw']
+    p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p
+    if skip():  # only where everybody is
+        J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = 2.; J['camyaw'] = p['camyaw']
+        for sd in 'LR': J['H3' + sd] = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra)[0]; J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
+        return J
+    b, J = build(s, p, t); c = pen.c; tm = c.getTotalMatrix(); zoom = math.sqrt(abs(tm.getScaleX() * tm.getScaleY() - tm.getSkewX() * tm.getSkewY())) or 1.
+    J['cam'] = cam; J['S'] = cam(J['chest'])[2]; S = J['S']; J['lw'] = cl(s.lw * S, 2.2, 13); J['camyaw'] = p['camyaw']
     for sd in 'LR': J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
-    V_ = np.vstack(b.V); Q = cam.many(V_); ok = Q[:, 3] > .08
-    if not ok.any(): return J
-    inv = skia.Matrix(); vis = skia.Rect.Make(c.getDeviceClipBounds())
-    if tm.invert(inv): vis = inv.mapRect(vis)
-    pad = J['lw'] * 1.5 + 3; x0, y0 = Q[ok, 0].min() - pad, Q[ok, 1].min() - pad; x1, y1 = Q[ok, 0].max() + pad, Q[ok, 1].max() + pad; x0, y0, x1, y1 = max(x0, vis.left()), max(y0, vis.top()), min(x1, vis.right()), min(y1, vis.bottom())
     halo = getattr(s, 'halo', None)
     if halo and p.get('halo', 1): h = cam(J['head']); r = s.head * h[2]; a = p.get('halo', 1); glow(c, h, r * 3.4, halo, .55 * a); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(halo, .30 * a)); c.drawCircle(float(h[0]), float(h[1]), float(r * 1.75), paint(lite(halo, .5), .85 * a, stroke=max(2, r * .05)))
-    if x1 - x0 < 2 or y1 - y0 < 2: return J
-    w, h = int(math.ceil((x1 - x0) * SS)), int(math.ceil((y1 - y0) * SS)); P3 = np.stack([(Q[:, 0] - x0) * SS, (Q[:, 1] - y0) * SS, Q[:, 3]], 1); Z = np.full((h, w), 1e9); I = np.zeros((h, w), np.int32); NB = np.zeros((h, w, 3), np.float32); UB = np.full((h, w, 2), -9., np.float32)
-    _raster(P3, np.vstack(b.N).astype(np.float32), np.vstack(b.U).astype(np.float32), np.vstack(b.T).astype(np.int64), np.concatenate(b.M), Z, I, NB, UB); Zf = Z.astype(np.float32); A = I > 0
-    G = np.array([0] + [m['group'] for m in b.mats], np.int32)[I]; px = S * SS
-    for ax in (0, 1): NB = _soften(NB, Zf, G, int(cl(px * .026, 1, 26)), .045, ax)
-    NB /= np.linalg.norm(NB, axis=2, keepdims=True) + 1e-9; lx, ly = pen.L if hasattr(pen, 'L') else (.6, -.8); L = uni(cam.r * lx * .95 - cam.u * ly * .95 - cam.f * .62).astype(np.float32); nl = NB @ L; facing = -(NB @ cam.f.astype(np.float32)); nl = np.where(facing < -.15, -nl, nl)
-    # flat colour, one soft step into shade, a breath of light on top
-    col = np.array([[0, 0, 0]] + [RGB(m['col']) for m in b.mats], np.float32); dk = np.array([[0, 0, 0]] + [RGB(mix(m['col'], '#2a0f28', m['shade'])) for m in b.mats], np.float32); hi = np.array([[0, 0, 0]] + [RGB(lite(m['col'], .10 + .16 * m['gloss'])) for m in b.mats], np.float32); st = lambda x, a, c_: np.clip((x - a) / (c_ - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (c_ - a), 0, 1))
-    k1 = st(nl, -.02, .16)[..., None]; k2 = (st(nl, .45, 1.05) * .75)[..., None]; im = dk[I] * (1 - k1) + (col[I] * (1 - k2) + hi[I] * k2) * k1; gl = np.array([0] + [m['gloss'] for m in b.mats], np.float32)[I]; sp = (st(nl, .90, .94) * gl * .55)[..., None]; im = im * (1 - sp) + 255 * sp
-    for i, m in enumerate(b.mats):
-        if m['tex'] is None: continue
-        q = I == i + 1
-        if not q.any(): continue
-        tx = m['tex']; sz = tx.shape[0]; u = UB[q]; g = _look(tx, u[:, 0] * sz - .5, u[:, 1] * sz - .5); a = g[:, 3:] / 255; sh = .84 + .16 * k1[q]; im[q] = im[q] * (1 - a) + np.stack([g[:, 2], g[:, 1], g[:, 0]], 1) * sh * a
-    # lines: round the person, and where one thing stands before another
-    lnw = max(1., J['lw'] * SS * .52); li = np.array([0] + [m['line'] for m in b.mats], np.float32); E = np.zeros((h, w), np.uint8); Lm = li[I]; lc = np.zeros((h, w, 3), np.float32); LC = np.array([[0, 0, 0]] + [RGB(mix(m['col'], '#2a0f18', .62)) for m in b.mats], np.float32)
-    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        a = (slice(0, h - dy), slice(max(0, -dx), w - max(0, dx))); c_ = (slice(dy, h), slice(max(0, dx), w - max(0, -dx))); da = Zf[a] - Zf[c_]; Ia, Ic = I[a], I[c_]; Ga, Gc = G[a], G[c_]; same = (Ga == Gc) & (Ga > 0); e = np.where(same, np.abs(da) > .030, (Ia != Ic)); near_a = da < 0; k_ = np.where(near_a, Lm[a], Lm[c_]) * e; far_l = np.minimum(np.where(Ia > 0, Lm[a], 1), np.where(Ic > 0, Lm[c_], 1)); k_ = np.minimum(k_, far_l + .45)
-        val = (k_ * 200).astype(np.uint8); E[a] = np.maximum(E[a], val); q = val > 0; cc = np.where(near_a[..., None], LC[Ia], LC[Ic]); t_ = lc[a]; t_[q] = cc[q]
-    k = int(round(lnw)); K = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * (k // 2) + 1,) * 2); Ed = cv2.dilate(E, K); lcd = cv2.dilate(lc, K); La = (Ed.astype(np.float32) / 200)[..., None] * .80; La = np.clip(La, 0, .85)
-    al = np.maximum(A.astype(np.float32)[..., None], La); im = np.where(A[..., None], im, lcd); im = im * (1 - La) + lcd * La; out = np.concatenate([im * al, al * 255], 2)
-    out = cv2.resize(out.astype(np.float32), (max(1, int(round(w / 2))), max(1, int(round(h / 2)))), interpolation=cv2.INTER_AREA); arr = np.ascontiguousarray(np.clip(out, 0, 255).astype(np.uint8)); img = skia.Image.fromarray(arr, skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType if hasattr(skia, 'kPremul_AlphaType') else None) if False else skia.Image.MakeRasterData(skia.ImageInfo.Make(arr.shape[1], arr.shape[0], skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType), skia.Data.MakeWithCopy(arr.tobytes()), arr.shape[1] * 4)
-    c.drawImageRect(img, skia.Rect.MakeXYWH(float(x0), float(y0), float(w / SS), float(h / SS)), skia.SamplingOptions(skia.FilterMode.kLinear), None)
+    put(c, cam, b, J['lw'] * zoom, pen, throw=p.get('shadow', 1), soft=S * zoom * .026)
     hs = p.get('held') or []; hs = [hs] if isinstance(hs, dict) else hs
     if not p.get('prop3'): J['hold'] = {k for h_ in hs for k in h_['hands']}; [h_['draw'](J) for h_ in hs]
     return J
-CAN = lambda s: isinstance(s, Hero) or type(s) is Epic
+CAN = lambda s: isinstance(s, Epic)
 def on():
     """From now on everybody this engine knows is drawn as a solid. It goes through studio's own draw(), so the checks see the solids too."""
     import studio; old = studio._draw
     if getattr(old, 'solid', False): return
-    def d(s, pen, cam, p, t=0.): return draw(s, pen, cam, p, t) if CAN(s) and s.legs and not isinstance(s, (Vanara, Lady)) and not getattr(s, 'manyheads', 0) and not getattr(s, 'arms4', None) else old(s, pen, cam, p, t)
-    d.solid = True; studio._draw = d
+    def d(s, pen, cam, p, t=0.): return draw(s, pen, cam, p, t) if CAN(s) else old(s, pen, cam, p, t)
+    d.solid = True; studio._draw = d; import nature3, places3, beasts3; nature3.register(vars(nature3)); places3.register(vars(places3)); nature3.register(vars(beasts3)); SOLIDS.update(item=item, bow=bow)

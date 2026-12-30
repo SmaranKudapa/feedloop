@@ -201,3 +201,4 @@ def speedlines(c, p, a=.5, n=40, col='#ffffff', t=0., inner=420):
     """Lines rushing out from (or to) a point: speed, impact, resolve."""
     q = np.random.default_rng(int(t * 12))
     for i in range(n): o = q.uniform(0, TAU); d = V(math.cos(o), math.sin(o)); l = inner * q.uniform(1., 1.7); w = q.uniform(3, 13); m = perp(d); e = np.asarray(p, float)[:2] + d * 2300; c.drawPath(poly([np.asarray(p, float)[:2] + d * l, e + m * w, e - m * w]), paint(col, a * q.uniform(.4, 1)))
+dual(globals())

@@ -43,3 +43,4 @@ def eyeslit(c, p, r, open_=1., look=0., col='#ffe06a', a=1.):
     """A great serpent's eye opening."""
     if open_ <= .02: return
     x, y = float(p[0]), float(p[1]); glow(c, (x, y), r * 3.2, col, .5 * open_ * a); E = smooth([(x - r, y), (x - r * .45, y - r * .62 * open_), (x + r * .3, y - r * .66 * open_), (x + r, y), (x + r * .3, y + r * .5 * open_), (x - r * .45, y + r * .48 * open_)], True, .55); c.drawPath(E, paint(shader=rad((x, y), r * 1.1, (0, '#fffbe0', a), (.45, col, a), (1, '#c8701a', a)))); c.save(); c.clipPath(E, True); c.drawPath(smooth([(x + look * r * .35, y - r * .8), (x + r * .13 + look * r * .35, y), (x + look * r * .35, y + r * .8), (x - r * .13 + look * r * .35, y)]), paint('#0a1a20', a)); c.restore()
+dual(globals())

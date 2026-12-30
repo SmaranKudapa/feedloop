@@ -94,12 +94,22 @@ class Film:
         sp = importlib.util.spec_from_file_location('film', path); s.m = importlib.util.module_from_spec(sp); sys.modules['film'] = s.m; sp.loader.exec_module(s.m); s.shots = [(float(q[0]), q[1], list(q[2]) if len(q) > 2 else []) for q in s.m.SHOTS]; s.start = np.cumsum([0] + [q[0] for q in s.shots]); s.T = float(s.start[-1]); s.fix = getattr(s.m, 'FIX', {}); s.names = [q[1].__name__ for q in s.shots]; vo = os.environ.get('SAY', ''); s.vo = vo; f_ = f'{vo}/say.json'; s.L = json.load(open(f_))['lines'] if vo and os.path.exists(f_) else []
         s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
         for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))
+        if os.environ.get('SOLID', '0') == '1': s.survey()
+    def survey(s):
+        """Runs through the film without drawing, only to learn where its cameras stand: then nothing tall is ever put in their way."""
+        import scene; scene.NOW['survey'] = True; c = skia.Surface(8, 8).getCanvas()
+        for k, (d, fn, _) in enumerate(s.shots):
+            for u in np.arange(0, d, .4):
+                c.save(); n = c.getSaveCount()
+                try: fn(c, float(u), d)
+                finally: c.restoreToCount(n); c.restore()
+        scene.NOW['survey'] = False
     def word(s, w):
         for a, b in s.fix.items(): w = w.replace(a, b)
         return w
     def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
     def frame(s, c, t, words=True):
-        i = s.index(t); c.save(); s.shots[i][1](c, t - s.start[i], s.shots[i][0]); c.restore()
+        i = s.index(t); 'scene' in sys.modules and sys.modules['scene'].begin(); c.save(); s.shots[i][1](c, t - s.start[i], s.shots[i][0]); c.restore()
         if words: [_X.caption(c, ws, t) for a, _, ws in s.said if ws and ws[0][1] - .3 <= t <= ws[-1][2] + .6 and not any(b > a and w2 and t >= w2[0][1] - .36 for b, _, w2 in s.said)]
     def time(s, x):
         if ':' in str(x): n, q = str(x).split(':'); return float(s.start[s.names.index(n)] + float(q))
@@ -134,7 +144,8 @@ def check(film, out):
 def check_shot(film, only, step=1 / 6):
     F = {}; N = dict(ground=[0, 0], grips=[0, 0], faces=[0, 0], life=[0, 0], pops=[0, 0]); dt = 1 / FPS; nul = skia.MakeNullCanvas() if hasattr(skia, 'MakeNullCanvas') else skia.Surface(8, 8).getCanvas()
     def add(k, t, kind, who, text, v=1., bad=True): q = F.setdefault((film.names[k], kind, who), dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=0, worst=0, must=bad)); q['times'] += 1; (v > q['worst']) and q.update(worst=float(v), at=round(t - film.start[k], 2), text=text)
-    def shot_at(t): REC.update(on=True, people=[], movers=[], place=None); film.frame(nul, t, False); REC['on'] = False; return REC['people'], REC['movers']
+    def shot_at(t):
+        SC = sys.modules.get('scene'); SC and SC.NOW.update(blind=True); REC.update(on=True, people=[], movers=[], place=None); film.frame(nul, t, False); REC['on'] = False; SC and SC.NOW.update(blind=False); return REC['people'], REC['movers']
     def key(ps): n = {}; r = {}; [(n.__setitem__(q['who'], n.get(q['who'], -1) + 1), r.__setitem__((q['who'], n[q['who']]), q)) for q in ps]; return r
     for k, (d, fn, _) in [(only, film.shots[only])]:
         hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}

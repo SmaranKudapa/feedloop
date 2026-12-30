@@ -101,3 +101,13 @@ class Ink:
         if line and s.line: c.drawPath(path, paint(mix(col, '#2a0f3a', .66), .85, stroke=max(1.6, min(4.6, size * .034)) * s.line))
     def stroke(s, path, col, w, a=1.): s.c.drawPath(path, paint(col, a, stroke=w))
 def glow(c, p, r, col, a=.6): c.drawCircle(float(p[0]), float(p[1]), float(r), paint(shader=rad(p, r, (0, col, a), (.4, col, a * .38), (1, col, 0)), mode='Screen'))
+
+# ---------------------------------------------------------------- everything exists twice: painted, and (SOLID=1) as a real shape
+SOLIDS = {}
+def dual(space, *skip):
+    """Every function of this module looks first whether a solid of the same name was registered. The painted one stays reachable as f.painted."""
+    import functools, types
+    for n, f in list(space.items()):
+        if not isinstance(f, types.FunctionType) or n.startswith('_') or n in skip or f.__module__ != space['__name__'] or hasattr(f, 'painted'): continue
+        def w(*a, _f=f, _n=n, **k): g = SOLIDS.get(_n); return g(*a, **k) if g else _f(*a, **k)
+        functools.update_wrapper(w, f); w.painted = f; space[n] = w

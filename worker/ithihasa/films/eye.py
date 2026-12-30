@@ -2,7 +2,7 @@
 look at ONE real place: the tree, the bough, the bird and every person keep their spot (metres) from the first shot to the last. Copy that habit.
     FILM=wide SAY=folder python3 studio.py films/eye.py sheet out.jpg 24 4"""
 from studio import *
-import music as mu; from text import put as _put, font, CREAM
+import music as mu; from text import put as _put, font, CREAM; from scene import Body, put, uni, crv
 
 # ---- the place, once and for all
 TREE = V(6.7, 0, -.7); BIRD = V(4.5, 3.15, .30)          # the big tree; the bird stands on its bough, which reaches towards the archers
@@ -15,33 +15,30 @@ def aim(pen, x, z=0., pull=1., t=0., low=0., **k):
     """Drawing the bow at the bird, from where he really stands."""
     d = BIRD + V(0, .22, 0) - V(x, 1.15, z); return archer(pen, x, z, math.atan2(d[0], d[2]), pull, up=math.atan2(d[1], math.hypot(d[0], d[2])) - low, t=t, **{'look': (.1, -.25), **k})
 
+def birdhead(b, h, s, R):
+    cream, gold, ink, wh = b.mat('#f4e4c8'), b.mat('#e8b84a', gloss=.4), b.mat('#1a0a14', shade=0., line=0), b.mat('#fff8e8', line=.6); A = R * s; q = lambda x, y, z: h + A @ V(x, y, z)
+    b.capsule([q(0, -.24, 0), q(0, -.02, 0)], .115 * s, b.mat('#f0dcb4'), 28); b.ball(h + A @ V(-.01, .05, 0), R, V(.19, .16, .165) * s, cream, 34, 20); b.tube([q(-.14, .03, 0), q(-.24, .015, 0), q(-.36, -.05, 0)], np.array([.075, .055, .006]) * s, gold, 20)
+    for k in (-1, 1): E_ = R @ rotY(k * .72); b.ball(q(-.115, .085, k * .098), E_, V(.040, .066, .066) * s, wh); b.ball(q(-.146, .085, k * .118), E_, V(.022, .038, .038) * s, ink); b.ball(q(-.164, .100, k * .118), E_, V(.010, .012, .012) * s, wh)
 def woodbird(c, cam, p, s=.36, t=0., head=None, spin=0.):
-    """Drona's target, carved of wood, looking at the archers (towards -x): from the side we see its profile, from the archers' place it stares at us.
-    head: where the head is (metres) once it has been shot off."""
-    p = np.asarray(p, float); q = cam(p)
-    if q[3] < .15: return
-    S = float(q[2]) * s; o = q[:2]; pen = Soft(c, LIGHT); lw = max(1.2, S * .012); face = float(cam.f[0]); h3 = p + V(-.24, .84, 0) * s if head is None else np.asarray(head, float); g = cam(h3); r = rotZ(spin)[:2, :2]; Z = float(g[2]) * s; hh = lambda x, y: g[:2] + r @ V(x * Z, -y * Z)
-    if face > .75:   # from the archers' side: chest, two eyes, the beak pointing at us
-        at = lambda x, y: o + V(x * S, -y * S); [pen.stroke([at(x, .0), at(x, .24)], S * .035, '#8a5a1e') for x in (-.09, .09)]
-        [pen.shape(smooth([at(k * .16, .62), at(k * .34, .50), at(k * .36, .26), at(k * .20, .20)]), '#2f8f86', lw, S * .03) for k in (-1, 1)]
-        pen.shape(smooth([at(-.25, .42), at(-.17, .18), at(0, .12), at(.17, .18), at(.25, .42), at(.15, .68), at(-.15, .68)]), '#c8703a', lw, S * .05); [pen.stroke([at(-.10 + i * .10, .30), at(-.05 + i * .10, .25), at(i * .10, .30)], S * .014, '#ffe0a0') for i in range(2)]
-        pen.shape(smooth([hh(-.12, -.26), hh(.12, -.26), hh(.11, .0), hh(-.11, .0)]), '#f0dcb4', lw, Z * .02); pen.shape(smooth([hh(-.20, .02), hh(-.12, .20), hh(.12, .20), hh(.20, .02), hh(.11, -.12), hh(-.11, -.12)]), '#f4e4c8', lw, Z * .03)
-        for k in (-1, 1): e = hh(k * .10, .06); pen.shape(oval(e, Z * .058, Z * .058), '#fff8e8', lw); pen.dot(e, Z * .034, '#1a0a14'); c.drawCircle(float(e[0] - Z * .012), float(e[1] - Z * .012), Z * .011, paint('#ffffff'))
-        pen.shape(smooth([hh(-.055, .02), hh(0, .05), hh(.055, .02), hh(0, -.13)], True, .4), '#e8b84a', lw, Z * .02); return hh(0, .03)
-    d = -1 if cam.r[0] > 0 else 1; at = lambda x, y: o + V(x * d * S, -y * S); hs = lambda x, y: hh(x * d, y)
-    [pen.stroke([at(x, .0), at(x + .02, .24)], S * .035, '#8a5a1e') for x in (-.05, .07)]
-    pen.shape(smooth([at(-.62, .30), at(-.40, .26), at(-.10, .16), at(.20, .24), at(.30, .48), at(.20, .70), at(-.02, .66), at(-.34, .46)]), '#c8703a', lw, S * .05); pen.shape(smooth([at(-.70, .22), at(-.34, .46), at(-.02, .58), at(.10, .44), at(-.08, .28), at(-.40, .24)]), '#2f8f86', lw, S * .04); [pen.stroke([at(-.5 + i * .13, .29 + i * .035), at(-.38 + i * .13, .40 + i * .03)], S * .014, '#ffe0a0') for i in range(4)]
-    loosehead(pen, c, hs, Z, lw); return hs(.07, .05)
-def loosehead(pen, c, hs, Z, lw):
-    pen.shape(smooth([hs(-.12, -.22), hs(.10, -.24), hs(.09, .02), hs(-.09, .02)]), '#f0dcb4', lw, Z * .02); pen.shape(smooth([hs(.12, .10), hs(.34, .04), hs(.36, -.07), hs(.14, -.04)]), '#e8b84a', lw, Z * .02); pen.shape(smooth([hs(-.17, .02), hs(-.08, .19), hs(.10, .18), hs(.18, .04), hs(.08, -.10), hs(-.10, -.10)]), '#f4e4c8', lw, Z * .03); e = hs(.07, .05); pen.shape(oval(e, Z * .058, Z * .058), '#fff8e8', lw); pen.dot(e, Z * .034, '#1a0a14'); c.drawCircle(float(e[0] - Z * .012), float(e[1] - Z * .012), Z * .010, paint('#ffffff'))
+    """Drona's target, carved of wood, looking at the archers (towards -x). head: where the head is (metres) once it has been shot off."""
+    p = np.asarray(p, float); b = Body(); q = lambda x, y, z: p + V(x, y, z) * s; red, teal, leg, ln = b.mat('#c8703a'), b.mat('#2f8f86'), b.mat('#8a5a1e'), b.mat('#ffe0a0', line=0, shade=.1)
+    [(b.tube([q(.05, -.02, k * .09), q(.07, .24, k * .08)], .020 * s, leg, 8), [b.capsule([q(.05, -.02, k * .09), q(.05 - .11 * math.cos(a), -.03, k * .09 + .09 * math.sin(a))], .014 * s, leg, 7) for a in (-.6, 0, .6)]) for k in (-1, 1)]; rw = np.array([[x, y, r, r2] for x, y, r, r2 in ((-.29, .50, .02, .02), (-.26, .49, .12, .14), (-.13, .43, .22, .24), (.04, .40, .24, .24), (.20, .37, .18, .17), (.38, .33, .11, .08), (.62, .29, .10, .035), (.66, .28, .02, .01))]); rw = np.stack([np.interp(np.linspace(0, 7, 43), np.arange(8), rw[:, j]) for j in range(4)], 1); rw = np.stack([np.convolve(np.pad(rw[:, j], 3, mode='edge'), np.ones(7) / 7, 'valid') for j in range(4)], 1); rw[0, 2:] *= .3; [b.tube(crv([q(-.27 + .03 * i, .47 - .09 * i, z - .05), q(-.30 + .035 * i, .43 - .09 * i, z), q(-.27 + .03 * i, .47 - .09 * i, z + .05)], 4), .008 * s, ln, 5) for i, zz in enumerate(((-.05, .05), (-.10, 0, .10), (-.05, .05))) for z in zz]; b.loft([(q(x, y, 0), V(0, 0, 1), uni(V(.35, 1, 0)), r * s, r2 * s) for x, y, r, r2 in rw], red, 28)
+    for k in (-1, 1): b.loft([(q(x, y, k * (.215 - .16 * max(0, x) ** 1.3)), uni(V(.3, 1, 0)), V(0, 0, 1), r * s, .035 * s) for x, y, r in ((-.16, .46, .02), (-.08, .46, .13), (.08, .43, .16), (.30, .37, .11), (.58, .31, .05), (.70, .29, .01))], teal, 18); [b.tube([q(.02 + i * .13, .36 - i * .01, k * (.262 - .03 * i)), q(.06 + i * .13, .44 - i * .025, k * (.262 - .03 * i))], .008 * s, ln, 5) for i in range(4)]
+    birdhead(b, q(-.24, .84, 0) if head is None else np.asarray(head, float), s, rotZ(.34 - spin)); put(c, cam, b, cl(float(cam(p)[2]) * s * .012, 1.2, 7), Soft(c, LIGHT))
+def dart(c, cam, tip, u, L=.62, k=.55):
+    """An arrow in the air, flying along u."""
+    b = Body(); u = uni(u); tip = np.asarray(tip, float); a = tip - u * L; w = uni(np.cross(u, V(0, 1, .01))); v = np.cross(w, u); b.tube([a, tip], .0065, b.mat('#a8702e', line=.7), 9); b.tube([tip - u * .01, tip + u * .02, tip + u * .085], [.008, .024, .001], b.mat('#dfe6f2', shade=.3), 12); f = b.mat('#e8432e', line=.6); [b.ribbon([a + u * x for x in (0, .05, .11)], [d] * 3, [.030, .028, .008], .0015, f) for d in (w, v)]; put(c, cam, b, cl(float(cam(tip - u * L * .5)[2]) * .004, 1., 5), Soft(c, LIGHT))
 def waiting(x, t, i, z=0., **k): return {**alive({**stand(x, z, .9), 'head': (1.1, -.32, 0)}, t, i), **k}
 
 # ---------------------------------------------------------------- 0. the place, the music and the name of the story: nobody speaks yet
 def opening(c, t, d):
-    cam = move(t, (0, (-6.5, 4.3, 8.6), (-3.0, 3.4, -4), 1.15, -.02), (d, (2.2, 2.5, 6.6), (3.6, 2.35, -.6), 1.25, 0), e=lambda u: u * (1.7 - .7 * u))
-    grove(c, cam, t); motes(c, cam, t, 60, (7, 3, 5), V(1.5, 2.2, 1), '#fff4c0', 5, .016, .8); a = ease(t, .9, 1.9) * (1 - ease(t, d - 1.3, d - .5)); s = 1.06 - .06 * ease(t, .9, 2.6) + .012 * t
+    """Down out of the trees and along the row: the boys with their bows, the teacher at the end of it, looking up at what we don't know yet."""
+    cam = move(t, (0, (-5.2, 2.9, 4.6), (-1.6, 1.55, -1.2), 1.12, -.02), (d, (.2, 1.42, 4.1), (1.2, 1.42, -.2), 1.28, 0), e=lambda u: u * (1.6 - .6 * u)); grove(c, cam, t); pen = Soft(c, LIGHT); up = lambda i: ease(t, 1.2 + i * .16, 1.7 + i * .16)
+    L = [('bhim', {**alive(stand(-3.0, .1, 1.0), t, 1), 'handL': V(-2.72, 1.02, .42), 'handR': V(-3.10, 1.02, .46), 'face': 'happy', 'head': (lerp(.7, 1.1, up(1)), -.25 * up(1), 0)}), ('yudhishthira', {**alive(stand(-3.75, -.35, 1.1), t, 2), 'face': 'calm', 'head': (1.2, -.2 * up(0), 0)}), ('duryodhana', {**alive(stand(-1.75, -.15, .7), t, 3), 'handL': V(-1.55, 1.02, .16), 'handR': V(-1.92, .98, .18), 'face': 'smug', 'head': (lerp(-.3, .9, up(2)), -.22 * up(2), 0)}),
+         ('ashwatthama', {**alive(stand(-.65, .1, .9), t, 4), 'face': 'awe', 'head': (1.1, -.25 * up(3), 0)}), ('arjuna', {**alive(stand(.35, -.05, .95), t, 5), 'face': 'calm', 'head': (1.1, -.32, 0), 'wind': (.25, .1, 0)}), ('drona', {**alive(stand(2.35, .0, -.9), t, 6), 'handR': V(2.18, 1.02, .22), 'handL': V(2.30, .98, .30), 'head': (lerp(-1.1, -.2, ease(t, 2.4, 3.2)), -.05, 0), 'face': 'calm'})]
+    together(pen, c, cam, L, t); motes(c, cam, t, 40, (5, 2, 3), V(-.5, 1.8, 1), '#fff4c0', 5, .014, .8); a = ease(t, .5, 1.1) * (1 - ease(t, d - .7, d - .2)); s = 1.05 - .05 * ease(t, .5, 1.8) + .012 * t
     if a > 0:
-        c.save(); c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-W / 2, -H / 2); glow(c, (W / 2, H * .47), 900, '#0c3a40', .50 * a); title(c, ['What Do You See?'], a, y=H * .50, s=212); _put(c, 'MAHABHARATA', W / 2, H * .50 - 215, font('title', 46), CREAM, a, 14, 14, True); c.restore()
+        c.save(); c.translate(W / 2, H * .24); c.scale(s, s); c.translate(-W / 2, -H * .24); glow(c, (W / 2, H * .23), 760, '#0c3a40', .55 * a); title(c, ['What Do You See?'], a, y=H * .27, s=190); _put(c, 'MAHABHARATA', W / 2, H * .27 - 190, font('title', 44), CREAM, a, 14, 14, True); c.restore()
 # ---------------------------------------------------------------- 1. from the bird out to the whole place: the camera travels, nothing else does
 def perch(c, t, d):
     cam = move(t, (.5, BIRD + V(-.55, .32, 1.15), BIRD + V(-.10, .22, 0), 1.25, .05), (d - .9, (1.35, 1.85, 5.6), (1.50, 1.60, 0), 1.42, 0)); pen = Soft(c, LIGHT); grove(c, cam, t)
@@ -98,11 +95,11 @@ def loose(c, t, d):
     shadow(c, cam, P[0], 0); WHO['arjuna'].draw(pen, cam, aim(pen, P[0], 0, 0. if r else 1. + .02 * math.sin(t * 30), t, nocked=not r, face='calm' if not r else blend('calm', 'awe', ease(t, g + .1, g + .5)), hairwind=(-.5 if r else .1, .1)), t); flash(c, .6 * (1 - ease(t, g, g + .17)) if r else 0)
 # ---------------------------------------------------------------- 11. riding with the arrow, from his bow to the bird
 def flight(c, t, d):
-    A, B = MARK + V(.5, 1.38, .05), BIRD + V(-.40, .30, 0); u = uni(B - A); s = lerp(-.1, 1., (t / d) ** 1.2); tip = lerp(A, B, s); cam = Cam(tip - u * .95 + V(0, .13, .17), tip + u * 1.5, .78, .05 * math.sin(t * 9)); grove(c, cam, t * .3, 'gold'); speedlines(c, cam(tip + u * 6), .38, 40, '#ffffff', t, 560); w = V(0, math.sin(t * 60), math.cos(t * 60)) * .006; P, Q = cam(tip - u * .62 + w), cam(tip); arrow(Soft(c, LIGHT), P[:2], Q[:2], float(cam(tip - u * .4)[2]) * .55)
+    A, B = MARK + V(.5, 1.38, .05), BIRD + V(-.40, .30, 0); u = uni(B - A); s = lerp(-.1, 1., (t / d) ** 1.2); tip = lerp(A, B, s); cam = Cam(tip - u * .95 + V(0, .13, .17), tip + u * 1.5, .78, .05 * math.sin(t * 9)); grove(c, cam, t * .3, 'gold'); speedlines(c, cam(tip + u * 6), .38, 40, '#ffffff', t, 560); dart(c, cam, tip + V(0, math.sin(t * 60), math.cos(t * 60)) * .004, u)
 # ---------------------------------------------------------------- 12. the hit, held for a heartbeat
 def hit_(c, t, d):
     h = .16; u = max(0, t - h - .20); hd = BIRD + V(-.24, .84, 0) * .36; cam = Cam(BIRD + V(-.35, .28, 1.35) + shake(t, .04 * (1 - ease(t, h, h + .5)) * (t > h)), BIRD + V(-.02, .22, 0), 1.2, -.03); g = hd + V(1.25 * u, 1.3 * u - 4.9 * u * u, .2 * u); grove(c, cam, t, 'gold', head=g if u > 0 else None, spin=10 * u); v = uni(BIRD + V(0, .22, 0) - V(MARK[0], 1.15, 0)); e = cam(hd); tip = hd + v * ((t - h) * 16 if t < h else .10 + 9 * u)
-    P, Q = cam(tip - v * .62), cam(tip); arrow(Soft(c, LIGHT), P[:2], Q[:2], float(e[2]) * .5); burst(c, e, 330, cl((t - h) / .45), '#fff6d8', 14); q = np.random.default_rng(3)
+    dart(c, cam, tip, v); burst(c, e, 330, cl((t - h) / .45), '#fff6d8', 14); q = np.random.default_rng(3)
     if u > 0:
         for i in range(26): m = hd + V(q.uniform(-.4, 1.6), q.uniform(-.2, 1.5), q.uniform(-.8, .8)) * u - V(0, 4.9, 0) * u * u; k = cam(m); o = q.uniform(0, TAU) + u * 9; flat(c, poly([k[:2] + rotZ(o)[:2, :2] @ V(*w) for w in ((-13, 0), (13, 6), (-6, 11))]), ('#c8703a', '#f0dcb4', '#e8b84a')[i % 3])
     flash(c, .85 * (1 - ease(t, h, h + .16)) if t > h else 0)
@@ -110,7 +107,7 @@ def hit_(c, t, d):
 def bonk(c, t, d):
     B = V(5.15, 0, .75); g = .75; cam = Cam((4.95, 1.30, 3.1), (4.95, 1.28, 0), 1.35) ; grove(c, cam, t, 'gold', head=(0, -9, 0)); pen = Soft(c, LIGHT); bo = ease(t, g, g + .07) * (1 - ease(t, g + .1, g + .5)); u = t - g; hd = V(B[0], 1.72 + 4.9 * u * u, B[2]) if u < 0 else V(B[0] + .55 * u, max(.07, 1.72 + 1.5 * u - 4.9 * u * u), B[2] + .5 * u); far = u < 0
     together(pen, c, cam, [('bhim', {**alive(stand(B[0], B[2], -.35, .75 - .06 * bo), t, 2), 'head': (-.4, -.45 + .85 * bo + .55 * ease(t, g + .5, g + .8), .12 * bo), 'face': 'happy' if u < 0 else blend('shock', 'laugh', ease(t, g + .8, g + 1.1)), 'handR': lerp(V(B[0] - .28, .8, 1.0), V(B[0] - .20, 1.52, .86), ease(t, g + .15, g + .4)), 'gripR': 'open'})], t)
-    k = cam(hd); Z = float(k[2]) * .36; r = rotZ(9 * t if hd[1] > .08 else 1.9)[:2, :2]; loosehead(pen, c, lambda x, y: k[:2] + r @ V(-x * Z, -y * Z), Z, max(1.2, Z * .012)); u > 0 and [star(c, cam(V(B[0] + .24 * math.cos(t * 7 + i * 2.1), 1.74 + .04 * math.sin(t * 5 + i), B[2] + .24 * math.sin(t * 7 + i * 2.1)))[:2], 17, '#ffe06a', 4, .35) for i in range(3) if u < 1.1]
+    b = Body(); birdhead(b, hd, .36, rotY(1.25) @ rotZ(9 * t if hd[1] > .08 else .5)); put(c, cam, b, 2.4, pen); u > 0 and [star(c, cam(V(B[0] + .24 * math.cos(t * 7 + i * 2.1), 1.74 + .04 * math.sin(t * 5 + i), B[2] + .24 * math.sin(t * 7 + i * 2.1)))[:2], 17, '#ffe06a', 4, .35) for i in range(3) if u < 1.1]
 # ---------------------------------------------------------------- 14. the teacher's arms
 def proud(c, t, d):
     X = MARK[0]; cam = move(t, (0, (X - .15, 1.34, 1.75), (X - .15, 1.24, 0), 1.2), (d, (X - .35, 1.36, 2.5), (X - .45, 1.14, 0), 1.25)); grove(c, cam, t, 'gold', head=(0, -9, 0)); pen = Soft(c, LIGHT); k = ease(t, .1, .7)
@@ -124,11 +121,11 @@ def last(c, t, d):
         sky(q, cam, t, 'dusk', sun=(1.2, 10., -120)); hills(q, cam, 'dusk', 2); floor(q, cam, '#5a2450', disc(900, 0, 0)); silhouette(q, lambda: (q.drawRect(skia.Rect.MakeLTRB(-20, far, W + 20, y + 3), paint('#1a0a24')), WHO['arjuna'].draw(Soft(q), cam, archer(Soft(q), 0, 0, 1.2, ease(t, .3, 1.6), .25, face='calm', hairwind=(.3 + .08 * math.sin(t * 2), .1), wind=(.6, .15, 0), t=t), t), [fern(q, cam, (x, 0, .12), .42 + .1 * (i % 3), t + i, '#1a0a24') for i, x in enumerate((-4.6, -3.4, -2.2, 2.4, 3.3, 4.5))]), '#1a0a24')
     up_(c); c.drawRect(skia.Rect.MakeLTRB(0, y, W, H), paint(shader=lin((0, y), (0, H), (0, '#a8406a'), (1, '#3a2560')))); mirror(c, y, up_, .62, '#6a3272', t); fade(c, ease(t, d - .6, d))
 
-SHOTS = [(7.4, opening), (5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .3)]), (3.4, lineup), (2.2, ask), (4.8, sees, [(2, .2)]), (2.6, aside, [(3, .1)]), (6.4, others, [(4, .3)]), (3.8, ready, [(5, .5)]), (5.8, focus, [(6, .4), (7, 3.0)]), (2.1, loose, [(8, .05)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(9, .5)]), (6.0, last, [(10, .5)])]
+SHOTS = [(4.6, opening), (5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .3)]), (3.4, lineup), (2.2, ask), (4.8, sees, [(2, .2)]), (2.6, aside, [(3, .1)]), (6.4, others, [(4, .3)]), (3.8, ready, [(5, .5)]), (5.8, focus, [(6, .4), (7, 3.0)]), (2.1, loose, [(8, .05)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(9, .5)]), (6.0, last, [(10, .5)])]
 
 def score(m, S, L):
     T = sum(q[0] for q in SHOTS); B = mu.bed; f = m.fx
-    B(m, 0, S['perch'] + .2, 'devotional', drums=False); f(mu.shankh(2.6), .25, .20); mu.sting(m, 1.2, 'reveal'); B(m, S['perch'], S['teacher'], 'wonder', drums=False); B(m, S['teacher'], S['ask'], 'heroic', build=.6); B(m, S['ask'], S['ready'], 'playful'); B(m, S['ready'], S['focus'] + 1.2, 'mystery'); B(m, S['bonk'], S['proud'], 'playful', g=.8); B(m, S['proud'], S['last'], 'heroic', g=.8); B(m, S['last'], T, 'devotional', drums=False)
+    B(m, 0, S['perch'] + .2, 'devotional', drums=False); f(mu.shankh(2.6), .25, .20); mu.sting(m, .7, 'reveal'); B(m, S['perch'], S['teacher'], 'wonder', drums=False); B(m, S['teacher'], S['ask'], 'heroic', build=.6); B(m, S['ask'], S['ready'], 'playful'); B(m, S['ready'], S['focus'] + 1.2, 'mystery'); B(m, S['bonk'], S['proud'], 'playful', g=.8); B(m, S['proud'], S['last'], 'heroic', g=.8); B(m, S['last'], T, 'devotional', drums=False)
     f(mu.shimmer(), .1, .3); f(mu.shimmer(), S['perch'] - .6, .25); f(mu.whoosh(.35), S['teacher'] + .3, .3); [f(mu.strings(38 + i, .5, 900, .05, .1), S['lineup'] + .1 + i * .30, .10) for i in range(5)]; [f(mu.wood(60 + 3 * i), S['lineup'] + .5 + i * .30, .22) for i in range(5)]
     [f(mu.bell(84 + i * 2, 1), S['sees'] + .55 + i * .38, .10) for i in range(6)]; [f(mu.footstep(), S['aside'] + .8 + i * .44, .25) for i in range(4)]; [f(mu.whoosh(.3), S['others'] + i * .12, .35) for i in range(3)]; mu.sting(m, S['others'] + .7, 'comic'); [f(mu.slide(420, 210, .35), S['others'] + 2.65 + i * .45, .14) for i in range(3)]
     [f(mu.heartbeat(), S['focus'] + i * .87, .5 + .06 * i) for i in range(6)]; f(mu.wind(5., 200, 700), S['focus'], .10); f(mu.riser(1.2), S['focus'] + 4.5, .22); f(mu.twang(), S['loose'] + .95, 1.); f(mu.whizz(.5), S['loose'] + 1.0, .6); f(mu.whoosh(1.1, 400, 3500, .7), S['flight'], .7)

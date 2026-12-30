@@ -164,7 +164,7 @@ def person(d):
     if f.get('beard', 'none') != 'none': k['beard'] = 2.2; k['browc'] = white
     if cr.get('type') in CROWN: k['crown'], ch = CROWN[cr['type']]
     else: ch = 1.
-    q = (Vanara if beast else Lady if woman else Hero)(**k); q.crownh = ch; q.curl = f.get('mustache') == 'curled'; q.tilak = None if f.get('tilak') == 'none' else f.get('tilak'); q.halo = e.get('halo'); q.quiver = bool(e.get('quiver')); q.hairdo = h.get('style', 'long'); q.fangs = bool(f.get('fangs')); q.third = bool(f.get('thirdEye')); q.manyheads = max(0, e.get('heads', 1) - 1) if e.get('heads', 1) > 3 else 0; q.beardkind = f.get('beard', 'long'); q.crowncol = cr.get('color'); q.moon = cr.get('type') == 'jata_moon'; q.snake_ = bool(e.get('snake')); q.scarf = b != 'child' and not woman and not beast and bool(o.get('sash')) and cr.get('type') in ('tall', 'wide')
+    q = (Vanara if beast else Lady if woman else Hero)(**k); q.crownh = ch; q.curl = f.get('mustache') == 'curled'; q.tilak = None if f.get('tilak') == 'none' else f.get('tilak'); q.halo = e.get('halo'); q.quiver = bool(e.get('quiver')); q.hairdo = h.get('style', 'long'); q.fangs = bool(f.get('fangs')); q.third = bool(f.get('thirdEye')); q.manyheads = max(0, e.get('heads', 1) - 1) if e.get('heads', 1) > 3 else 0; q.faces = 4 if e.get('heads', 1) == 3 else 1; q.beardkind = f.get('beard', 'long'); q.crowncol = cr.get('color'); q.moon = cr.get('type') == 'jata_moon'; q.snake_ = bool(e.get('snake')); q.scarf = b != 'child' and not woman and not beast and bool(o.get('sash')) and cr.get('type') in ('tall', 'wide')
     if q.hairdo == 'jata': q.crown = None
     if q.hairdo in ('bun', 'tuft', 'braid', 'jata'): q.hairlen = .55
     if q.hairdo == 'wild': q.hairlen = 1.35

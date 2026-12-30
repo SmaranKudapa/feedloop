@@ -87,3 +87,4 @@ def arrows(c, cam, a, b, k, n=30, spread=(6, 2, 3), t=0., fire_=False, seed=0, a
     for i in range(n):
         o = V(*(q.uniform(-1, 1, 3) * V(*spread))); u = k * 1.35 - q.uniform(0, .35); f = lambda u: lerp(np.asarray(a, float), np.asarray(b, float), u) + o + V(0, arc * 4 * u * (1 - u), 0)
         if 0 < u < 1: p, r = cam(f(u)), cam(f(u - .03)); p[3] > .6 and (arrow(pen, p[:2] + uni(r[:2] - p[:2]) * float(p[2]) * .75, p, float(p[2]) * 1.1), fire_ and glow(c, p, float(p[2]) * .4, '#ff9a2a', .9))
+dual(globals())

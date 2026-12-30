@@ -126,3 +126,4 @@ def dust(c, p, r, k, n=4):
     for s in (-1, 1):
         for i in range(n): x = float(p[0] + s * r * (.5 + 1.5 * eout(k) * (1 - i * .16))); y = float(p[1] - r * .25 * i * k); flat(c, oval((x, y), r * .30 * (1 - k * .8), r * .26 * (1 - k * .8)), '#f4e2c0', 0, LINE, .55 * (1 - k))
 def shadow(c, cam, x, z, r=.30, y=0., a=.28, col='#1a2a30'): p = cam((x, y, z)); c.drawPath(oval(p[:2], r * p[2], r * p[2] * .20), paint(col, a))
+dual(globals())
