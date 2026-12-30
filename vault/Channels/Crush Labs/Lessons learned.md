@@ -2,12 +2,18 @@
 type: "lessons"
 channel: "Crusher Labs"
 niche: "2D crusher simulations"
-updated: "2026-12-25"
+updated: "2026-12-30"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Crusher Labs)
 
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
+
+## Hook trap
+- In hero videos, only use a run where the hero survives well into the video (at least about half of it, through several box closes with a crowd around it). _(caught 2×)_
+  - e.g. Wolverine is on screen only in frames 1-2 (count 1). By frame 3 (count 6) the yellow ball has been crushed, and frames 3-12 are an anonymous crowd. The title's question is answered within roughly the first 8-12s, leaving no one to root for over the remaining 35s or so.
+- Pick a run where the hero survives at least about half the video, through several box closes with a crowd around it (lesson 1). _(caught 1×)_
+  - e.g. The green hero is alive in frames 1-2 and gone by frame 3 (7 balls), so it dies in roughly the first 4-8 s of 46 s. The title's 'Will it last?' is answered almost at once, and 'THIS GREEN BALL IS YOUR 2027 RESOLUTION' stays for the rest of the video with no such ball on screen. Later small teal-gree
 
 ## Floating cog
 - In Floating cog, titles and hooks must ask about the balls filling or bursting the ring, or the final crush count, and never claim the cog will fill the ring. _(caught 2×)_
@@ -16,10 +22,6 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Team crush
 - Only post a Team crush run where the lead changes at least once and the trailing team stays within reach until late; re-roll the seed if one team runs away early. _(caught 1×)_
   - e.g. The race is one-sided. Android is ahead from the second frame (2 vs 1), then 26 vs 7, 109 vs 29, 430 vs 123 and finally 2,414 vs 681. There is never a lead change, even though lead changes are the point of this format, so the winner is obvious in the first third.
-
-## Hook trap
-- In hero videos, only use a run where the hero survives well into the video (at least about half of it, through several box closes with a crowd around it). _(caught 1×)_
-  - e.g. Wolverine is on screen only in frames 1-2 (count 1). By frame 3 (count 6) the yellow ball has been crushed, and frames 3-12 are an anonymous crowd. The title's question is answered within roughly the first 8-12s, leaving no one to root for over the remaining 35s or so.
 
 ## All videos
 - Titles and captions should only ask viewers to guess a number the video actually shows, such as the final ball count in ring crusher formats. _(caught 1×)_

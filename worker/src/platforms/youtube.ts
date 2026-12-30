@@ -39,17 +39,19 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     },
     media: { body: createReadStream(file) },
   });
+  let refused = false;
   const res = await insert(paid).catch((e) => {
     // a 400 means YouTube turned the request down and made no video, so trying once without the label can't post it twice
     if (!paid || Number(e?.status ?? e?.code) !== 400) throw e;
     console.error('upload with the paid label refused, trying without it', e instanceof Error ? e.message : e);
+    refused = true;
     return insert(false);
   });
   const id = res.data.id!;
   // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
   if ((post.spec?.custom?.series || episode) && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
-  // YouTube's answer says whether the label stuck; the video is up either way, so a missing one is only reported
-  const note = paid && !res.data.paidProductPlacementDetails?.hasPaidProductPlacement ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
+  // an accepted upload has the label, even though YouTube's answer leaves it out (seen on the public pages, Dec 29 2026)
+  const note = refused ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
   return { externalId: id, url: episode ? `https://www.youtube.com/watch?v=${id}` : `https://youtube.com/shorts/${id}`, note };
 }
 
