@@ -36,6 +36,14 @@ def whisper(a, sr, order=26):
     return (o / np.abs(o).max() * .7).astype(np.float32)
 
 
+def lower(a, k):
+    """The same voice from a bigger body: k = 0.8 is a fifth deeper throat. For men the model speaks too high for (it raises them when they act)."""
+    import subprocess, tempfile
+    d = tempfile.mkdtemp(); sf.write(f'{d}/a.wav', a, SR)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{d}/a.wav', '-af', f'rubberband=pitch={k:.3f}:pitchq=quality:formant=shifted', '-ar', str(SR), f'{d}/b.wav'], check=True)
+    return sf.read(f'{d}/b.wav', dtype='float32')[0]
+
+
 def main():
     import torch
     from qwen_tts import Qwen3TTSModel
@@ -86,6 +94,9 @@ def main():
     if best is None:
         raise SystemExit('no usable take')
     d = os.path.join(out, key); os.makedirs(d, exist_ok=True)
+    hi = v['hz'][1]
+    if best[2]['hz'] > hi:  # every mood by the same amount, never more than about five half tones
+        k = max(.74, hi * .93 / best[2]['hz']); best[1].update({mo: lower(c, k) for mo, c in best[1].items()}); best[2].update(lowered=round(k, 2), hz=round(pitch(best[1]['calm'])[0]))
     best[1]['whisper'] = whisper(best[1]['calm'], SR)
     for mo, c in best[1].items():
         i = np.where(np.abs(c) > .015 * np.abs(c).max())[0]; c = c[max(0, i[0] - 1200):i[-1] + 2400]; sf.write(f'{d}/{mo}.wav', (c / np.abs(c).max() * .8).astype(np.float32), SR, subtype='PCM_16')

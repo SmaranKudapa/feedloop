@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None, pin=None)
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -312,8 +312,11 @@ def once(key, make):
     if key not in KEEP: KEEP[key] = make()
     return KEEP[key]
 def seen_from(name, cam):
-    """While the film is being surveyed, notes the camera. Afterwards: every camera of the film that looks at this place."""
+    """While the film is being surveyed, notes the camera. Afterwards: every camera of the film that looks at this place.
+    A place out of the library keeps the cameras of the film that made it (pin), so the same trees and pillars stand there for ever."""
+    if NOW['pin'] is not None: return NOW['pin'].get(repr(name), [])
     NOW['survey'] and CAMS.setdefault(name, []).append((cam.p.copy(), cam.f.copy())); return CAMS.get(name) or [(cam.p, cam.f)]
+def known(name, other=()): return NOW['pin'].get(repr(name), []) if NOW['pin'] is not None else CAMS.get(name) or other
 def blocks(cams, x, z, room=2.4):
     """Would something tall at (x, z) ever stand in the way? Then it never stands there at all."""
     for p, f in cams:

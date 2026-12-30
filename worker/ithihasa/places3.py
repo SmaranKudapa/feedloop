@@ -146,7 +146,7 @@ def battlefield(c, cam, t, mood='dusk', armies=True, seed=0, dustk=1., banners=8
         b = Body(); ms = [b.mat(shade(mood, k), shade=.2) for k in ('#c8321e', '#e8a82e', '#2f6fb0', '#e8e0c8')]; po = b.mat(shade(mood, '#5a3018'))
         for r, R_ in enumerate((34, 29.5, 25)):
             M_ = max(6, round(TAU * R_ / 6.4))
-            for i in range(M_): g = polar((i + r * .3) / M_ * TAU, R_ - .3); cam(g + V(0, 3, 0))[3] > 3 and not blocks(CAMS.get(('battle', seed)) or [(cam.p, cam.f)], g[0], g[2], 1.2) and banner_(b, g, 5.6, t + i, ms[(i + r) % 4], po)
+            for i in range(M_): g = polar((i + r * .3) / M_ * TAU, R_ - .3); cam(g + V(0, 3, 0))[3] > 3 and not blocks(known(('battle', seed), [(cam.p, cam.f)]), g[0], g[2], 1.2) and banner_(b, g, 5.6, t + i, ms[(i + r) % 4], po)
         b.n and put(c, cam, b, t=t, throw=False)
     for i in range(int(12 * dustk)): u = (t * .06 + q.uniform()) % 1; p = cam(polar(q.uniform(0, TAU) + u * .3, q.uniform(8, 24), .6 + 1.8 * q.uniform())); p[3] > 4 and c.drawCircle(float(p[0]), float(p[1]), float(p[2] * q.uniform(1.4, 3.)), paint(MOODS[mood][0][2], .13 * math.sin(math.pi * u), blur=float(p[2]) * .5))
 # ------------------------------------------------ water
@@ -220,7 +220,7 @@ def himalaya(c, cam, t, mood='day', seed=0, snowfall=True):
     if skip(): return
     def rocks():
         b = Body(); q = np.random.default_rng(seed + 8); m, s = b.mat(shade(mood, '#7a86b0'), shade=.34), b.mat('#fbfdff', dk='#b8cce8')
-        for i in range(22): p = polar(q.uniform(0, TAU), 9 + 22 * q.uniform()); r = q.uniform(.4, 1.5); blocks(CAMS.get(('himalaya', seed)) or [], p[0], p[2], 1.6) or (b.puff(p, r, m, i, 16, 10, 7, .7, dark=1), b.puff(p + V(0, r * .34, 0), r * .82, s, i, 16, 10, 7, .55))
+        for i in range(22): p = polar(q.uniform(0, TAU), 9 + 22 * q.uniform()); r = q.uniform(.4, 1.5); blocks(known(('himalaya', seed)), p[0], p[2], 1.6) or (b.puff(p, r, m, i, 16, 10, 7, .7, dark=1), b.puff(p + V(0, r * .34, 0), r * .82, s, i, 16, 10, 7, .55))
         return b
     place(c, cam, t, mood, [ground3([shade(mood, k) for k in ('#a8c4e0', '#bcd4ea', '#d0e2f2', '#e2eef8', '#f2f8fc')], seed), peaks3(mood, seed, -110, 48), peaks3(mood, seed + 4, -70, 24, 7), once(('snowrocks', mood, seed), rocks)], clouds=4, seed=seed, fog=fogof(mood, 40, 230, .5), shade=.16, col='#1a3a6a')
     if snowfall: places.motes(c, cam, t, 70, (4, 4, 4), (0, 1.5, -1), '#ffffff', seed, .010, .8, -.5)

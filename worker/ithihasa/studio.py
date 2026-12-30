@@ -112,7 +112,7 @@ horse, deer, elephant, chariot = _mv(_B.horse, 'horse', 2), _mv(_B.deer, 'deer',
 SOLID = os.environ.get('SOLID', '1') != '0'  # everything is a true solid in one depth map, painted flat; 0: the old painted look
 class Film:
     def __init__(s, path):
-        sys.path.append(os.path.dirname(os.path.abspath(path)))  # chapters may use each other's drawings: from ch1 import ...
+        s.path = path; sys.path.append(os.path.dirname(os.path.abspath(path)))  # chapters may use each other's drawings: from ch1 import ...
         sp = importlib.util.spec_from_file_location('film', path); s.m = importlib.util.module_from_spec(sp); sys.modules['film'] = s.m; sp.loader.exec_module(s.m); s.shots = [(float(q[0]), q[1], list(q[2]) if len(q) > 2 else []) for q in s.m.SHOTS]; s.start = np.cumsum([0] + [q[0] for q in s.shots]); s.T = float(s.start[-1]); s.fix = getattr(s.m, 'FIX', {}); s.names = [q[1].__name__ for q in s.shots]; vo = os.environ.get('SAY', ''); s.vo = vo; f_ = f'{vo}/say.json'; s.L = json.load(open(f_))['lines'] if vo and os.path.exists(f_) else []
         s.at = {i: float(s.start[k]) + o for k, q in enumerate(s.shots) for i, o in q[2]}; s.said = []; free = 0
         for i, l in enumerate(s.L): a = max(s.at.get(i, free), free); free = a + l['dur'] + .24; s.said.append((a, a + l['dur'], [(s.word(w), a + b - l['start'] + .04, a + e - l['start'] + .04) for w, b, e in l.get('words', [])]))
@@ -181,6 +181,9 @@ def check(film, out):
         if q['kind'] in ('reach', 'body') and q['times'] < 3: q['must'] = False
         if q['kind'] == 'floats' and q['times'] >= 6: q['must'] = True  # a jump is short; this is somebody left in the air
         q['times'] = int(q['times'])
+    import library
+    need_ = os.path.join(library.where() or '.', 'need.json')
+    for who, text in library.faults(film.path, json.load(open(need_)) if os.path.exists(need_) else ()): L.append(dict(shot='', at=0, kind='library', who=who, text=text, times=1, worst=9, must=True))
     r = dict(seconds=round(film.T, 2), shots=[dict(name=n, at=round(float(film.start[i]), 2), seconds=film.shots[i][0]) for i, n in enumerate(film.names)], findings=sorted(L, key=lambda q: (not q['must'], q['shot'])), measured={k: round(a / b, 4) if b else 1. for k, (a, b) in N.items()}, spoken=round(sum(e - a for a, e, _ in film.said), 1)); json.dump(r, open(out, 'w'), indent=1, ensure_ascii=False); return r
 def shapes(film, t, c=None):
     """Every solid of the picture at t: (things, people), for touch.measure()."""
@@ -289,4 +292,5 @@ def main(a):
         import music; m = music.Mix(film.T); S = {}; [S.setdefault(n, float(film.start[i])) for i, n in enumerate(film.names)]; film.m.score(m, S, [(x, e) for x, e, _ in film.said]); music.finish(m, film.vo, {i: film.at.get(i, 0) for i in range(len(film.L))}, a[3])
     elif cmd == 'still': picture(film, film.time(a[4])).save(a[3], skia.kPNG)
     elif cmd == 'time': print(film.T)
+    elif cmd == 'library': import library; library.save(film, a[1], a[3], json.load(open(a[4])) if len(a) > 4 and os.path.exists(a[4]) else None)
 if __name__ == '__main__': import studio; studio.main(sys.argv)

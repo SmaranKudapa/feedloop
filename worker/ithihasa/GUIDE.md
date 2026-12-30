@@ -50,6 +50,20 @@ An arm reaches .53 m from the shoulder (y 1.11, x ±.2; a child .37 m from .82),
 The skeleton (`anatomy.py`) keeps to what a body can do, in any movement: an elbow folds to 144 degrees and swings out of the way of the head and the chest, a hand goes round the body instead of through it, a shoulder turns about 50 degrees back, a neck about 80 degrees to the side (for more, turn the body too), a raised arm lifts its shoulder, knees bend forward and pass each other. The check reports what is left as `body` and `elbow`. So give the hands true places and let the elbows find their own; set `elbowL/R` only when the action needs it.
 Think how the thing is really done before you pose it. An archer stands side on to the target with the front arm straight, the string at the jaw and the elbow straight behind (`archer` does all this from the aim direction); a mace swings from the hips; a rope is pulled with the whole weight leaning back.
 
+
+## The library
+
+There are no continuity errors on this channel. Every person, place, thing and scene of every finished film is kept as code, under a name, in `library/` (pictures next to it; `library/index.json` lists all of it and how to call it).
+
+    from library import get
+    GANGA = get('ganga')                      # the very same Ganga: GANGA.draw(pen, cam, pose, t)
+    get('scene f7c5cdb6_ch1 river')(c, t, d)  # that whole shot again, for a look back
+
+- What is in the library is never drawn a second time, not even "nearly the same". `check` finds it (`library`). You may put it in another light, another pose, seen from elsewhere.
+- What you draw new and what has a name or could come back, you write once, at the top level, and list in `LIBRARY` (plain values, see `films/eye.py`): people who are not in `WHO`, a place the way this story has it (its walls, colours, trees, seed), a jewel, a weapon, an animal.
+- A place is ONE function with fixed values. Every shot there calls it; nothing in it moves, grows or changes colour between shots unless the story does it.
+- `NOT_HERE = {'ganga': 'only spoken of'}` for something the script names but the film does not show.
+
 ## Moving truthfully
 - Anything that travels along the ground uses `walk(...)` with s = speed * t (stroll .9 m/s, march 1.4, run 3.5 with `L=.9, lift=.22, arms=.4`), or `steps`. Never move `hip` with planted feet far away, never slide feet.
 - Horses, deer, elephants, chariots: s must grow by exactly the metres x moves.

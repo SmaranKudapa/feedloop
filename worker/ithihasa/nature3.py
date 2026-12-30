@@ -64,7 +64,7 @@ def perch3(b, p, tip, h=7., mood='day', seed=0):
     for c_, r, s_ in ((e + V(.04, .10, 0), .24, 7), (lerp(j, tip, .42) + V(0, .18, -.02), .30, 8)): b.puff(c_, r, l1, seed + s_, 40, 22, sway=.01, dark=1)
 def _spots(name, cam, pts, room=2.4):
     """Which of these places stay: none that would ever stand between the film's cameras and what they look at."""
-    cams = seen_from(name, cam); return once(('spots', name, len(pts), len(cams) if name in CAMS else id(cam)), lambda: [i for i, (x, z) in enumerate(pts) if not blocks(cams, x, z, room)])
+    cams = seen_from(name, cam); return once(('spots', name, len(pts), ('pin', id(scene.NOW['pin'])) if scene.NOW['pin'] is not None else len(cams) if name in CAMS else id(cam)), lambda: [i for i, (x, z) in enumerate(pts) if not blocks(cams, x, z, room)])
 EXTRA = []
 def place(c, cam, t, mood, bodies, sky=True, clouds=6, seed=0, fog=None, sun=None, **k):
     """The whole place at once."""

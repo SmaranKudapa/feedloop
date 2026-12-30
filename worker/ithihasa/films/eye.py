@@ -119,6 +119,9 @@ def last(c, t, d):
         sky(q, cam, t, 'dusk', sun=(1.2, 10., -120)); hills(q, cam, 'dusk', 2); floor(q, cam, '#5a2450', disc(900, 0, 0)); silhouette(q, lambda: (q.drawRect(skia.Rect.MakeLTRB(-20, far, W + 20, y + 3), paint('#1a0a24')), WHO['arjuna'].draw(Soft(q), cam, archer(Soft(q), 0, 0, 1.2, ease(t, .3, 1.6), .25, face='calm', hairwind=(.3 + .08 * math.sin(t * 2), .1), wind=(.6, .15, 0), t=t), t), [fern(q, cam, (x, 0, .12), .42 + .1 * (i % 3), t + i, '#1a0a24') for i, x in enumerate((-4.6, -3.4, -2.2, 2.4, 3.3, 4.5))]), '#1a0a24')
     up_(c); c.drawRect(skia.Rect.MakeLTRB(0, y, W, H), paint(shader=lin((0, y), (0, H), (0, '#a8406a'), (1, '#3a2560')))); mirror(c, y, up_, .62, '#6a3272', t); fade(c, ease(t, d - .6, d))
 
+# for every later film: what was drawn here gets a name (GUIDE.md, "The library")
+LIBRARY = {'drona\'s grove': dict(kind='place', code='grove', at='teacher:4.4', about='a clearing in the forest: one big tree on the right with a long low bough, hills and a pale sky behind', use="grove(c, cam, t, mood='day')"),
+           'the wooden bird': dict(kind='thing', code='woodbird', at='focus:4.6', about='a small carved bird, white head, yellow beak, brown body, green wings', use='woodbird(c, cam, place, t=t)')}
 # who says what: films/eye_say.json. Lines 1-12 are spoken by the people in the picture, and their mouths move by themselves
 SHOTS = [(4.6, opening), (5.6, perch, [(0, .5)]), (5.4, teacher, [(1, .5)]), (3.4, lineup), (3.4, ask, [(2, .3)]), (5.4, sees, [(3, .3)]), (2.8, aside, [(4, .1)]), (8.4, others, [(5, .5), (6, 3.3), (7, 6.2)]), (4.4, ready, [(8, 1.5)]), (7.6, focus, [(9, .5), (10, 2.2), (11, 4.0)]), (2.1, loose, [(12, .1)]), (1.1, flight), (1.4, hit_), (2.3, bonk), (4.4, proud, [(13, .5)]), (6.0, last, [(14, .5)])]
 

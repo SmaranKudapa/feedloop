@@ -146,10 +146,9 @@ serious = a faithful viewer would write a comment about it, or somebody new woul
 }
 export const continuityNotes = (c: Continuity) => ({ serious: [...c.missing.map((x) => `the story map wants this in this part, and it is missing: ${x}`), ...c.breaks.filter((b) => b.serious).map((b) => `story break: ${b.what} Mend it like this: ${b.fix}`)], minor: c.breaks.filter((b) => !b.serious).map((b) => `continuity: ${b.what} (${b.fix})`) });
 
-/** For the director: how the people, places and things of this script looked in any earlier film of the channel, and the finished films to copy them from (newest and most shared first, three at most). */
-export function looksFor(script: string, films: Past[]): { looks: string; from: { part: number; title: string; url: string }[] } {
-  const t = ` ${script.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `, plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), has = (n: string) => plain(n).length > 2 && (t.includes(` ${plain(n)} `) || t.includes(` ${person(n).replace(/_/g, ' ')} `)), latest = new Map<string, string>(), count = new Map<number, number>();
-  films.forEach(({ record: r }, i) => { for (const x of [...(r.people ?? []), ...(r.seen ?? [])]) if (has(x.name) && x.look) { latest.set(person(x.name), `${x.name}: ${x.look} (from "${r.title}")`); count.set(i, (count.get(i) ?? 0) + 1); } });
-  const from = films.map((p, i) => ({ p, i })).filter(({ p, i }) => p.kept && count.has(i)).sort((a, b) => (count.get(b.i)! - count.get(a.i)!) || b.i - a.i).slice(0, 3).map(({ p, i }) => ({ part: i + 1, title: p.record.title, url: p.kept! }));
-  return { looks: [...latest.values()].join('\n'), from };
+/** For the director: how the people, places and things of this script looked in any earlier film of the channel, in words (the drawings themselves are in the library). */
+export function looksFor(script: string, films: Past[]): string {
+  const plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), t = ` ${plain(script)} `, has = (n: string) => plain(n).length > 2 && (t.includes(` ${plain(n)} `) || t.includes(` ${person(n).replace(/_/g, ' ')} `)), latest = new Map<string, string>();
+  for (const { record: r } of films) for (const x of [...(r.people ?? []), ...(r.seen ?? [])]) if (has(x.name) && x.look) latest.set(person(x.name), `${x.name}: ${x.look} (from "${r.title}")`);
+  return [...latest.values()].join('\n');
 }
