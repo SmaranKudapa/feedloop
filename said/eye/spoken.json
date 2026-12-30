@@ -1,0 +1,107 @@
+[
+ {
+  "beat": 0,
+  "text": "The teacher Drona set a wooden bird high in a tree, and called his students.",
+  "spoken": "The teacher द्रोणा set a wooden bird high in a tree, and called his students.",
+  "right": 1.0,
+  "human": 4.0
+ },
+ {
+  "beat": 1,
+  "text": "There is your target. But do not shoot yet.",
+  "spoken": "There is your target. But do not shoot yet.",
+  "right": 1.0,
+  "human": 3.67
+ },
+ {
+  "beat": 2,
+  "text": "Yudhishthira. Tell me what you see.",
+  "spoken": "युधिष्ठिरा. Tell me what you see.",
+  "right": 1.0,
+  "human": 4.19
+ },
+ {
+  "beat": 3,
+  "text": "I see the tree, the bird, my brothers, and you, teacher.",
+  "spoken": "I see the tree, the bird, my brothers, and you, teacher.",
+  "right": 1.0,
+  "human": 4.41
+ },
+ {
+  "beat": 4,
+  "text": "Step aside.",
+  "spoken": "Step aside.",
+  "right": 1.0,
+  "human": 4.32
+ },
+ {
+  "beat": 5,
+  "text": "The bird! And some very ripe fruit.",
+  "spoken": "The bird! And some very ripe fruit.",
+  "right": 1.0,
+  "human": 3.3
+ },
+ {
+  "beat": 6,
+  "text": "The bird. And everyone looking at me.",
+  "spoken": "The bird. And everyone looking at me.",
+  "right": 1.0,
+  "human": 3.27
+ },
+ {
+  "beat": 7,
+  "text": "Aside. All of you.",
+  "spoken": "Aside. All of you.",
+  "right": 1.0,
+  "human": 3.67
+ },
+ {
+  "beat": 8,
+  "text": "Arjuna. What do you see?",
+  "spoken": "अर्जुना. What do you see?",
+  "right": 1.0,
+  "human": 4.21
+ },
+ {
+  "beat": 9,
+  "text": "Only the bird.",
+  "spoken": "Only the bird.",
+  "right": 1.0,
+  "human": 3.1
+ },
+ {
+  "beat": 10,
+  "text": "Then describe it.",
+  "spoken": "Then describe it.",
+  "right": 1.0,
+  "human": 4.18
+ },
+ {
+  "beat": 11,
+  "text": "I cannot. I see only its head.",
+  "spoken": "I cannot. I see only its head.",
+  "right": 1.0,
+  "human": 3.54
+ },
+ {
+  "beat": 12,
+  "text": "Shoot.",
+  "spoken": "Shoot.",
+  "right": 1.0,
+  "human": 2.58
+ },
+ {
+  "beat": 13,
+  "text": "They all had the same bow, and the same bird.",
+  "spoken": "They all had the same bow, and the same bird.",
+  "right": 1.0,
+  "human": 3.98
+ },
+ {
+  "beat": 14,
+  "text": "Only Arjuna let the rest of the world go quiet.",
+  "spoken": "Only अर्जुना let the rest of the world go quiet.",
+  "right": 1.0,
+  "human": 3.5
+ }
+]
