@@ -70,7 +70,7 @@ def main():
     best = None
     for k in range(TAKES):
         torch.manual_seed(101 * (k + 1) + sum(map(ord, key)))
-        w, sr = m.generate_voice_design(text=text, language='English', instruct=how)
+        w, sr = m.generate_voice_design(text=text, language='English', instruct=how, max_new_tokens=720)  # about a minute at most: some takes never end by themselves
         a = trim(np.asarray(w[0], np.float32).squeeze())
         seg = list(ear.transcribe(to16(a), word_timestamps=True, initial_prompt=text, condition_on_previous_text=False)[0])
         heard = [(x.word.strip(), float(x.start), float(x.end)) for q in seg for x in q.words]
