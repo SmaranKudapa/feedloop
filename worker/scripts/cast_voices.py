@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Records a character voice for Ithihasa in six moods (the way the comic channels cast their actors, scripts/toon/voice.py): Qwen3-TTS VoiceDesign
+Records a character voice for Ithihasa in six moods (five acted, the whisper made from the calm one) (the way the comic channels cast their actors, scripts/toon/voice.py): Qwen3-TTS VoiceDesign
 performs all moods in ONE take, so it stays one throat, and the take is cut where the words say so. Several takes are made; the one with the right words,
 the right pitch, the most acting and the most equal throat is kept.
 
@@ -15,8 +15,25 @@ from tts_moo import SR, fit, trim  # noqa: E402
 from voice import pitch, split  # noqa: E402
 
 LINES = {'angry': 'No! I said no! Get out of my sight, all of you, now!', 'sad': 'He is gone. I held his hand, and there was nothing I could do.', 'happy': 'Ha ha! You did it! Oh, come here! I knew you could do it!',
-         'whisper': 'Quiet. Do not move. They are right behind that door.', 'afraid': 'Wait. What is that? No, no, please! Stay away from me!'}
+         'afraid': 'Wait. What is that? No, no, please! Stay away from me!'}
 TAKES = int(os.environ.get('TAKES', 6))
+
+
+def whisper(a, sr, order=26):
+    """The same mouth without the vocal cords. The model never really whispers when asked, so the calm recording is turned into one: every 25 ms the shape
+    of the mouth (LPC) is kept and the buzz is replaced by breath. VoxCPM2 then whispers like it, every word clear."""
+    from scipy.linalg import solve_toeplitz
+    from scipy.signal import butter, lfilter, sosfilt
+    a = sosfilt(butter(2, 150, 'hp', fs=sr, output='sos'), a)
+    n = int(.025 * sr); h = n // 2; w = np.hanning(n); o = np.zeros(len(a) + n); r = np.random.default_rng(3); pre = np.append(a[0], a[1:] - .97 * a[:-1])
+    for i in range(0, len(a) - n, h):
+        x = pre[i:i + n] * w; e = np.sqrt((a[i:i + n] ** 2).mean()); c = np.correlate(x, x, 'full')[n - 1:n + order]
+        if c[0] < 1e-9:
+            continue
+        c[0] *= 1.0005; k = solve_toeplitz(c[:-1], c[1:]); y = lfilter([1], np.append(1, -k), r.normal(size=n + 200))[200:]
+        o[i:i + n] += y / (np.sqrt((y ** 2).mean()) + 1e-9) * w * e
+    o = o[:len(a)]
+    return (o / np.abs(o).max() * .7).astype(np.float32)
 
 
 def main():
@@ -25,7 +42,7 @@ def main():
     from faster_whisper import WhisperModel
     key, out = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '../assets/voices/cast')
     J = json.load(open(os.path.join(HERE, '../ithihasa/voices.json'), encoding='utf-8'))
-    v, moods = J['voices'][key], [m for m in J['moods']]
+    v, moods = J['voices'][key], [m for m in J['moods'] if m != 'whisper']
     texts = [v['calm'] if m == 'calm' else LINES[m] for m in moods]
     text = ' '.join(texts)
     how = v['design'] + ' A great film actor, one person, the same voice throughout, separate lines with a clear pause after each one. ' + ' '.join(f"Line {i + 1} is {J['moods'][m] or 'calm and natural'}." for i, m in enumerate(moods))
@@ -69,6 +86,7 @@ def main():
     if best is None:
         raise SystemExit('no usable take')
     d = os.path.join(out, key); os.makedirs(d, exist_ok=True)
+    best[1]['whisper'] = whisper(best[1]['calm'], SR)
     for mo, c in best[1].items():
         i = np.where(np.abs(c) > .015 * np.abs(c).max())[0]; c = c[max(0, i[0] - 1200):i[-1] + 2400]; sf.write(f'{d}/{mo}.wav', (c / np.abs(c).max() * .8).astype(np.float32), SR, subtype='PCM_16')
     json.dump(best[2], open(f'{d}/take.json', 'w')); print('KEPT', key, best[2])
