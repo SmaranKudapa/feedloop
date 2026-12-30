@@ -14,7 +14,7 @@ Writes out_dir/<id>.wav (48 kHz) and voice.json { id: { dur, words: [t..], match
 moves compared with his own recording of that mood. What is still missing is given back: his pitch, his range, his brightness. Never squash the
 loud and soft parts: that was half of the lifelessness.
 """
-import difflib, json, os, re, subprocess, sys, tarfile, warnings
+import difflib, json, os, re, subprocess, sys, tarfile, time, warnings
 import numpy as np
 import soundfile as sf
 warnings.filterwarnings('ignore')
@@ -92,15 +92,17 @@ def main():
         import torch, librosa
         from qwen_tts import Qwen3TTSModel
         from faster_whisper import WhisperModel
-        torch.set_num_threads(os.cpu_count() or 2); m = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', device_map='cpu', dtype=torch.bfloat16); ears = WhisperModel('small.en', device='cpu', compute_type='int8')
+        # full precision is much faster where the processor has no bfloat16, but needs 8 GB
+        cpu = open('/proc/cpuinfo').read() if os.path.exists('/proc/cpuinfo') else ''; dtype = torch.float32 if not re.search(r'avx512_bf16|amx_bf16', cpu) and os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') > 14e9 else torch.bfloat16
+        torch.set_num_threads(os.cpu_count() or 2); m = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', device_map='cpu', dtype=dtype); ears = WhisperModel('small.en', device='cpu', compute_type='int8')
         norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower()); emb = lambda x, sr: (lambda e: e / np.linalg.norm(e))(m.model.extract_speaker_embedding(librosa.resample(x.astype(np.float32), orig_sr=sr, target_sr=24000), 24000).float().numpy().ravel())
         his = {r: sf.read(f'{ref}/{r}.flac') for r in SAID}; him = np.mean([emb(*his[r]) for r in SAID if r != 'm7'], 0); him /= np.linalg.norm(him); now = None
         for l in sorted(todo, key=lambda l: REF[l['who']].get(l.get('tone'), '')):
             base = REF[l['who']]; r = base.get(l.get('tone')) or list(base.values())[0]
             if r != now: prompt = m.create_voice_clone_prompt(ref_audio=f'{ref}/{r}.flac', ref_text=SAID[r]); hm, hs = melody(*his[r]); like = spectrum(*his[r]); now = r
-            want = spoken(l['text']); best, n = None, len(want.split())
+            want, t0 = spoken(l['text']), time.time(); best, n = None, len(want.split())
             for s in range(TAKES + 4):
-                if s >= TAKES and best[0] > 1.2: break
+                if best and (s >= 2 and best[0] > 1.8 or s >= TAKES and best[0] > 1.2): break  # 1.95 is about as good as it gets
                 torch.manual_seed(s * 13 + sum(map(ord, l['id'] + want))); w, sr = m.generate_voice_clone(text=want, language='English', voice_clone_prompt=prompt, temperature=.9 + .1 * (s % 3)); x = np.asarray(w[0], dtype=np.float32).squeeze()
                 if len(x) < sr * .25: continue
                 x = cut(x, sr); y = librosa.resample(x, orig_sr=sr, target_sr=16000); heard = ' '.join(q.text for q in ears.transcribe(y, language='en')[0]).strip(); ok = difflib.SequenceMatcher(None, norm(want), norm(heard)).ratio(); sim = float(emb(x, sr) @ him); p, sd = melody(x, sr); rate = n / (len(x) / sr)
@@ -110,7 +112,7 @@ def main():
             # his own pitch for this mood (at most two semitones away from the take), and his range
             goal = float(np.clip(hm, p / 1.12, p * 1.12)) if p else 0; a = polish(x, sr, o, goal or None, float(np.clip(hs / max(sd, .8), 1, 1.45)), like, float(np.clip(212 / max(goal, 1), 1.18, 1.38)) if n0 else 1.0, 1.05 if n0 else 1.0)
             words = [float(q.start) for z in ears.transcribe(librosa.resample(a, orig_sr=SR, target_sr=16000).astype(np.float32), language='en', word_timestamps=True)[0] for q in z.words]
-            res[l['id']] = {'dur': round(len(a) / SR, 3), 'words': [round(q, 3) for q in words], 'match': round(ok, 3), 'like': round(sim, 3), 'heard': heard}; print(l['id'], f'{len(a) / SR:.2f}s match {ok:.2f} like him {sim:.2f} pitch {p:.0f}->{goal:.0f} (his {hm:.0f}) moves {sd:.1f} (his {hs:.1f})', heard, file=sys.stderr, flush=True)
+            res[l['id']] = {'dur': round(len(a) / SR, 3), 'words': [round(q, 3) for q in words], 'match': round(ok, 3), 'like': round(sim, 3), 'heard': heard}; print(l['id'], f'{len(a) / SR:.2f}s match {ok:.2f} like him {sim:.2f} pitch {p:.0f}->{goal:.0f} (his {hm:.0f}) moves {sd:.1f} (his {hs:.1f}) score {best[0]:.2f}, {s + 1} tries, {time.time() - t0:.0f} s', heard, file=sys.stderr, flush=True)
     json.dump(res, open(f'{out}/voice.json', 'w')); print(json.dumps(res)); subprocess.run(['rm', '-rf', ref])
 
 
