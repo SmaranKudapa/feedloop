@@ -214,21 +214,21 @@
   "soldier": {
    "sex": "male",
    "like": "thirties, gruff loud guard, simple, good-hearted",
-   "design": "Indian man, thirty-five, a gruff, rough, loud soldier's voice, natural Indian English accent, simple, blunt, good-hearted, a palace guard.",
-   "calm": "Halt! Who goes there? Nobody told me about any visitors. Nobody ever tells me anything.",
+   "design": "Indian man, forty, a low, rough, gravelly soldier's voice from the chest, natural Indian English accent, tired, blunt, good-hearted, a palace guard who has stood at the same gate for twenty years. Speaks low and slowly.",
+   "calm": "Twenty years I have stood at this gate. Rain, sun, elephants. Nobody ever tells me anything, and I do not ask.",
    "hz": [
-    95,
-    180
+    80,
+    165
    ]
   },
   "youth": {
    "sex": "male",
    "like": "eighteen, fiery, quick, hot-headed",
-   "design": "Indian young man, eighteen, a clear, quick, fiery voice, natural Indian English accent, hot-headed, proud, full of feeling.",
-   "calm": "You call that fair? I do not care who he is. If he will not say sorry, then I will make him.",
+   "design": "Indian young man, nineteen, a clear, warm, light baritone, already a man's voice, natural Indian English accent, hot-headed, proud, full of feeling, now holding himself back.",
+   "calm": "He is my father, and he did nothing wrong. I can forgive many things. I do not think I can forgive this.",
    "hz": [
-    110,
-    220
+    95,
+    190
    ]
   },
   "merchant": {
