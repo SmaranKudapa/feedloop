@@ -21,7 +21,7 @@ def join(out, dur, clips):
     """Each clip begins with the picture held somewhere else for about a second, then jumps to its start: that jump is second @."""
     P = []
     for i, (f, at) in enumerate(clips):
-        x = small(f); d = np.abs(np.diff(x, axis=0)).mean((1, 2)); w = d[12:120]; k = 12 + int(np.argmax(w)); assert d[k] > 9, f'{f}: the moment it starts playing was not found (hold At at a different shot for a second, then Go)'
+        x = small(f); d = np.abs(np.diff(x, axis=0)).mean((1, 2)); still = [j for j in range(12, min(120, len(d))) if d[j] > 9 and d[j - 10:j].max() < 1]; k = still[0] if still else 12 + int(np.argmax(d[12:120])); assert d[k] > 9, f'{f}: the moment it starts playing was not found (hold At at a different shot for a second, then Go)'
         first = k + 1; idle = [j for j in range(first + 6, len(x) - 1) if d[j - 6:j + 1].max() < .02]
         P.append(dict(f=f, at=at, x=x, first=first, n=len(x) - first)); print(f'{os.path.basename(f)}: starts at frame {first}, {(len(x) - first) / FPS:.1f} s of the skit, longest freeze {longest(d[first:]) / FPS:.2f} s')
     parts, frm = [], 0
