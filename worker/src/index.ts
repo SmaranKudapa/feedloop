@@ -137,9 +137,11 @@ async function tick(): Promise<boolean> {
   }
 
   // approved posts arrive as scheduled with no time yet -> give them the next slot
-  const { data: unslotted } = await db.from('posts').select('id,channel_id,series_id').eq('status', 'scheduled').is('scheduled_for', null);
+  const { data: unslotted } = await db.from('posts').select('id,channel_id,series_id,after:spec->custom->after').eq('status', 'scheduled').is('scheduled_for', null);
   for (const p of unslotted ?? []) {
-    const ch = byId.get(p.channel_id);
+    const ch = byId.get(p.channel_id), after = Number((p as any).after ?? 0);
+    // "let others go first" (spec.custom.after): no date until that many videos of the channel are out
+    if (ch && after > 0) { const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', ch.id).eq('status', 'published'); if ((count ?? 0) < after) continue; }
     if (ch) await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString() }).eq('id', p.id);
   }
 
