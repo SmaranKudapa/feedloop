@@ -295,6 +295,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // Moo News is planned from a real story found on the web (news/store.ts)
     if (channelFamily(channel) === NEWS_FAMILY) {
       const r = await planNews(channel, post, run);
+      if ((r.spec.custom as any)?.edited) { await run.ok(`Changed "${r.idea.title}" the way you asked`, { title: r.idea.title, caption: r.idea.caption }); return r; }
       await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
       return r;
     }
@@ -432,7 +433,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
   } catch (e) {
-    if (isFilmPause(e) || isStudioWait(e)) await run.ok((e as Error).message); else await run.fail(e);
+    if (isFilmPause(e) || isStudioWait(e) || (e as any)?.name === 'NotChanged' /* the owner is told why (news/edits.ts) */) await run.ok((e as Error).message); else await run.fail(e);
     throw e;
   }
 }

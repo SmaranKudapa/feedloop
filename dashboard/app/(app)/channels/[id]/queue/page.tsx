@@ -6,11 +6,11 @@ import { EditComic, PostButtons, UseIteration } from '@/components/client';
 import { Icon } from '@/components/icons';
 import { Empty, Fold } from '@/components/ui';
 
-/** Videos that can be changed shot by shot after they are made (worker/src/toon). */
-const EDITABLE = 'toon';
+/** Videos that can be changed shot by shot after they are made (worker/src/toon, worker/src/news/edits.ts), and what the panel says for them. */
+const EDITABLE: Record<string, { example?: string; promise?: string }> = { toon: {}, news: { example: 'Make him angrier at the desk', promise: 'Everything you didn’t mention stays the same.' } };
 
-function PostRow({ p, tz, editable }: { p: Post; tz: string; editable: boolean }) {
-  const changing = editable && !!p.video_url && ['queued', 'ideating', 'rendering'].includes(p.status);
+function PostRow({ p, tz, words }: { p: Post; tz: string; words?: { example?: string; promise?: string } }) {
+  const editable = !!words, changing = editable && !!p.video_url && ['queued', 'ideating', 'rendering'].includes(p.status);
   const tries = [...(p.iterations ?? [])].sort((a, b) => a.attempt - b.attempt);
   const pubs = p.publications ?? [];
   const more = p.idea?.why_viral || p.review || tries.length > 0 || (p.title && p.prompt);
@@ -36,7 +36,7 @@ function PostRow({ p, tz, editable }: { p: Post; tz: string; editable: boolean }
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
       <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} editable={['katha_film', 'ithihasa_short', 'ithihasa_episode'].includes(p.spec?.template ?? '')} />
-      {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditComic postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} />}
+      {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditComic postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} {...words} />}
       {more && (
         <details className="iters">
           <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} ${tries.some((t) => t.issues.length) ? 'rejected' : 'earlier'} version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
@@ -68,16 +68,16 @@ export default async function Queue({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const [channel, all] = await Promise.all([getChannel(id), getPosts(id)]);
   if (!channel) return null;
-  const posts = all.slice(0, 100), editable = formatFamilyOf(channel) === EDITABLE;
+  const posts = all.slice(0, 100), words = EDITABLE[formatFamilyOf(channel)];
   const order = ['awaiting_approval', 'failed', 'publishing', 'rendering', 'ideating', 'scheduled', 'queued'];
   const upcoming = posts.filter((p) => order.includes(p.status)).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || +new Date(a.scheduled_for ?? 0) - +new Date(b.scheduled_for ?? 0));
   const done = posts.filter((p) => p.status === 'published' || p.status === 'rejected');
   return (
     <div className="stack">
       <h2 className="sr-only">Up next</h2>
-      {upcoming.length ? <ul className="qlist">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} editable={editable} />)}</ul>
+      {upcoming.length ? <ul className="qlist">{upcoming.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} words={words} />)}</ul>
         : <Empty icon="queue">Nothing queued. Turn on Autopilot or make a video on HQ.</Empty>}
-      {done.length > 0 && <Fold title="Posted" icon="check" meta={done.length}><ul className="qlist">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} editable={editable} />)}</ul></Fold>}
+      {done.length > 0 && <Fold title="Posted" icon="check" meta={done.length}><ul className="qlist">{done.map((p) => <PostRow key={p.id} p={p} tz={channel.timezone} words={words} />)}</ul></Fold>}
     </div>
   );
 }

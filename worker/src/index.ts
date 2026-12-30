@@ -25,6 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
 import { undoEdit } from './katha/edits.js';
+import { undoNewsEdit } from './news/edits.js';
 import { isFilmPause } from './katha/store.js';
 import { HELD_BY, isDrawPause, wakeDrawn } from './render/toon/remote.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
@@ -228,6 +229,7 @@ async function tick(): Promise<boolean> {
         else if (isDrawPause(e)) await db.from('posts').update({ status: 'rendering', locked_by: HELD_BY }).eq('id', post.id); // other machines draw it (render/toon/remote.ts)
         else if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
         else if (await undoEdit(post.id, msg).catch(() => false)) { /* the owner's change failed: the version from before is back */ }
+        else if (await undoNewsEdit(post.id, e).catch(() => false)) { /* the same for Moo News */ }
         else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
     }

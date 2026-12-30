@@ -5,7 +5,7 @@ Every line is acted: "tone" says how to say it ("quiet, slow, like bad news").
 
   python3 tts_moo.py job.json out_dir
 
-job.json = { "voice": "Aiden", "lines": [ { "text", "tone", "speed": 1.08, "cut": false, "sounds": {"lead": "led"} } ] }
+job.json = { "voice": "Aiden", "lines": [ { "text", "tone", "speed": 1.08, "cut": false, "sounds": {"lead": "led"}, "seed": 3 } ] }   (seed: which reading; left out = the line's number)
 Writes out_dir/line-<n>.wav (24 kHz mono) and prints { "lines": [ { "dur", "cutAt", "words": [[word, t0, t1]] } ] }.
 
 - The model improvises, so every line is heard back (faster-whisper): words missing, added or mumbled, far too long, or a pause in a wrong place,
@@ -179,7 +179,7 @@ def main():
             say = re.sub(r'[\W_]*$', '.', say)
         best, syl = None, syllables(text)
         for k in range(TRIES):
-            torch.manual_seed(1000 * k + n)
+            torch.manual_seed(1000 * k + item.get('seed', n))
             w, sr = m.generate_custom_voice(text=say, language='English', speaker=job.get('voice', 'Aiden'), instruct=f"A natural, realistic storyteller telling a friend a true story, quick pace. Say it {item.get('tone') or 'plain, matter-of-fact'}.")
             a = trim(np.asarray(w[0], np.float32).squeeze())
             if len(a) < SR * 0.2:

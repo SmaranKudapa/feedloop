@@ -3,6 +3,7 @@
  * then looks at a picture of every shot and fixes what is wrong before anything is rendered.
  * The facts come from the article; the jokes are ours. A story is never used twice.
  */
+import { planEdit } from './edits.js';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +69,7 @@ async function stories(channel: Channel, used: Awaited<ReturnType<typeof history
 }
 
 const obj = { type: 'object' }, list = { type: 'array', items: obj };
-const planSchema = (o: { fix?: boolean } = {}) => ({ type: 'object', required: [...(o.fix ? ['good'] : []), 'why', 'jokes', 'title', 'caption', 'hashtags', 'concept', 'why_viral', 'predicted_score', 'headline', 'fact', 'facts', 'cast', 'props', 'shots'], properties: {
+export const planSchema = (o: { fix?: boolean } = {}) => ({ type: 'object', required: [...(o.fix ? ['good'] : []), 'why', 'jokes', 'title', 'caption', 'hashtags', 'concept', 'why_viral', 'predicted_score', 'headline', 'fact', 'facts', 'cast', 'props', 'shots'], properties: {
   ...(o.fix ? { good: { type: 'string', description: 'what you changed after looking at the pictures, or "nothing"' } } : {}),
   why: { type: 'object', required: ['question', 'answer', 'line'], properties: { question: { type: 'string', description: 'what every viewer asks: why on earth did they do that, or how could that work' }, answer: { type: 'string', description: 'the true reason, from the facts' }, line: { type: 'string', description: 'the exact line of this script that tells the viewer, word for word' } } },
   jokes: { type: 'array', items: { type: 'object', required: ['kind', 'setup', 'turn', 'why_funny', 'see'], properties: { kind: { type: 'string', enum: GAGS }, setup: { type: 'string', description: 'what we see and hear, and what it makes us expect' }, turn: { type: 'string', description: 'the picture or the few words that break it' }, why_funny: { type: 'string' }, see: { type: 'string', description: 'the id of the one thing the viewer has to notice to laugh; it is big in the picture for a second' } } }, description: 'the one big joke before the newspaper (a second only if it is small and on the same thread), really built in the shots tagged with its kind' },
@@ -160,6 +161,7 @@ async function coldRead(plan: NewsPlan, meta: Meta, run: Run): Promise<string[]>
 
 /** The next episode. `redo` = the reviewer turned the last try down: same story, the plan fixed. */
 export async function planNews(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
+  const changed = redo ? null : await planEdit(channel, post, run); if (changed) return changed; // the owner's change to a finished video
   const used = await history(channel, post.id), before = redo && newsOf(redo.spec), lessons = await lessonsFor(channel, FORMAT);
   const brief = post.origin === 'user' ? post.prompt : null;
   const pool = before ? [] : brief ? [] : await stories(channel, used, post, run);
