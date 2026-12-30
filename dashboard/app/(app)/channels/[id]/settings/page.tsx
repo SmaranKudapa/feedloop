@@ -22,7 +22,7 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
     <div className="stack narrow">
       <section className="panel switches" aria-label="On and off">
         <div><FlagSwitch channelId={id} flag="autopilot" value={channel.autopilot} label="Autopilot" /><Info id="i-auto" title="Autopilot">On: videos are made and posted on schedule by themselves. Off: only videos you ask for get made.</Info></div>
-        <div><ReviewerSwitch channelId={id} value={reviewerOn(channel)} /><Info id="i-rev" title="Reviewer">On: an AI checks every video and has bad ones remade. Off: finished videos go straight to the queue, unchecked.</Info></div>
+        {formatFamilyOf(channel) === 'ithihasa' ? <div><span>Script reviewer</span><Info id="i-rev" title="Script reviewer">Every script is checked before it is filmed: true to the texts, no continuity errors, nothing missing, easy to follow. Finished films are never turned down.</Info></div> : <div><ReviewerSwitch channelId={id} value={reviewerOn(channel)} /><Info id="i-rev" title="Reviewer">On: an AI checks every video and has bad ones remade. Off: finished videos go straight to the queue, unchecked.</Info></div>}
         <div><FormatMode channelId={id} value={singleFormatOf(channel)} formats={soloChoices.map((f) => ({ id: f.id, label: f.label }))} /><Info id="i-mode" title="Format mode">Mix: several formats, and the Format Lab invents new ones. Solo: every video uses one format, and idea themes are tested instead.</Info></div>
       </section>
       <Fold title="Instructions" icon="rules" meta={instructions.house.length ? `${instructions.house.length} rules` : undefined}><InstructionsForm channelId={id} value={instructions} /></Fold>

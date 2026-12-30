@@ -32,6 +32,8 @@ export async function reviewScript(o: ScriptToRead): Promise<ScriptReview> {
 - everything promised in the title or the first shot is kept;
 - whoever speaks or is spoken to is in the picture at that moment or was shown just before; whoever leaves or arrives is seen doing it;
 - every thing somebody uses is there before they use it, and is in one place at a time: in whose hand, on which side, whole or broken, from shot to shot;
+- one new person at a time: a name card only for somebody the words name or whose part is plain from the picture, and a vision or memory shows only the people the words speak of;
+- what falls, flies or runs across a cut goes on from where it was, over the same ground and under the same sky;
 - the place, the time of day, the clothes and who stands where follow from one shot to the next, unless the script says it changes;
 - what is said and what is shown at the same moment agree, with the same numbers and names.
 

@@ -10,7 +10,7 @@ import { askJSON } from '../llm.js';
 import { episodeText, FORMAT_EPISODE, type IthihasaEpisode } from './plan.js';
 
 /** What is kept about each chapter in the post (spec.custom.ithihasa.chapters). */
-export interface ChapterState { done?: boolean; tries?: number; resume?: string; problems?: string[]; film?: string; score?: string; thumb?: string; sheet?: string; seconds?: number; critic?: number }
+export interface ChapterState { done?: boolean; /** what the owner wants changed (true once it is on its way) */ edit?: string | boolean; tries?: number; resume?: string; problems?: string[]; film?: string; score?: string; thumb?: string; sheet?: string; seconds?: number; critic?: number }
 const ff = (args: string[]) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
 export const secondsOf = (file: string) => Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim());
 

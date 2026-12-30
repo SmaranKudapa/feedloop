@@ -11,14 +11,17 @@ import { instructionsFor } from '../instructions.js';
 import { lessonsFor } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import type { ChapterState } from './cut.js';
-import { chapterPlan, chapterRange, episodeText, scriptText } from './plan.js';
+import { askJSON } from '../llm.js';
+import { chapterPlan, chapterRange, episodeText, scriptText, type IthihasaLine } from './plan.js';
+import { MOODS } from './voices.js';
 import { libraryOf, moduleName, needed } from './library.js';
 import { channelFilms, looksFor } from './series.js';
 import { report } from '../health.js';
 import { episodeOf, planOf, settingsOf } from './store.js';
 
 export const LOCK = 'film', MAX_TRIES = 3, STALE_H = 9;
-export interface FilmBrief { post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[];
+/** edit: the owner asked for one thing to be changed in a finished film: only that is done, fast (no critic, no new thumbnail). */
+export interface FilmBrief { edit?: boolean; post: string; channel: string; title: string; try: number; plan: any; voice: string; speed: number; rules: string; lessons: string[]; resume?: string; problems?: string[];
   /** a chapter of a weekly episode (wide picture); before: the finished chapters' code and pictures, so people, places and props stay the same */
   chapter?: { i: number; n: number; /** seconds it runs */ sec: { min: number; max: number }; title: string; question: string; where: string; change: string; view: string; look: string; motif: string; set_piece: string; joke: string; outline: string; before: { i: number; state: string }[] };
   /** a part of a series: how its people, places and things looked before, and the finished films of earlier parts to copy them from */
@@ -36,9 +39,9 @@ export async function handOver(channel: Channel, post: Post, title: string, spec
   const file = process.env.FILM_BRIEF, out = process.env.GITHUB_OUTPUT; if (!file || !out) throw new Error('Ithihasa films are made in their own GitHub job; this worker is running somewhere else.');
   const e = (spec.custom as any).ithihasa, ep = episodeOf(spec);
   if (ep) return handChapter(channel, post, title, spec);
-  const plan = planOf(spec), tries = Number(e.tries ?? 0) + 1;
-  const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems, ...(plan ? await earlier(post, scriptText(plan)) : {}) };
-  must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, tries } } } }).eq('id', post.id));
+  const plan = await spokenToo(channel, post, planOf(spec), e.edit), tries = Number(e.tries ?? 0) + 1;
+  const brief: FilmBrief = { post: post.id, channel: channel.name, title, try: tries, plan, edit: !!e.edit, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: e.resume, problems: e.problems, ...(plan ? await earlier(post, scriptText(plan)) : {}) };
+  must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec: { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, plan, tries, ...(e.edit ? { edit: true } : {}) } } } }).eq('id', post.id));
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(brief)); appendFileSync(out, 'film=true\n');
   const run = await Run.start('renderer', channel.id, post.id, `Sending "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`);
   await run.ok('The narrator, the director and the critic are at work. A film takes a few hours.'); return true;
@@ -53,14 +56,21 @@ async function handChapter(channel: Channel, post: Post, title: string, spec: Si
   const e = (spec.custom as any).ithihasa, ep = episodeOf(spec)!, st = (e.chapters ?? ep.chapters.map(() => ({}))) as ChapterState[], i = st.findIndex((c) => !c.done);
   if (i < 0 && !e.cover) return give(post, spec, { post: post.id, channel: channel.name, title, try: 1, plan: null, voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: [], cover: { series: ep.series?.title ?? '', part: ep.series?.part ?? 1, hook: spec.hook, story: `${ep.story}\nHero: ${ep.hero}\nThe grand scene: ${ep.set_piece}\nThe object that returns: ${ep.motif}\n\n${episodeText(ep)}`, before: st.flatMap((x, k) => (x.done && x.resume ? [{ i: k, state: x.resume }] : [])) } });
   if (i < 0) { const n = Number(e.recuts ?? 0) + 1; if (n > 3) throw new Error('Cutting the finished chapters together failed three times. The chapters are kept.'); return give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, recuts: n } } } as SimSpec, { post: post.id, channel: channel.name, title, try: n, plan: null, voice: e.voice, speed: e.speed, rules: '', lessons: [], recut: true }); }
-  const c = ep.chapters[i], tries = Number(st[i].tries ?? 0) + 1;
+  const c = await spokenToo(channel, post, ep.chapters[i], st[i].edit), tries = Number(st[i].tries ?? 0) + 1; ep.chapters[i] = c; if (typeof st[i].edit === 'string') st[i].edit = true;
   const brief: FilmBrief = {
-    post: post.id, channel: channel.name, title, try: tries, plan: chapterPlan(ep, i), voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: st[i].resume, problems: st[i].problems,
+    post: post.id, channel: channel.name, title, try: tries, edit: !!st[i].edit, plan: chapterPlan(ep, i), voice: e.voice, speed: e.speed, rules: instructionsFor('reviewer', channel, { format: getFormat(spec.template) }), lessons: (await lessonsFor(channel, spec.template)).map((l) => l.rule), resume: st[i].resume, problems: st[i].problems,
     ...(await earlier(post, `${episodeText({ ...ep, chapters: [c] })}`, i)),
     chapter: { i, n: ep.chapters.length, sec: chapterRange(ep.minutes ?? ep.chapters.length, ep.chapters.length), title: c.title, question: c.question, where: c.where, change: c.change, view: c.view, look: ep.look, motif: ep.motif, set_piece: ep.set_piece, joke: ep.comedy, outline: ep.chapters.map((x, k) => `${k + 1}. ${x.title}: ${x.purpose} (${x.where}; its own view: ${x.view}) Ends on: ${x.ends_on}`).join('\n'), before: st.flatMap((x, k) => (x.done && x.resume && k !== i ? [{ i: k, state: x.resume }] : [])) },
   };
-  st[i] = { ...st[i], tries }; await give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, chapters: st } } } as SimSpec, brief);
+  st[i] = { ...st[i], tries }; await give(post, { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, plan: ep, chapters: st } } } as SimSpec, brief);
   const run = await Run.start('renderer', channel.id, post.id, `Sending chapter ${i + 1} of ${ep.chapters.length} of "${title}" to the film studio${tries > 1 ? ` (try ${tries})` : ''}`); await run.ok(`"${c.title}": the narrator, the director and the critic are at work.`); return true;
+}
+/** The owner's note may be about what is said or how: then those lines change in the script, and only they are spoken again (ithihasa/voice.ts). */
+async function spokenToo<P extends { lines: IthihasaLine[] } | null>(channel: Channel, post: Post, plan: P, note: unknown): Promise<P> {
+  if (!plan || typeof note !== 'string') return plan;
+  const r = await askJSON<{ lines: { line: number; text: string; mood: string; how: string }[] }>(`The owner watched a finished film and wants this changed: "${note}"\n\nITS SPOKEN LINES:\n${plan.lines.map((l, i) => `${i}. ${l.who ?? 'narrator'}${l.mood ? `, ${l.mood}` : ''}${l.how ? ` (${l.how})` : ''}: "${l.text}"`).join('\n')}\n\nWhich lines have to be spoken differently for this: other words, another feeling or another way of saying it? Mostly none, because the note is about the picture; then answer with an empty list. Change as little as possible, stay true to the story, never use a whisper.`,
+    { type: 'object', required: ['lines'], properties: { lines: { type: 'array', items: { type: 'object', required: ['line', 'text', 'mood', 'how'], properties: { line: { type: 'number' }, text: { type: 'string' }, mood: { type: 'string', enum: MOODS }, how: { type: 'string' } } } } } }, `You keep the scripts of "${channel.name}".`, 2000, { channelId: channel.id, postId: post.id, agent: 'ideator' });
+  return { ...plan, lines: plan.lines.map((l, i) => { const n = r.lines.find((x) => x.line === i && x.text.trim()); return n ? { ...l, text: n.text.trim(), mood: n.mood, how: n.how } : l; }) };
 }
 async function give(post: Post, spec: SimSpec, brief: FilmBrief): Promise<boolean> {
   must(await db.from('posts').update({ status: 'rendering', locked_by: LOCK, updated_at: new Date().toISOString(), spec }).eq('id', post.id));
@@ -93,7 +103,7 @@ export async function sendBack(postId: string, note: string): Promise<string | n
   if (ep) {
     const st = [...((e.chapters ?? []) as ChapterState[])], want = chaptersMeant(note, e.starts ?? ep.chapters.map((_, i) => i * 70)); if (!want.length) return 'Say when it happens (like 2:14) or in which chapter.';
     if (st.some((c, i) => !c.film && !want.some((w) => w.chapter === i))) return 'The single chapters of this episode are not kept any more.';
-    for (const w of want) st[w.chapter] = { ...st[w.chapter], done: false, tries: 0, problems: [say(w.at)] }; more = { chapters: st, recuts: 0 };
-  } else { if (!e.resume) return 'The saved work of this film is gone.'; more = { tries: 0, problems: [say()] }; }
+    for (const w of want) st[w.chapter] = { ...st[w.chapter], done: false, tries: 0, edit: note.trim(), problems: [say(w.at)] }; more = { chapters: st, recuts: 0 };
+  } else { if (!e.resume) return 'The saved work of this film is gone.'; more = { tries: 0, edit: note.trim(), problems: [say()] }; }
   must(await db.from('posts').update({ status: 'queued', priority: 5, scheduled_for: null, error: null, locked_by: null, spec: { ...p.spec, custom: { ...p.spec.custom, ithihasa: { ...e, ...more } } } }).eq('id', postId)); return null;
 }

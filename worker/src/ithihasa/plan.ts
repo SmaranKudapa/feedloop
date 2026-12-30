@@ -60,8 +60,8 @@ export interface IthihasaEpisode {
   kind: 'episode'; speakers?: Speaker[]; story: string; epic: string; title_card: string[]; hero: string; wants: string; stakes: string; lesson: string; comedy: string; set_piece: string; look: string; motif: string; ends_on: string;
   chapters: IthihasaChapter[]; sources: IthihasaSource[]; sounds?: { word: string; hindi: string }[]; next: string; /** planned length */ minutes?: number; series?: { title: string; part: number; /** how the part is called when it is not an episode: "Verse 5" */ label?: string } | null;
 }
-/** Per chapter. An episode is acted: the characters carry it with their own voices, the narrator only bridges. talk: the share of an episode with any speech in it; told: the share the narrator may have. */
-export const CHAPTER = { words: [20, 150] as const, lines: [3, 16] as const, shots: [12, 22] as const, talk: 0.6, told: 0.25 };
+/** Per chapter. An episode is a balance of three things (Smaran, Dec 30 2026): what the characters say, what the narrator tells, and what is only shown, with nothing but sounds and music. talk: the share of the time with any speech in it, from .. to; told: the narrator's share, from .. to; the rest has no words. quiet: a chapter has at least one stretch of so many shots in a row without a word. */
+export const CHAPTER = { words: [20, 150] as const, lines: [3, 16] as const, shots: [12, 22] as const, talk: [0.45, 0.62], told: [0.1, 0.25], quiet: 2 } as const;
 /** How many chapters an episode of so many minutes has. Few long chapters: every chapter is a film job of its own. */
 export const chaptersFor = (minutes: number) => Math.min(8, Math.max(5, Math.round((minutes * 60) / 72)));
 /** Seconds one chapter runs: together never shorter than planned, never longer than 10 minutes. */
@@ -92,8 +92,11 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
   const out: string[] = [], n = e.chapters.length, all = e.chapters.reduce((m, c) => m + wordsOf(c.lines), 0);
   const want = chaptersFor(minutesOf(e)), most = (k: number) => Math.round(minutesOf(e) * 60 * k * 2.6); if (n !== want && !(e.minutes == null && n === 6)) out.push(`${n} chapters; an episode of ${minutesOf(e)} minutes has ${want}`);
   const L_ = e.chapters.flatMap((c) => c.lines), told = wordsOf(L_.filter((l) => person(l.who) === NARRATOR)), who = [...new Set(L_.map((l) => person(l.who)).filter((x) => x !== NARRATOR))];
-  if (all > most(CHAPTER.talk) * (1 + slack)) out.push(`too much talk: ${all} words in all, at most ${most(CHAPTER.talk)} (more action, fewer words)`);
-  if (told > most(CHAPTER.told) * (1 + slack)) out.push(`the narrator talks too much: ${told} words, at most ${most(CHAPTER.told)}; let the characters say it or show it`);
+  if (all > most(CHAPTER.talk[1]) * (1 + slack)) out.push(`too much talk: ${all} words in all, at most ${most(CHAPTER.talk[1])} (more action, fewer words)`);
+  if (e.speakers && all < most(CHAPTER.talk[0]) * (1 - slack)) out.push(`too few words: ${all} in all, at least ${most(CHAPTER.talk[0])}; let the people talk more`);
+  if (e.speakers && told < most(CHAPTER.told[0]) * (1 - slack)) out.push(`the narrator is hardly there: ${told} words, at least ${most(CHAPTER.told[0])}; he opens a door now and then, says what no picture can, and tells the lesson`);
+  if (e.speakers) e.chapters.forEach((c, i) => { let run = 0, best = 0; for (const s of c.shots) { run = s.line == null ? run + 1 : 0; best = Math.max(best, run); } if (best < CHAPTER.quiet) out.push(`chapter ${i + 1}: nowhere ${CHAPTER.quiet} shots in a row without a word; show something with only sounds and music`); });
+  if (told > most(CHAPTER.told[1]) * (1 + slack)) out.push(`the narrator talks too much: ${told} words, at most ${most(CHAPTER.told[1])}; let the characters say it or show it`);
   // an episode written before the characters had voices (no speakers) stays as it is
   if (e.speakers) {
     if (all - told < all * 0.5 * (1 - slack)) out.push(`the characters speak only ${all - told} of ${all} words; at least half belongs to them`);

@@ -136,3 +136,16 @@ A thumbnail is a file with one-second shots and no words spoken, drawn with the 
 
 ## Sound
 `score` covers every second: a `bed` under everything (change mood when the story turns; leave a breath of near silence before the climax), and a noise for everything that happens on screen: footsteps, cloth, blows, water, animals, crowd. music.py has `shankh clang twang whizz thud thunder wind crackle waves cheer roar flap heartbeat footstep hoof shimmer riser hit sting`; sound.py `strings pluck pizz wood bell flute drum tak slide whoosh splash bubble crunch rumble burp trumpet`. Calls: `m.music(sound, when, loudness, pan)`, `m.fx(...)`. Noises .1 to .9. The voice is mixed in for you and the music steps back under it.
+
+## The lesson: a flat, graphic picture
+The owner loves the last shot of `films/eye.py` (`last`): while the lesson is told, the picture leaves the solid world and turns into bold flat 2D. A black figure in front of a huge sun (`silhouette`, `sky` with a big low `sun`), its reflection (`mirror`), a paper cut in two or three colours, a painted `scroll`, one shape that turns into another. Few things, big, still or moving slowly, one clear idea that shows what the lesson means. Another idea in every film; it may also come for one breath earlier, where a character understands something. Here painting flat is right.
+
+## What went wrong in earlier films: check for it before you answer
+- A cut never rewinds. What falls, flies or runs is at the same height or further in the next shot, over the same ground, under the same sky. `check` lists what jumps ("after the cut from ..."): mend it unless time passes there.
+- Whoever hangs upside down holds on visibly: toes or feet curled over the front of the branch. Their beard and cloth fall by themselves (the kit does it); keep hands away from the mouth and beard unless they do something there, and then show the mouth.
+- The shadow of a thing on snow is as pale as the other shadows there, never a strong blue.
+- One new person at a time. A name card only for somebody the words name or whose part is plain from the picture; a vision shows only the people the words speak of.
+- A push-in never ends on a picture nobody can read (a wing, leaves): cut before.
+- Something held in a beak or mouth is seen between its two halves, also from the front.
+- Giants keep their real size from frame to frame; wings do not shrink to fold. What lands presses down: the bough dips.
+- A head that matters is never in front of an animal, an eye or a splash of the same size: leave air round the silhouette.

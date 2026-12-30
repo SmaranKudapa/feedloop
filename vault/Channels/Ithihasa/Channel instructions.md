@@ -6,19 +6,19 @@ tags: ["instructions"]
 ---
 # Channel instructions (Ithihasa)
 
-The owner's rules for this channel. Every agent follows them first (the reviewer too). Edit them on the dashboard (channel, Settings, Channel instructions); this note is a copy.
+The owner's rules for this channel. Every agent follows them first. Edit them on the dashboard (channel, Settings, Channel instructions); this note is a copy.
 
 - Three series, each told in order: the Mahabharata, the Ramayana and the Hanuman Chalisa. Never two series on the same day.
 - One long episode a week, on Sunday: strictly the next part of one epic, told from its first part to its last before the other one begins. First the Mahabharata, then the Ramayana. Three Shorts a week: Tuesday (the next part of the Hanuman Chalisa), Thursday and Saturday.
 - No ranking videos, ever.
-- Every video is at least as good as the film about young Bhim in the river. If it isn't, it doesn't go out.
+- Every video is at least as good as the film about young Bhim in the river. The script is checked before it is filmed; a finished film is never turned down.
 - Every video is grand and makes people want to watch all of it: a clear goal, stakes that rise, one epic scene given room and scale, and an ending that pays off.
 - Interesting stories, told well: moments most people don't know, or a side of a famous one they never heard.
-- Long episodes are acted, not told: the characters, men and women, speak to each other in their own voices, and there is as much action as possible in between. They act with their whole voice (they whisper, laugh, break, shout), and names are said the way they sound in India. The narrator only bridges and says the lesson. What somebody says never goes against the text. Shorts may have more narration. Both have the same look.
+- Long episodes are acted, not told: the characters, men and women, speak to each other in their own voices, and there is as much action as possible in between. There is a good balance between narration, what the characters say, and showing without telling, with only sound effects and music. They act with their whole natural voice (they laugh, break, shout, speak low; nobody whispers and no voice ever gets an effect), and names are said the way they sound in India. The narrator comes in where he adds something, and says the lesson. What somebody says never goes against the text. Shorts may have more narration. Both have the same look.
 - One character, one look and one voice in the whole channel: whoever appears in any video, Short or episode, looks, dresses, is called and sounds exactly as in every other one, whichever series it belongs to. Only the story may change them (young, old, wounded, in disguise), and then it says so.
 - No continuity errors at all, in any series: people, clothes, objects, buildings, landscapes and scenes that were shown before are the very same drawing out of the library, never drawn again. A scene that is shown again is that scene, picture for picture.
 - Accurate: follow Valmiki, Vyasa and Tulsidas. When something comes from a later telling, say so. Never invent verses, numbers or quotes.
-- Every video explains a lesson that grows out of what happens in it, said simply, once.
+- Every video explains a lesson that grows out of what happens in it, said simply, once. While it is told, the picture turns into flat, bold 2D, like the archer in front of the big sun at the end of the archery sample; another idea every time.
 - Some comedy in every video, and it has to be really funny: from character and situation, obvious at once, timed well, never random, and never at the expense of the gods.
 - Gods and saints always appear with dignity.
 - Characters look like the Guru Tales figures: real proportions, oval faces, more realistic than cartoony. Everything (people, places, trees, animals, what they hold) is a real 3D shape coloured flat with a thin edge, so it looks 2D. No shiny 3D look, no heavy outlines.

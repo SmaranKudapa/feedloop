@@ -68,7 +68,7 @@ def beard3(s, b, F, X, U, Z, r, m, mo, t):
         for a in A: hi = lerp(-.70 - o, .0, ease(abs(a), .42, 1.25)); y = lerp(hi, -1.02 - o, u); row.append(edge(a, y, .035 + .07 * math.sin(u * math.pi * .7)))
         out.append(row)
     out = np.array(out); inn = out - (out - np.asarray(F(0, -.4, 0))) * .10; b.grid(np.concatenate([out, inn[:, ::-1]], 1), m)
-    T_ = ((0, .62, .50), (.2, .60, .46), (.45, .48, .36), (.7, .30 if pt_ else .40, .24), (.9, .12 if pt_ else .28, .11), (1., .02 if pt_ else .10, .02)
+    T_ = ((0, .62, .50), (.2, .60, .46), (.45, .48, .36), (.7, .30 if pt_ else .40, .24), (.9, .12 if pt_ else .28, .11), (1., .02 if pt_ else .10, .02))
     P = [np.asarray(F(w * u, lerp(-.86, -L, u) - o, lerp(.44, .74, u ** .7)), float) for u, _, _ in T_]; X_, Z_ = [X] * len(P), [Z] * len(P); g = ease(1 - float(U[1]), .35, 1.1)
     if g > 0:  # the head is tipped far over or hangs: hair is soft, it falls towards the ground in a curve, past one side of the face
         us = np.linspace(0, 1, 13); P = np.stack([np.interp(us, [q[0] for q in T_], [q[k] for q in P]) for k in range(3)], 1); T_ = [(u, *(np.interp(u, [q[0] for q in T_], [q[k] for q in T_]) for k in (1, 2))) for u in us]; up_ = max(0., -float(U[1])); C = np.asarray(F(0, 0, 0), float); Q = [P[0]]
