@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
-import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
-import { accountAction, addRef, createUserPost, fixPost, deleteChannel, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, retireChannel, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
+import { useCallback, useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { accountAction, addRef, createUserPost, deleteChannel, editVideo, formatAction, lessonAction, postAction, refAction, runAgentNow, runWorkerNow, retireChannel, setChannelFlag, useIteration, setStrictness, setOverseer, overseerAction, setSingleFormat, setReviewer } from '@/app/actions';
 import type { OverseerKey } from '@/lib/types';
 
 /** Re-fetches server data on an interval so agent progress shows up live. Pauses when the tab is hidden. */
@@ -85,33 +85,35 @@ export function AgentButton({ channelId, type, children }: { channelId: string; 
   );
 }
 
-/** A finished film with something wrong in it: one sentence sends it back. */
-function FixNote({ postId, onDone }: { postId: string; onDone: () => void }) {
-  const [pending, start] = useTransition(), [error, setError] = useState<string | null>(null), [note, setNote] = useState('');
+/** What should be different about this video, in his own words. */
+function EditVideo({ postId, onDone }: { postId: string; onDone: () => void }) {
+  const [state, action, pending] = useActionState(editVideo.bind(null, postId), { error: null as string | null, ok: false });
+  useEffect(() => { if (state.ok) onDone(); }, [state, onDone]);
   return (
-    <form className="fixnote" style={{ width: '100%', marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await fixPost(postId, note); if (r.error) setError(r.error); else onDone(); }); }}>
-      <label className="sr-only" htmlFor={`fix-${postId}`}>What is wrong</label>
-      <textarea id={`fix-${postId}`} rows={2} autoFocus required minLength={8} value={note} onChange={(e) => setNote(e.target.value)} placeholder="2:14 the arrow goes through his arm" />
-      <div className="row" style={{ marginTop: 8 }}><button className="btn primary sm" disabled={pending}>{pending ? 'Sending…' : 'Send back'}</button><button type="button" className="btn ghost sm" onClick={onDone}>Cancel</button></div>
-      {error && <p className="form-error" role="alert">{error}</p>}
+    <form action={action} className="qedit">
+      <textarea name="ask" aria-label="What should change" rows={2} placeholder="Hold the dance longer, and make the sea darker" required minLength={4} autoFocus />
+      <button className="btn primary" disabled={pending}>{pending ? 'Sending…' : 'Change it'}</button>
+      {state.error && <p className="form-error" role="alert">{state.error}</p>}
     </form>
   );
 }
 
-export function PostButtons({ postId, status, hasVideo, fixable = false }: { postId: string; status: string; hasVideo: boolean; fixable?: boolean }) {
-  const [fixing, setFixing] = useState(false);
+export function PostButtons({ postId, status, hasVideo, editable = false }: { postId: string; status: string; hasVideo: boolean; editable?: boolean }) {
   const [pending, start] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const close = useCallback(() => setEditing(false), []);
+  const canEdit = editable && hasVideo && ['scheduled', 'awaiting_approval', 'failed', 'rejected'].includes(status);
   const act = (a: Parameters<typeof postAction>[1]) => start(() => postAction(postId, a));
-  return (
+  return (<>
     <div className="actions">
+      {canEdit && <button className="btn sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit</button>}
       {(status === 'scheduled' || status === 'awaiting_approval') && <button className="btn sm" disabled={pending} onClick={() => act('publish_now')}>Post now</button>}
-      {fixable && !fixing && (status === 'scheduled' || status === 'awaiting_approval') && <button className="btn sm" onClick={() => setFixing(true)}>Fix something</button>}
       {status === 'failed' && <button className="btn sm" disabled={pending} onClick={() => act('retry')}>{hasVideo ? 'Retry posting' : 'Retry'}</button>}
       {status === 'scheduled' && <button className="btn ghost sm" disabled={pending} onClick={() => act('reject')}>Don’t post</button>}
       {(status === 'queued' || status === 'rejected' || status === 'failed') && <button className="btn ghost sm" disabled={pending} onClick={() => act('delete')}>Remove</button>}
-      {fixing && <FixNote postId={postId} onDone={() => setFixing(false)} />}
     </div>
-  );
+    {canEdit && editing && <EditVideo postId={postId} onDone={close} />}
+  </>);
 }
 
 export function AddRef({ channelId }: { channelId: string }) {

@@ -13,7 +13,7 @@ tags: ["how-it-works"]
 The only reviewer (`worker/src/ithihasa/script-review.ts`). It reads the script before anything is drawn, and nothing is filmed until it passes. Four readers at the same time: a scholar opens the source texts (accuracy); the keeper of the series holds it against the story map, the memory and all characters of the channel (continuity); an editor goes through a checklist (is everything in it: setup and payoff, who is where, what is in whose hand, from shot to shot); somebody who never heard the story says whether they follow, laugh and stay. The writer mends it and it is read again. After two full readings only the points that are still open are looked at, and it never blocks a film for good: after the last round the best version is filmed and what is still open is written in the activity log.
 
 ## Changing something in a finished film
-Queue, open the film, "Fix something", and say what is wrong ("0:44 the branch jumps up", "Drona sounds bored at 0:12"). It goes back with its code and voices; only that is changed, without critic or new thumbnail. If the note is about what is said, only those lines are spoken again. Of an episode only the chapters you mean are made again, then it is cut together anew.
+Queue, "Edit", and say what is wrong ("0:44 the branch jumps up", "Drona sounds bored at 0:12"). It goes back with its code and voices; only that is changed, without critic or new thumbnail. If the note is about what is said, only those lines are spoken again. Of an episode only the chapters you mean are made again, then it is cut together anew.
 
 ## What keeps a series one story
 `worker/src/ithihasa/series.ts`, for the weekly episodes and for the Hanuman Chalisa Shorts alike:

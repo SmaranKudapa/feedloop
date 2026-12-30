@@ -153,16 +153,32 @@ export async function postAction(postId: string, action: PostAction) {
   refresh();
 }
 
-/** The owner saw something wrong in a finished film that is not out yet: it goes back with his words. */
-export async function fixPost(postId: string, note: string): Promise<{ error: string | null }> {
+/**
+ * "Edit": change a finished film in plain words. Only the shots it is about are redrawn (worker/src/katha/edits.ts); the reviewer checks it,
+ * and the video as it is now stays until the new one passes.
+ */
+export async function editVideo(postId: string, _: unknown, f: FormData): Promise<{ error: string | null; ok: boolean }> {
   await guard();
-  const text = note.trim().slice(0, 1500); if (text.length < 8) return { error: 'Say what is wrong.' };
-  if (!isDemo) {
-    const { data: p } = await db().from('posts').select('channel_id,episode,spec').eq('id', postId).single(); if (!p) return { error: 'This video is gone.' };
-    const q = p as { channel_id: string; spec: any }; if (q.spec?.custom?.ithihasa?.episode && !/\b\d{1,2}:[0-5]\d\b|\bchapter\s+\d/i.test(text)) return { error: 'Say when it happens, like 2:14.' };
-    must(await db().from('commands').insert({ channel_id: q.channel_id, type: 'retry_post', payload: { post_id: postId, note: text } })); void kickWorker();
+  const ask = str(f, 'ask').slice(0, 2000);
+  if (ask.length < 4) return { error: 'Say what should change.', ok: false };
+  if (isDemo) return { error: null, ok: true };
+  const { data } = await db().from('posts').select('status,video_url,channel_id,template:spec->>template').eq('id', postId).single();
+  const p = data as { status: string; video_url: string | null; channel_id: string; template: string | null } | null;
+  // Ithihasa: it goes back to its film job with his words (sendBack in worker/src/ithihasa/film.ts); of an episode only the chapters he means
+  if (p?.video_url && p.template?.startsWith('ithihasa_') && ['scheduled', 'awaiting_approval', 'failed'].includes(p.status)) {
+    if (p.template === 'ithihasa_episode' && !/\b\d{1,2}:[0-5]\d\b|\bchapter\s+\d/i.test(ask)) return { error: 'Say when it happens, like 2:14.', ok: false };
+    must(await db().from('commands').insert({ channel_id: p.channel_id, type: 'retry_post', payload: { post_id: postId, note: ask.slice(0, 1500) } }));
+    void kickWorker(); refresh(); return { error: null, ok: true };
   }
-  refresh(); return { error: null };
+  if (!p?.video_url || p.template !== 'katha_film' || !['scheduled', 'awaiting_approval', 'failed', 'rejected'].includes(p.status)) return { error: 'This video can’t be changed any more.', ok: false };
+  const key = `katha:post:${postId}`;
+  must(await db().from('worker_state').upsert({ key, value: { ask, was: p.status }, updated_at: now() }).select('key'));
+  // only if it hasn't started going out in the meantime
+  const moved = must(await db().from('posts').update({ status: 'queued', priority: 20, error: null }).eq('id', postId).eq('status', p.status).select('id')) as { id: string }[];
+  if (!moved.length) { await db().from('worker_state').delete().eq('key', key); return { error: 'It is being posted right now.', ok: false }; }
+  void kickWorker();
+  refresh();
+  return { error: null, ok: true };
 }
 
 export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format') {

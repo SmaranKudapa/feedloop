@@ -31,10 +31,10 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         </p>
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
-      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} fixable={!!(p.spec as any)?.custom?.ithihasa} />
+      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} editable={['katha_film', 'ithihasa_short', 'ithihasa_episode'].includes(p.spec?.template ?? '')} />
       {more && (
         <details className="iters">
-          <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} rejected version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
+          <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} earlier version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>
           <div className="iters-body">
             {p.title && p.prompt && <p><b>Brief</b> {p.prompt}</p>}
             {p.idea?.why_viral && <p><b>Why</b> {p.idea.why_viral}</p>}

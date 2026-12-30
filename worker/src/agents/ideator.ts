@@ -12,6 +12,7 @@ import { planClip } from '../clips/store.js';
 import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
 import { planIthihasa } from '../ithihasa/store.js';
+import { askedFor } from '../katha/edits.js';
 import { isFilmPause, planFilm } from '../katha/store.js';
 import { planToon } from '../toon/store.js';
 import { kindFits, kindOf, KIND_IDS, pickKind, type Kind } from '../studio/kinds.js';
@@ -268,7 +269,8 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     }
     // katha films are directed shot by shot, over several runs when needed (katha/store.ts)
     if (channelFamily(channel) === KATHA_FAMILY) {
-      const r = await planFilm(channel, post, run);
+      const asked = await askedFor(post.id), r = await planFilm(channel, post, run);
+      if (asked) { await run.ok(`Changed "${r.idea.title}" the way you asked: "${asked}"`, { title: r.idea.title, caption: r.idea.caption }); return r; }
       await run.ok(`Finished directing "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
       return r;
     }

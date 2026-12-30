@@ -137,7 +137,7 @@ const schema = {
  * then the format's design, then the engine family); this function only adds the video's own facts and the
  * checklist. Nothing about taste is written here: "how much text" etc. is the channel's call.
  */
-export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness; recent?: string[] }): string {
+export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness; recent?: string[]; asked?: string }): string {
   const { spec } = a;
   const fmt = getFormat(spec.template);
   const fam = familyFor(fmt?.family, channel);
@@ -152,7 +152,7 @@ Image 1: ${[STORY_FAMILY, NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMI
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
-ENGINE NOTES FOR REVIEWING (by design, never flag): on screen the engine draws ${r.text}.${r.notRandom ? ` ${r.notRandom}` : ''}${r.extra ? ` ${r.extra}` : ''}${mascot}${a.allows.length ? `\n\nTHE OWNER SAID THESE ARE FINE (never flag them again): ${a.allows.map((x) => x.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}
+ENGINE NOTES FOR REVIEWING (by design, never flag): on screen the engine draws ${r.text}.${r.notRandom ? ` ${r.notRandom}` : ''}${r.extra ? ` ${r.extra}` : ''}${mascot}${a.allows.length ? `\n\nTHE OWNER SAID THESE ARE FINE (never flag them again): ${a.allows.map((x) => x.rule.replace(/^Fine by the owner:\s*/i, '')).join(' | ')}` : ''}${a.asked ? `\n\nTHE OWNER ASKED FOR THIS CHANGE after watching the version before: """${a.asked}"""\nCheck that it is there: when it isn't, that is a blocker. What he asked for is never a problem, whatever the rules say.` : ''}
 
 THIS VIDEO
 - Format: ${fmt?.label ?? spec.template} — ${fmt?.pitch ?? ''}
@@ -197,7 +197,7 @@ export function recentLine(p: { title: string | null; spec: any; status: string;
   return `- ${day} | ${getFormat(s.template)?.label ?? s.template ?? '?'} | "${p.title ?? ''}"${setup ? ` | ${setup}` : ''}`.slice(0, 400);
 }
 
-export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
+export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; postId?: string; asked?: string }): Promise<Verdict> {
   const { spec } = args;
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);

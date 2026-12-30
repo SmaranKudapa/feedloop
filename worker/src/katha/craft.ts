@@ -24,6 +24,7 @@ export const STARTER_RULES = [
   'Impact frames on the real hits only.',
   'The music is South Indian, led by drums, on one steady beat that never breaks. Notes keep the rhythm of the drums. No drum spam.',
   'The urumi groan is smooth, and sounds on the big moments, like somebody growing.',
+  'The description (caption) of every video names the characters in it and the famous event by the names people search for, with common other names, the place and the source. First one or two punchy lines, then these names in natural sentences, never a bare list of keywords.',
 ];
 
 export const CRAFT = `HOW A FILM IS DIRECTED (learned shot by shot on HANUMAN'S LEAP, the film the owner loves; every film has to be at least that good)
