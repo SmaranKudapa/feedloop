@@ -4,8 +4,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 export interface Speaker { who: string; voice: string }
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const J = JSON.parse(readFileSync(join(ROOT, 'ithihasa/voices.json'), 'utf8')) as { voices: Record<string, { sex: string; like: string }>; people: Record<string, string> };
+const J = JSON.parse(readFileSync(join(ROOT, 'ithihasa/voices.json'), 'utf8')) as { voices: Record<string, { sex: string; like: string }>; people: Record<string, string>; moods: Record<string, string> };
 export const CAST = J.voices;
+export const MOODS = Object.keys(J.moods);
+/** What the acting note says when the script gives none. */
+export const moodNote = (m?: string) => J.moods[m ?? ''] || undefined;
 export const NARRATOR = 'narrator';
 /** One spelling per person: "Bhima " and "bhim" are the same. */
 const SAME: Record<string, string> = { bhima: 'bhim', ram: 'rama', lakshman: 'lakshmana', bharat: 'bharata', arjun: 'arjuna', yudhishthir: 'yudhishthira', ravan: 'ravana', sugriv: 'sugriva', vibhishan: 'vibhishana', angad: 'angada', dronacharya: 'drona', duryodhan: 'duryodhana', dushasana: 'dushasan', vidur: 'vidura', parashurama: 'parshuram', shantanu: 'shantanu', hidimba: 'hidimbi' };
@@ -15,6 +18,6 @@ export function voiceOf(who: string, chosen: Speaker[] = [], before: Speaker[] =
   const p = person(who); if (p === NARRATOR) return NARRATOR; const f = (l: Speaker[]) => l.find((x) => person(x.who) === p && CAST[x.voice])?.voice;
   return J.people[p] ?? f(before) ?? f(chosen) ?? null;
 }
-export const recording = (voice: string) => join(ROOT, 'assets/voices/cast', `${voice}.wav`);
+export const recording = (voice: string, mood = 'calm') => join(ROOT, 'assets/voices/cast', voice, `${MOODS.includes(mood) ? mood : 'calm'}.wav`);
 /** For the writer: the voices there are and who has one already. */
-export const voicesText = (before: Speaker[] = []) => `THE VOICES (every character keeps one voice for the whole series):\n${Object.entries(CAST).map(([k, v]) => `- ${k}: ${v.sex}, ${v.like}. ${Object.entries(J.people).filter(([, x]) => x === k).map(([p]) => p).join(', ')}`).join('\n')}${before.length ? `\nGiven in earlier parts: ${before.map((x) => `${x.who} = ${x.voice}`).join(', ')}` : ''}\nAnybody else who speaks gets the voice that fits them best, in "speakers"; two people who talk with each other never share one.`;
+export const voicesText = (before: Speaker[] = []) => `THE VOICES (every character keeps one voice in every video of the channel):\n${Object.entries(CAST).map(([k, v]) => `- ${k}: ${v.sex}, ${v.like}. ${Object.entries(J.people).filter(([, x]) => x === k).map(([p]) => p).join(', ')}`).join('\n')}${before.length ? `\nGiven in earlier videos: ${before.map((x) => `${x.who} = ${x.voice}`).join(', ')}` : ''}\nAnybody else who speaks gets the voice that fits them best, in "speakers"; two people who talk with each other never share one.`;

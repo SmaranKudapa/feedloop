@@ -2,14 +2,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { narrate, polishNarration } from '../src/story/voice.js';
-import { NARRATOR, person, recording, voiceOf } from '../src/ithihasa/voices.js';
-const [, , file, out] = process.argv; const j = JSON.parse(readFileSync(file, 'utf8')) as { voice: string; speed: number; sounds: Record<string, string>; speakers?: { who: string; voice: string }[]; lines: { text: string; who?: string; how?: string }[] }; mkdirSync(out, { recursive: true });
+import { NARRATOR, moodNote, person, recording, voiceOf } from '../src/ithihasa/voices.js';
+const [, , file, out] = process.argv; const j = JSON.parse(readFileSync(file, 'utf8')) as { voice: string; speed: number; sounds: Record<string, string>; speakers?: { who: string; voice: string }[]; lines: { text: string; who?: string; mood?: string; how?: string }[] }; mkdirSync(out, { recursive: true });
 const beats = j.lines.map((l, i) => {
   const who = person(l.who), voice = voiceOf(who, j.speakers) ?? 'steady', next = j.lines[i + 1], answers = next && person(next.who) !== NARRATOR && who !== NARRATOR;
   if (who === NARRATOR) return { text: l.text, pause: 0.6 };
-  const ref = recording(voice); if (!existsSync(ref)) throw new Error(`The recording of the voice "${voice}" (${who}) is missing.`);
-  return { text: l.text, pause: answers ? 0.25 : 0.6, ref, how: l.how?.replace(/[()]/g, '').slice(0, 90) || undefined };
+  const ref = recording(voice, l.mood); if (!existsSync(ref)) throw new Error(`The recording of the voice "${voice}" (${who}) is missing.`);
+  return { text: l.text, pause: answers ? 0.25 : 0.6, ref, how: l.how?.replace(/[()]/g, '').slice(0, 90) || moodNote(l.mood) };
 });
-const n = await polishNarration(await narrate(beats, out, { voice: j.voice, speed: j.speed, sounds: j.sounds }));
+const n = await polishNarration(await narrate(beats, out, { voice: j.voice, speed: j.speed, sounds: j.sounds, listen: true }));
 writeFileSync(join(out, 'say.json'), JSON.stringify({ wav: n.wav.split('/').pop(), lines: n.beats.map((b, i) => ({ ...j.lines[i], who: person(j.lines[i].who), start: b.start, dur: b.dur, words: b.words })) }));
 console.log(n.beats.map((b) => b.dur.toFixed(2)).join(' ')); process.exit(0);

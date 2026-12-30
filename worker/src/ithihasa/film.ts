@@ -12,7 +12,7 @@ import { lessonsFor } from '../lessons.js';
 import type { SimSpec } from '../render/types.js';
 import type { ChapterState } from './cut.js';
 import { chapterPlan, chapterRange, episodeText, scriptText } from './plan.js';
-import { looksFor, recordsOf } from './series.js';
+import { channelFilms, looksFor } from './series.js';
 import { report } from '../health.js';
 import { episodeOf, planOf, settingsOf } from './store.js';
 
@@ -43,10 +43,9 @@ export async function handOver(channel: Channel, post: Post, title: string, spec
   await run.ok('The narrator, the director and the critic are at work. A film takes a few hours.'); return true;
 }
 
-/** What the director gets from the earlier parts of the same series. */
+/** What the director gets from every earlier film of the channel. */
 async function earlier(post: Post, script: string): Promise<Pick<FilmBrief, 'looks' | 'past'>> {
-  const { data } = await db.from('posts').select('series_id,episode').eq('id', post.id).single(), me = data as { series_id: string | null; episode: number | null } | null; if (!me?.series_id) return {};
-  const { looks, from } = looksFor(script, (await recordsOf(me.series_id, post.id)).filter((p) => p.record.part < (me.episode ?? 1e9))); return { ...(looks ? { looks } : {}), ...(from.length ? { past: from } : {}) };
+  const { looks, from } = looksFor(script, await channelFilms((post as any).channel_id, post.id)); return { ...(looks ? { looks } : {}), ...(from.length ? { past: from } : {}) };
 }
 /** The next unfinished chapter of a weekly episode. The studio makes one at a time; deliver puts the episode back in line for the next. */
 async function handChapter(channel: Channel, post: Post, title: string, spec: SimSpec): Promise<boolean> {

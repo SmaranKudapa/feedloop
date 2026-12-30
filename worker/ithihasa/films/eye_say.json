@@ -11,77 +11,92 @@
   {
    "text": "The teacher Drona set a wooden bird high in a tree, and called his students.",
    "who": "narrator",
-   "how": ""
+   "how": "",
+   "mood": "calm"
   },
   {
    "text": "There is your target. But do not shoot yet.",
    "who": "drona",
-   "how": "calm, a little amused"
+   "how": "calm, a little amused",
+   "mood": "calm"
   },
   {
    "text": "Yudhishthira. Tell me what you see.",
    "who": "drona",
-   "how": "quiet, testing him"
+   "how": "quiet, testing him",
+   "mood": "calm"
   },
   {
    "text": "I see the tree, the bird, my brothers, and you, teacher.",
    "who": "yudhishthira",
-   "how": "polite, sure of himself"
+   "how": "polite, sure of himself",
+   "mood": "calm"
   },
   {
    "text": "Step aside.",
    "who": "drona",
-   "how": "flat, disappointed"
+   "how": "flat, disappointed",
+   "mood": "calm"
   },
   {
    "text": "The bird! And some very ripe fruit.",
    "who": "bhim",
-   "how": "loud, cheerful, hungry"
+   "how": "loud, cheerful, hungry",
+   "mood": "happy"
   },
   {
    "text": "The bird. And everyone looking at me.",
    "who": "duryodhana",
-   "how": "smug, pleased with himself"
+   "how": "smug, pleased with himself",
+   "mood": "calm"
   },
   {
    "text": "Aside. All of you.",
    "who": "drona",
-   "how": "tired, short"
+   "how": "tired, short",
+   "mood": "calm"
   },
   {
    "text": "Arjuna. What do you see?",
    "who": "drona",
-   "how": "softly, hopeful"
+   "how": "softly, hopeful",
+   "mood": "calm"
   },
   {
    "text": "Only the bird.",
    "who": "arjuna",
-   "how": "very calm, whispering"
+   "how": "very calm, whispering",
+   "mood": "whisper"
   },
   {
    "text": "Then describe it.",
    "who": "drona",
-   "how": "leaning closer, quiet"
+   "how": "leaning closer, quiet",
+   "mood": "calm"
   },
   {
    "text": "I cannot. I see only its head.",
    "who": "arjuna",
-   "how": "very calm, whispering"
+   "how": "very calm, whispering",
+   "mood": "whisper"
   },
   {
    "text": "Shoot.",
    "who": "drona",
-   "how": "sharp, sudden"
+   "how": "sharp, sudden",
+   "mood": "calm"
   },
   {
    "text": "They all had the same bow, and the same bird.",
    "who": "narrator",
-   "how": ""
+   "how": "",
+   "mood": "calm"
   },
   {
    "text": "Only Arjuna let the rest of the world go quiet.",
    "who": "narrator",
-   "how": ""
+   "how": "",
+   "mood": "calm"
   }
  ]
 }

@@ -30,9 +30,11 @@ One episode a week, on Sunday: 8 to 10 minutes in wide picture (some 5 to 6; `le
 
 Finished files are kept in a draft GitHub release (`masters.ts`) until YouTube has them; Feedloop's storage only holds a small preview.
 
-## Voices
+## Characters: one look, one voice, in the whole channel
 
-`worker/ithihasa/voices.json` is the cast: 18 designed voices (no real people), 12 male and 6 female, one short recording each in `worker/assets/voices/cast/`. VoxCPM2 (the engine of the gentle narrator: English and Hindi in one model, so names are said right) speaks every line like that recording, with the acting note of the line. The mouth of whoever speaks moves with the sound by itself (`lips` in `studio.py`).
+Every film, Short or episode, leaves a record (`spec.custom.ithihasa.record`: who is in it, how they look, who speaks with which voice). `channelFilms()` and `cast()` in `series.ts` make one list of all characters of the channel from it. The writer gets that list, a checker holds every new script against it, and the director gets the finished films they were in, with the code that draws them. The best-known sixty are fixed in the kit (`WHO`).
+
+`worker/ithihasa/voices.json` is the cast of voices: 18 designed voices (no real people), 12 male and 6 female, and who has which. Each was recorded once in six moods in ONE take, the way Interdimensional Comics casts its actors (`worker/scripts/cast_voices.py`), so it is the same throat calm, angry, sad, happy, whispering and afraid. VoxCPM2 (the gentle narrator's engine: English and Hindi in one model, so names are said right) speaks every line like the recording of its mood, with the acting note of the line; every line is heard back and said again when a word is wrong. The mouth of whoever speaks moves with the sound by itself (`lips` in `studio.py`).
 
 ## Solid things
 

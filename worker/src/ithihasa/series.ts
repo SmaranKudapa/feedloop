@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { person, voiceOf } from './voices.js';
 import { db, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { channelDir } from '../vault.js';
@@ -52,6 +53,23 @@ export async function recordsOf(seriesId: string | undefined, except?: string): 
   if (error) throw new Error(`Could not read the memory of the series: ${error.message}`);
   return ((data ?? []) as any[]).filter((r) => r.id !== except && r.record).map((r) => ({ id: r.id, status: r.status, record: { ...r.record, part: r.episode ?? r.record.part }, kept: typeof r.kept === 'string' ? r.kept : undefined }));
 }
+/** Every film of the CHANNEL that left a record (Shorts and episodes of all series), oldest first: who looks and sounds how is one memory for the whole channel (owner, Dec 30 2026). */
+export async function channelFilms(channelId: string, except?: string): Promise<Past[]> {
+  const { data, error } = await db.from('posts').select('id,status,record:spec->custom->ithihasa->record,kept:spec->custom->ithihasa->kept').eq('channel_id', channelId).not('spec->custom->ithihasa->record', 'is', null).not('status', 'in', '(failed,rejected)').order('created_at', { ascending: true }).limit(400);
+  if (error) throw new Error(`Could not read the channel's characters: ${error.message}`);
+  return ((data ?? []) as any[]).filter((r) => r.id !== except && r.record).map((r) => ({ id: r.id, status: r.status, record: r.record, kept: typeof r.kept === 'string' ? r.kept : undefined }));
+}
+export interface Known { name: string; who: string; look: string; voice?: string }
+/** One entry per person: how the channel draws them and which voice they have. Two spellings of a name are one person; "young ..." is somebody of their own. */
+export function cast(films: Past[]): Known[] {
+  const all = new Map<string, Known>();
+  for (const { record: r } of films) {
+    for (const p of r.people ?? []) { const k = person(p.name), had = all.get(k); all.set(k, { name: had?.name ?? p.name, who: p.who || had?.who || '', look: p.look || had?.look || '', voice: had?.voice }); }
+    for (const v of r.voices ?? []) { const k = person(v.who), had = all.get(k); all.set(k, { name: had?.name ?? v.who, who: had?.who ?? '', look: had?.look ?? '', voice: had?.voice ?? v.voice }); }
+  }
+  for (const [k, x] of all) x.voice = voiceOf(k, [], x.voice ? [{ who: k, voice: x.voice }] : []) ?? undefined; return [...all.values()];
+}
+export const castText = (films: Past[]) => { const c = cast(films).slice(-120); return c.length ? `THE CHANNEL'S CHARACTERS (viewers know them from any of our videos, Shorts and episodes alike: same look, same clothes and jewels, same thing they carry, same voice, same name; older or younger only when the story says so, and then under a name that says it, like "young Bhim"):\n${c.map((x) => `- ${x.name}${x.who ? `, ${x.who}` : ''}${x.look ? `. Looks: ${x.look}` : ''}${x.voice ? `. Voice: ${x.voice}` : ''}`).join('\n')}` : ''; };
 /** Threads that are still open: every one has an id made of its part and a letter. */
 export function openThreads(past: Past[]): { id: string; what: string }[] {
   const all = past.flatMap((p) => p.record.opened.map((what, i) => ({ id: `${p.record.part}${String.fromCharCode(97 + i)}`, what }))), closed = new Set(past.flatMap((p) => p.record.closed.map((x) => x.trim().toLowerCase())));
@@ -78,7 +96,7 @@ type Meta = { channelId: string; postId: string; agent: 'ideator' };
 /** Writes the record of a finished script. */
 export async function writeRecord(o: { series: string; part: number; key: string; title: string; script: string; past: Past[]; meta: Meta; model?: string }): Promise<PartRecord> {
   const open = openThreads(o.past);
-  const r = await askJSON<Omit<PartRecord, 'part' | 'key' | 'title'>>(`This is the finished script of part ${o.part} of the series "${o.series}": "${o.title}".\n\n${o.script}\n\nThreads that were open before it: ${open.map((t) => `[${t.id}] ${t.what}`).join(' | ') || '(none)'}\n\nWrite the record that the writers and artists of all later parts will rely on. Only what this script really says or shows, nothing from your own knowledge of the epic. "closed": the ids of open threads it pays off.`,
+  const r = await askJSON<Omit<PartRecord, 'part' | 'key' | 'title'>>(`This is the finished script of ${o.series ? `part ${o.part} of the series "${o.series}"` : 'a film of its own on this channel'}: "${o.title}".\n\n${o.script}\n\nThreads that were open before it: ${open.map((t) => `[${t.id}] ${t.what}`).join(' | ') || '(none)'}\n\nWrite the record that the writers and artists of all later films of the channel will rely on, whichever series they belong to. Only what this script really says or shows, nothing from your own knowledge of the epic. "closed": the ids of open threads it pays off.`,
     recordSchema, 'You keep the memory of a long animated series. Exact, short, complete.', 5000, o.meta, o.model ? { model: o.model } : undefined);
   const ids = new Set(open.map((t) => t.id)); return { part: o.part, key: o.key, title: o.title, ...r, closed: r.closed.map((x) => x.replace(/[[\]\s]/g, '').toLowerCase()).filter((x) => ids.has(x)) };
 }
@@ -109,9 +127,10 @@ export async function comingUp(channel: Channel, series: { title: string; id?: s
 // ------------------------------------------------------------------ the check
 export interface Continuity { missing: string[]; breaks: { what: string; fix: string; serious: boolean }[] }
 /** Compares a script with the map and the memory. Somebody who did not write it. */
-export async function continuity(o: { series: string; script: string; map: StoryMap | null; part: MapPart | null; past: Past[]; meta: Meta; model?: string }): Promise<Continuity> {
-  return askJSON<Continuity>(`You check the next part of the long series "${o.series}" before it is filmed.\n\n${o.map && o.part ? `${mapText(o.map, o.part)}\n\n` : ''}${memoryText(o.past)}\n\nTHE NEW SCRIPT\n${o.script}\n\n1. missing: everything from "It must show" and from "It pays off" that a viewer would not really see or hear in this script. A payoff counts only when the viewer notices it: the moment is given room, and one picture, object, gesture or short line brings back where it began (word for word from the list; empty if all of it is there; something the map marks as a later telling or as not in the text may be left out).
+export async function continuity(o: { series: string; script: string; map: StoryMap | null; part: MapPart | null; past: Past[]; /** all films of the channel */ films?: Past[]; meta: Meta; model?: string }): Promise<Continuity> {
+  return askJSON<Continuity>(`You check ${o.series ? `the next part of the long series "${o.series}"` : 'a film of its own (no series: leave "missing" empty and look only at the characters)'} before it is filmed.\n\n${o.map && o.part ? `${mapText(o.map, o.part)}\n\n` : ''}${o.series ? `${memoryText(o.past)}\n\n` : ''}${castText(o.films ?? [])}\n\nTHE NEW SCRIPT\n${o.script}\n\n1. missing: everything from "It must show" and from "It pays off" that a viewer would not really see or hear in this script. A payoff counts only when the viewer notices it: the moment is given room, and one picture, object, gesture or short line brings back where it began (word for word from the list; empty if all of it is there; something the map marks as a later telling or as not in the text may be left out).
 2. breaks: every place where the story does not hold together:
+- somebody of THE CHANNEL'S CHARACTERS looks, dresses, is called or sounds different than in any earlier video, Short or episode;
 - it contradicts what was told, or how somebody or something looks; somebody dead is alive, somebody knows what they cannot know, a thing is in the wrong hands;
 - after its opening moment the story does not pick up where the last part left it, and nothing explains the jump; or the answer to the last part's cliffhanger is missing or comes after the first third;
 - it skips something the viewer needs, or tells what belongs to a later part;
@@ -127,10 +146,10 @@ serious = a faithful viewer would write a comment about it, or somebody new woul
 }
 export const continuityNotes = (c: Continuity) => ({ serious: [...c.missing.map((x) => `the story map wants this in this part, and it is missing: ${x}`), ...c.breaks.filter((b) => b.serious).map((b) => `story break: ${b.what} Mend it like this: ${b.fix}`)], minor: c.breaks.filter((b) => !b.serious).map((b) => `continuity: ${b.what} (${b.fix})`) });
 
-/** For the director: how the people, places and things of this script looked before, and the finished films to copy them from (newest and most shared first, two at most). */
-export function looksFor(script: string, past: Past[]): { looks: string; from: { part: number; title: string; url: string }[] } {
-  const t = ` ${script.toLowerCase()} `, has = (n: string) => n.length > 2 && t.includes(n.toLowerCase()), latest = new Map<string, string>(), count = new Map<number, number>();
-  for (const { record: r } of past) for (const x of [...r.people, ...r.seen]) if (has(x.name) && x.look) { latest.set(x.name, `${x.name}: ${x.look} (part ${r.part})`); count.set(r.part, (count.get(r.part) ?? 0) + 1); }
-  const from = past.filter((p) => p.kept && count.has(p.record.part)).sort((a, b) => (count.get(b.record.part)! - count.get(a.record.part)!) || b.record.part - a.record.part).slice(0, 2).map((p) => ({ part: p.record.part, title: p.record.title, url: p.kept! }));
+/** For the director: how the people, places and things of this script looked in any earlier film of the channel, and the finished films to copy them from (newest and most shared first, three at most). */
+export function looksFor(script: string, films: Past[]): { looks: string; from: { part: number; title: string; url: string }[] } {
+  const t = ` ${script.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `, plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), has = (n: string) => plain(n).length > 2 && (t.includes(` ${plain(n)} `) || t.includes(` ${person(n).replace(/_/g, ' ')} `)), latest = new Map<string, string>(), count = new Map<number, number>();
+  films.forEach(({ record: r }, i) => { for (const x of [...(r.people ?? []), ...(r.seen ?? [])]) if (has(x.name) && x.look) { latest.set(person(x.name), `${x.name}: ${x.look} (from "${r.title}")`); count.set(i, (count.get(i) ?? 0) + 1); } });
+  const from = films.map((p, i) => ({ p, i })).filter(({ p, i }) => p.kept && count.has(i)).sort((a, b) => (count.get(b.i)! - count.get(a.i)!) || b.i - a.i).slice(0, 3).map(({ p, i }) => ({ part: i + 1, title: p.record.title, url: p.kept! }));
   return { looks: [...latest.values()].join('\n'), from };
 }

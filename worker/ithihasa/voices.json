@@ -1,29 +1,260 @@
 {
-  "about": "The voices of the characters in Ithihasa. Each one is one short recording (assets/voices/cast/<key>.wav), designed from the words below with Qwen3-TTS VoiceDesign (Apache 2.0, no real person). VoxCPM2 speaks every line in that voice, with names in Hindi sounds. people: who always has which voice.",
-  "voices": {
-    "hero": { "sex": "male", "like": "twenties, clear noble baritone, earnest" },
-    "playful": { "sex": "male", "like": "late twenties, warm smiling tenor, calm and playful" },
-    "mighty": { "sex": "male", "like": "late twenties, big deep hearty voice, boisterous" },
-    "steady": { "sex": "male", "like": "thirties, soft low even voice, honest, thoughtful" },
-    "proud": { "sex": "male", "like": "thirties, hard ringing voice, arrogant, envious" },
-    "wounded": { "sex": "male", "like": "thirties, husky dark voice, proud but hurt" },
-    "dark": { "sex": "male", "like": "forties, very deep rumbling bass, menacing king" },
-    "elder": { "sex": "male", "like": "seventy, gravelly grand old warrior, stern, tender underneath" },
-    "sage": { "sex": "male", "like": "sixties, calm wise teacher, a little amused" },
-    "sly": { "sex": "male", "like": "fifties, thin silky voice, cunning, whispery" },
-    "boy": { "sex": "male", "like": "ten years old, light, curious, cheeky" },
-    "comic": { "sex": "male", "like": "forties, reedy nervous servant, fussy, easily alarmed" },
-    "fire": { "sex": "female", "like": "late twenties, rich strong voice, proud, fearless, burning" },
-    "mother": { "sex": "female", "like": "forties, warm low tender voice, tired but strong" },
-    "goddess": { "sex": "female", "like": "ageless, clear flowing silvery voice, serene, distant" },
-    "gentle_lady": { "sex": "female", "like": "twenties, soft sweet voice, gentle, brave" },
-    "crone": { "sex": "female", "like": "seventy, cracked dry voice, bitter, crafty" },
-    "girl": { "sex": "female", "like": "sixteen, bright quick voice, bold, curious" }
+ "about": "The voices of the characters in Ithihasa. Each one was designed from the words in 'design' with Qwen3-TTS VoiceDesign (Apache 2.0, no real person) and recorded once in six moods, in one take, so it is the same throat in every mood: assets/voices/cast/<voice>/<mood>.wav (scripts/cast_voices.py makes them). VoxCPM2 speaks every line like the recording of its mood, with names in Hindi sounds. people: who always has which voice, in every video of the channel. hz: how high the calm voice may be.",
+ "voices": {
+  "hero": {
+   "sex": "male",
+   "like": "twenties, clear noble baritone, earnest",
+   "design": "Indian man, twenties, clear bright noble baritone, natural Indian English accent, clear diction, earnest and focused, quiet courage.",
+   "calm": "I will not turn back now. Give me one breath, one arrow, and one chance. If I fail, let the blame be mine, and mine alone.",
+   "hz": [
+    85,
+    165
+   ]
   },
-  "people": {
-    "rama": "hero", "lakshmana": "proud", "bharata": "steady", "arjuna": "hero", "abhimanyu": "hero", "ekalavya": "hero", "krishna": "playful", "vishnu": "playful", "hanuman": "mighty", "bhim": "mighty", "ghatotkacha": "mighty", "yudhishthira": "steady", "vidura": "steady", "vibhishana": "steady", "surya": "steady",
-    "duryodhana": "proud", "ashwatthama": "proud", "indrajit": "proud", "indra": "proud", "karna": "wounded", "vali": "wounded", "sugriva": "wounded", "ravana": "dark", "kumbhakarna": "dark", "yama": "dark", "shiva": "dark", "vasuki": "dark", "bhishma": "elder", "dasharatha": "elder", "jambavan": "elder", "dhritarashtra": "elder", "parshuram": "elder",
-    "drona": "sage", "valmiki": "sage", "vyasa": "sage", "vishwamitra": "sage", "brahma": "sage", "kripa": "sage", "vayu": "sage", "aryaka": "sage", "shakuni": "sly", "narada": "sly", "young_bhim": "boy", "young_duryodhana": "boy", "bal_hanuman": "boy",
-    "draupadi": "fire", "durga": "fire", "shurpanakha": "fire", "amba": "fire", "kaikeyi": "fire", "kunti": "mother", "gandhari": "mother", "kausalya": "mother", "mandodari": "mother", "sumitra": "mother", "ganga": "goddess", "lakshmi": "goddess", "parvati": "goddess", "sita": "gentle_lady", "subhadra": "gentle_lady", "urmila": "gentle_lady", "manthara": "crone", "shabari": "crone", "satyavati": "girl", "hidimbi": "girl"
+  "playful": {
+   "sex": "male",
+   "like": "late twenties, warm smiling tenor, calm and playful",
+   "design": "Indian man, late twenties, warm smooth mellow tenor, natural Indian English accent, smiling, calm and playful, clear storytelling diction, unhurried.",
+   "calm": "My friend, you worry too much. Sit with me a while. The river has been here longer than any king, and it will still be here tomorrow.",
+   "hz": [
+    90,
+    170
+   ]
+  },
+  "mighty": {
+   "sex": "male",
+   "like": "late twenties, big deep hearty voice, boisterous",
+   "design": "Indian man, thirties, huge wrestler, very low deep bass voice, big chest, natural Indian English accent, warm and hearty, low pitch.",
+   "calm": "Ha! You call that a wall? Stand behind me, little brother. I have eaten breakfast, I have slept well, and I am in a very good mood.",
+   "hz": [
+    65,
+    135
+   ]
+  },
+  "steady": {
+   "sex": "male",
+   "like": "thirties, soft low even voice, honest, thoughtful",
+   "design": "Indian man, thirties, soft low even baritone, natural Indian English accent, clear diction, thoughtful, gentle, honest, weighs every word.",
+   "calm": "I have thought about it all night. The truth will cost us a kingdom. But a lie would cost us much more than that.",
+   "hz": [
+    75,
+    140
+   ]
+  },
+  "proud": {
+   "sex": "male",
+   "like": "thirties, hard ringing voice, arrogant, envious",
+   "design": "Indian man, thirties, hard ringing metallic baritone, natural Indian English accent, clear diction, arrogant prince, sneering, simmering envy.",
+   "calm": "Look at them, smiling in my father's house. Everything they touch turns to gold. Tell me, uncle, why should I be the one who bows?",
+   "hz": [
+    85,
+    165
+   ]
+  },
+  "wounded": {
+   "sex": "male",
+   "like": "thirties, husky dark voice, proud but hurt",
+   "design": "Indian man, thirties, husky dark velvet baritone, natural Indian English accent, clear diction, proud but hurt, controlled, sad dignity.",
+   "calm": "They asked for my father's name, and the whole arena laughed. So be it. I will give them a name they can never forget.",
+   "hz": [
+    70,
+    135
+   ]
+  },
+  "dark": {
+   "sex": "male",
+   "like": "forties, very deep rumbling bass, menacing king",
+   "design": "Indian man, forties, very deep powerful rumbling bass, natural Indian English accent, clear diction, menacing king, slow, amused, terrifying calm.",
+   "calm": "Ten thousand years I stood in the fire, and the gods themselves came down to me. And you send me a monkey? How very brave of you.",
+   "hz": [
+    55,
+    115
+   ]
+  },
+  "elder": {
+   "sex": "male",
+   "like": "seventy, gravelly grand old warrior, stern, tender underneath",
+   "design": "Indian man, seventy, deep weathered gravelly voice, natural Indian English accent, clear diction, grand old warrior, stern, tender underneath.",
+   "calm": "I gave my word when I was young, child. Long before you were born. A promise does not grow old, even when the man who made it does.",
+   "hz": [
+    65,
+    130
+   ]
+  },
+  "sage": {
+   "sex": "male",
+   "like": "sixties, calm wise teacher, a little amused",
+   "design": "Indian man, sixties, resonant calm wise teacher's voice, medium low, natural Indian English accent, clear diction, patient, a little amused, slow.",
+   "calm": "Sit down, and tell me what you see. Not the sky. Not the tree. Look again, and this time, do not hurry.",
+   "hz": [
+    80,
+    150
+   ]
+  },
+  "sly": {
+   "sex": "male",
+   "like": "fifties, thin silky voice, cunning, whispery",
+   "design": "Indian man, fifties, thin nasal silky voice, natural Indian English accent, clear diction, cunning, whispery, smiling, enjoys a secret.",
+   "calm": "Patience, my dear nephew, patience. Why fight a man, when you can simply invite him to a game? The dice have always been kind to me.",
+   "hz": [
+    90,
+    190
+   ]
+  },
+  "boy": {
+   "sex": "male",
+   "like": "ten years old, light, curious, cheeky",
+   "design": "Indian boy, ten years old, high light lively child's voice, natural Indian English accent, clear diction, curious, cheeky, breathless.",
+   "calm": "Wait, wait, wait! Did you see that? It just moved! Can I hold it? Please? I promise I will not drop it this time!",
+   "hz": [
+    220,
+    400
+   ]
+  },
+  "comic": {
+   "sex": "male",
+   "like": "forties, reedy nervous servant, fussy, easily alarmed",
+   "design": "Indian man, forties, reedy tenor, natural Indian English accent, clear diction, nervous palace servant, fussy, fast, easily alarmed, very serious about small things.",
+   "calm": "Your majesty, forgive me, but there is a small problem. Well, not small. It has teeth, and it is sitting on your throne.",
+   "hz": [
+    120,
+    260
+   ]
+  },
+  "fire": {
+   "sex": "female",
+   "like": "late twenties, rich strong voice, proud, fearless, burning",
+   "design": "Indian woman, late twenties, rich strong contralto voice, natural Indian English accent, clear diction, proud queen, burning controlled anger, fearless.",
+   "calm": "No one here will answer me? Not one of you? Then hear this. I will remember every face in this hall, and every man who looked away.",
+   "hz": [
+    150,
+    260
+   ]
+  },
+  "mother": {
+   "sex": "female",
+   "like": "forties, warm low tender voice, tired but strong",
+   "design": "Indian woman, forties, warm low tender voice, natural Indian English accent, clear diction, loving mother, tired, strong, holding back tears.",
+   "calm": "Come here, my son. Let me look at you. You were so small the day I carried you out of that forest, and you never once cried.",
+   "hz": [
+    150,
+    250
+   ]
+  },
+  "goddess": {
+   "sex": "female",
+   "like": "ageless, clear flowing silvery voice, serene, distant",
+   "design": "Indian woman, ageless, thirties, clear flowing silvery voice, natural Indian English accent, clear diction, serene goddess, distant, mysterious, kind.",
+   "calm": "You may ask me anything, O king, except one thing. Never ask me why. On the day you ask, I will leave, and I will not return.",
+   "hz": [
+    170,
+    280
+   ]
+  },
+  "gentle_lady": {
+   "sex": "female",
+   "like": "twenties, soft sweet voice, gentle, brave",
+   "design": "Indian woman, twenties, soft sweet light voice, natural Indian English accent, clear diction, gentle, brave, sincere, quietly firm.",
+   "calm": "The forest does not frighten me. A palace without you would. So please, do not ask me to stay. Ask me what we should carry.",
+   "hz": [
+    180,
+    300
+   ]
+  },
+  "crone": {
+   "sex": "female",
+   "like": "seventy, cracked dry voice, bitter, crafty",
+   "design": "Very old Indian woman, eighty, low hoarse rasping croaky voice, natural Indian English accent, bitter and crafty, slow, low pitch.",
+   "calm": "Sleep, my foolish girl, sleep. Tomorrow they will crown another woman's son. And what will you be then? Hmm? Tell me.",
+   "hz": [
+    130,
+    230
+   ]
+  },
+  "girl": {
+   "sex": "female",
+   "like": "sixteen, bright quick voice, bold, curious",
+   "design": "Indian girl, sixteen, bright quick high voice, natural Indian English accent, clear diction, playful, bold, curious, a smile in the voice.",
+   "calm": "So it really works? I say the words, and a god comes? Any god? Oh, I only want to see. What could possibly go wrong?",
+   "hz": [
+    200,
+    370
+   ]
   }
+ },
+ "people": {
+  "rama": "hero",
+  "lakshmana": "proud",
+  "bharata": "steady",
+  "arjuna": "hero",
+  "abhimanyu": "hero",
+  "ekalavya": "hero",
+  "krishna": "playful",
+  "vishnu": "playful",
+  "hanuman": "mighty",
+  "bhim": "mighty",
+  "ghatotkacha": "mighty",
+  "yudhishthira": "steady",
+  "vidura": "steady",
+  "vibhishana": "steady",
+  "surya": "steady",
+  "duryodhana": "proud",
+  "ashwatthama": "proud",
+  "indrajit": "proud",
+  "indra": "proud",
+  "karna": "wounded",
+  "vali": "wounded",
+  "sugriva": "wounded",
+  "ravana": "dark",
+  "kumbhakarna": "dark",
+  "yama": "dark",
+  "shiva": "dark",
+  "vasuki": "dark",
+  "bhishma": "elder",
+  "dasharatha": "elder",
+  "jambavan": "elder",
+  "dhritarashtra": "elder",
+  "parshuram": "elder",
+  "drona": "sage",
+  "valmiki": "sage",
+  "vyasa": "sage",
+  "vishwamitra": "sage",
+  "brahma": "sage",
+  "kripa": "sage",
+  "vayu": "sage",
+  "aryaka": "sage",
+  "shakuni": "sly",
+  "narada": "sly",
+  "young_bhim": "boy",
+  "young_duryodhana": "boy",
+  "bal_hanuman": "boy",
+  "draupadi": "fire",
+  "durga": "fire",
+  "shurpanakha": "fire",
+  "amba": "fire",
+  "kaikeyi": "fire",
+  "kunti": "mother",
+  "gandhari": "mother",
+  "kausalya": "mother",
+  "mandodari": "mother",
+  "sumitra": "mother",
+  "ganga": "goddess",
+  "lakshmi": "goddess",
+  "parvati": "goddess",
+  "sita": "gentle_lady",
+  "subhadra": "gentle_lady",
+  "urmila": "gentle_lady",
+  "manthara": "crone",
+  "shabari": "crone",
+  "satyavati": "girl",
+  "hidimbi": "girl"
+ },
+ "moods": {
+  "calm": "",
+  "angry": "furious, shouting",
+  "sad": "broken, close to tears, slow",
+  "happy": "laughing, overjoyed",
+  "whisper": "whispering, tense",
+  "afraid": "terrified, breathless"
+ }
 }
