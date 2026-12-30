@@ -22,11 +22,12 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Characters look like the Guru Tales figures: real proportions, oval faces, more realistic than cartoony. Everything (people, places, trees, animals, what they hold) is a real 3D shape coloured flat with a thin edge, so it looks 2D. No shiny 3D look, no heavy outlines.
 - Colorful, amazing and creative, with a lot of creative liberty in how things look (nagas in jewel colours, elephants of light). Every video finds new pictures.
 - Movement matches the action: whoever walks moves over the ground exactly as fast as their feet. Nothing stiff, nothing floating, no broken-looking joints.
+- A namaste is made properly: palms and fingers flat against each other, fingers pointing up, thumbs to the chest, elbows out, and a small bow. At the heart to greet or thank, at the brow for a teacher, an elder or a god, above the head in awe.
 - Whoever holds something really holds it, with the fingers around it. A hug looks like a hug.
 - Nobody hides anybody else's face.
 - On-screen text and the narrator are the ones Guru Tales used last (the gentle voice at speed 0.75).
 - It doesn't have to be different from Guru Tales. It does have to be new every time: never the same story, script, shots or thumbnail as another video on either channel.
 - Weekly episodes are wide-screen and at least as creative as the Shorts: use the width, look at things from many different perspectives and angles, try bold new ways of showing them, and never hold back.
-- Every long episode opens without a word, for 4 to 5 seconds: a look across the place and the characters who matter in it, the music, and the title in big letters. Only then does the story start.
+- Every long episode opens without a word, for 4 to 5 seconds: a look across the place and the characters who matter in it, the music, and the title card: the series, the episode number and the title in big letters. Only then does the story start.
 - Bodies are physically right: joints bend only as far as real ones, no arm goes through or wrongly behind a head, and people use a bow, a mace or a rope the way people really do.
 - Every place is physically right: perspective is true, trees and bushes grow out of the ground, nothing hangs in the air, and when the camera moves everyone stays exactly where they stand.

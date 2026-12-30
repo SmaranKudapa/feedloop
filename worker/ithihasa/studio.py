@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anatomy
 from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
 import creatures as _K, beasts as _B, toon as _T, text as _X
-from text import title, name, note
+from text import title, name, note, episode
 FPS = 24; UP = ('dir', 0, -1, .28)
 # ------------------------------------------------ poses people keep needing (moved here from the Bhim film)
 def stand(x=0., z=0., yaw=0., h=.75, w=.10, bob=0., y=0., **k):
@@ -37,6 +37,10 @@ def kneel(x=0., z=0., yaw=0., y=0., **k):
 def sit(x=0., z=0., yaw=0., y=0., **k):
     """Cross-legged on the ground (hands on the knees). On a throne: sit(..., y=seat) with your own feet."""
     r = rotY(yaw); o = V(x, y, z); return {**dict(hip=o + V(0, .14, 0), yaw=yaw, footL=o + r @ V(-.16, .06, .26), footR=o + r @ V(.16, .06, .30), kneeL=(1.2, .1, .3), kneeR=(-1.2, .1, .3), head=(yaw, 0, 0), handL=o + r @ V(.33, .30, .26), handR=o + r @ V(-.33, .30, .26), gripL='flat', gripR='flat'), **k}
+def namaste(p, k=1., where=0., bow=.5):
+    """Palms joined, fingers up, thumbs to the chest, elbows out: the only right way to greet, pray, thank or beg in these films. Wrap any pose: namaste(stand(...), ease(t, .3, .9)).
+    k 0..1 brings the hands together (and apart again). where: 0 at the heart (a greeting), 1 at the brow (a teacher, an elder, a god), 2 above the head (before God, in awe). bow 0..1 how deep the head and back bend."""
+    e = ease(k); l = p.get('lean', (0, 0)); h = p.get('head', (p.get('yaw', 0.), 0, 0)); return {**p, 'namaste': (k, where), 'lean': (l[0], l[1] + .22 * bow * e), 'head': (h[0], h[1] + .42 * bow * e, h[2] if len(h) > 2 else 0), 'gripL': 'flat' if e > .3 else p.get('gripL', 'relax'), 'gripR': 'flat' if e > .3 else p.get('gripR', 'relax')}
 def fly(p, d=1, pitch=1.15, t=0., reach_=1., **k):
     """Flying flat out to screen right (d=1) or left: body stretched, one fist ahead. p: the chest's place."""
     R = rotZ(-pitch * d); y = .95 * d; w = math.sin(t * 5) * .03; hip = np.asarray(p, float) - R @ V(0, .34, 0); f = R @ V(0, 1, 0); return {**dict(hip=hip, yaw=y, tilt=R, head=(y * .9, -.1, 0), handR=np.asarray(p, float) + f * .72 * reach_ + V(0, .02 + w, .18), handL=hip + R @ V(.05, .05, 0) + V(0, -.12, -.12), gripR='fist', gripL='fist', footL=hip - f * .74 + V(0, .05 + w, .05), footR=hip - f * .66 + V(0, -.10 - w, -.05), wind=(-1.1 * d, .1, 0), hairwind=(-.7 * d, .1)), **k}

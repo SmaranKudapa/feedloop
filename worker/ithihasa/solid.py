@@ -71,22 +71,25 @@ def beard3(s, b, F, X, U, Z, r, m, mo, t):
     b.loft([(F(w * u, lerp(-.86, -L, u) - o, lerp(.44, .74, u ** .7)), X, Z, r * wd * s.headw / .8, r * dp) for u, wd, dp in ((0, .62, .50), (.2, .60, .46), (.45, .48, .36), (.7, .30 if pt_ else .40, .24), (.9, .12 if pt_ else .28, .11), (1., .02 if pt_ else .10, .02))], m, 30, lambda u, h: .035 * u * np.sin(h * 9))
 def hand3(b, J, sd, H, m, grip, axis=None):
     """A hand with a palm, four fingers and a thumb. axis: what it is closed around."""
-    P = H[-1]; d = nrm(H[-1] - H[-4]); out = nrm(J['TT'][:, 0] * (1 if sd == 'L' else -1)); k = 1 if sd == 'L' else -1
-    if axis is not None: a = nrm(axis - d * (axis @ d)); 
-    else:
-        u = J['TT'][:, 2]; a = u - d * (u @ d)
-        if np.linalg.norm(a) < .25: a = V(0, 1, 0) - d * d[1]
-        a = nrm(a)
-    pm = np.cross(a, d) * k  # the palm looks this way
+    P = H[-1]; d = nrm(H[-1] - H[-4]); k = 1 if sd == 'L' else -1; X, U, F = J['TT'].T; nm, nd = J.get('namaste') or (0., None)
+    if nm > .3 and axis is None: d = nrm(lerp(d, nd, ease(nm, .3, .95))); grip = 'joined' if nm > .6 else grip
+    if axis is not None: a = nrm(axis - d * (axis @ d))
+    else:  # the thumb: in front when the arm hangs, on top when it reaches out, towards the head when it is raised; with joined palms it lies against the chest
+        y = float(d @ U); a = F * max(0., -y) + U * (1 - y * y) * .9 - X * k * max(0., y)
+        if nm > .3: a = lerp(a, -F, ease(nm, .3, .95))
+        a = a - d * (a @ d); a = nrm(a) if np.linalg.norm(a) > .05 else nrm(np.cross(d, X))
+    pm = -np.cross(a, d) * k  # the palm looks this way: a left hand held up with the thumb towards the head shows its palm in front
     if axis is not None and grip == 'fist':
         g = P + d * .014; b.ball(g, np.stack([d, a, pm], 1), (.037, .041, .025), m)
         for i in range(4): c = g + a * (.029 - .0185 * i) + d * .024; b.capsule(crv([c - pm * .016, c + d * .017 - pm * .010, c + d * .020 + pm * .010, c + d * .004 + pm * .024, c - d * .014 + pm * .021], 4), .0104, m, 10)
         b.capsule(crv([g + a * .026 - d * .016 + pm * .006, g + a * .040 + pm * .018 + d * .004, g + a * .030 + pm * .033 + d * .016], 4), .0112, m, 10); return
-    curl = {'fist': 1., 'relax': .45, 'open': .06, 'flat': .03, 'cup': .30, 'point': .06}.get(grip, .35); g = P + d * .030; b.ball(g, np.stack([d, a, pm], 1), (.046, .037, .019), m)
+    curl = {'fist': 1., 'relax': .45, 'open': .06, 'flat': .03, 'joined': .0, 'cup': .30, 'point': .06}.get(grip, .35); g = P + d * .030; b.ball(g, np.stack([d, a, pm], 1), (.046, .037, .019), m)
     for i in range(4):
         L = (.068, .076, .070, .056)[i]; cu = curl if not (grip == 'point' and i > 0) else 1.; c = g + d * .034 + a * (.026 - .0175 * i); q = [c]; an = .15 * cu; sp = (.10 - .066 * i) * (1 - cu)
-        for sg in (.42, .32, .26): an += cu * 1.35 + .04; q.append(q[-1] + (d * math.cos(an) + pm * math.sin(an) + a * sp) * L * sg)
+        if grip == 'joined': an, sp, L = .070, (.030 - .020 * i), L * 1.15  # straight, side by side
+        for sg in (.42, .32, .26): an += cu * 1.35 + (.04 if grip != 'joined' else 0); q.append(q[-1] + (d * math.cos(an) + pm * math.sin(an) + a * sp) * L * sg)
         b.capsule(crv(q, 4), np.linspace(.0108, .0088, 13), m, 10)
+    if grip == 'joined': q = g + a * .028 - d * .020; b.capsule(crv([q, q + a * .012 + d * .024 + pm * .004, q + a * .010 + d * .056 + pm * .005], 4), .0112, m, 10); return
     q = g + a * .030 - d * .018; b.capsule(crv([q, q + a * .022 * (1 - .4 * curl) + d * .022 + pm * .010, q + a * .026 * (1 - .8 * curl) + d * .048 + pm * (.012 + .016 * curl)], 4), .0115, m, 10)
 def limb3(s, J, a, b_, c, R):
     q = J[b_] + (J[b_] - (J[a] + J[c]) / 2) * .10; P = crv([lerp(J[a], q, k) for k in (0, .5, .86)] + [lerp(q, J[c], k) for k in (.14, .5, 1)], 5); return P, np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(R)), R)

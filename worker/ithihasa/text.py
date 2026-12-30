@@ -34,9 +34,14 @@ def caption(c, words, t, y=CAPTION_Y):
         x += ww + 18
 def title(c, lines, a, y=190 if WIDE else 300, s=92):
     if a <= 0: return
-    [put(c, l, W / 2, y + i * s * 1.0, font('italic', s), CREAM, a, 22, mid=True) for i, l in enumerate(lines)]; rule(c, y + (len(lines) - 1) * s + 40, 200, a)
+    [put(c, l, W / 2, y + i * s * 1.0, font('italic', s), CREAM, a, 22, mid=True) for i, l in enumerate(lines)]; rule(c, y + (len(lines) - 1) * s + max(40, s * .38), 200, a)
 def name(c, s, a, y=150 if WIDE else 330):
     if a > 0: put(c, s.upper(), W / 2, y, font('title', 60), CREAM, a, 18, 10, True); rule(c, y + 38, 130, a)
 def note(c, s, a, right=False):
     """A small quiet line in a lower corner: a jump in time ('Years later'), or an honest 'Our own picture'."""
     f = font('italic', 40 if WIDE else 44); w = f.measureText(s); put(c, s, (W - 70 - w / 2) if right else 70 + w / 2, CAPTION_Y + (75 if WIDE else 150), f, CREAM, .92 * a, 9, 0, True)
+def episode(c, series, n, lines, a, t=0., y=None):
+    """The title card of a weekly episode, over its wordless opening: the series and the number, and under them the title in big letters. lines: one or two short lines; a: 0..1 fades it; t lets it breathe."""
+    if a <= 0: return
+    s = min(190. if len(lines) == 1 else 150., min(190. * (W - 260) / max(1., font('italic', 190).measureText(l)) for l in lines)); y = y or H * (.27 if len(lines) == 1 else .22); k = 1.03 - .03 * ease(t, 0, 1.4) + .010 * t
+    c.save(); c.translate(W / 2, H * .24); c.scale(k, k); c.translate(-W / 2, -H * .24); c.drawOval(skia.Rect.MakeLTRB(W * .10, -H * .10, W * .90, y + (len(lines) - 1) * s + H * .10), paint('#0c1a24', .30 * a, blur=110)); put(c, f'{series.upper()}   \u00b7   EPISODE {n}', W / 2, y - s * .98, font('title', 54), '#ffdf8a', a, 18, 10, True); title(c, lines, a, y=y, s=s); c.restore()

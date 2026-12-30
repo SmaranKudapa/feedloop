@@ -87,6 +87,12 @@ def leg(z, J, a, f, k, pole, hinted, other=None):
         return c
     return _swing(a, f, l1, l2, np.asarray(pole, float), cost), f
 
+def _namaste(z, J, nm, q):
+    """Palms joined. nm: how far (0..1), or (how far, where): 0 at the heart, 1 at the brow, 2 above the head; anything between moves the joined hands along.
+    -> how far, where the two wrists meet, which way the fingers point."""
+    k, w = nm if isinstance(nm, (tuple, list)) else (nm, 0.); k = _ease(float(k), 0., 1.); TT = J['TT']; H = J['head']; r = z['head']; U = TT[:, 1]; F = TT[:, 2]
+    P = [J['chest'] - U * z['torso'] * .20 * q + F * (z['chest'][1] + .088), H + U * r * .34 + F * (r + .062), H + U * r * 1.75 + F * .05]; D = [U * .96 + F * .28, U * .99 + F * .06, U]
+    i = int(min(max(w, 0.), 1.999)); f = _ease(w - i, 0., 1.); d = D[i] + (D[i + 1] - D[i]) * f; o = F * .10 * math.sin(math.pi * f); return k, P[i] + (P[i + 1] - P[i]) * f + o, _u(d)
 def solve(z, p):
     J = {}; hip = np.asarray(p['hip'], float); free = p.get('anybody'); R = _ry(p.get('yaw', 0.)); B = p.get('tilt', np.eye(3)) @ R; lx, lz = p.get('lean', (0, 0)); tw = p.get('twist', 0.); q = p.get('squash', 1.); to = z['torso']
     if not free: lx, lz, tw = soft(lx, -.62, .62), soft(lz, -.52, 1.75), soft(tw, -.80, .80)
@@ -94,11 +100,16 @@ def solve(z, p):
     if p.get('head') is not None and not free:   # the neck: 80 degrees to a side; if more is asked the shoulders come along (up to 35 degrees), then it stops
         y = tuple(p['head']); f = TT @ V(0, 0, 1)
         if f[1] ** 2 < .5: cy = math.atan2(f[0], f[2]); d = (y[0] - cy + math.pi) % (2 * math.pi) - math.pi; p['head'] = (cy + soft(d, -1.42, 1.42, .2),) + ((soft(y[1], -1.05, 1.0),) + y[2:] if len(y) > 1 else ())
-    tr = _Trunk(z, J); done = []
+    tr = _Trunk(z, J); done = []; nm = p.get('namaste'); nk_, nw, nd = _namaste(z, J, nm, q) if nm else (0., None, None); J['namaste'] = (nk_, nd)
     for sd, k in (('L', 1), ('R', -1)):
         a = J['chest'] + TT @ V(k * z['sw'], to * .12 * q, 0) + np.asarray(p.get('shrug' + sd, (0, 0, 0)), float); h = p.get('hand' + sd); L = z['ua'] + z['fa']
-        h = a + V(k * .12, -L * .93, .06) if h is None else a + TT @ np.asarray(h[1:], float) * L if isinstance(h[0], str) else np.asarray(h, float); hint = p.get('elbow' + sd); J['want' + sd] = h
+        h = a + V(k * .12, -L * .93, .06) if h is None else a + TT @ np.asarray(h[1:], float) * L if isinstance(h[0], str) else np.asarray(h, float); hint = p.get('elbow' + sd)
+        if nk_: h = h + (nw + TT @ V(k * .02, 0, 0) - h) * nk_ + TT @ V(k * .10, 0, .05) * math.sin(math.pi * nk_); hint = (k * .95, -.55, -.05) if hint is None or nk_ > .5 else hint
+        J['want' + sd] = h
         a, e, h = arm(z, tr, a, h, k, TT @ np.asarray(hint if hint is not None else (k * .6, -.5, -.6), float), hint is not None, done); J['sh' + sd], J['el' + sd], J['ha' + sd] = a, e, h; done = [(e, e + (h - e) * .80)]
+    if nk_ > .55:  # the palms truly meet, exactly in the middle
+        m = (J['haL'] + J['haR']) / 2; f = _ease(nk_, .55, .95); o = m - J['chest']; m = m - TT[:, 0] * (o @ TT[:, 0]) * f
+        for sd, k in (('L', 1), ('R', -1)): J['ha' + sd] = J['ha' + sd] + (m + TT[:, 0] * k * .0135 - J['ha' + sd]) * f
     prev = None
     for sd, k in (('L', 1), ('R', -1)):
         a = hip + B @ V(k * z['hw'], -.02, 0); f = p.get('foot' + sd); L = z['th'] + z['sh']; f = a + V(k * .04, -L * .985, 0) if f is None else a + B @ np.asarray(f[1:], float) * L if isinstance(f[0], str) else np.asarray(f, float); hint = p.get('knee' + sd)
