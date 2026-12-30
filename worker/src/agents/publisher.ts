@@ -9,6 +9,7 @@ import { getFormat, MATH_FAMILY } from '../formats/index.js';
 import { mathBeforePublish, mathPublished } from '../math/store.js';
 import type { SimSpec } from '../render/types.js';
 import { upload } from './producer.js';
+import { dropMasters, getMaster } from '../ithihasa/masters.js';
 import { strictSeries } from '../series.js';
 import { trackPayouts } from '../clips/payouts.js';
 
@@ -17,7 +18,8 @@ const warned = new Map<string, number>();
 /** scheduled (due) -> publishing -> published | failed. Posts the same video to every connected platform. */
 export async function publish(channel: Channel, post: Post, retry = false) {
   const { data: accts } = await db.from('platform_accounts').select('*').eq('channel_id', channel.id).eq('enabled', true);
-  const accounts = (accts ?? []) as PlatformAccount[];
+  const master = (post.spec?.custom as any)?.ithihasa?.master as string | undefined; // a weekly episode: wide and minutes long, so YouTube only
+  const accounts = ((accts ?? []) as PlatformAccount[]).filter((a) => !master || a.platform === 'youtube');
   if (!accounts.length) {
     void report(`connect:${channel.id}`, 'Platforms', 'warn', `${channel.name} has no platforms connected, so finished videos are waiting to post.`, `Open ${channel.name} → Accounts and connect YouTube, TikTok or Instagram.`, channel.id);
     if (Date.now() - (warned.get(channel.id) ?? 0) > 3600_000) {
@@ -43,15 +45,12 @@ export async function publish(channel: Channel, post: Post, retry = false) {
       const fixed = await mathBeforePublish(channel, post.spec as SimSpec, post.id);
       if (fixed) post = { ...post, ...(await rerenderMath(channel, post, fixed, dir, run)) };
     }
-    const res = await fetch(post.video_url!);
-    if (!res.ok) throw new Error(`Could not download rendered video (${res.status})`);
-    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-
     const { data: done } = await db.from('publications').select('platform,status,attempts').eq('post_id', post.id);
     const already = new Set((done ?? []).filter((d: any) => d.status === 'published').map((d: any) => d.platform));
     const tries = new Map((done ?? []).map((d: any) => [d.platform, d.attempts ?? 0]));
     let ok = already.size;
     const links: string[] = [];
+    if (accounts.some((a) => !already.has(a.platform))) await fetchVideo(post, file); // an episode uploaded ahead is on YouTube already
     for (const acct of accounts) {
       if (already.has(acct.platform)) continue;
       try {
@@ -82,6 +81,7 @@ export async function publish(channel: Channel, post: Post, retry = false) {
     if (!ok && await strictSeries((post as any).series_id)) { await holdSeriesPart(channel, post, 'Every platform failed'); await run.fail(new Error('Every platform failed; this series part stays queued and tries again in 2 hours')); return; }
     await db.from('posts').update({ status, published_at: ok ? new Date().toISOString() : null, error: ok ? null : 'Every platform failed - see agent log', locked_by: null }).eq('id', post.id);
     if (ok && (post as any).series_id && (post as any).error?.startsWith("Couldn't post")) void report(`series-hold:${post.id}`, 'Platforms', 'ok', `${channel.name}: "${post.title ?? 'the series part'}" went out after all.`, undefined, channel.id);
+    if (ok && master) await dropMasters([master]); // YouTube has it now
     // Math War: wins/losses, debuts and the tournament only move once a video is actually live
     if (ok && math) await mathPublished(channel).catch((e) => run.log(`Couldn't update the Math War records: ${e instanceof Error ? e.message : e}`, 'warn'));
     if (ok) await run.ok(`Published to ${ok}/${accounts.length} platforms`); else await run.fail(new Error('Every platform failed'));
@@ -94,6 +94,30 @@ export async function publish(channel: Channel, post: Post, retry = false) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+async function fetchVideo(post: Post, file: string) {
+  const master = (post.spec?.custom as any)?.ithihasa?.master; if (master) return void await getMaster(master, file);
+  const res = await fetch(post.video_url!); if (!res.ok) throw new Error(`Could not download rendered video (${res.status})`); writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+}
+/**
+ * Weekly episodes go to YouTube as soon as they are finished: private, and set to go public at their time. That leaves the owner time to tick "Set as
+ * Premiere" in YouTube Studio (the API has no such setting). The post itself stays scheduled; at its time publish() finds it uploaded and marks it as posted.
+ */
+export async function uploadAhead(channel: Channel, post: Post): Promise<boolean> {
+  if (channel.status !== 'active') return false;
+  const { data: acct } = await db.from('platform_accounts').select('*').eq('channel_id', channel.id).eq('platform', 'youtube').eq('enabled', true).maybeSingle(); if (!acct) return false;
+  const { data: had } = await db.from('publications').select('status,attempts,failed_at').eq('post_id', post.id).eq('platform', 'youtube').maybeSingle(), h = had as any;
+  if (h?.status === 'published' || (h && (h.attempts >= 3 || Date.now() - +new Date(h.failed_at) < 45 * 60_000))) return false;
+  const run = await Run.start('publisher', channel.id, post.id, `Uploading the episode "${post.title}" ahead of time`), dir = join(config.workDir, `ahead-${post.id}`), file = join(dir, 'video.mp4'), when = new Date(post.scheduled_for!); mkdirSync(dir, { recursive: true });
+  try {
+    await fetchVideo(post, file); const p = await platforms.youtube.publish(acct as PlatformAccount, { ...post, publish_at: when.toISOString() } as Post, file), studio = `https://studio.youtube.com/video/${p.externalId}/edit`, local = when.toLocaleString('en-US', { timeZone: channel.timezone, weekday: 'long', hour: 'numeric', minute: '2-digit' });
+    await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: 'youtube', external_id: p.externalId, url: p.url, status: 'published', error: null, published_at: when.toISOString() }, { onConflict: 'post_id,platform' });
+    await run.ok(`Uploaded. It goes public ${local}. To make it a Premiere: ${studio}`, { url: p.url, studio, note: p.note });
+    await notify(`🎬 EPISODE READY: ${channel.name}\n\nWhat happened: "${post.title}" is on YouTube and goes public ${local}.\n\nWhat to do (optional): to make it a Premiere, open ${studio} , press Visibility, and tick "Set as Premiere".`, 'posts'); return true;
+  } catch (e) {
+    await db.from('publications').upsert({ post_id: post.id, channel_id: channel.id, platform: 'youtube', status: 'failed', error: e instanceof Error ? e.message : String(e), attempts: (h?.attempts ?? 0) + 1, failed_at: new Date().toISOString() }, { onConflict: 'post_id,platform' }); await run.fail(e); return true;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 /** A series part that couldn't post goes back in the queue for another try in 2 hours (and the owner is told). */

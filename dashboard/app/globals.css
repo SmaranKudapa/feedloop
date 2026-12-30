@@ -570,7 +570,7 @@ details[open] > summary .clamp { -webkit-line-clamp: unset; }
 .qsub { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; color: var(--trace); font-size: 13.5px; }
 .qsub > span { display: inline-flex; align-items: center; gap: 5px; }
 .qerr { margin-top: 4px; color: var(--spark); font-size: 13.5px; overflow-wrap: anywhere; }
-.actions { display: flex; gap: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .actions:empty { display: none; }
 .qedit { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: var(--s3); }
 .qedit .form-error { grid-column: 1 / -1; }

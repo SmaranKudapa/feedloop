@@ -35,7 +35,7 @@ function PostRow({ p, tz, editable }: { p: Post; tz: string; editable: boolean }
         </p>
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
-      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} editable={p.spec?.template === 'katha_film'} />
+      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} editable={['katha_film', 'ithihasa_short', 'ithihasa_episode'].includes(p.spec?.template ?? '')} />
       {editable && !!p.title && !!p.video_url && !['published', 'publishing', 'ideating'].includes(p.status) && <EditComic postId={p.id} title={p.title} caption={(p.caption ?? '').replace(/\n?Voices are AI generated\.\s*$/, '')} noticed={changing ? [] : p.review?.minor ?? []} />}
       {more && (
         <details className="iters">

@@ -166,8 +166,10 @@ class Vox:
         self.sr = self.m.tts_model.sample_rate
         self.kw = dict(reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10)
 
-    def say(self, text):
-        return resample(np.asarray(self.m.generate(text=text, **self.kw), dtype=np.float32).squeeze(), self.sr)
+    def say(self, text, ref=None, how=None):
+        """ref: another recording to speak like (a character of the cast). how: the acting of this one line, in plain words."""
+        kw = {**self.kw, **({'reference_wav_path': ref} if ref else {})}
+        return resample(np.asarray(self.m.generate(text=f'({how}){text}' if how else text, **kw), dtype=np.float32).squeeze(), self.sr)
 
 
 class Qwen:
@@ -196,6 +198,39 @@ def steady(say, text, tries=3):
             break
         print(f'  odd length ({per:.2f}s a word), trying again', file=sys.stderr, flush=True)
     return best[1]
+
+
+class Ear:
+    """Hears a line back (faster-whisper): were the words right, and when was each one said? The comic channels work the same way (toon/voice.py)."""
+    def __init__(self):
+        from faster_whisper import WhisperModel
+        self.m = WhisperModel('small.en', device='cpu', compute_type='int8')
+
+    def __call__(self, a, text):
+        """-> (how right 0..1, [[word, from, to]] in seconds of the clip)"""
+        from tts_moo import fit
+        x = np.interp(np.arange(0, len(a) / SR, 1 / 16000), np.arange(len(a)) / SR, a).astype(np.float32)
+        seg = list(self.m.transcribe(x, word_timestamps=True, initial_prompt=text, condition_on_previous_text=False)[0])
+        heard = [(w.word.strip(), float(w.start), float(w.end)) for q in seg for w in q.words]
+        words, same = fit(text, heard) if heard else ([], 0.0)
+        return same, words
+
+
+def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0):
+    """Says a line until every word is right and it sounds like a person (three times at most) and keeps the best one."""
+    best = None
+    for k in range(tries):
+        a = trim(steady(say, spoken, 2))
+        same, words = ear(a, text)
+        real = human(a, SR) if human else None
+        real = 5.0 if real is None else real
+        mark = min(same, 0.9) * 3 + min(0.0, real - floor)
+        if best is None or mark > best[0]:
+            best = (mark, same, a, words, real)
+        if same >= 0.90 and real >= floor:
+            break
+        print(f'  {same:.0%} of the words were right, sounds human {real:.1f} (wants {floor:.1f}): trying again', file=sys.stderr, flush=True)
+    return best[1:]
 
 
 def kokoro_audio(job, kind, text, voice, speed, names):
@@ -257,12 +292,14 @@ def main():
     print(f'loaded in {time.time() - t_load:.0f}s', file=sys.stderr, flush=True)
     kokoro = None
     mtl = None
+    ear = None
     names, say, joined = job.get('names') or {}, job.get('say') or {}, bool(job.get('joined', True))
     lead, gap, tail = float(job.get('lead', 0.35)), float(job.get('gap', 0.4)), float(job.get('tail', 1.4))
     track = [np.zeros(int(SR * lead), dtype=np.float32)]
     t = lead
     beats, parts, said_log = [], [], []
     for i, b in enumerate(job['beats']):
+        timed = None
         text = (b.get('text') or '').strip()
         hi = b.get('lang') == 'hi'
         if not text:
@@ -297,7 +334,24 @@ def main():
         elif own is not None and not b.get('voice') and (not hi or (engine == 'voxcpm' and job.get('verse_voice') == job.get('voice'))):
             spoken = text if hi else devanagari_names(text, job['hindi']) if engine == 'voxcpm' else speakable(text, names, say, joined)
             said_log.append({'beat': i, 'text': text, 'spoken': spoken})
-            audio = steady(own.say, spoken)
+            speak = (lambda x: own.say(x, b.get('ref'), b.get('how'))) if engine == 'voxcpm' else own.say
+            if job.get('listen') and not hi and ear is None:
+                try:
+                    ear = Ear()
+                    from human import Human
+                    human, floors = Human(), {}
+                except Exception as e:  # without it the line is still spoken, only its word times are estimates
+                    print('cannot listen back:', e, file=sys.stderr, flush=True)
+                    job['listen'] = False
+            if job.get('listen') and not hi:
+                ref = b.get('ref') or job['ref']
+                if ref not in floors:  # a line may sound a little less real than the recording it is spoken like, not much (a shout or a child always gets less)
+                    r, rsr = sf.read(ref, dtype='float32')
+                    floors[ref] = min(3.0, (human(r.mean(1) if r.ndim > 1 else r, rsr) or 1.0) - 0.8)
+                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0))
+                said_log[-1].update(right=round(same, 2), human=round(real, 2))
+            else:
+                audio = steady(speak, spoken)
         elif hi and job.get('verse_voice') == 'clone':
             if mtl is None:
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -313,7 +367,7 @@ def main():
             spoken = speakable(text, names, say, joined)
             wav = model.generate(spoken, temperature=float(job.get('temperature', 0.8))) if turbo else model.generate(spoken, exaggeration=float(job.get('exaggeration', 0.55)), cfg_weight=float(job.get('cfg', 0.45)))
             audio = resample(wav.squeeze(0).cpu().numpy(), model.sr)
-        audio = trim(audio)
+        audio = audio if timed else trim(audio)
         print(f'beat {i + 1}/{len(job["beats"])}: {len(audio) / SR:.1f}s of speech in {time.time() - t0:.0f}s', file=sys.stderr, flush=True)
         words = text.split()
         said = words if hi or b.get('voice') or mio is not None or f5 is not None or own is not None else speakable(text, names, say, joined).split()  # same word count: a respelling has no spaces
@@ -329,8 +383,10 @@ def main():
             a = s0 + (s1 - s0) * acc / total_w
             acc += wgt
             wt.append([w, round(t + a, 3), round(t + s0 + (s1 - s0) * acc / total_w, 3)])
+        if timed and len(timed) == len(words):
+            wt = [[w, round(t + u, 3), round(t + max(v, u + 0.06), 3)] for w, u, v in timed]
         dur = len(audio) / SR
-        parts.append((len(track), bool(b.get('voice'))))
+        parts.append((len(track), bool(b.get('voice') or b.get('ref'))))
         track.append(audio)
         beats.append({'start': round(t, 3), 'dur': round(dur, 3), 'words': wt})
         t += dur

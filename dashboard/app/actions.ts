@@ -162,8 +162,14 @@ export async function editVideo(postId: string, _: unknown, f: FormData): Promis
   const ask = str(f, 'ask').slice(0, 2000);
   if (ask.length < 4) return { error: 'Say what should change.', ok: false };
   if (isDemo) return { error: null, ok: true };
-  const { data } = await db().from('posts').select('status,video_url,template:spec->>template').eq('id', postId).single();
-  const p = data as { status: string; video_url: string | null; template: string | null } | null;
+  const { data } = await db().from('posts').select('status,video_url,channel_id,template:spec->>template').eq('id', postId).single();
+  const p = data as { status: string; video_url: string | null; channel_id: string; template: string | null } | null;
+  // Ithihasa: it goes back to its film job with his words (sendBack in worker/src/ithihasa/film.ts); of an episode only the chapters he means
+  if (p?.video_url && p.template?.startsWith('ithihasa_') && ['scheduled', 'awaiting_approval', 'failed'].includes(p.status)) {
+    if (p.template === 'ithihasa_episode' && !/\b\d{1,2}:[0-5]\d\b|\bchapter\s+\d/i.test(ask)) return { error: 'Say when it happens, like 2:14.', ok: false };
+    must(await db().from('commands').insert({ channel_id: p.channel_id, type: 'retry_post', payload: { post_id: postId, note: ask.slice(0, 1500) } }));
+    void kickWorker(); refresh(); return { error: null, ok: true };
+  }
   if (!p?.video_url || p.template !== 'katha_film' || !['scheduled', 'awaiting_approval', 'failed', 'rejected'].includes(p.status)) return { error: 'This video can’t be changed any more.', ok: false };
   const key = `katha:post:${postId}`;
   must(await db().from('worker_state').upsert({ key, value: { ask, was: p.status }, updated_at: now() }).select('key'));

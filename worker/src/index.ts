@@ -4,7 +4,7 @@ import { db, lastRunAt, must, Run, type Channel, type Post } from './db.js';
 import { analyze } from './agents/analyst.js';
 import { produce } from './agents/producer.js';
 import { refreshEndings } from './agents/refresh.js';
-import { publish } from './agents/publisher.js';
+import { publish, uploadAhead } from './agents/publisher.js';
 import { awake, nextSlot } from './agents/schedule.js';
 import { scout } from './agents/scout.js';
 import { strategize } from './agents/strategist.js';
@@ -34,7 +34,9 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, KATHA_FAMILY, MATH_FAMILY, NEWS_FAMILY, STUDIO_FAMILY, TOON_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { filmBusy, overBudget, sendBack } from './ithihasa/film.js';
+import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { holdPost, isStudioWait, watchRecordings } from './studio/record.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
@@ -66,7 +68,9 @@ async function plan(channel: Channel) {
     void report(`footage:${channel.id}`, 'Footage', h.status, h.message, h.fix, channel.id);
     if (!f.left) return;
   }
-  const { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
+  let { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
+  // weekly episodes come on top of the daily Shorts, on their own track
+  if (channelFamily(channel) === ITHIHASA_FAMILY) { await startEpisodes(channel); const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).in('status', PIPELINE); count = (data ?? []).filter((p: any) => !isEpisodePost(p.spec)).length; }
   // skits wait for the owner's PC, so a few are always on their way: one day without the PC is no day without a video
   const missing = channel.posts_per_day * (channelFamily(channel) === STUDIO_FAMILY ? 3 : 1) - (count ?? 0);
   if (missing <= 0) return;
@@ -93,7 +97,8 @@ async function handleCommands() {
         await run.ok(`Synced ${n} vault references`);
       }
       if (cmd.type === 'publish_now') await db.from('posts').update({ status: 'scheduled', scheduled_for: new Date().toISOString() }).eq('id', cmd.payload.post_id).in('status', ['scheduled', 'awaiting_approval']);
-      if (cmd.type === 'retry_post') {
+      if (cmd.type === 'retry_post' && cmd.payload?.note) { const no = await sendBack(cmd.payload.post_id, String(cmd.payload.note).slice(0, 1500)); if (no) await db.from('posts').update({ error: `Your note could not be used: ${no}` }).eq('id', cmd.payload.post_id); }
+      else if (cmd.type === 'retry_post') {
         const { data: p } = await db.from('posts').select('video_url').eq('id', cmd.payload.post_id).single();
         const { data: edit } = await db.from('worker_state').select('key').eq('key', `toon:edit:${cmd.payload.post_id}`).maybeSingle(); // an edit that didn't work is tried again, the old video isn't posted instead
         await db.from('posts').update(p?.video_url && !edit ? { status: 'scheduled', scheduled_for: new Date().toISOString(), error: null } : { status: 'queued', error: null }).eq('id', cmd.payload.post_id);
@@ -122,8 +127,8 @@ async function tick(): Promise<boolean> {
   // scouting, making and reviewing videos follow the owner's Claude / Duet switch (duet.ts)
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
-    // Moo News and the katha films find their stories themselves (news/store.ts, katha/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    // Moo News, the katha films, Comic TV and Ithihasa find their stories themselves (news/store.ts, katha/store.ts, ithihasa/store.ts); the scout's trend search costs money and nothing there would read it
+    if (![NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === STUDIO_FAMILY) await watchRecordings(ch).catch((e) => console.error('skit recordings', e));
@@ -156,6 +161,10 @@ async function tick(): Promise<boolean> {
     if (!(await episodeReady(ch, p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString(), post_now: false }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
   }
+
+  // weekly episodes are uploaded as soon as they are finished, set to go public at their time (publisher.ts)
+  const { data: ahead } = await db.from('posts').select('*').eq('status', 'scheduled').gt('scheduled_for', new Date(Date.now() + 30 * 60_000).toISOString()).not('spec->custom->ithihasa->master', 'is', null);
+  for (const p of (ahead ?? []) as Post[]) { const ch = byId.get(p.channel_id); if (ch) try { busy = (await uploadAhead(ch, p)) || busy; } catch (e) { console.error('episode upload failed', e); } }
 
   // a platform that failed on an already-published video (e.g. a setting since fixed) gets retried: one video per run, 3 tries, 2 days
   try {
@@ -201,6 +210,8 @@ async function tick(): Promise<boolean> {
   const { data: claimed } = (failing.size === chans.length && chans.length) || !(await canMake()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
   if (post && failing.has(post.channel_id)) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
+  // one Ithihasa film at a time: the next waits in line without holding up the others
+  else if (post && channelFamily(byId.get(post.channel_id) ?? ({ style: {} } as Channel)) === ITHIHASA_FAMILY && (await filmBusy() || await overBudget(byId.get(post.channel_id)!))) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
   else if (post) {
     busy = true;
     const ch = byId.get(post.channel_id);

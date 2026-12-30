@@ -1,3 +1,4 @@
+import { searchTags } from '../ithihasa/plan.js';
 import { createReadStream } from 'node:fs';
 import { google } from 'googleapis';
 import { config } from '../config.js';
@@ -22,8 +23,10 @@ export async function checkYouTube(acct: PlatformAccount): Promise<boolean> {
 
 export async function publishYouTube(acct: PlatformAccount, post: Post, file: string): Promise<PublishResult> {
   const yt = client(acct);
-  const tags = (post.hashtags ?? []).map((h) => h.replace(/^#/, ''));
-  const title = `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
+  // names of characters and events first (Ithihasa); YouTube takes 500 characters of tags in all
+  let room = 460; const tags = [...searchTags((post.spec?.custom as any)?.ithihasa?.plan?.search), ...(post.hashtags ?? []).map((h) => h.replace(/^#/, ''))].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i && (room -= t.length + 3) > 0);
+  const episode = !!(post.spec?.custom as any)?.ithihasa?.master, at = (post as { publish_at?: string }).publish_at; // a weekly episode is a normal wide video; at = goes public then
+  const title = episode ? `${post.title ?? 'Episode'}`.slice(0, 100) : `${post.title ?? post.hook ?? 'Simulation'}`.slice(0, 90) + ' #Shorts';
   const description = `${post.caption ?? ''}\n\n${(post.hashtags ?? []).join(' ')}`.trim();
   // paid clips: YouTube's own "includes paid promotion" label. It goes in with the upload itself, because changing a video
   // afterwards (videos.update) needs a wider permission than the channels' sign-ins have (Dec 29 2026).
@@ -33,7 +36,7 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     requestBody: {
       snippet: { title, description, tags, categoryId: '24' },
       // Note: API projects that haven't passed Google's audit can only upload as private.
-      status: { privacyStatus: (acct.privacy as any) || 'public', selfDeclaredMadeForKids: false },
+      status: at ? { privacyStatus: 'private', publishAt: at, selfDeclaredMadeForKids: false } : { privacyStatus: (acct.privacy as any) || 'public', selfDeclaredMadeForKids: false },
       ...(label ? { paidProductPlacementDetails: { hasPaidProductPlacement: true } } : {}),
     },
     media: { body: createReadStream(file) },
@@ -47,11 +50,11 @@ export async function publishYouTube(acct: PlatformAccount, post: Post, file: st
     return insert(false);
   });
   const id = res.data.id!;
-  // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part
-  if (post.spec?.custom?.series && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
+  // a series part gets its designed thumbnail ("Day N" + the series name), so people can find the next part; an Ithihasa film has one drawn for it
+  if ((post.spec?.custom?.series || post.spec?.custom?.ithihasa || episode) && post.thumbnail_url) await setThumbnail(yt, id, post.thumbnail_url).catch((e) => console.error('thumbnail not set', id, e instanceof Error ? e.message : e));
   // an accepted upload has the label, even though YouTube's answer leaves it out (seen on the public pages, Dec 29 2026)
   const note = refused ? 'YouTube\'s paid promotion label could not be set: turn it on in YouTube Studio' : undefined;
-  return { externalId: id, url: `https://youtube.com/shorts/${id}`, note };
+  return { externalId: id, url: episode ? `https://www.youtube.com/watch?v=${id}` : `https://youtube.com/shorts/${id}`, note };
 }
 
 /** Custom thumbnail for a Short: YouTube applies it only after processing has finished, so wait for that first
@@ -66,7 +69,7 @@ async function setThumbnail(yt: ReturnType<typeof client>, id: string, url: stri
   const r = await fetch(url);
   if (!r.ok) throw new Error(`couldn't fetch the thumbnail (${r.status})`);
   const { Readable } = await import('node:stream');
-  await yt.thumbnails.set({ videoId: id, media: { mimeType: 'image/png', body: Readable.from(Buffer.from(await r.arrayBuffer())) } });
+  await yt.thumbnails.set({ videoId: id, media: { mimeType: /\.jpe?g(\?|$)/.test(url) ? 'image/jpeg' : 'image/png', body: Readable.from(Buffer.from(await r.arrayBuffer())) } });
 }
 
 export async function statsYouTube(acct: PlatformAccount, videoIds: string[]): Promise<StatsResult> {

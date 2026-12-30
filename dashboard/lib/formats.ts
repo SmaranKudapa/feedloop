@@ -32,6 +32,8 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
+  { id: 'ithihasa_short', family: 'ithihasa', label: 'Ithihasa Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', tags: ['v1', 'ithihasa'] },
+  { id: 'ithihasa_episode', family: 'ithihasa', label: 'Ithihasa episode', pitch: 'The weekly part of the Ramayana or the Mahabharata: 8 to 10 minutes, some 5 to 6, in wide picture.', tags: ['v1', 'ithihasa', 'wide'] },
   { id: 'studio_explained', family: 'studio', label: 'Explained', pitch: 'One scripting idea as a physical thing on a stage that works exactly like it.', tags: ['v1', 'studio'] },
   { id: 'studio_bug', family: 'studio', label: 'What went wrong?', pitch: 'Nooby\'s game breaks in a spectacular way, and one line of code is why.', tags: ['v1', 'studio'] },
   { id: 'studio_versus', family: 'studio', label: 'This or that', pitch: 'Two things beginners mix up, as two rival machines side by side.', tags: ['v1', 'studio'] },

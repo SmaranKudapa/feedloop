@@ -66,7 +66,7 @@ export const FEMALE_VOICES = ['hf_beta', 'hf_alpha', 'af_heart'];
 /** voice: a character's own line in a built-in voice (a female character speaking), instead of the narrator.
  * tone: how the line is said (Indic-Mio voices read it as an emotion tag; the others ignore it). */
 export type Tone = 'happy' | 'sad' | 'angry' | 'confused' | 'whisper';
-export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number; voice?: string; tone?: Tone }
+export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number; voice?: string; tone?: Tone; /** with a VoxCPM2 narrator: a recording this line is spoken like (a character), and how it is acted */ ref?: string; how?: string }
 export interface Narration { wav: string; total: number; beats: { start: number; dur: number; words: [string, number, number][] }[] }
 
 async function download(url: string, to: string) {
@@ -142,12 +142,12 @@ async function ownPython(name: 'vox' | 'qwen', packages: string[], torch: string
 }
 
 /** Speaks every beat (with gaps) into one track and returns where each beat and word falls. */
-export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number; sounds?: Record<string, string> } = {}): Promise<Narration> {
+export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice?: string; verseVoice?: string; speed?: number; sounds?: Record<string, string>; /** VoxCPM2: every line is heard back, said again when a word is wrong, and its word times are the real ones */ listen?: boolean } = {}): Promise<Narration> {
   const files = await ensureVoiceModel();
   mkdirSync(dir, { recursive: true });
   const job = {
     ...files, voice: VOICES[opts.voice ?? ''] ? opts.voice : DEFAULT_VOICE, verse_voice: VOICES[opts.verseVoice ?? ''] ? opts.verseVoice : DEFAULT_VERSE_VOICE,
-    speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: { ...(opts.sounds ?? {}), ...NAMES }, hindi: VOX.has(opts.voice ?? '') ? hindiNames(opts.sounds) : undefined, say: FULL.has(opts.voice ?? '') ? { ...SAY, ...SAY_FULL } : SAY,
+    listen: opts.listen, speed: opts.speed ?? 0.95, lead: 0.35, gap: 0.38, tail: 1.6, names: { ...(opts.sounds ?? {}), ...NAMES }, hindi: VOX.has(opts.voice ?? '') ? hindiNames(opts.sounds) : undefined, say: FULL.has(opts.voice ?? '') ? { ...SAY, ...SAY_FULL } : SAY,
     beats: beats.map((b) => (b.voice && VOICES[b.voice] && !CLONED[b.voice] ? b : { ...b, voice: undefined })),
   };
   // A cloned verse voice can only speak the verses when it is also the narrator (one cloned model per run); with
@@ -172,7 +172,7 @@ export async function narrate(beats: NarrationBeat[], dir: string, opts: { voice
   // IndicF5 has its own Python too, and takes ~20 s of CPU per second of speech (a one-minute story: ~20 min; slower
   // speech, e.g. speed 0.75, is proportionally longer). It speaks at the channel's speed setting (Kokoro voices too;
   // Chatterbox has no speed control)
-  const py = vox ? await ownPython('vox', ['voxcpm==2.0.3', 'torchcodec==0.7.0', 'soundfile'], '2.8.0') : qwen ? await ownPython('qwen', ['qwen-tts==0.1.1', 'soundfile'], '2.8.0') : mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
+  const py = vox ? await ownPython('vox', ['voxcpm==2.0.3', 'torchcodec==0.7.0', 'soundfile', 'faster-whisper'], '2.8.0') : qwen ? await ownPython('qwen', ['qwen-tts==0.1.1', 'soundfile'], '2.8.0') : mio ? await mioPython() : f5 ? await f5Python() : process.env.PYTHON || 'python3';
   // VoxCPM2 takes about 15x the length of the speech on GitHub's fast machines and 40x on its slow ones (measured Dec 25 2026;
   // more threads or float32 don't help), so a one-minute story can need 45 minutes
   const out = await run(py, [ref ? CLONE_SCRIPT : SCRIPT, jp, dir], (f5 ? 75 : full ? 60 : vox || qwen ? 75 : ref ? 40 : 8) * 60_000, mio ? { HF_HOME: process.env.MIO_HF_HOME || join(homedir(), '.cache/mio-hf') } : undefined);

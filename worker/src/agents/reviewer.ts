@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
@@ -39,6 +39,11 @@ export const QA_MIN: Record<string, { min: number; problem: string; rule: string
   news_grounded: { min: 0.95, problem: 'Something hung in the air', rule: 'Everything stands on something, is held in a hand, or really flies', fix_in: 'plan' },
   news_obvious: { min: 0.6, problem: 'A joke depends on something that is hard to notice', rule: 'The camera zooms in on the thing that makes a joke funny', fix_in: 'plan' },
   news_shown: { min: 0.85, problem: 'The narrator named things that were not on screen', rule: 'Everything the narrator names is visible when it is named', fix_in: 'plan' },
+  ithihasa_grounded: { min: 0.94, problem: 'Feet or hooves slid over the ground', rule: 'Whoever walks moves exactly as fast as their feet (walk, steps)', fix_in: 'plan' },
+  ithihasa_faces: { min: 0.93, problem: 'A face was hidden behind somebody else', rule: 'Nobody who matters stands in front of somebody else\'s face', fix_in: 'plan' },
+  ithihasa_reach: { min: 0.90, problem: 'Hands did not get to what they reach for', rule: 'Arms can really reach what they hold or touch', fix_in: 'plan' },
+  ithihasa_alive: { min: 0.85, problem: 'Somebody stood stiff for a whole shot', rule: 'Everyone in the picture moves like a living person', fix_in: 'plan' },
+  ithihasa_critic: { min: 0.8, problem: 'The film is below the bar set by the Bhim film', rule: 'Every film is at least as good as the one the owner approved', fix_in: 'plan' },
   leader_on_screen: { min: 0.97, problem: 'The leading marble left the screen during the race', rule: 'Race camera must keep the leading marble between the hook and the leaderboard at all times' },
   balls_in_arena: { min: 0.99, problem: 'A ball escaped the String battle arena', rule: 'String battle physics must keep every ball inside the round arena' },
   crush_contained: { min: 0.99, problem: 'Balls got outside the Crush Labs arena before it burst', rule: 'Crusher physics must keep every ball inside the ring until the explosion' },
@@ -65,12 +70,12 @@ const STRICT_NOTE: Record<Strictness, string> = {
 
 export interface Verdict { pass: boolean; score: number; summary: string; issues: Issue[]; violated: Lesson[]; fix: string }
 
-function contactSheet(videoPath: string, duration: number, dir: string, n = 12) {
+function contactSheet(videoPath: string, duration: number, dir: string, n = 12, wide = false) {
   const out = join(dir, 'review-sheet.png');
   // story videos get 24 frames (6x4) so a hidden character, a popping prop or a bad camera cut is not missed
   const tile = n === 48 ? '8x6' : n === 24 ? '4x6' : '4x3'; // films cut every two seconds, so they get 48
   // 360px-wide frames so flags, labels and small marbles are actually legible to the reviewer
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=360:-1,tile=${tile}:padding=6:color=white`, '-frames:v', '1', out]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', videoPath, '-vf', `fps=${(n / Math.max(1, duration)).toFixed(4)},scale=${wide ? 560 : 360}:-1,tile=${wide ? '3x8' : tile}:padding=6:color=white`, '-frames:v', '1', out]);
   const last = join(dir, 'review-end.png');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-sseof', '-0.6', '-i', videoPath, '-frames:v', '1', '-vf', 'scale=720:-1', last]); // big enough to read a full leaderboard
   return [out, last].map((p) => `data:image/png;base64,${readFileSync(p).toString('base64')}`);
@@ -142,8 +147,8 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const comps = spec.competitors.map((c) => `${c.label}${c.statText ? ` (${spec.stat?.label}: ${c.statText})` : ''}`).join(', ');
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
-  return `You are reviewing a vertical short video before it is posted on "${channel.name}".
-Image 1: ${[STORY_FAMILY, NEWS_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
+  return `You are reviewing ${spec.template === 'ithihasa_episode' ? 'one chapter of a weekly episode (wide picture, 16:9)' : 'a vertical short video'} before it is posted on "${channel.name}".
+Image 1: ${[STORY_FAMILY, NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
@@ -197,8 +202,8 @@ export async function reviewVideo(channel: Channel, args: { videoPath: string; d
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = [NEWS_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? ''), isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
-  const images = contactSheet(args.videoPath, args.duration, args.dir, isKatha ? 48 : isStory || isNews ? 24 : 12);
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = [NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? ''), isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
+  const images = contactSheet(args.videoPath, args.duration, args.dir, isKatha ? 48 : isStory || isNews ? 24 : 12, spec.template === 'ithihasa_episode');
   const cuts = isStory || isNews || isKatha ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
   if (cutImg) images.push(cutImg);

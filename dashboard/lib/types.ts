@@ -126,6 +126,7 @@ export const FORMAT_FAMILIES = [
   { id: 'toon', label: 'Comic TV', hint: 'Flips through made-up TV channels: comedy in a comic-book 3D look with character voices (Interdimensional Comics)' },
   { id: 'katha', label: 'Katha films', hint: 'Old Indian tales as wordless one-minute films with drums (the style of Hanuman\'s Leap)' },
   { id: 'news', label: 'News skits', hint: 'True stories that sound impossible, told as 3D skits (Moo News)' },
+  { id: 'ithihasa', label: 'Narrated epics', hint: 'Films from the Ramayana, Mahabharata and Hanuman Chalisa (Ithihasa)' },
 ] as const;
 
 /** Why a recording may be used. Keep in step with worker/src/clips/footage.ts and migration 0014. */

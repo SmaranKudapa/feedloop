@@ -42,11 +42,13 @@ export function instructionsOf(channel: Pick<Channel, 'style'>): ChannelInstruct
 
 /** The usual length limit; left out for a family whose planner sets its own length (Family.ownLength). */
 const LENGTH_CAP = ' durationSec is a hard cap (max 55).';
+/** Left out for a family that also makes wide videos (Family.vertical === false). */
+const VERTICAL = 'Vertical 1080x1920 short video for YouTube Shorts, TikTok and Instagram Reels.';
 
 /** Basics that are true for every channel, whatever it makes. */
 const SHARED: Record<AgentKey, string[]> = {
   ideator: [
-    `Vertical 1080x1920 short video for YouTube Shorts, TikTok and Instagram Reels.${LENGTH_CAP}`,
+    `${VERTICAL}${LENGTH_CAP}`,
     'The hook is the question or promise viewers stay for; it must be clear in the first second.',
     'Never spoil or hint the answer in the hook, title or caption. Title and caption only promise what the video shows.',
     'caption: 1-2 punchy lines, no hashtags. hashtags: 4-6 that fit the channel\'s niche.',
@@ -101,7 +103,7 @@ export function instructionsFor(agent: AgentKey, channel: Pick<Channel, 'name' |
     formatText,
     famText && `ENGINE NOTES (${fam.label}):\n${famText}`,
     recoveryNote(channel, agent),
-    `SHARED BASICS:\n${SHARED[agent].map((s) => `- ${fam.ownLength ? s.replace(LENGTH_CAP, '') : s}`).join('\n')}`,
+    `SHARED BASICS:\n${SHARED[agent].map((s) => (fam.ownLength ? s.replace(LENGTH_CAP, '') : s)).filter((s) => s !== VERTICAL || fam.vertical !== false).map((s) => `- ${s}`).join('\n')}`,
   ].filter(Boolean).join('\n\n');
 }
 

@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, KATHA_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
@@ -11,6 +11,7 @@ import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.
 import { planClip } from '../clips/store.js';
 import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
+import { planIthihasa } from '../ithihasa/store.js';
 import { askedFor } from '../katha/edits.js';
 import { isFilmPause, planFilm } from '../katha/store.js';
 import { planToon } from '../toon/store.js';
@@ -294,6 +295,12 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     // Moo News is planned from a real story found on the web (news/store.ts)
     if (channelFamily(channel) === NEWS_FAMILY) {
       const r = await planNews(channel, post, run);
+      await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
+      return r;
+    }
+    // Ithihasa is written from the source texts (ithihasa/store.ts)
+    if (channelFamily(channel) === ITHIHASA_FAMILY) {
+      const r = await planIthihasa(channel, post, run);
       await run.ok(`Wrote "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption, spec: r.spec });
       return r;
     }
