@@ -46,6 +46,7 @@ export interface Family {
   about: string; // one line, for picking a channel's family and for the dashboard
   vaultGroup?: string; // vault/Families/<group>/ notes are read by channels in this family
   ideator: string; // how plans for this engine are shaped and what it draws
+  ownLength?: boolean; // its format guide sets the length, so the ideator is not told the shared 55 s cap (instructions.ts)
   formatLab?: string; // what a new format in this family is
   /** House rules a brand-new channel starts with when it gets this engine and has none of its own (formats/lifecycle.ts); from then on they are the owner's. */
   starterRules?: string[];
@@ -137,6 +138,7 @@ No competitors; optional hero ball + tagline.`,
     id: 'katha', label: 'Katha films', vaultGroup: 'Katha films',
     about: 'wordless one-minute films of old Indian tales (Ramayana, Mahabharata, Puranas): bold 2D drawings, a moving camera, drawn sound words, impact frames, South Indian drums, NO narrator (the style of the film Hanuman\'s Leap)',
     starterRules: STARTER_RULES,
+    ownLength: true,
     ideator: `- The plan is a film (custom.katha) that the film planner writes: a tale, a storyboard on the beat grid, designs, and drawing code for every shot (worker/src/katha/). competitors, palette, params, twist and sound are ignored.
 - The engine draws characters who breathe and keep acting through every cut, hands with a clear palm and back, fists that close round what they hold, a camera in a world with one horizon, hand-cut lettering, impact frames and the colour grade, and it composes the music: one steady drum groove, a melody in the drums' rhythm, hits on the impacts and the urumi groan on the big moments. It has no voice.`,
     formatLab: 'This family has one fixed format; the Format Lab does not invent formats for it.',

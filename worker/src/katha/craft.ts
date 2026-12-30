@@ -30,7 +30,7 @@ export const CRAFT = `HOW A FILM IS DIRECTED (learned shot by shot on HANUMAN'S 
 
 STORY
 - One tale, one person who wants one thing, and it can be followed with the sound off by somebody who has never heard of it. If a shot would need a line of text to be understood, change the shot.
-- 45 to 65 seconds, 24 to 34 shots, at 150 beats a minute (beatFrames 12). Beats, not seconds, are the clock: every cut, hit and growth is on a whole beat.
+- 45 to 65 seconds, aiming for about 60 (150 beats), 24 to 34 shots, at 150 beats a minute (beatFrames 12). Beats, not seconds, are the clock: every cut, hit and growth is on a whole beat.
 - The shape that worked: the wrong is done (0 to 15 beats, dark, the title over the first picture) > what it cost somebody (4) > the world and the task, wide (5) > our hero, small and not yet believing (5) > he understands (4) > he becomes who he is, in steps (8) > the breath before (4) > a black flash (under one beat) > the leap (3 + 5) > the journey, open and joyful (6) > three obstacles, each different in kind, place, colour and in how he beats it: one by kindness, one by wit, one by force (12 to 17 each) > the quiet, tender scene the film is really about (8 to 11) > trouble and the biggest payback (20) > home, everybody together, in full colour (10 to 12).
 - Never two shots in a row with the same size of figure, the same angle and the same colour. Never a shot that only repeats what the last one said.
 - True to the tale: who is there, who does what, who holds what. Leave out what you are not sure of.
