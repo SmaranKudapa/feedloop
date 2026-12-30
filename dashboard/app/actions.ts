@@ -153,6 +153,18 @@ export async function postAction(postId: string, action: PostAction) {
   refresh();
 }
 
+/** The owner saw something wrong in a finished film that is not out yet: it goes back with his words. */
+export async function fixPost(postId: string, note: string): Promise<{ error: string | null }> {
+  await guard();
+  const text = note.trim().slice(0, 1500); if (text.length < 8) return { error: 'Say what is wrong.' };
+  if (!isDemo) {
+    const { data: p } = await db().from('posts').select('channel_id,episode,spec').eq('id', postId).single(); if (!p) return { error: 'This video is gone.' };
+    const q = p as { channel_id: string; spec: any }; if (q.spec?.custom?.ithihasa?.episode && !/\b\d{1,2}:[0-5]\d\b|\bchapter\s+\d/i.test(text)) return { error: 'Say when it happens, like 2:14.' };
+    must(await db().from('commands').insert({ channel_id: q.channel_id, type: 'retry_post', payload: { post_id: postId, note: text } })); void kickWorker();
+  }
+  refresh(); return { error: null };
+}
+
 export async function runAgentNow(channelId: string, type: 'scout_now' | 'analyze_now' | 'vault_sync' | 'strategize_now' | 'invent_format') {
   await guard();
   if (isDemo) demo().commands.push({ type, channel_id: channelId, payload: {} });

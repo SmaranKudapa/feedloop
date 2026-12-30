@@ -73,3 +73,27 @@ export async function overBudget(channel: Channel): Promise<boolean> {
   let sum = 0; for (let from = 0; ; from += 1000) { const { data } = await db.from('costs').select('meta').eq('channel_id', channel.id).gte('created_at', new Date(Date.now() - 7 * 86400_000).toISOString()).range(from, from + 999); for (const r of (data ?? []) as any[]) sum += Number(r.meta?.equiv ?? 0); if (!data || data.length < 1000) break; }
   const over = sum >= max; void report(`film-budget:${channel.id}`, 'Claude plan', over ? 'warn' : 'ok', over ? `${channel.name} reached its weekly limit on your Claude plan (${Math.round(sum)} of ${max}), so its next film waits.` : `${channel.name} used ${Math.round(sum)} of ${max} of its weekly limit on your Claude plan.`, over ? 'It goes on by itself as older films drop out of the 7 days. To make more, raise the limit.' : undefined, channel.id); return over;
 }
+
+/** The chapters an owner's note is about: "at 2:14" or "2:14-2:20" by the clock of the finished episode, or "chapter 3". */
+export function chaptersMeant(note: string, starts: number[]): { chapter: number; at?: number }[] {
+  const out = new Map<number, number | undefined>();
+  for (const m of note.matchAll(/\bchapter\s+(\d+)/gi)) { const k = Number(m[1]) - 1; if (k >= 0 && k < starts.length) out.set(k, undefined); }
+  for (const m of note.matchAll(/\b(\d{1,2}):([0-5]\d)\b/g)) { const t = Number(m[1]) * 60 + Number(m[2]); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= t) k++; if (out.get(k) === undefined) out.set(k, Math.round(t - starts[k])); }
+  return [...out].map(([chapter, at]) => ({ chapter, at }));
+}
+/**
+ * The owner saw something wrong in a finished film that is not out yet. It goes back to the studio with its code, its voices and his words; the director changes only that.
+ * Of an episode only the chapters he means are made again, then it is cut together anew. Returns what to tell him when it can't be done.
+ */
+export async function sendBack(postId: string, note: string): Promise<string | null> {
+  const { data } = await db.from('posts').select('id,status,spec,publications(id)').eq('id', postId).single(), p = data as any, e = p?.spec?.custom?.ithihasa; if (!e?.plan) return 'This is not a finished film.';
+  if (!['scheduled', 'awaiting_approval', 'failed'].includes(p.status) || (p.publications ?? []).length) return 'It is already on its way out or being made, so it can\'t be changed any more.';
+  const say = (at?: number) => `THE OWNER WATCHED THE FINISHED FILM AND SAYS: "${note.trim()}"${at != null ? ` (that is about ${at} s into this chapter)` : ''} Find it with see, fix its cause, and look for the same mistake in every other shot. Everything he does not mention stays exactly as it is.`;
+  const ep = episodeOf(p.spec); let more: object;
+  if (ep) {
+    const st = [...((e.chapters ?? []) as ChapterState[])], want = chaptersMeant(note, e.starts ?? ep.chapters.map((_, i) => i * 70)); if (!want.length) return 'Say when it happens (like 2:14) or in which chapter.';
+    if (st.some((c, i) => !c.film && !want.some((w) => w.chapter === i))) return 'The single chapters of this episode are not kept any more.';
+    for (const w of want) st[w.chapter] = { ...st[w.chapter], done: false, tries: 0, problems: [say(w.at)] }; more = { chapters: st, recuts: 0 };
+  } else { if (!e.resume) return 'The saved work of this film is gone.'; more = { tries: 0, problems: [say()] }; }
+  must(await db.from('posts').update({ status: 'queued', priority: 5, scheduled_for: null, error: null, locked_by: null, spec: { ...p.spec, custom: { ...p.spec.custom, ithihasa: { ...e, ...more } } } }).eq('id', postId)); return null;
+}

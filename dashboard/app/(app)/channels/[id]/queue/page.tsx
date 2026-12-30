@@ -31,7 +31,7 @@ function PostRow({ p, tz }: { p: Post; tz: string }) {
         </p>
         {p.error && <p className="qerr">{p.error}</p>}
       </div>
-      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} />
+      <PostButtons postId={p.id} status={p.status} hasVideo={!!p.video_url} fixable={!!(p.spec as any)?.custom?.ithihasa} />
       {more && (
         <details className="iters">
           <summary>{p.review && <span className="tag live">{Math.round(p.review.score)}/10</span>}{tries.length ? `${tries.length} rejected version${tries.length > 1 ? 's' : ''}` : 'Details'}<Icon name="chevron" size={16} /></summary>

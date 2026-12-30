@@ -37,3 +37,7 @@ Finished files are kept in a draft GitHub release (`masters.ts`) until YouTube h
 ## Solid things
 
 `worker/ithihasa/touch.py` knows how thick everybody is. Before a picture is drawn, whatever a hand holds is turned clear of its owner, and hands lie on other people instead of going into them. `check` then measures every solid thing against every person and tells the director what goes where, how deep, and which way to move it. `python3 hands.py` tries every weapon in every movement.
+
+## Something wrong in a finished film
+
+Queue → the video → **Fix something**: one sentence, for an episode with the time ("2:14 the arrow goes through his arm"). The film goes back with its code, its voices and that sentence; the director changes only that (`sendBack` in `film.ts`). Of an episode only that chapter is made again, then it is cut together anew. Works until the video is uploaded.

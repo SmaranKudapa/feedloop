@@ -33,7 +33,7 @@ import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
 import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
-import { filmBusy, overBudget } from './ithihasa/film.js';
+import { filmBusy, overBudget, sendBack } from './ithihasa/film.js';
 import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
@@ -93,7 +93,8 @@ async function handleCommands() {
         await run.ok(`Synced ${n} vault references`);
       }
       if (cmd.type === 'publish_now') await db.from('posts').update({ status: 'scheduled', scheduled_for: new Date().toISOString() }).eq('id', cmd.payload.post_id).in('status', ['scheduled', 'awaiting_approval']);
-      if (cmd.type === 'retry_post') {
+      if (cmd.type === 'retry_post' && cmd.payload?.note) { const no = await sendBack(cmd.payload.post_id, String(cmd.payload.note).slice(0, 1500)); if (no) await db.from('posts').update({ error: `Your note could not be used: ${no}` }).eq('id', cmd.payload.post_id); }
+      else if (cmd.type === 'retry_post') {
         const { data: p } = await db.from('posts').select('video_url').eq('id', cmd.payload.post_id).single();
         await db.from('posts').update(p?.video_url ? { status: 'scheduled', scheduled_for: new Date().toISOString(), error: null } : { status: 'queued', error: null }).eq('id', cmd.payload.post_id);
       }
