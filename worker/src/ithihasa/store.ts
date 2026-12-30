@@ -17,7 +17,7 @@ import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, episodesOf, finishSeries, startSeries } from '../series.js';
 import { LENGTH, castText, channelFilms, comingUp, loadMap, mapText, memoryText, nextPart, recordsOf, writeRecord, type MapPart, type Past, type StoryMap } from './series.js';
-import { reviewScript } from './script-review.js';
+import { mended, reviewScript } from './script-review.js';
 import { libraryOf, libraryText } from './library.js';
 import { NARRATOR, person, voiceOf, voicesText } from './voices.js';
 import { CHAPTER, chapterRange, chaptersFor, FORMAT_EPISODE, FORMAT_SHORT, episodeProblems, episodeSchema, episodeSeconds, episodeText, isEpisode, planSchema, problems, scriptText, words, type IthihasaEpisode, type IthihasaPlan } from './plan.js';
@@ -72,15 +72,22 @@ async function standingOf(channel: Channel, title: string, postId: string): Prom
 function asRead(d: { title: string; plan: IthihasaPlan | IthihasaEpisode }) {
   const p = d.plan, ep = isEpisode(p); return { title: d.title, script: ep ? episodeText(p) : scriptText(p), lesson: p.lesson, comedy: p.comedy, spectacle: ep ? [p.set_piece, ...p.chapters.flatMap((c) => c.spectacle)] : p.spectacle, ends_on: p.ends_on, hero: p.hero, wants: p.wants, stakes: p.stakes, sources: p.sources };
 }
-/** Reads and mends a script until it may be filmed (script-review.ts). What it returns was read exactly as it is. */
+/** Reads and mends a script until it may be filmed (script-review.ts). What it returns was read as it is. */
 async function rightScript<D extends { title: string; plan: IthihasaPlan | IthihasaEpisode }>(channel: Channel, postId: string, d: D, o: { rounds: number; from?: number; run: Run; before?: (d: D, round: number) => Promise<void>; faults: (d: D, round: number) => string[]; read: (d: D) => Parameters<typeof reviewScript>[0]; mend: (d: D, notes: string[]) => Promise<D> }): Promise<D> {
+  let asked: string[] = [], best: { d: D; left: string[] } | null = null;
   for (let round = o.from ?? 0; ; round++) {
-    await o.before?.(d, round); const bad = o.faults(d, round), r = await reviewScript(o.read(d)), must = [...bad, ...r.must], last = round >= o.rounds - 1;
+    // two full readings; then only the points that are open. Somebody with fresh eyes finds something new in any script, and nothing would ever be filmed
+    await o.before?.(d, round); const bad = o.faults(d, round), r = round >= 2 && asked.length ? await mended(o.read(d), asked) : await reviewScript(o.read(d)), must = [...bad, ...r.must], last = round >= o.rounds - 1;
     await o.run.log(`Script reviewer: ${r.summary}`.slice(0, 600), must.length ? 'warn' : 'info', r.detail);
-    // the small things are worth two more rounds, not more: a script is never perfect, but it is always right
-    if (!must.length && (!r.could.length || round >= 2)) { const run = await Run.start('reviewer', channel.id, postId, `Reading the script of "${d.title}"`); await run.ok(`The script of "${d.title}" is right, so it can be filmed. ${r.summary}`.slice(0, 900), { notes: r.could }); return d; }
-    if (last) throw new Error(`The script reviewer does not let it be filmed: ${must.join('; ')}`.slice(0, 900));
-    d = await o.mend(d, [...must, ...(round < 4 ? r.could : [])]);
+    if (!bad.length && (!best || r.must.length <= best.left.length)) best = { d, left: r.must };
+    const fine = !must.length && (!r.could.length || round >= 1);
+    // it never holds a film up for good: after the last round the best version is filmed, and what is still open is written down for the owner
+    if (fine || (last && best)) {
+      const w = fine ? { d, left: [] as string[] } : best!, run = await Run.start('reviewer', channel.id, postId, `Reading the script of "${w.d.title}"`);
+      await run.ok(`${w.left.length ? `The script of "${w.d.title}" is filmed with ${w.left.length} open point${w.left.length > 1 ? 's' : ''}: ${w.left.join('; ')}` : `The script of "${w.d.title}" is right, so it can be filmed. ${r.summary}`}`.slice(0, 900), { notes: r.could, open: w.left }); return w.d;
+    }
+    if (last) throw new Error(`The script does not have the right shape: ${bad.join('; ')}`.slice(0, 900)); // lengths, missing jobs: it could not be filmed at all
+    asked = [...r.must, ...(round < 2 ? r.could : [])]; d = await o.mend(d, [...must, ...(round < 2 ? r.could : []), ...(round >= o.rounds - 3 && r.must.length ? ['whatever of these can not be settled: take it out, and say or show only what the text has'] : [])]);
   }
 }
 /** A film written before there was a script reviewer, on its way back to the studio: its script is read now, and mended if it has to be. */
@@ -90,7 +97,7 @@ export async function readKept(channel: Channel, post: Post, spec: SimSpec): Pro
   try {
     const films = await channelFilms(channel.id, post.id), at = plan.series, { past, part } = at ? await standingOf(channel, at.title, post.id) : { past: [], part: null };
     const rules = instructionsFor('ideator', channel, { format: getFormat(FORMAT_SHORT), family: ITHIHASA_FAMILY });
-    const d = await rightScript(channel, post.id, { title: post.title ?? '', plan }, { rounds: 5, from: 1, run, faults: (x) => problems(x.plan as IthihasaPlan, 0.1), read: (x) => ({ ...asRead(x), episode: false, series: at?.title ?? '', map: null, part, past, films, meta }),
+    const d = await rightScript(channel, post.id, { title: post.title ?? '', plan }, { rounds: 5, run, faults: (x) => problems(x.plan as IthihasaPlan, 0.1), read: (x) => ({ ...asRead(x), episode: false, series: at?.title ?? '', map: null, part, past, films, meta }),
       mend: async (x, notes) => ({ title: x.title, plan: { ...(await askJSON<Draft>(`${rules}\n\nTHIS FILM IS HALF MADE. Its script:\n${JSON.stringify(x.plan)}\n\nMEND ONLY THIS, with the smallest changes. Keep every shot name and every line that has no fault, word for word:\n- ${notes.join('\n- ')}\n\nReturn the whole plan.`, planSchema, `You are the head writer of "${channel.name}".`, 14000, meta, { model: config.storyModel, web: true })).plan, series: plan.series } }) });
     const was = plan, now = d.plan as IthihasaPlan, news = JSON.stringify(was) === JSON.stringify(now) ? [] : [`The script was corrected. plan.json is the new one: bring every shot in line with it.${now.shots.filter((x) => was.shots.find((y) => y.name === x.name)?.see !== x.see).map((x) => ` [${x.name}] ${x.see}`).join('')}`.slice(0, 6000)];
     const out = { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, plan: now, checked: true, problems: [...news, ...(e.problems ?? [])] } } } as SimSpec; await db.from('posts').update({ spec: out }).eq('id', post.id); await run.ok(news.length ? 'The script was corrected before it goes on being filmed.' : 'The script is right.'); return out;
