@@ -1,0 +1,10 @@
+{"voice":"gentle","speed":0.75,"sounds":{"krishna":"कृष्ण","bhima":"भीम","hanuman":"हनुमान"},"speakers":[],"lines":[
+{"text":"Who ate all the food? It was not Bhima. Ha! It was Bhima.","who":"bhim","mood":"happy","how":"laughing, big and warm"},
+{"text":"Get away from my brothers! All of you!","who":"bhim","mood":"angry","how":"furious, shouting"},
+{"text":"Look at them, smiling in my father's house. Why should I be the one who bows?","who":"duryodhana","mood":"calm","how":"bitter, sneering"},
+{"text":"I will not give them a kingdom. I will not give them one needle of land!","who":"duryodhana","mood":"angry","how":"shouting with rage"},
+{"text":"I gave my word before you were born, child. I cannot take it back.","who":"bhishma","mood":"sad","how":"heavy, broken, tender"},
+{"text":"Good. Now do it again, and this time, do not think about winning.","who":"drona","mood":"happy","how":"warm, amused"},
+{"text":"Krishna, I cannot fight them. They taught me to hold this bow.","who":"arjuna","mood":"sad","how":"voice breaking"},
+{"text":"Lanka has never fallen. And you send me Hanuman?","who":"ravana","mood":"calm","how":"slow, amused, menacing"},
+{"text":"Be quiet, and listen. Somebody is outside the door.","who":"vidura","mood":"quiet","how":"low and urgent"}]}
