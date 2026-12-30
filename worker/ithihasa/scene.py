@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, layers={}, cam=None, hands=[], survey=False, blind=False)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False)
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -184,7 +184,7 @@ class Body:
 # ---------------------------------------------------------------- the picture being made
 class Layer:
     def __init__(s, key, w, h): s.key, s.w, s.h, s.Z, s.fog, s.sun, s.floor, s.solid = key, w, h, np.full((h, w), 1e9, np.float32), None, SUN, 0., False
-def begin(): NOW.update(layer=None, layers={}, cam=None, hands=[])
+def begin(): NOW.update(layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
 def ghost(draw):
     """Draws something we can see through: it leaves nothing in the depth map, so it never hides what comes after it."""
     L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; draw()
@@ -217,7 +217,7 @@ def _clip(cam, X, N, U, T, M, near=.08):
     return np.vstack([X, XX]), np.vstack([N, np.array(NN, np.float32)]), np.vstack([U, np.array(UU, np.float32)]) if len(U) > 1 else U, np.vstack([T[keep], np.array(TT_, np.int64)]), np.concatenate([M[keep], np.array(MM, np.int32)])
 def _blit(c, L, im, x0, y0):
     """im: premultiplied rgba, float, SS points per pixel, whose corner is (x0, y0) in points."""
-    h, w = im.shape[:2]; o = np.clip(cv2.resize(im, (max(1, w // SS), max(1, h // SS)), interpolation=cv2.INTER_AREA), 0, 255).astype(np.uint8); o = np.ascontiguousarray(o); g = skia.Image.MakeRasterData(skia.ImageInfo.Make(o.shape[1], o.shape[0], skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType), skia.Data.MakeWithCopy(o.tobytes()), o.shape[1] * 4); c.save(); c.resetMatrix(); c.drawImage(g, x0 // SS, y0 // SS); c.restore()
+    h, w = im.shape[:2]; o = np.clip(cv2.resize(im, (max(1, w // SS), max(1, h // SS)), interpolation=cv2.INTER_AREA), 0, 255).astype(np.uint8); o = np.ascontiguousarray(o); dt = skia.Data.MakeWithCopy(o.tobytes()); g = skia.Image.MakeRasterData(skia.ImageInfo.Make(o.shape[1], o.shape[0], skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType), dt, o.shape[1] * 4); NOW['keep'] += [dt, g]; c.save(); c.resetMatrix(); c.drawImage(g, x0 // SS, y0 // SS); c.restore()
 def lamp(cam, sun, pen=None):
     """The light stays where it is in the world; a part of it leans towards the lens, so a face is never lost in the dark."""
     lx, ly = pen.L if pen is not None and hasattr(pen, 'L') else (-.5, -.8); return uni(np.asarray(sun) * .62 + uni(cam.r * lx * .95 - cam.u * ly * .95 - cam.f * .62) * .62)
