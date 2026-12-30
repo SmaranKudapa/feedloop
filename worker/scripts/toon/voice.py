@@ -12,13 +12,23 @@ The model makes up a new throat every time it is asked. So a character speaks AL
 recording is cut into lines where the words say so (faster-whisper hears it back): one throat, and the acting builds from line to line.
 A few takes are made; the one with the right words, a real pause between the lines and the most life in it is kept.
 """
-import json, os, sys
+import json, os, re, sys
 import numpy as np
 import soundfile as sf
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from tts_moo import SR, broken, fit, pauses, soft, syllables, tempo, trim  # noqa: E402
 
 TRIES, RMS = 4, 0.09
+
+
+def throat(how):
+    """The pitches (Hz) this description can have: a man who is excited must not come out as a child."""
+    h = how.lower()
+    if re.search(r'child|\bkid|imp\b|squeak|tiny|falsetto|\bhigh\b', h):
+        return 150, 420
+    if re.search(r'\b(woman|female|girl|lady)\b', h):
+        return 140, 330
+    return (55, 170) if re.search(r'deep|\blow\b|gravel', h) else (70, 240)
 
 
 def pitch(a):
@@ -85,13 +95,16 @@ def main():
             long = len(a) / sr / (syllables(text) / 4.0 + 0.5 * len(lines))
             gap = min(p[2] for p in parts)
             score = same * 2 + min(5, t[1]) * 0.04 - max(0, long - 1.8) * 0.4 - max(0, 0.55 - long) * 0.6 - max(0, 0.18 - gap) - 0.05 * len(broken(a, words))
+            lo, hi = throat(job['cast'][who])
+            wrong = max(0, t[0] / hi - 1, lo / t[0] - 1) if t[0] else 0
+            score -= min(1.5, wrong * 3)
             if best is None or score > best[0]:
-                best = (score, parts, same, ' '.join(h[0] for h in heard), t, k)
-            if k and best[2] > 0.95:   # two good takes to choose from are enough
+                best = (score, parts, same, ' '.join(h[0] for h in heard), t, k, wrong)
+            if k and best[2] > 0.95 and best[6] < 0.05:   # two good takes to choose from are enough
                 break
         if best is None:
             raise SystemExit(f'nothing was said for: {text}')
-        _, parts, same, heard, t, k = best
+        _, parts, same, heard, t, k, _ = best
         for l, (a, words, _) in zip(lines, parts):
             lv = np.sqrt((a[: len(a) // 240 * 240].reshape(-1, 240) ** 2).mean(1))
             on = np.where(lv > 0.015 * lv.max())[0]

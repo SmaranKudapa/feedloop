@@ -1,105 +1,26 @@
 {
  "cast": {
-  "alien": "Elderly British man, presenter of a wildlife documentary, whispering close to the microphone from a hiding place, breathy, full of wonder, received pronunciation.",
-  "walker": "Young American man, twenties, tenor, loud, confused, just woken up, outraged.",
-  "anchor": "American woman, forties, evening news anchor, crisp, urgent, polished, very serious broadcast voice.",
-  "reporter": "Young American man, news reporter in the field, breathless, urgent, shouting over wind.",
-  "reader": "Very old man, ancient, thin cracked trembling voice, haunted, like a hermit who has seen too much.",
-  "toaster": "Male, extremely deep, slow, calm, menacing villain, regal, resonant, enjoys his power.",
-  "host": "American man, fifties, game show host, big showman voice, huge excitement, wide smile, fast.",
-  "player": "American man, thirties, relaxed, cocky, casual.",
-  "thought": "Small nasal high voice of a gleeful little imp, whispering, teasing, sing-song, delighted by embarrassment."
+  "host": "Man in his fifties, American game show host, deep rich baritone, big booming showman voice, warm chest voice, wide smile, energetic but low.",
+  "reporter": "American man in his thirties, news reporter in the field, deep firm baritone voice, urgent, out of breath, speaking up over the wind."
  },
  "lines": [
-  {
-   "id": "w1",
-   "who": "alien",
-   "text": "Shhh. Wild humans.",
-   "tone": "whispered with awe"
-  },
-  {
-   "id": "w2",
-   "who": "alien",
-   "text": "They feed on the glowing rectangle.",
-   "tone": "whispered, explaining, fascinated"
-  },
-  {
-   "id": "w3",
-   "who": "alien",
-   "text": "Oh no. His battery died.",
-   "tone": "hushed dread, as if an animal is about to be eaten"
-  },
-  {
-   "id": "w4",
-   "who": "alien",
-   "text": "Such simple creatures.",
-   "tone": "tender, superior, a little sad"
-  },
-  {
-   "id": "h1",
-   "who": "walker",
-   "text": "Who left that on?",
-   "tone": "yelling at the sun, outraged and confused"
-  },
-  {
-   "id": "n1",
-   "who": "anchor",
-   "text": "Breaking news! A man has read the terms and conditions!",
-   "tone": "urgent, shocked, as if announcing a disaster"
-  },
   {
    "id": "n2",
    "who": "reporter",
    "text": "Sir! What did we all agree to?",
-   "tone": "shouting, desperate"
-  },
-  {
-   "id": "n3",
-   "who": "reader",
-   "text": "We belong... to a toaster.",
-   "tone": "trembling, horrified, a long pause before the last words"
-  },
-  {
-   "id": "n4",
-   "who": "toaster",
-   "text": "Kneel.",
-   "tone": "one slow command"
-  },
-  {
-   "id": "n5",
-   "who": "toaster",
-   "text": "And now, the weather. Golden brown.",
-   "tone": "calm and smug, a pause before the last two words"
+   "tone": "urgent, demanding, low and loud"
   },
   {
    "id": "g1",
    "who": "host",
    "text": "Win ten million dollars! Just sit alone with your thoughts!",
-   "tone": "huge excitement"
+   "tone": "big, thrilled, booming, without going high"
   },
   {
    "id": "g5",
    "who": "host",
    "text": "One second! A new record!",
    "tone": "thrilled, applauding"
-  },
-  {
-   "id": "g2",
-   "who": "player",
-   "text": "Easy.",
-   "tone": "cocky, relaxed"
-  },
-  {
-   "id": "g3",
-   "who": "thought",
-   "text": "Hey. Remember when you waved back at that guy?",
-   "tone": "whispering in an ear, sweetly evil"
-  },
-  {
-   "id": "g4",
-   "who": "thought",
-   "text": "He wasn't waving at you.",
-   "tone": "slow, delighted, twisting the knife"
   }
  ]
 }
