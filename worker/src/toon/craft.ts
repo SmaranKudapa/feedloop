@@ -14,7 +14,9 @@ export const STARTER_RULES = [
   'Be absurd: worlds completely different from ours, which are funny because of irony, because something is the opposite of how it is, or because they show something true about life today. Not things that are only slightly off.',
   'The joke has to be understood at once by a teenager. No jokes about middle-aged life, nothing that needs explaining.',
   'It is instantly clear what kind of show it is: a nature film has a film crew, cameras and microphones in it, news has a desk and headlines.',
-  'Never random. If a thing is only weird and there is no reason to laugh, it goes.',
+  'Absurd is not random: the impossible thing has one clear logic of its own that everybody in it follows. If a thing is only weird and there is no reason to laugh, it goes.',
+  'At least one channel in every video is pure absurdity: something impossible happens to an ordinary thing and television treats it as completely normal. It needs no message about life. (Liked: the infomercial for legs with fourteen knees, the floor that quits and walks away. Never repeat them.)',
+  'Sometimes (about one video in three, never every time) the channels turn out to be one universe: a character or thing from one walks into another, or everybody meets in the last channel. It must be a joke that pays off.',
   'When things touch it has to be right: blows land exactly, things are held, nobody passes through anything.',
   'The first second stops the scroll. Everybody in it is completely serious; nobody winks or explains the joke.',
   'Few words. Short lines, and a pause before the funny one. Every character has a voice of their own that acts.',
@@ -23,9 +25,10 @@ export const STARTER_RULES = [
 ];
 
 export const COMEDY = `WHAT IS FUNNY HERE (owner, Dec 29 2026: "a little more absurd ... completely different from reality but funny because of irony or absurdism", "some sort of moral on the modern world", "the dad leaving joke isn't apparent, don't do middle age jokes")
-A bit is a world with ONE rule that is completely wrong, told as ONE kind of television, dead straight. Under it lies something true about how we live now (phones, attention, buying, agreeing to things, being alone, wanting to be liked), and nobody ever says that. Test 1: can you say the wrong rule in one plain sentence? Test 2: can you say the true thing in one plain sentence? Test 3: would a fourteen year old laugh without knowing anything? If one fails, throw it away.
+A bit is a world with ONE rule that is completely wrong, told as ONE kind of television, dead straight. There are two sorts, and an episode has both. PURE ABSURDITY: something impossible happens to an ordinary thing, with a clear logic of its own, and television treats it as completely normal; it needs no message (at least one per episode). IRONY: under the wrong rule lies something true about how we live now (phones, attention, buying, agreeing to things, being alone, wanting to be liked), and nobody ever says that. Test 1: can you say the wrong rule in one plain sentence? Test 2: irony: can you say the true thing in one plain sentence? Pure absurdity: does the impossible thing go one step further by its own logic each time? Test 3: would a fourteen year old laugh without knowing anything? If one fails, throw it away.
 What worked:
-- Rule: aliens film wild humans. Truth: we never look up from our phones. > A man walks into a lamp post, BONK, and goes on scrolling. Three aliens in explorer hats whisper behind a bush with a camera and a furry microphone: "They feed on the glowing rectangle." "Oh no. His battery died." He looks up for the first time and yells at the sun: "Who left that on?" "Such simple creatures." Bzzt: all the aliens look at their own phones. The whisperer walks off. BONK.
+- Pure absurdity: an infomercial for legs with fourteen knees, sold with total sincerity. Pure absurdity: the floor quits its job, gets up and walks away, and the people are left with the problem (owner: "the knees one was funny, and the floor that walked away").
+- Irony. Rule: aliens film wild humans. Truth: we never look up from our phones. > A man walks into a lamp post, BONK, and goes on scrolling. Three aliens in explorer hats whisper behind a bush with a camera and a furry microphone: "They feed on the glowing rectangle." "Oh no. His battery died." He looks up for the first time and yells at the sun: "Who left that on?" "Such simple creatures." Bzzt: all the aliens look at their own phones. The whisperer walks off. BONK.
 - Rule: a man has read the terms and conditions, and that is a catastrophe. Truth: nobody knows what they agreed to. > "Sir! What did we all agree to?" "We belong... to a toaster." It lands on the news desk with a crown on. "Kneel." "And now, the weather. Golden brown." Ding, and the newsreader catches the toast on a plate, as a waiter.
 - Rule: a game show where you win ten million for sitting alone with your thoughts. Truth: nobody can. > "Easy." A little winged version of himself pops up at his ear: "Remember when you waved back at that guy? He wasn't waving at you." The chair shoots through the roof. "One second! A new record!"
 How it is built:
@@ -35,6 +38,7 @@ How it is built:
 - The straight face is the joke: the narrator admires, the newsreader panics about nothing, the toaster is bored with power.
 - Fresh every time: no memes, no slang that will be old in a year, no puns.
 - Different in kind from each other: not three bits about phones, not three narrators.
+ONE UNIVERSE: now and then (about one episode in three) the channels turn out to be the same world: somebody walks out of one show into another, an advert sells what the news just reported, or everybody meets in the last channel. Plan it from the start, let it pay off as the biggest laugh, and keep every bit funny without it. In the other episodes at most a small thing comes back, or nothing.
 THE WHOLE: three bits of 10 to 15 seconds, 45 to 55 seconds in all with the television (it takes about 2 seconds per switch). The first picture is seen small on the television and has to be readable there: one figure, one thing about to happen, in the middle. It happens when we arrive, about 0.95 s in. The film ends on the television, typing the first channel again: that is the loop, the engine does it.`;
 
 export const DIRECTING = `HOW A SHOT IS DIRECTED
