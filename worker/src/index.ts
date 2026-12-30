@@ -25,6 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
 import { isFilmPause } from './katha/store.js';
+import { HELD_BY, isDrawPause, wakeDrawn } from './render/toon/remote.js';
 import { isPlanLimit, loadSettings, pausedUntil } from './limits.js';
 import { duetOn, duetTurn, operatorMode } from './duet.js';
 import { cleanupStorage } from './cleanup.js';
@@ -32,9 +33,10 @@ import { syncChangelog } from './changelog.js';
 import { morningDigest } from './digest.js';
 import { finishOverseers, oversee, overseerCommand } from './overseers/index.js';
 import { syncPortraits } from './story/portraits.js';
-import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY, MATH_FAMILY, NEWS_FAMILY } from './formats/index.js';
 import { filmBusy, overBudget, sendBack } from './ithihasa/film.js';
 import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
+import { holdPost, isStudioWait, watchRecordings } from './studio/record.js';
 import { footageHealth, footageLeft } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
@@ -68,7 +70,8 @@ async function plan(channel: Channel) {
   let { count } = await db.from('posts').select('id', { count: 'exact', head: true }).eq('channel_id', channel.id).in('status', PIPELINE);
   // weekly episodes come on top of the daily Shorts, on their own track
   if (channelFamily(channel) === ITHIHASA_FAMILY) { await startEpisodes(channel); const { data } = await db.from('posts').select('spec').eq('channel_id', channel.id).in('status', PIPELINE); count = (data ?? []).filter((p: any) => !isEpisodePost(p.spec)).length; }
-  const missing = channel.posts_per_day - (count ?? 0);
+  // skits wait for the owner's PC, so a few are always on their way: one day without the PC is no day without a video
+  const missing = channel.posts_per_day * (channelFamily(channel) === STUDIO_FAMILY ? 3 : 1) - (count ?? 0);
   if (missing <= 0) return;
   const run = await Run.start('planner', channel.id);
   for (let i = 0; i < missing; i++) await db.from('posts').insert({ channel_id: channel.id, origin: 'agent' });
@@ -123,9 +126,10 @@ async function tick(): Promise<boolean> {
   const canMake = async () => { const mode = await operatorMode(); return mode === 'duet' ? duetTurn() : (await aiOk()) || (mode === 'auto' && await duetOn()); };
   for (const ch of chans) {
     // Moo News, the katha films, Comic TV and Ithihasa find their stories themselves (news/store.ts, katha/store.ts, ithihasa/store.ts); the scout's trend search costs money and nothing there would read it
-    if (![NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
+    if (![NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch)) && await canMake() && Date.now() - (await lastRunAt('scout', ch.id)) > config.scoutEveryHours * 3600_000) await scout(ch);
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
+    if (channelFamily(ch) === STUDIO_FAMILY) await watchRecordings(ch).catch((e) => console.error('skit recordings', e));
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
     await closeFinishedSeries(ch).catch(() => {});
     if (channelFamily(ch) === MATH_FAMILY) {
@@ -199,6 +203,7 @@ async function tick(): Promise<boolean> {
     else if (verdicts.length >= 4) void report(`reviewer_rate:${ch.id}`, 'Video quality', 'ok', `${ch.name}: the reviewer passed ${verdicts.length - rejected} of the last ${verdicts.length} videos.`, undefined, ch.id);
   }
 
+  await wakeDrawn().catch((e) => console.error('waking drawn episodes failed', e));
   // make one video per tick (user prompts first, thanks to priority)
   const { data: claimed } = (failing.size === chans.length && chans.length) || !(await canMake()) ? { data: [] } : await db.rpc('claim_next_post', { worker: config.workerId });
   const post = (claimed as Post[] | null)?.[0];
@@ -215,7 +220,10 @@ async function tick(): Promise<boolean> {
         const msg = e instanceof Error ? e.message : String(e);
         // no reviewer available (e.g. AI usage limit): never post unreviewed; try again next run
         // a film that isn't finished yet lets the other channels go first, then goes on where it stopped
-        if (isFilmPause(e)) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+        // a finished skit is recorded on the owner's PC first; it comes back by itself (studio/record.ts)
+        if (isStudioWait(e)) await holdPost(post, (e as Error).message.match(/^"(.+)" is ready/)?.[1]);
+        else if (isFilmPause(e)) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
+        else if (isDrawPause(e)) await db.from('posts').update({ status: 'rendering', locked_by: HELD_BY }).eq('id', post.id); // other machines draw it (render/toon/remote.ts)
         else if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);
         else await db.from('posts').update({ status: 'failed', error: msg, locked_by: null }).eq('id', post.id);
       }
@@ -230,7 +238,7 @@ async function tick(): Promise<boolean> {
     try { busy = (await repairEngines((runDeadline - Date.now()) / 60_000)) || busy; } catch (e) { if (!isPlanLimit(e)) console.error('engine repair failed', e); }
   }
 
-  // keep the video bucket under the free 1 GB (no-op unless 6 hours have passed)
+  // keep the video bucket under the free 1 GB (no-op unless 2 hours have passed)
   await cleanupStorage();
 
   // story channels: every character has a portrait on the dashboard (new and changed designs are drawn here)

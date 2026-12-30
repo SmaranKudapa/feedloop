@@ -33,7 +33,7 @@ SFX = {
  'crunch': lambda: mix(*[(i*.035+rg.uniform(0,.012),noise(500,6000,.02)*rg.uniform(.5,1)) for i in range(9)],(0,thump(140,60,.05)*.6)), 'snap': lambda: mix((0,noise(900,8000,.016)),(0,thump(420,160,.02)*.7)),
  'pop': lambda: glide(420,1300,.09,14)*.7, 'boing': lambda: (lambda q: np.sin(2*np.pi*(190*q)+6*np.sin(2*np.pi*15*q)*np.exp(-q*4))*np.exp(-q*4))(q_(.9))*.7, 'whoosh': lambda: swell(500,4500,.42)*.7, 'whip': lambda: swell(900,7000,.2,.7)*.7,
  'creak': lambda: (lambda q: np.sign(np.sin(2*np.pi*(24+34*q)*q))*np.sin(2*np.pi*(500+170*np.sin(q*8))*q)*np.minimum(1,q*20)*np.minimum(1,(.6-q)*12))(q_(.6))*.22, 'growl': lambda: (lambda q: nm(bp(np.sign(sine(52+9*np.sin(2*np.pi*2.1*q),q))*(1+.6*np.sign(np.sin(2*np.pi*27*q))),70,600))*np.interp(q,[0,.2,1.0,1.3],[0,1,1,0]))(q_(1.3))*.7,
- 'ding': lambda: metal(1318,.9,(1,2,3.01))*.7, 'bell': lambda: metal(740,1.2,(1,2.0,2.7,4.1))*.6, 'click': lambda: mix((0,noise(2000,9000,.006)*.6),(0,thump(900,400,.008)*.4)), 'tick': lambda: mix((0,noise(2500,8000,.004)*.5),(0,thump(1900,1500,.008)*.4)),
+ 'ding': lambda: mallet(67,.35)*np.exp(-q_(.35)*7)*.35, 'bell': lambda: metal(740,1.2,(1,2.0,2.7,4.1))*.6, 'click': lambda: mix((0,noise(2000,9000,.006)*.6),(0,thump(900,400,.008)*.4)), 'tick': lambda: mix((0,noise(2500,8000,.004)*.5),(0,thump(1900,1500,.008)*.4)),
  'gasp': lambda: mix((0,swell(900,5200,.5,.75)*.7),(.02,voices(6,190,420,.42,.35,3)*.35)), 'laugh': lambda: mix(*[(i*.17,voices(7,170+12*(i%2),380,.15,-.12,9+i)*(1-.09*i)) for i in range(7)])*.6, 'groan': lambda: voices(8,110,260,1.0,-.25,5)*.6, 'aww': lambda: voices(8,220,440,1.1,-.15,7)*.5, 'boo': lambda: voices(9,120,240,1.2,-.05,8)*.55,
  'squeak': lambda: glide(1500,2300,.10,8)*.35, 'sniff': lambda: mix((0,swell(1400,6500,.16,.7)*.6),(.24,swell(1500,7000,.22,.7)*.8)), 'splash': lambda: mix((0,noise(400,7000,.14)),(.05,noise(1500,9000,.2)*.4)), 'shower': lambda: (lambda q: nm(bp(rg.standard_normal(len(q)),1200,9000))*np.interp(q,[0,.05,1.9,2.2],[0,1,1,0]))(q_(2.2))*.22,
  'rattle': lambda: mix(*[(i*.055,noise(900,5000,.012)*.6) for i in range(12)]), 'stamp': lambda: mix((0,thump(150,60,.05)),(0,noise(200,1800,.03)*.7)), 'typing': lambda: mix(*[(i*.09+rg.uniform(0,.03),noise(1800,7000,.007)*.5) for i in range(9)]), 'gavel': lambda: mix((0,noise(500,3500,.02)),(0,thump(330,190,.04)),(.21,noise(500,3500,.02)*.9),(.21,thump(330,190,.04)*.9)),
@@ -67,7 +67,7 @@ def bed(kind, d, seed=0):
         for i in range(int(d/b)): i%4 == 0 and [P(i*b,pad(m+up,2.1),.10) for m in ((38,45,53),(37,44,52),(36,43,51),(41,45,50))[(i//4)%4]]; P(i*b,thump(95,48,.07),.20 if i%2 == 0 else .10); i%2 and P(i*b+.25,pluck((62,61,65,64)[(i//2)%4]+up),.06,.4)
     elif kind == 'news':
         [P(t,sum(brass(m+o+up,.14 if j < 2 else .4) for o in (0,-12,-5)),.07) for j,(t,m) in enumerate(((0,67),(.16,67),(.32,74)))]
-        for i in range(int(d/.125)): P(.7+i*.125,pluck((86,79)[i%2]+up,.12),.05); i%8 == 0 and P(.7+i*.125,bass((43,43,46,41)[(i//8)%4]+up),.20)
+        for i in range(int(d/.125)): i%4 == 2 and P(.7+i*.125,noise(1500,6000,.02),.06); i%8 == 0 and P(.7+i*.125,bass((43,43,46,41)[(i//8)%4]+up),.20)
     elif kind == 'horror':
         for i in range(int(d/3)+1): [P(i*3,pad(m,3.4),.13) for m in (33,34,46+(i%2))]
         for i in range(int(d/1.1)): P(i*1.1,SFX['heartbeat'](),.25); i%3 == 1 and P(i*1.1+.4,mallet(84-(i%2),.9),.05,.7)

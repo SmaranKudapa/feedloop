@@ -14,7 +14,7 @@
  *
  * Faded for another reason than its results: a format the Reviewer paused over a drawing bug stays paused until its
  * engine is fixed (engine-recover, engine-repair), whatever its score. One the Channel overseer rested keeps resting
- * for RETIRE_DAYS; after that its results decide.
+ * for REST_DAYS; after that its results decide.
  *
  * Locked in (channel_formats.locked, the owner's "Lock in" button): results can promote it but never
  * fade or retire it, so a slow starter keeps its share. A renderer bug can still pause it (engine-repair
@@ -97,6 +97,7 @@ export interface FormatStats { n: number; lift: number; avgViews: number; posted
 export const TRIAL_VIDEOS = 4;
 const UNSEEN_TRIAL = 8; // posted this many and still not enough judged: stop waiting
 const FADE_AFTER = 6, FADE_LIFT = -0.2, KEEP_LIFT = -0.1, RECOVER_LIFT = -0.05, RETIRE_DAYS = 7;
+const REST_DAYS = 14; // as long as the recovery plan it was rested for (RECOVERY_DAYS in overseers/actions.ts)
 const EXPERIMENT_SHARE = 0.12, MAX_EXPERIMENTS = 2;
 export const MIN_LIVE_FORMATS = 4;
 
@@ -163,7 +164,7 @@ export async function debutFormat(channel: Channel, live: { def: FormatDef; row:
 
 /** Paused over a drawing bug: its score can't bring it back or retire it, only a fixed engine (or a failed repair) can. */
 const enginePaused = (r: ChannelFormat) => r.status === 'faded' && !!r.reason?.startsWith(ENGINE_PAUSE);
-const rested = (r: ChannelFormat, days: number) => r.status === 'faded' && !!r.reason?.startsWith('Channel overseer:') && days < RETIRE_DAYS;
+const rested = (r: ChannelFormat, days: number) => r.status === 'faded' && !!r.reason?.startsWith('Channel overseer:') && days < REST_DAYS;
 const ENGINE_PAUSED_SHARE = 0.02; // the share the producer pauses it with
 
 /** Apply the rules above. Pure: returns the new status/weight for each row plus what changed. */

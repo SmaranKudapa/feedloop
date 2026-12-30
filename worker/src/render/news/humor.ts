@@ -34,12 +34,12 @@ export const HUMOR: Record<string, Humor> = {
   the_witness: {
     what: 'Somebody is questioned with deadly seriousness and answers in the most ridiculous way that still makes sense for them.',
     beats: '1 the serious setting (dim room, "for six hours"). 2 one short question. 3 a close shot of the one who is asked: no answer, one look to the side. 4 the answer, two to five words, where the last word changes everything and the picture takes that word literally.',
-    timing: 'Tense music, then none under the look. The look lasts about two seconds, never more. The answer lands on its last word.',
+    timing: 'Tense music, then none under the look. The look is the one long pause of the episode: one to two seconds, never more. The answer lands on its last word.',
     funny: 'Everybody treats it like a murder case, and the one being asked is cleverer, or far more stubborn, than they should be.', fails: 'The answer is random and could come from anyone; the questioner already looks amused; the look drags on.', fits: 'animals, kids, thieves caught with the thing in their hands, officials who have to explain themselves' },
   dead_silence: {
     what: 'Everybody waits for one big thing. It does not happen, until the moment nobody is there any more.',
     beats: '1 who came and what for, with a big promise in it. 2 nothing: the one who should do it only looks back. 3 time passes (a black card). 4 they give up and leave. 5 the second the door shuts it happens, far bigger than anyone hoped.',
-    timing: 'One silence with crickets, under two seconds. The door click, then the payoff right after it.',
+    timing: 'One silence with crickets, one to two seconds: the one long pause of the episode. The door click, then the payoff right after it.',
     funny: 'It could do it all along, and we are the only ones who will ever know.', fails: 'The payoff is small, or somebody is still there to see it.', fits: 'records, experiments, demonstrations, talented animals, machines that "always work"' },
   background_guy: {
     what: 'The narrator and everybody in front talk about one thing while the thing they are looking for, or something much bigger, is in plain sight behind them.',

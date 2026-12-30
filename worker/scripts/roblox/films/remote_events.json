@@ -1,0 +1,167 @@
+{
+ "title": "RemoteEvents\nEXPLAINED!",
+ "topic": "RemoteEvents",
+ "dur": 33.2,
+ "lines": [
+  {
+   "id": "r1",
+   "who": "n",
+   "text": "Yo, I just gave myself a million coins!",
+   "from": 0.5,
+   "to": 2.92,
+   "tone": "hyped"
+  },
+  {
+   "id": "r2",
+   "who": "d",
+   "text": "Nobody else can see those.",
+   "from": 3.0,
+   "to": 4.71,
+   "tone": "deadpan"
+  },
+  {
+   "id": "r3",
+   "who": "n",
+   "text": "What?",
+   "from": 5.0,
+   "to": 5.9,
+   "tone": "real:what"
+  },
+  {
+   "id": "r4",
+   "who": "d",
+   "text": "You only changed your screen. That's the client.",
+   "from": 6.25,
+   "to": 8.87,
+   "tone": "explain",
+   "off": true
+  },
+  {
+   "id": "r5",
+   "who": "d",
+   "text": "The real game runs over here, on the server.",
+   "from": 9.3,
+   "to": 11.95,
+   "tone": "explain",
+   "off": true
+  },
+  {
+   "id": "r6",
+   "who": "d",
+   "text": "To talk to it, you fire a RemoteEvent.",
+   "from": 12.1,
+   "to": 14.43,
+   "tone": "calm"
+  },
+  {
+   "id": "r7",
+   "who": "n",
+   "text": "So I just ask for a coin?",
+   "from": 14.85,
+   "to": 16.22,
+   "tone": "confused"
+  },
+  {
+   "id": "r8",
+   "who": "d",
+   "text": "The server gets it, checks it, and gives you a real one.",
+   "from": 18.15,
+   "to": 21.13,
+   "tone": "explain"
+  },
+  {
+   "id": "r9",
+   "who": "n",
+   "text": "So if I ask for a million...",
+   "from": 22.45,
+   "to": 24.18,
+   "tone": "sneaky"
+  },
+  {
+   "id": "r10",
+   "who": "d",
+   "text": "And that's why you never trust the client.",
+   "from": 26.9,
+   "to": 28.95,
+   "tone": "deadpan"
+  },
+  {
+   "id": "r11",
+   "who": "n",
+   "text": "Did it work?",
+   "from": 30.3,
+   "to": 31.07,
+   "tone": "confused"
+  }
+ ],
+ "setup": "-- people stand on a stage: x to the left of the picture is +, the audience is at -z. Client side at +x, server side at -x\nhome(\"n\",13,1.2) home(\"d\",-13,-.4)\nlocal WHITE,DARK,BLACK,GOLD=C(242,243,243),C(37,37,42),C(20,20,20),C(255,190,40)\n-- the two screens, their name boards, and a server tower with lights\nlocal function screen(x) local p,l=board(6.5,4.3,DARK,\"\",WHITE,120) local s={p=p,l=l,rim=mk(V(7,4.8,.3),WHITE),a=mk(V(.6,2.8,.6),C(105,64,40)),b=mk(V(.6,2.8,.6),C(105,64,40)),x=x} return s end\nlocal tv,sv=screen(18.8),screen(-18.8)\nlocal cS,sS=board(6,1.5,C(245,205,48),\"CLIENT\",BLACK,120),board(6,1.5,C(13,105,172),\"SERVER\",WHITE,120)\nlocal rack,led=mk(V(2.2,6.4,2.2),C(58,60,70)),{} for i=1,8 do led[i]=mk(V(1.5,.18,.1),C(90,220,120),\"block\",\"neon\") end\nlocal function putScreen(s,q) put(s.p,CF(s.x,fl+5+q,1.5),V(6.5*(1+q*.6),4.3*(1-q),.3)) put(s.rim,CF(s.x,fl+5+q,1.72),V(7*(1+q*.6),4.8*(1-q),.3)) put(s.a,CF(s.x-2.4,fl+1.4,1.9)) put(s.b,CF(s.x+2.4,fl+1.4,1.9)) end\nlocal function sign(p,x,t,at) if t>=at then local q=ez(t,at,at+.75,BO) local s=squash(t,at+.27,.28,24,8) put(p,CF(x,lp(fl+24,fl+8.2,q)-s*.5,1.4)*A(0,0,r(lp(24,0,ez(t,at,at+.6)))),V(6*(1+s*.6),1.5*(1-s),.3)) end end\nlocal function comma(v) local s=tostring(math.floor(v)) while true do local n s,n=s:gsub(\"^(%d+)(%d%d%d)\",\"%1,%2\") if n==0 then break end end return s end\n-- the pipe is the RemoteEvent. Whatever is in it makes it bulge\nlocal PN,pipe=52,{} for i=1,PN do pipe[i]=mk(V(1,1,1),C(245,150,40),\"cyl\") end\nlocal mouthA,mouthB,holeA,holeB=mk(V(1,1,1),C(214,110,20),\"cyl\"),mk(V(1,1,1),C(214,110,20),\"cyl\"),mk(V(1,1,1),C(20,12,8),\"cyl\"),mk(V(1,1,1),C(20,12,8),\"cyl\")\nlocal name=board(7,1.4,WHITE,\"RemoteEvent\",BLACK,105)\nlocal function path(q) return V(lp(9,-9,q),fl+3.3+4.6*(.5-.5*cos(q*2*pi)),0) end\n-- every trip through it: start, end, where it is (0 = client end, 1 = server end), how fat\nlocal TRIPS={{16.35,17.95,0,1,.75},{20.75,21.75,1,0,.6},{24.55,26.0,0,1,1.75},{29.35,30.1,1,.12,1.05},{30.1,31.22,.12,.05,1.6}}\nlocal function inPipe(t) for _,q in TRIPS do if t>=q[1] and t<q[2] then return lp(q[3],q[4],(t-q[1])/(q[2]-q[1])),q[5] end end end\n-- things that travel\nlocal note,noteT=board(2.5,1.7,WHITE,\"\",BLACK,62) local big,bigT=board(6,4.4,WHITE,\"1,000,000\\ncoins\",BLACK,125)\nlocal function coin() return mk(V(.18,1,1),GOLD,\"cyl\") end\nlocal prize,pile=coin(),{} for i=1,110 do local u=(i*.618)%1 local rad,a=4.3*math.sqrt(u),i*2.399 pile[i]={p=coin(),x=13+cos(a)*rad,z=2+sin(a)*rad*.8,y=fl+.25+3.3*(1-rad/4.5)*((i*.37)%1),t=.32+i*.011,a=a,i=i} end\nlocal glove,cuff,thumb,spring=mk(V(1,1,1),C(216,34,40),\"ball\"),mk(V(1,1,1),WHITE,\"cyl\"),mk(V(1,1,1),C(190,24,30),\"ball\"),{} for i=1,14 do spring[i]=mk(V(.16,1,1),C(120,124,134),\"cyl\") end\nlocal function boxing(c,s) put(glove,c,V(2.1,1.8,1.7)*s) put(thumb,c*CF(-.2*s,.55*s,-.75*s),V(1.1,.7,.7)*s) put(cuff,c*CF(-1.2*s,0,0),V(.6,1.25,1.25)*s) end\nlocal lens,ring,handle,eye,pupil=mk(V(1,1,1),C(190,225,245),\"cyl\"),mk(V(1,1,1),C(60,60,70),\"cyl\"),mk(V(1,1,1),C(105,64,40)),mk(V(1,1,1),C(255,255,255),\"ball\"),mk(V(1,1,1),C(15,15,15),\"ball\") lens.Transparency=.45\nlocal cord,knob=mk(V(.14,20,.14),C(230,230,235)),mk(V(.7,.7,.7),C(216,34,40),\"ball\")\nlocal twinkle={mk(V(1,1,1),C(255,244,170),\"block\",\"neon\"),mk(V(1,1,1),C(255,244,170),\"block\",\"neon\")}\n\n-- one unbroken camera: {second, where it is x,y,z, what it looks at x,y,z, lens, easing}\ncam{{0,14.6,3.4,-13.6,16.0,4.4,1,54},{2.68,15.0,4.4,-12.6,15.8,5.6,1,54},{3.05,-14.6,3.8,-13.2,-16.0,4.8,1,54,QD},{4.62,-14.9,3.9,-12.4,-16.2,4.9,1,54},{4.97,13.6,4.0,-12.6,14.6,5.0,1,54,QD},{6.2,14.2,3.8,-12.6,15.2,4.8,1,54},{9.2,14.8,4.2,-13.4,16.2,5.8,1,56},{9.68,-13.8,3.9,-12.8,-15.4,4.8,1,54,QD},{11.95,-14.4,4.4,-13.4,-16.2,5.8,1,56},{12.75,0,8.6,-30.5,0,6.6,1,60,QD},{14.45,0,8.0,-29,0,6.4,1,60},{14.95,12.6,4.0,-11.4,12.9,4.6,.5,54,QD},{16.35,11.4,4.0,-11.2,10.6,4.7,.4,54},\n {17.95,-10.6,4.0,-11.4,-11.6,4.7,.4,54},{18.4,-12.4,4.1,-11.4,-13.6,4.9,.5,54},{20.75,-11.6,4.2,-12.4,-13.2,5.0,.5,57},{21.75,11.2,4.0,-11.4,11.4,4.8,.4,54},{22.3,12.4,4.0,-11.0,13.0,4.8,.5,54},{23.5,12.8,4.0,-9.6,13.2,4.9,.5,52},{24.55,11.2,4.4,-13.0,11.2,5.0,.4,56,QD},{26.0,-11.0,4.2,-13.0,-11.8,4.9,.4,56},{26.8,-12.2,4.2,-12.2,-13.0,4.9,.4,54},{29.3,-11.8,4.2,-10.8,-12.4,4.9,.4,54},{30.1,11.6,4.0,-11.4,11.2,4.6,.3,54},{31.2,10.9,4.1,-8.2,10.6,4.5,.2,52},{31.55,12.2,4.4,-14.5,15.5,8.5,6,60,QD},{32.35,13.5,5.2,-17,20.5,14,20,60},{33.4,13.5,5.4,-17.4,18.6,12,16,60}}\nfor i=1,4 do local q=TRIPS[i] follow(q[1],q[2],function(t) return path((inPipe(t)) or q[4]) end) end   -- it rides along with what is in the pipe\nhit(.3,.15) hit(5.86,.25) hit(8.47,.25) hit(11.27,.25) hit(12.68,.8) hit(26.0,.55) hit(31.22,1)\nhop(12.68,1.8) hop(31.24,1)\npuff(4.74,13,fl+2,1.2,1,.5,true) puff(5.86,13,fl+.5,1.2,.5,.4) puff(8.47,18.8,fl+7.4,1.2,.4,.35) puff(11.27,-18.8,fl+7.4,1.2,.4,.35) puff(12.68,0,fl+.5,0,1.5,.6) puff(17.95,-10.4,fl+3.3,-.3,.35,.35,true) puff(21.75,10.4,fl+3.3,-.3,.3,.3,true) puff(26.0,-10.8,fl+3.3,-.3,.7,.5,true) puff(31.22,10.8,fl+3.3,-.3,.7,.5,true)\n-- sounds, on the exact moment you see them\nsfx(.3,\"bonk\",.5,420) sfx(.36,\"coins\",.6,1.3) sfx(2.68,\"whip\") sfx(4.64,\"whip\") sfx(4.74,\"pops\",.6) sfx(5.42,\"plonk\",.5) sfx(5.68,\"fall\",.6) sfx(5.86,\"thud\",.9)\nsfx(6.3,\"stretch\",.6) sfx(6.62,\"bonk\",.7) sfx(6.8,\"bonk\",.7) sfx(6.98,\"bonk\",.7) for _,t in {8.2,11.0} do sfx(t,\"fall\",.35) sfx(t+.27,\"thud\",1) end\nsfx(9.2,\"fall\",.5) sfx(9.25,\"whip\") sfx(9.72,\"boing\",.6) sfx(12.08,\"rise\",.4) sfx(12.42,\"click\",.9) sfx(12.72,\"boom\",.8) sfx(13.46,\"pop\",.9) sfx(14.45,\"whip\",.7) sfx(14.56,\"pop\",.8) sfx(16.05,\"whoosh\",.7)\nsfx(16.32,\"gulp\") sfx(16.4,\"rumble\",.6,1.5) sfx(17.95,\"pop\",1.2) sfx(19.02,\"pop\",.7) sfx(20.2,\"stamp\",1) sfx(20.35,\"ding\",.8) sfx(20.72,\"gulp\",.7) sfx(20.78,\"rumble\",.5,.95) sfx(21.75,\"pop\",1) sfx(21.97,\"bonk\",.9,620) sfx(21.98,\"ding\",.8)\nsfx(22.45,\"sneaky\",.8) sfx(23.62,\"boing\",.6) sfx(24.1,\"rise\",.4) sfx(24.5,\"gulp\",1.4) sfx(24.6,\"rumble\",1.3,1.35) sfx(26.0,\"thud\",1.1) sfx(27.12,\"crumple\",.9) sfx(27.4,\"whoosh\",.9) sfx(28.02,\"boing\",.7) sfx(29.28,\"gulp\",1.2) sfx(29.38,\"rumble\",.7,1.8)\nsfx(31.22,\"boom\",1.1) sfx(31.22,\"bonk\",1.1,260) sfx(31.24,\"boing\",.9) sfx(31.32,\"rise\",.7) sfx(32.16,\"sparkle\",.9)\nsfx(24.62,\"nooby_laugh\",.6) sfx(31.2,\"nooby_oof\",.9) sfx(31.48,\"nooby_scream\",.8)\nquiet(30.0,31.75,0)                                                          -- the music holds its breath before the punch\ncard(16.3,18.0,\"RemoteEvent:FireServer(1)\",\"LocalScript\") card(18.05,20.6,\"RemoteEvent.OnServerEvent:Connect(check)\",\"Script\") card(20.7,22.3,\"RemoteEvent:FireClient(player, 1)\",\"Script\") card(24.1,26.1,\"RemoteEvent:FireServer(1000000)\",\"LocalScript\") card(26.9,29.6,\"if amount > 1 then return end\",\"Script\")",
+ "always": "-- what is there in every beat: both screens, the signs, the tower, the pipe\nlocal n1=t<.3 and 0 or (t<4.8 and 1000000*ez(t,.3,1.7) or (t<21.95 and 0 or 1))\ntext(tv.l,'<font size=\"78\" color=\"#9fa3ad\">coins</font>\\n<font size=\"'..(n1>=1e5 and 118 or 170)..'\" color=\"#ffbe28\">'..comma(n1)..'</font>')\ntext(sv.l,'<font size=\"78\" color=\"#9fa3ad\">Nooby\\'s coins</font>\\n<font size=\"170\" color=\"#ffbe28\">'..(t<20.35 and 0 or 1)..'</font>')\nputScreen(tv,squash(t,.3,.16)+squash(t,6.62,.10,40)+squash(t,6.8,.10,40)+squash(t,6.98,.10,40)+squash(t,21.95,.12)) putScreen(sv,squash(t,20.35,.16))\nsign(cS,18.8,t,8.2) sign(sS,-18.8,t,11.0)\nput(rack,CF(-23.8,fl+3.2,2.2)) for i,q in led do q.Color=((math.floor(t*6)*5+i*3)%7<3) and C(255,190,60) or C(80,220,120) put(q,CF(-23.8,fl+.8+i*.62,1.07)) end\nif t>12.42 then local at,am=inPipe(t) local py=26*(1-ez(t,12.42,13.2,BO)) local land=squash(t,12.72,.35,20,6)\n\tlocal gA=squash(t,16.3,.5,20,8)+squash(t,21.75,.6,20,8)+squash(t,24.5,.8,18,6)+squash(t,31.22,.9,18,6)+squash(t,30.1,.25,18,6) local gB=squash(t,17.95,.6,20,8)+squash(t,20.7,.5,20,8)+squash(t,26.0,1.1,18,6)+squash(t,29.3,.7,20,8)\n\tfor i,p in pipe do local s0,s1=(i-1)/PN,i/PN local a,c=path(s0),path(s1) local w=0 if at then local z=((s0+s1)/2-at)/(.05+.03*am) w=am*exp(-z*z) end\n\t\tlocal dia=1.7*(1+w)*(1+land*.4)*(1+.04*sin(t*3+i*.33)) put(p,CFrame.lookAt((a+c)/2+V(0,py,0),c+V(0,py,0))*A(0,r(90),0),V((c-a).Magnitude*1.25,dia,dia)) end\n\tlocal mw=at and at<.2 and am*exp(-(at/.07)^2)*.8 or 0 local a,b=path(0)+V(.25,py,0),path(1)+V(-.25,py,0) local da,db=2.4*(1+gA+mw),2.4*(1+gB)\n\tput(mouthA,CF(a),V(.9,da,da)) put(holeA,CF(a+V(.44,0,0)),V(.06,da*.76,da*.76)) put(mouthB,CF(b),V(.9,db,db)) put(holeB,CF(b-V(.44,0,0)),V(.06,db*.76,db*.76)) end\nif t>13.45 then local q=ez(t,13.45,13.95,EL) put(name,CF(0,fl+10.4+.12*sin(t*5),-.3)*A(0,0,r(6*exp(-(t-13.45)*2)*sin((t-13.45)*14))),V(7*q,1.4*q,.3)) end",
+ "beats": [
+  {
+   "id": "jackpot",
+   "from": 0,
+   "to": 4.95,
+   "code": "-- he smashes the screen, coins gush out, he bounces on them. In the middle we whip over to Diggy, who is not impressed\nlocal sm=on(t,0,.42,.12,.12) local up,hy,party=3.1*ez(t,.5,1.5,BK),abs(sin(t*8)),ez(t,.45,.65)\nn.pos=V(13,fl+up+hy*.5*party,1.2) n.h=1+.10*sin(t*16)*party n.w=1-.05*sin(t*16)*party n.yaw=lp(-30,0,party) n.head={0,0,12*sin(t*8)*party}\nn.ra={lp(20,170+14*sin(t*16),party),lp(95,16,party),1+.5*sm} n.la={lp(10,170-14*sin(t*16),party),16*party,1+.1*party}\nfor _,q in pile do local o=4.72+((q.i*.53)%1)*.22 if t>q.t and t<o+.12 then local s=t>o and 1+3*(t-o) or 1 local u=cl((t-q.t)/.55)\n\tput(q.p,CF(lp(16.5,q.x,u),lp(fl+5,q.y,u)+18*u*(1-u)+(u>=1 and .06*sin(t*20+q.i) or 0),lp(1,q.z,u))*A(q.a+u*9,q.a*2,r(90)*u+q.a*.25),V(.18,1,1)*s) q.p.Transparency=t>o and cl((t-o)/.12) or (t>3 and .35 or 0) end end\nlocal p=on(t,3.1,4.7) d.la={14,95*p,1+.45*p} d.yaw=10 d.head={5,-14*p,0} d.tilt=6*p"
+  },
+  {
+   "id": "gravity",
+   "from": 4.95,
+   "to": 6.25,
+   "code": "-- the coins are gone. He hangs in the air until he looks down, then drops, neck last\nlocal fall=ez(t,5.68,5.86,QD,IN) n.pos=V(13,lp(fl+3.1,fl,fall),1.2) n.pop=ez(t,4.97,5.15,BK)*(1-ez(t,6.0,6.15)) n.ly=(t>5.36 and t<5.52) and -.45 or 0 n.mouth=n.pop*.8\nif t<5.68 then local s=sin(t*50) n.rl={14*s,3} n.ll={-14*s,3} n.ra={30,40+10*s} n.la={30,40-10*s} else n.ra={165,20,1.3} n.la={165,20,1.3} n.neck=1.6*(fall<1 and fall or math.max(0,1-(t-5.86)*8)) end\nif t>5.86 then local q=squash(t,5.86,.5,24,8) n.h=1-q n.w=1+q*.5 n.ra={8,30*exp(-(t-5.86)*4)} n.la=n.ra end"
+  },
+  {
+   "id": "client",
+   "from": 6.25,
+   "to": 9.95,
+   "code": "-- Diggy's arm comes all the way across the stage and knocks on the screen, the CLIENT sign lands on it\nlocal st=on(t,6.45,7.3,.08,.2) n.yaw=-58*ez(t,6.5,6.7,BK)*(1-ez(t,9.2,9.4)) n.pos+=V(0,1.1*math.max(0,sin(cl((t-6.5)/.3)*pi)),0) n.pop=st*.8 n.lx=.1 n.ra={8+40*st,5+30*st} n.la=n.ra\nlocal dk=squash(t,8.47,.35,20,7) n.h-=dk n.w+=dk*.4 if t>7.3 then n.head={14*ez(t,8.0,8.4),0,0} end\nlocal o,re=ez(t,6.3,6.6),ez(t,9.2,9.72,BK,IN) local kn=(t>6.58 and t<7.1) and .35*abs(sin((t-6.58)*17.5)) or 0\nd.ra={0,lp(4,92,o*(1-ez(t,9.7,9.85))),lp(1,13.45,o*(1-re))-kn} d.tilt=-4*o*(1-re) if t>9.72 then local q=squash(t,9.72,.25,26,9) d.h=1-q d.w=1+q*.6 end"
+  },
+  {
+   "id": "server",
+   "from": 9.95,
+   "to": 12.05,
+   "code": "local g=on(t,10.0,11.9,.25,.2) d.ra={20,lp(4,70+8*sin(t*7),g)} d.la={20,lp(4,95,g*ez(t,10.6,10.8)),1+.3*g} local dk=squash(t,11.27,.2,22,8) d.h-=dk d.w+=dk*.4"
+  },
+  {
+   "id": "pipe",
+   "from": 12.05,
+   "to": 14.5,
+   "code": "-- he pulls a cord out of the sky, a pipe falls, the town hops\nlocal up,pull,back=ez(t,12.05,12.28,BK),ez(t,12.34,12.46,QD,IN),ez(t,12.6,12.9)\nif t<13.2 then d.ra={lp(6,lp(178,176,pull),up*(1-back)),0,lp(1,lp(1.75,1.0,pull),up*(1-back))} d.h=1+.12*up*(1-pull)-.18*pull*(1-back) else d.ra={10,30*on(t,13.2,14.3)} end\nif t<13.0 then local ky=lp(fl+20,fl+6.9,ez(t,12.05,12.25,BK))-2.4*pull*(1-ez(t,12.5,12.9,BK,IN))+16*ez(t,12.5,12.9,BK,IN) put(knob,CF(-11.5,ky,-.4)) put(cord,CF(-11.5,ky+10,-.4)) end"
+  },
+  {
+   "id": "ask",
+   "from": 14.5,
+   "to": 17.95,
+   "code": "-- the polite request: held up, thrown in, and we ride along with it\nlocal q=ez(t,14.6,14.85,BK) local th=ez(t,16.05,16.3,BK,IN) n.ra={78*q,-12*q} n.la={78*q,-12*q} n.head={0,0,10*sin(t*6)*q} n.yaw=lp(0,78,ez(t,15.95,16.1)) if th>0 and t<16.35 then n.lean=-22*th n.ra={90,-8,1+.7*th} n.la=n.ra n.pos=V(13-.9*th,fl,lp(1.2,.4,th)) end\nif t>16.35 then n.ra={8,5} n.la={8,5} n.yaw=62 n.head={6,0,0} end\nd.yaw=lp(0,-62,ez(t,16.4,16.7)) d.head={8*on(t,16.6,18),0,0}\nif t<16.33 then text(noteT,\"1 coin\\nplease\") local g=ez(t,14.55,14.9,EL) local go=ez(t,16.05,16.3,QD,IN) put(note,CF(13,fl+3.35+.08*sin(t*5),-.9):Lerp(CF(9.6,fl+3.3,0)*A(0,r(80),0),go),V(2.5,1.7,.12)*(g*(1-.55*go))) end"
+  },
+  {
+   "id": "check",
+   "from": 17.95,
+   "to": 21.75,
+   "code": "-- Diggy catches it, looks at it through a lens, stamps it, and sends a real coin back\nn.yaw=62 n.head={6,0,0} if t>20 then n.h=1+.05*sin(t*18) end\nlocal h,mg,st=ez(t,18.02,18.2,BK),on(t,19.0,19.95,.15,.12),on(t,20.0,20.4,.1,.1) d.yaw=lp(-62,0,ez(t,18.1,18.35)) d.ra={74*h,-10*h} d.la={74*h,-10*h} d.lean=-10*mg\nif mg>0 then d.ra={96*mg+74*(1-mg),-4} d.head={-8*mg,0,9*sin(t*7)*mg} end if st>0 then d.ra={lp(74,150,ez(t,20.0,20.14,BK))*(1-ez(t,20.18,20.26))+70*ez(t,20.18,20.26),-6,1.2} end\nlocal th=ez(t,20.5,20.72,BK) if th>0 then d.yaw=-74*ez(t,20.45,20.58) d.ra={90,-6,1+.5*th} d.la={20,5} end\ntext(noteT,t>20.2 and '<font size=\"120\" color=\"#2fae55\">\\u{2714}</font>' or \"1 coin\\nplease\")\nif t<20.62 then local o,go=ez(t,17.95,18.2,BK),ez(t,20.42,20.6) put(note,CF(-9.6,fl+3.3,0):Lerp(CF(-13,fl+2.75,-2.5),o)*A(0,0,r(360*(1-o)+(t>20.2 and 12*exp(-(t-20.2)*6)*sin((t-20.2)*30) or 0))),V(2.5,1.7,.12)*(lp(.45,1,o)*(1-go))) end\nif mg>.02 then local c=CF(-13+.55*sin(t*5),fl+4.25,-3) put(lens,c*A(0,r(90),0),V(.1,2.1*mg,2.1*mg)) put(ring,c*CF(0,0,.1)*A(0,r(90),0),V(.14,2.5*mg,2.5*mg)) put(handle,c*A(0,0,r(-35))*CF(0,-1.9*mg,.05),V(.3,1.7*mg,.3)) put(eye,c*CF(0,0,.02),V(1.75,1.75,.3)*mg) put(pupil,c*CF(.35*sin(t*9),-.15,-.1),V(.75,.75,.2)*mg) end\nif t>20.35 and t<20.75 then put(prize,CF(-12,fl+4.4,-1.8):Lerp(CF(-9.7,fl+3.3,0),ez(t,20.45,20.72,QD,IN))*A(0,r(90)+t*8,0),V(.2,1.3,1.3)*ez(t,20.35,20.45,BK)) end"
+  },
+  {
+   "id": "greed",
+   "from": 21.75,
+   "to": 24.6,
+   "code": "-- the coin bonks his head. Then he gets an idea, and stuffs a far too big request into the pipe\nlocal evil,g,pu=ez(t,22.4,22.7),ez(t,23.62,23.85,BK),ez(t,24.05,24.15) d.yaw=-62\nif t<22.35 then n.yaw=62*(1-ez(t,21.9,22.05)) local q=t>21.97 and squash(t,21.97,.4,24,8) or 0 n.h=1-q*.6 n.w=1+q*.3 n.pop=on(t,21.97,22.3,.05,.1)*.8\nelse local rub=sin(t*22) n.head={-14*evil,0,8*sin(t*3)} n.lean=-6*evil n.ra={62+10*rub,-26} n.la={62-10*rub,-26} n.h=1-.05*evil if g>0 then n.ra={150,10,1.25} n.la={150,10,1.25} n.lean=6 n.head={10,0,0} end\n\tif pu>0 then local a=t*2160 n.yaw=78 n.lean=-24 n.pos=V(13.4-1.3*ez(t,24.1,24.5),fl+.35,.4) n.ra={92,-4,1.15} n.la=n.ra n.rl={a%360,0,.85} n.ll={(a+180)%360,0,.85} n.pop=.7*pu end end\nif t<23.6 then local u,top=cl((t-21.75)/.22),fl+6.0 if u<1 then put(prize,CF(lp(9.7,13,u),lp(fl+3.3,top,u)+6.4*u*(1-u),lp(0,1,u))*A(0,r(90),0)*A(r(720*u),0,0),V(.2,1.3,1.3)) else local w=t-21.97 local hp=w<.55 and 9.6*(w/.55)*(1-w/.55) or .25*abs(sin((w-.55)*9))*exp(-(w-.55)*3) put(prize,CF(13,top+.35+hp,1)*A(0,r(90)+t*9,0),V(.2,1.3,1.3)*(1-ez(t,23.4,23.58))) end end\nif t>23.6 and t<24.56 then local q,go=ez(t,23.6,23.95,EL),ez(t,24.1,24.5,QD,IN) put(big,CF(13.2,fl+6.9,0):Lerp(CF(9.9,fl+3.3+.12*sin(t*60)*on(t,24.1,24.5),0)*A(0,r(70),0),go),V(6*(1-.72*go),4.4*(1-.5*go),.14)*q) end"
+  },
+  {
+   "id": "trust",
+   "from": 24.6,
+   "to": 28.0,
+   "code": "-- it bursts out on the server's side. Diggy crumples it up and throws it away without looking\nn.yaw=80 n.pos=V(12.4,fl,.1) n.head={0,0,6*sin(t*4)}\nif t<26.0 then d.yaw=-62 d.head={8*on(t,25,26),0,0} if t>25.2 then d.pos+=V(.02*sin(t*70),0,0) d.lean=5*ez(t,25.2,25.9) end\nelse local q=squash(t,26.0,.5,20,6) d.h=1-q*.6 d.w=1+q*.3 d.pos=V(-13-1.6*ez(t,26.0,26.12)+1.6*ez(t,26.5,26.8),fl,-.4) d.yaw=lp(-62,0,ez(t,26.5,26.75)) d.ra={80*on(t,26.1,27.1,.1,.2),-12} d.la=d.ra\n\tif t<27.75 then local o,cr,aw=ez(t,26.0,26.16,BK),ez(t,27.12,27.36,QD,IN),cl((t-27.4)/.34) local c=CF(-9.6,fl+3.3,0):Lerp(CF(-13,fl+2.3,-2.8),o) if aw>0 then c=CF(-13-13*aw,fl+2.3+16*aw*(1-aw),lp(-2.8,4.6,aw))*A(aw*14,aw*9,0) end put(big,c*A(0,0,r(cr*200)),V(lp(6,1.1,cr),lp(4.4,1.1,cr),lp(.14,1.0,cr))*lp(.4,1,o)) end end\ntext(bigT,t>27.25 and \"\" or \"1,000,000\\ncoins\")"
+  },
+  {
+   "id": "answer",
+   "from": 28.0,
+   "to": 31.22,
+   "code": "-- the answer: a boxing glove goes into the pipe, and he looks inside to see if it worked\nlocal pe=ez(t,28.6,30.0) n.yaw=80 n.pos=V(lp(12.4,12.05,pe),fl,.1) n.lean=-16*pe n.head={4*pe,0,6*sin(t*4)} n.ra={40*pe,20} n.la=n.ra if t>30.05 then n.pop=.55*ez(t,30.05,30.25,BK) n.neck=.5*ez(t,30.3,31.1) end\nlocal st=ez(t,29.05,29.28,BK,IN) d.ra={80,12,1.1} d.head={5,14*sin(t*4),0} if t>28.95 then d.yaw=-80*ez(t,28.95,29.08) d.ra={90,-4,1.05+.75*st} d.lean=-16*st end\nif t>29.4 then local q=ez(t,29.4,29.7) d.ra={lp(90,60,q),lp(-4,14,q),1} d.la={lp(6,60,q),14} d.lean=0 end\nif t<29.32 then later(function() local q,s=ez(t,28.0,28.35,EL),ez(t,29.05,29.28,QD,IN) boxing(CF((hand(\"d\",\"R\")*CF(0,-.5,0)).Position):Lerp(CF(-9.9,fl+3.3,0),s)*A(0,0,r(8*sin(t*9)*(1-s))),q*lp(1,.7,s)) end) end"
+  },
+  {
+   "id": "orbit",
+   "from": 31.22,
+   "to": 34,
+   "code": "-- POW. He flies over the town and becomes a star\nlocal u=t-31.22 d.yaw=-60\nif u<.09 then n.yaw=80 n.pos=V(12.4,fl,.1) n.hw=1.5 n.hh=.6 n.lean=14 n.pop=1 else local q=cl((u-.09)/.85) n.pos=V(lp(12.4,33,q),fl+27*ez(q,0,1),lp(.1,62,q)) n.rot=A(r(-620*q),0,r(240*q)) n.ra={170,50} n.la={170,50} n.rl={30,40} n.ll={-30,40} n.h=1.15 n.pop=1 n.mouth=1 n.gone=q>=1 end\nlocal ext=5.2*ez(t,31.22,31.32)*(1+.22*exp(-u*5)*sin(u*34)) local re=ez(t,32.2,32.7,BK,IN) ext*=(1-re) if re<1 then local a=path(0)+V(.4,0,0) boxing(CF(a+V(ext+.8,0,0)),1.15) for i,q in spring do put(q,CF(a+V(ext*(i-.5)/#spring,0,0))*A(0,0,r(i%2==0 and 16 or -16)),V(.14,1.05,1.05)) end end\nlocal tk=on(t,32.16,32.7,.12,.35) if tk>.02 then for i,q in twinkle do put(q,CF(33,fl+27,62)*A(0,0,r(90*i+60*(t-32.16))),V(.5,9*tk,.3)) end end"
+  }
+ ]
+}

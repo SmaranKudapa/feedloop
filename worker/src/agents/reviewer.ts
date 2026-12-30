@@ -9,16 +9,20 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Channel } from '../db.js';
-import { engineOf, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
 import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
 import { clipOf } from '../render/clip.js';
+import { db } from '../db.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
+  studio_words: { min: 0.88, problem: 'A character said the wrong words', rule: 'Every line is spoken word for word', fix_in: 'plan' },
+  studio_clear: { min: 0.75, problem: 'The music or effects were louder than the voices', rule: 'Every spoken line can be understood', fix_in: 'plan' },
+  studio_take: { min: 1, problem: 'The recording from Roblox Studio is broken', rule: 'The recording is whole, never white and never frozen' },
   toon_words: { min: 0.93, problem: 'A character said the wrong words', rule: 'Every line is spoken word for word', fix_in: 'plan' },
   toon_clear: { min: 0.8, problem: 'The music or effects were louder than the voices', rule: 'Every spoken line can be understood', fix_in: 'plan' },
   toon_cards: { min: 1, problem: 'A channel had no name card of its own', rule: 'The remote, static and a card (Channel, number, kind of show) in its own lettering at every channel', fix_in: 'plan' },
@@ -133,7 +137,7 @@ const schema = {
  * then the format's design, then the engine family); this function only adds the video's own facts and the
  * checklist. Nothing about taste is written here: "how much text" etc. is the channel's call.
  */
-export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness }): string {
+export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; lessons: Lesson[]; allows: Lesson[]; strictness: Strictness; recent?: string[] }): string {
   const { spec } = a;
   const fmt = getFormat(spec.template);
   const fam = familyFor(fmt?.family, channel);
@@ -144,7 +148,7 @@ export function reviewPrompt(channel: Channel, a: { cuts?: number[]; duration: n
   const mascot = spec.brand?.mascot?.enabled ? ` The channel's mascot ${spec.brand.mascot.name ? `${spec.brand.mascot.name} ` : ''}in the bottom-left corner is its signature and always stays.` : '';
   const hookOnScreen = fam.id === 'physics-sim' || !!clipOf(spec)?.hook;
   return `You are reviewing ${spec.template === 'ithihasa_episode' ? 'one chapter of a weekly episode (wide picture, 16:9)' : 'a vertical short video'} before it is posted on "${channel.name}".
-Image 1: ${[STORY_FAMILY, NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
+Image 1: ${[STORY_FAMILY, NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(fam.id) ? 24 : fam.id === KATHA_FAMILY ? 48 : 12} frames in order (left to right, top to bottom) spread across the whole ${Math.round(a.duration)}s video. Image 2: the final frame (${r.lastFrame}).${a.cuts?.length ? ` Image 3: the frames just BEFORE and just AFTER each of the video's ${a.cuts.length} cuts (at ${a.cuts.map((t) => `${t.toFixed(1)}s`).join(', ')}), three frames per cut (0.45 s before, 0.12 s before, 0.15 s after), two cuts to a row. Glitches hide at transitions: check these frames for anything that flashes, pops, jumps or appears where it should not (people or objects in the sky, a character missing or doubled, a wrong-sized prop).` : ''}
 
 ${instructionsFor('reviewer', channel, { format: fmt })}
 
@@ -158,7 +162,7 @@ THIS VIDEO
 - ${spec.stat ? `Data: competitor size = real ${spec.stat.label}` : 'No data stat'}${spec.melody ? `\n- Melody: ${spec.melody}` : ''}
 - Result the engine reported: ${a.winner ?? 'n/a'}
 ${(a.qa ?? []).length ? `- Measured by the engine on every frame (exact, trust these over what you think you see): ${(a.qa ?? []).map((q) => `${q.label}: ${Math.round(q.value * 100)}%`).join('; ')}` : ''}
-- Title: "${a.title}"  Caption: "${a.caption}"${r.script ? `\n- SCRIPT, shot by shot (the frames are evenly spread over ${Math.round(a.duration)}s, so several belong to one shot):\n${r.script}` : ''}
+- Title: "${a.title}"  Caption: "${a.caption}"${r.script ? `\n- SCRIPT, shot by shot (the frames are evenly spread over ${Math.round(a.duration)}s, so several belong to one shot):\n${r.script}` : ''}${a.recent?.length ? `\n\nTHIS CHANNEL'S VIDEOS OF THE LAST 14 DAYS, NEWEST FIRST (posted or waiting; only for rules about not repeating: without such a rule above, likeness is no reason to turn a video down. Judge looks only from what is listed here):\n${a.recent.join('\n')}` : ''}
 
 CHECK EVERYTHING
 1. It makes sense: ${r.sense}.${leaderboard ? ' On the final leaderboard, place 1 is the winner and each value matches the competitor data above.' : ''}
@@ -177,18 +181,35 @@ Grade on this scale: 9-10 = scroll-stopping and flawless; 7-8 = clear and satisf
 Say for each problem whether a different PLAN (competitors, data, hook, length, caption) would fix it, or whether it's in the ENGINE (drawing, camera, physics, layout). Re-use existing lesson numbers instead of restating them.`;
 }
 
+/** What the channel posted or queued lately, one line each: rules like "no line-up twice in 14 days" can only be checked with it. */
+async function recentLines(channel: Channel, postId: string): Promise<string[]> {
+  const { data } = await db.from('posts').select('title,spec,status,scheduled_for,published_at').eq('channel_id', channel.id).neq('id', postId).in('status', ['published', 'publishing', 'scheduled'])
+    .gte('created_at', new Date(Date.now() - 14 * 86400_000).toISOString()).order('created_at', { ascending: false }).limit(40);
+  return ((data ?? []) as any[]).map((p) => recentLine(p));
+}
+export function recentLine(p: { title: string | null; spec: any; status: string; scheduled_for?: string | null; published_at?: string | null }): string {
+  const s = p.spec ?? {}, c = s.custom ?? {}, day = String(p.published_at ?? p.scheduled_for ?? '').slice(0, 10);
+  const setup = [
+    s.outline?.country && `shape: ${s.outline.country}`, (s.competitors ?? []).map((x: any) => x?.label).filter(Boolean).slice(0, 12).join(', '), s.melody && `melody: ${s.melody}`,
+    ...Object.entries(c).filter(([, v]) => ['string', 'number'].includes(typeof v) && String(v).length <= 40).slice(0, 8).map(([k, v]) => `${k}: ${v}`),
+    c.look && `look: ${Object.values(c.look).join(' / ')}`,
+  ].filter(Boolean).join('; ');
+  return `- ${day} | ${getFormat(s.template)?.label ?? s.template ?? '?'} | "${p.title ?? ''}"${setup ? ` | ${setup}` : ''}`.slice(0, 400);
+}
+
 export async function reviewVideo(channel: Channel, args: { videoPath: string; dir: string; duration: number; winner: string | null; qa?: QaFact[]; spec: SimSpec; title: string; caption: string; postId?: string }): Promise<Verdict> {
   const { spec } = args;
   const lessons = await lessonsFor(channel, spec.template);
   const allows = await allowsFor(channel, spec.template);
   const strictness = strictnessOf(channel);
-  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = [NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY].includes(getFormat(spec.template)?.family ?? ''), isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
+  const isStory = getFormat(spec.template)?.family === STORY_FAMILY, isNews = [NEWS_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? ''), isKatha = getFormat(spec.template)?.family === KATHA_FAMILY;
   const images = contactSheet(args.videoPath, args.duration, args.dir, isKatha ? 48 : isStory || isNews ? 24 : 12, spec.template === 'ithihasa_episode');
   const cuts = isStory || isNews || isKatha ? cutTimes(args.videoPath, join(args.dir, 'voice', 'timeline.json')) : [];
   const cutImg = cutSheet(args.videoPath, args.dir, cuts);
   if (cutImg) images.push(cutImg);
+  const recent = args.postId ? await recentLines(channel, args.postId).catch(() => []) : []; // no post = a self-repair test
   const v = await askJSON<{ pass: boolean; score: number; summary: string; issues: Issue[]; violated_lessons: number[]; fix: string }>(
-    reviewPrompt(channel, { ...args, lessons, allows, strictness, cuts: cutImg ? cuts : [] }),
+    reviewPrompt(channel, { ...args, lessons, allows, strictness, recent, cuts: cutImg ? cuts : [] }),
     schema,
     `You are the QA reviewer and short-form video editor for "${channel.name}". You follow the channel's rules first. You look carefully at every frame.`,
     2000, { channelId: channel.id, postId: args.postId, agent: 'reviewer' }, { images, ...(isStory || isNews || isKatha ? { model: config.storyModel } : {}) },

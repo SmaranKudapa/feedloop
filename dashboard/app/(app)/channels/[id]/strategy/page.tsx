@@ -10,6 +10,7 @@ import { best, reaction, views } from '@/lib/game';
 import { type Post, formatFamilyOf, ideasOf, reviewerOn, singleFormatOf, strategyOf } from '@/lib/types';
 import { AgentButton } from '@/components/client';
 
+const KIND: Record<string, string> = { simple: 'Simple', advanced: 'Advanced', cartoon: 'No scripting' };
 const FEATURE: Record<string, string> = { format: 'Format', twist: 'Twist', stat: 'Stat', competitors: 'Competitors', length: 'Length', hook_question: 'Hook', hook_number: 'Hook number', melody: 'Song', post_time: 'Posted at', post_hour_utc: 'Posted (UTC)', theme: 'Idea theme' };
 
 export default async function Strategy({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,7 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   const sagas = ['math-duel', 'story'].includes(formatFamilyOf(channel)); // channels whose videos come in series
   const series = await getSeries(id);
   const featureName = (k: string) => FEATURE[k] ?? (k.startsWith('tag:') ? ideas.dims.find((d) => `tag:${d.key}` === k)?.label ?? k.slice(4) : k);
-  const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : v;
+  const featureValue = (k: string, v: string) => k === 'format' ? formatLabel(v, formats) : k === 'theme' ? ideas.themes.find((t) => t.id === v)?.label ?? v : k === 'kind' ? KIND[v] ?? v : v;
   const published = posts.filter((p) => p.status === 'published');
   const top = [...published].sort((a, b) => best(b) - best(a)).slice(0, 8);
   const gems = published.filter((p) => p.perf?.potential).sort((a, b) => b.perf!.quality - a.perf!.quality).slice(0, 5);
@@ -42,6 +43,20 @@ export default async function Strategy({ params }: { params: Promise<{ id: strin
   return (
     <div className="stack">
       {single ? <ThemesPanel channelId={id} formatLabel={formatLabel(single, formats)} themes={ideas.themes} dims={ideas.dims} /> : <FormatsPanel channelId={id} rows={cfs} />}
+
+      {!!s?.kinds?.length && <section className="panel" aria-labelledby="kind-h">
+        <div className="panel-head">
+          <h2 id="kind-h">Kinds</h2><Info id="i-kind" title="Kinds">Each kind gets the same number of videos until 4 of each were judged. Then the better ones get more.</Info>
+          {s.kinds[0].trial && <span className="faint">Testing</span>}
+        </div>
+        <ul className="lifts">{s.kinds.map((k) => (
+          <li key={k.kind} title={`${k.posted} videos, ${compact(k.avg_views)} average views`}>
+            <span className="lift-n"><b>{KIND[k.kind] ?? k.kind}</b> <span className="faint">{k.lift == null ? `${k.judged}/4` : `${k.lift >= 0 ? '+' : '−'}${Math.round(Math.abs(k.lift) * 100)}%`}</span></span>
+            <span className="lift" aria-hidden="true"><i className="pos" style={{ width: `${k.share * 50}%` }} /></span>
+            <span className="num">{Math.round(k.share * 100)}%</span>
+          </li>
+        ))}</ul>
+      </section>}
 
       {(series.length > 0 || sagas) && <SeriesPanel rows={series} tz={channel.timezone} />}
 

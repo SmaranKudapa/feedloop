@@ -26,6 +26,8 @@ jobs:
       check: ${{ steps.work.outputs.check }}   # check that fix (or one that is waiting) and merge it
       undo: ${{ steps.work.outputs.undo }}     # take this merge back
       crashed: ${{ steps.work.outcome == 'failure' }}
+      toon: ${{ steps.work.outputs.toon }}     # draw this comic TV episode
+      toon_tries: ${{ steps.work.outputs.toon_tries }}
     if: vars.FEEDLOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 140   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the gentle voice takes 20 min on a fast machine, up to 75 on a slow one)
@@ -54,6 +56,7 @@ jobs:
         env:
           FILM_BRIEF: ${{ runner.temp }}/film/brief.json           # an Ithihasa film to make (see the film job)
           OVERSEER_BRIEF: ${{ runner.temp }}/overseer/brief.json   # a code fix an overseer wants (see the fix job)
+          TOON_BRIEF: ${{ runner.temp }}/toon/brief.json   # a comic TV episode to draw (see the toon jobs)
           WORKER_ID: github-actions
           ONCE_MAX_MINUTES: '45'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -142,6 +145,9 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+      - if: steps.work.outputs.toon != ''
+        uses: actions/upload-artifact@v4
+        with: { name: toon-brief, path: '${{ runner.temp }}/toon', retention-days: 1 }
 
   # An overseer found a problem only a code change can solve (worker/src/overseers/fixes.ts). Claude edits a copy of
   # the repo and checks it here. No database or platform keys, no push rights: the result is a patch.
@@ -261,3 +267,100 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
       - run: bash worker/scripts/overseer-undo.sh "$ASKED"
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', ASKED: '${{ needs.run.outputs.undo }}' }
+
+  # Comic TV (Interdimensional Comics): an episode is drawn here, on eight machines, so that the other channels don't wait for it
+  # (worker/src/render/toon/remote.ts). The shots' code was written by an agent: these machines have no keys; only the last step of toon-join has.
+  toon-voice:
+    needs: run
+    if: needs.run.outputs.toon != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        with: { name: toon-brief, path: brief }
+      - run: (sudo apt-get install -y -qq ffmpeg sox || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox)) > /dev/null
+      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1 faster-whisper soundfile
+      - run: cd worker/scripts/toon && python voice.py $GITHUB_WORKSPACE/brief/job.json $GITHUB_WORKSPACE/voice
+      - uses: actions/upload-artifact@v4
+        with: { name: toon-voice, path: voice, retention-days: 1, if-no-files-found: error }
+  toon-draw:
+    needs: [run, toon-voice]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions: { contents: read }
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/download-artifact@v4
+        with: { name: toon-brief, path: brief }
+      - uses: actions/download-artifact@v4
+        with: { name: toon-voice, path: voice }
+      - run: (sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core fonts-dejavu-extra libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1)) > /dev/null
+      - run: pip install -q bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR soundfile
+      - env:
+          PART: ${{ matrix.part }}/8
+        run: |
+          cd worker/scripts/toon
+          python toon.py render $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice --part $PART --size 80
+          python toon.py room $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice --part $PART
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toon-part-${{ matrix.part }}
+          path: out
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+  toon-join:
+    needs: [run, toon-voice, toon-draw]
+    if: always() && needs.run.outputs.toon != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read }
+    env: { DRAWN: "${{ needs.toon-draw.result == 'success' }}" }
+    steps:
+      - if: env.DRAWN == 'true'
+        uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - if: env.DRAWN == 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - if: env.DRAWN == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: toon-brief, path: brief }
+      - if: env.DRAWN == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: toon-voice, path: voice }
+      - if: env.DRAWN == 'true'
+        uses: actions/download-artifact@v4
+        with: { path: out, pattern: toon-part-*, merge-multiple: true }
+      - if: env.DRAWN == 'true'
+        run: (sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra)) > /dev/null
+      - if: env.DRAWN == 'true'
+        run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile && cd worker/scripts/toon && python toon.py finish $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice
+      # tells the worker: the video is there, or it didn't work and may be asked for again
+      - if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NAME: ${{ needs.run.outputs.toon }}
+          TRIES: ${{ needs.run.outputs.toon_tries }}
+        run: |
+          set -eu
+          now=$(date -u +%FT%TZ); value=$(jq -nc --arg at "$now" --argjson t "$TRIES" '{status: "failed", at: $at, tries: $t}')
+          # sound.json is written last: without it the video is only half there
+          if [ -s out/video.mp4 ] && [ -s out/sound.json ] && curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/videos/work/toon/$NAME.mp4" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: video/mp4" --data-binary @out/video.mp4 > /dev/null; then
+            value=$(jq -nc --arg at "$now" --argjson t "$TRIES" --arg f "work/toon/$NAME.mp4" --slurpfile a out/timeline.json --slurpfile b out/sound.json --slurpfile c voice/voice.json '{status: "drawn", at: $at, tries: $t, file: $f, timeline: $a[0], sound: $b[0], voice: $c[0]}')
+          fi
+          jq -nc --arg k "toon:draw:$NAME" --argjson v "$value" --arg at "$now" '{key: $k, value: $v, updated_at: $at}' > row.json
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/worker_state?on_conflict=key" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" --data-binary @row.json
+          echo "$value" | jq -r .status

@@ -24,6 +24,7 @@ export interface Change {
 /** Files that belong to one family of videos only. A new family's files count as shared until they're listed here. */
 const FAMILY_FILES: [string, RegExp][] = [
   ['ithihasa', /^worker\/(src\/ithihasa\/|ithihasa\/|scripts\/ithihasa-)/],
+  ['studio', /^(worker\/(src\/(studio\/|render\/studio\/)|scripts\/roblox\/)|docs\/studio-)/],
   ['toon', /^worker\/(src\/(toon\/|render\/toon\/)|scripts\/toon\/)/],
   ['katha', /^worker\/(src\/(katha\/|render\/katha\/)|scripts\/katha_|assets\/katha\/)/],
   ['news', /^worker\/(src\/(news\/|render\/news\/)|scripts\/tts_(news|moo)|assets\/news\/)/],
@@ -37,6 +38,7 @@ const FAMILY_FILES: [string, RegExp][] = [
 const COMPANION = /^(worker\/(src\/(formats\/(index|api|sim-registry)|families|render\/(types|sample|from-spec))\.ts|package|\.)|supabase\/|\.github\/)/;
 const FAMILY_NAMES: [string, RegExp][] = [
   ['ithihasa', /\bithihasa\b/i],
+  ['studio', /\b(one million studios|roblox studio skits?)\b/i],
   ['toon', /\b(comic tv|interdimensional comics)\b/i],
   ['katha', /\bkatha films?\b/i],
   ['story', /\bguru tales\b/i], ['news', /\bmoo news\b/i], ['crush-sim', /\bcrush(er)? labs\b/i], ['math-duel', /\bmath war\b/i], ['physics-sim', /\bfun sims\b/i],

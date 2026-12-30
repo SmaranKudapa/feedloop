@@ -80,6 +80,8 @@ export interface Strategy {
   top: { id: string; title: string; views: number; format: string; quality?: number }[];
   potential?: { id: string; title: string; views: number; format: string; quality: number; why: string }[];
   lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[];
+  /** One Million Studios: simple, advanced, no scripting, and each one's share (worker/src/studio/kinds.ts) */
+  kinds?: { kind: string; share: number; trial: boolean; judged: number; posted: number; lift: number | null; avg_views: number }[];
 }
 export interface FormatInfo { id: string; family: string; label: string; pitch: string; tags: string[] }
 
@@ -120,6 +122,7 @@ export const FORMAT_FAMILIES = [
   { id: 'crush-sim', label: 'Crushers', hint: 'Crushing machines, gauntlets and smash-through sims (Crush Labs)' },
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
   { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
+  { id: 'studio', label: 'Roblox Studio skits', hint: 'Roblox scripting as cartoons recorded inside Roblox Studio, with Diggy and Nooby (One Million Studios)' },
   { id: 'toon', label: 'Comic TV', hint: 'Flips through made-up TV channels: comedy in a comic-book 3D look with character voices (Interdimensional Comics)' },
   { id: 'katha', label: 'Katha films', hint: 'Old Indian tales as wordless one-minute films with drums (the style of Hanuman\'s Leap)' },
   { id: 'news', label: 'News skits', hint: 'True stories that sound impossible, told as 3D skits (Moo News)' },

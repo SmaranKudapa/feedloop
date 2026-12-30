@@ -2,7 +2,7 @@ import { db, must, type Channel } from '../db.js';
 import { nextSlot, slotTimes } from '../agents/schedule.js';
 import { singleFormatId } from '../agents/themes.js';
 import { AGENT_LABEL, type AgentKey } from '../instructions.js';
-import { getFormat, CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { getFormat, CLIP_FAMILY, MATH_FAMILY, NEWS_FAMILY, KATHA_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { channelFamily, channelFormats } from '../formats/lifecycle.js';
 import { ENGINE_PAUSE } from '../formats/engine-recover.js';
 import { DAY, freshen, iso, type Done } from './store.js';
@@ -21,10 +21,10 @@ export interface Step {
   lesson_id?: string; line?: string; agent?: string;
 }
 
-export const CHANNEL_STEPS = `- guide_agents {notes: [{agent: ideator|strategist|scout|formatLab|reviewer, note}]}: a recovery plan those agents follow for the next two weeks (what to make, try, avoid; concrete: topics, openings, lengths, titles). It ranks below the owner's channel rules, so it must not contradict them. The strongest lever for content problems.
+export const CHANNEL_STEPS = `- guide_agents {notes: [{agent: ideator|strategist|scout|formatLab|reviewer, note}]}: a recovery plan those agents follow for the next two weeks (what to make, try, avoid; concrete: topics, openings, lengths, titles). It ranks below the owner's channel rules, so it must not contradict them, nor what a format can do (its guide). Notes can't set how often a format is made: shares come from results, so never write a mix ("3 of 6 from ..."); use rest_format and bring_back_format for that. The strongest lever for content problems.
 - post_less {posts_per_day, times: ["HH:MM"]}: fewer videos a day (at least 1). You can never raise the pace. times = the channel's local posting times to keep, one per video.
 - move_times {times: ["HH:MM"]}: other posting times, same number of videos.
-- rest_format {format_id}: make far fewer videos with a format that does badly (not one that is locked in).
+- rest_format {format_id}: make far fewer videos with a format that does badly (not one that is locked in), for the two weeks a recovery plan runs. Formats are scored on how many viewers stay and how much they watch, not on views: don't rest one that scores above average unless you say why its score misleads.
 - bring_back_format {format_id}: give a format that was retired on results another trial.
 - new_format {brief}: ask the Format Lab for a new kind of video (or new idea themes on a one-format channel); brief = what to aim for and why.
 - drop_queued {post_ids}: take up to 5 waiting videos out of the queue because they repeat what is failing.`;
@@ -98,7 +98,7 @@ export async function apply(ch: Channel, s: Step, round: number, caseId: string)
     }
     case 'new_format': {
       if (!s.brief?.trim()) return 'no brief given';
-      if (!singleFormatId(ch) && [MATH_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY].includes(channelFamily(ch))) return 'this channel\'s formats are fixed';
+      if (!singleFormatId(ch) && [MATH_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(channelFamily(ch))) return 'this channel\'s formats are fixed';
       await db.from('commands').insert({ channel_id: ch.id, type: 'invent_format', payload: { brief: s.brief.slice(0, 1500), from: 'overseer' } });
       return done(`Asked the Format Lab for something new: ${s.brief}`.slice(0, 500));
     }
@@ -130,7 +130,7 @@ export async function apply(ch: Channel, s: Step, round: number, caseId: string)
       return done(`Started the ${s.agent} again`);
     }
     case 'requeue': {
-      const { data } = await db.from('posts').update({ status: 'queued', locked_by: null, updated_at: iso() }).eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).lt('updated_at', iso(Date.now() - 3 * 3600_000)).select('id');
+      const { data } = await db.from('posts').update({ status: 'queued', locked_by: null, updated_at: iso() }).eq('channel_id', ch.id).in('status', ['ideating', 'rendering']).or('locked_by.is.null,locked_by.neq.roblox-studio').lt('updated_at', iso(Date.now() - 3 * 3600_000)).select('id');
       return data?.length ? done(`Put ${data.length} stuck video${data.length > 1 ? 's' : ''} back in the queue`) : 'nothing is stuck';
     }
   }

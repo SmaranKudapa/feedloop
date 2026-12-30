@@ -8,19 +8,20 @@ import { LOOKS, REFERENCE, SKIES } from '../render/toon/film.js';
 /** Written into a new channel's own rules the first time it gets this engine and has none (formats/lifecycle.ts). The owner edits them on the dashboard. */
 export const STARTER_RULES = [
   'Every video zaps through 2 to 4 TV channels from other dimensions (3 is right). Each channel is a different kind of show.',
-  'It starts on a real-looking television and zooms into it within the first second. Between two channels we zoom out, a remote comes up, the channel number is typed and OK is pressed.',
+  'It starts on a real-looking television with the name of our channel on it, and zooms into it within the first second. Between two channels we zoom out, a remote comes up, the channel number is typed and OK is pressed.',
   'Every channel says "Channel" and its number (never "CH") and what kind of show it is, big at first and then in the corner the whole time. No funny title.',
   'Only what is on the television is a comic. The television, the room and the remote look real.',
   'Absurdity comes first: worlds completely different from ours, where something impossible or the exact opposite is completely normal. Not things that are only slightly off. No morals or messages needed; irony about life today is a rare extra, at most one channel in a video and often none.',
   'The joke has to be understood at once by a teenager. No jokes about middle-aged life, nothing that needs explaining.',
   'It is instantly clear what kind of show it is: a nature film has a film crew, cameras and microphones in it, news has a desk and headlines.',
   'Absurd is not random: the impossible thing has one clear logic of its own that everybody in it follows. If a thing is only weird and there is no reason to laugh, it goes.',
-  'Most channels, at least two of three, are pure absurdity: something impossible happens to an ordinary thing and television treats it as completely normal. The owner\'s favourites: the infomercial for legs with fourteen knees, and the floor that quits its job and walks away. Match that spirit, never repeat them.',
+  'Every video has at least one channel that is completely absurd, and most channels are pure absurdity: something impossible happens to an ordinary thing and television treats it as completely normal. The owner\'s favourites: the infomercial for legs with fourteen knees, and the floor that quits its job and walks away. Match that spirit, never repeat them.',
   'Sometimes (about one video in three, never every time) the channels turn out to be one universe: a character or thing from one channel walks into another, an advert sells what the news just reported, or everybody meets in the last channel. It must be a joke that pays off, and each channel still has to be funny without it.',
   'A channel number is used once, ever: never a number that was in an earlier video.',
   'When things touch it has to be right: blows land exactly, things are held, nobody passes through anything.',
-  'The first second stops the scroll. Everybody in it is completely serious; nobody winks or explains the joke.',
+  'While the picture zooms in and for the first moment after it (1.5 seconds on every channel), the scene is only set up: we see who is there and where, something is about to happen, nothing big happens yet. It is a picture that makes you curious. Everybody in it is completely serious; nobody winks or explains the joke.',
   'Few words. Short lines, and a pause before the funny one. Every character has a voice of their own that acts.',
+  'Plenty of sound effects, but never an annoying one: no high metal ding, and nothing that rings on and on.',
   'Colourful comic look with drawn sound words, impact frames and cinematic light. Movement carries on over every cut.',
   'Nothing cruel, sexual, political or about real people. No brands. Safe for a 13 year old.',
 ];
@@ -39,8 +40,10 @@ How it is built:
 - The straight face is the joke: the salesman is proud, the narrator admires, the toaster is bored with power.
 - Fresh every time: no memes, no slang that will be old in a year, no puns.
 - Different in kind from each other: not three bits about phones, not three narrators.
+THE ABSURD ONE (owner, Dec 30 2026: "I want one of the channels to be absurd each time"): every episode has at least one bit of PURE ABSURDITY where a thing or a body does what it never could, like the fourteen knees and the floor that walks away. A strange world with a true thing about life under it does not count, however funny it is.
 ONE UNIVERSE: now and then (about one episode in three) the channels turn out to be the same world: somebody walks out of one show into another, an advert sells what the news just reported, or everybody meets in the last channel. Plan it from the start, let it pay off as the biggest laugh, and keep every bit funny without it. Every channel is still seen only once, in one piece: people cross over, the remote never goes back. In the other episodes at most a small thing comes back, or nothing.
-THE WHOLE: three bits of 10 to 15 seconds, 45 to 60 seconds in all with the television (it takes about 2 seconds per switch). The first picture is seen small on the television and has to be readable there: one figure, one thing about to happen, in the middle. It happens when we arrive, about 0.95 s in. The film ends on the television, typing the first channel again: that is the loop, and the engine does it: end the last bit on its laugh, never on something that has to lead back to the start.`;
+THE WHOLE: three bits of 10 to 15 seconds, 45 to 60 seconds in all with the television (it takes about 2 seconds per switch). The first picture is seen small on the television and has to be readable there: one figure, one thing about to happen, in the middle.
+THE FIRST 1.5 SECONDS OF EVERY CHANNEL (owner, Dec 30 2026: "while the TV is zooming in and in the first second, the scene is being set up but nothing major happens"): we only see who is there, where we are and that something is coming: a cloud frowns, a gavel is lifted, two horns rise slowly behind the sofa. No line, no hit, no reveal, no big word. Then it happens. The film ends on the television, typing the first channel again: that is the loop, and the engine does it: end the last bit on its laugh, never on something that has to lead back to the start.`;
 
 export const DIRECTING = `HOW A SHOT IS DIRECTED
 - 12 to 16 shots. A shot has one job: a line, a reaction, or a reveal. Reactions are shots of their own.
@@ -51,7 +54,8 @@ export const DIRECTING = `HOW A SHOT IS DIRECTED
 - Faces big: at most a third of the shots show whole bodies. Phones are small: the funny thing fills at least a third of the picture, in the middle, between y 250 and 900 (captions sit at y 1010; the channel's card fills the top down to y 300 for its first 3 seconds and then sits in the top left corner, x under 350, y under 190: keep that corner free).
 - Everybody moves all the time (the engine breathes for them, you give them acts). The camera always creeps in, or away, and jolts on a hit.
 - Hits: s.impact (a frame of pure ink) only on real blows, at most 4 in an episode and never two within a second (flashing). s.burst and s.sparks for the rest. A drawn word for every sound that matters, on the exact moment you hear it.
-- THE TELEVISION: the first shot starts small on the set and we are inside after 0.88 s, so its first act lands at .95. The last shot of every channel lives on for about 1.7 s after s.cut, small on the set behind the remote: s.dur includes that, so hang the last joke on s.end(..) and keep everybody acting until s.dur.
+- SOUND EFFECTS: one for everything that matters on screen (owner, Dec 30 2026, after a version with few of them: "u can put the sound effects back, just not the annoying ding sound"). What he can't stand is a high metal ding and a high note that repeats: 'ding' is a short, soft wooden note now; still use it rarely, never as decoration, and let nothing ring under a line.
+- THE TELEVISION: the first shot starts small on the set and we are inside after 0.88 s, and between channels the way in takes half a second. The first shot of EVERY channel is quiet until 1.5: no line (pre at least 1.2 there), no hit, no big drawn word, no reveal, only small movement that sets up the place and what is coming; "too early" in the notes means exactly that. The first big act lands between 1.5 and 1.8. The last shot of every channel lives on for about 1.7 s after s.cut, small on the set behind the remote: s.dur includes that, so hang the last joke on s.end(..) and keep everybody acting until s.dur.
 - CONTACT: find out where a body really is with where(..) and let the blow land there; what is hit answers (rattle, jump, the camera). s.touch(a, b) only for what is meant to be into each other (somebody on a chair). "passes through" in the notes means exactly that: move them apart.
 - The kind of show has to be seen, not only read: a film crew with a camera and a boom, a desk with a banner, a stage with a board.
 - The music stops (s.music) for the line or the look that has to land.`;

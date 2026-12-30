@@ -2,7 +2,7 @@ import { db, Run, type Channel, type Post } from '../db.js';
 import { heroIdeas } from './taglines.js';
 import { screenCastPrompt } from './screen-cast.js';
 import { channelFamily } from '../formats/lifecycle.js';
-import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, CRUSH_FAMILY, MATH_FAMILY, NEWS_FAMILY, STORY_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { absorbNewAssets, absorbNewCharacters, characterPrompt, libraryPrompt, loadCharacters, sagaPrompt, storyAvailable, useChannelLibrary } from '../story/store.js';
 import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
@@ -14,6 +14,9 @@ import { planNews } from '../news/store.js';
 import { planIthihasa } from '../ithihasa/store.js';
 import { isFilmPause, planFilm } from '../katha/store.js';
 import { planToon } from '../toon/store.js';
+import { kindFits, kindOf, KIND_IDS, pickKind, type Kind } from '../studio/kinds.js';
+import { planStudio } from '../studio/store.js';
+import { isStudioWait, readKey } from '../studio/record.js';
 import { seriesPrompt } from '../series.js';
 import { instructionsFor } from '../instructions.js';
 const MODE_FORMATS = ['team_crush', 'last_color_standing'];
@@ -275,6 +278,18 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
       await run.ok(`Finished staging "${r.idea.title}", predicted ${r.idea.predicted_score}/100. ${r.idea.why_viral}`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
       return r;
     }
+    // One Million Studios: a topic, the animation, then it waits for its recording in Roblox Studio (studio/store.ts). A skit that is under way keeps its format
+    if (channelFamily(channel) === STUDIO_FAMILY) {
+      const own = (await liveFormats(channel)).filter((x) => x.def.family === STUDIO_FAMILY); if (!own.length) throw new Error(`${channel.name} has no skit formats yet.`);
+      const saved = await readKey<{ format?: string; kind?: Kind }>(`studio:post:${post.id}`), begun = saved?.format, { data: before } = await db.from('worker_state').select('key,value').like('key', 'studio:post:%').neq('key', `studio:post:${post.id}`).order('updated_at', { ascending: false }).limit(20), { data: recent } = await db.from('posts').select('id,spec').eq('channel_id', channel.id).neq('id', post.id).not('spec', 'is', null).not('status', 'in', '(failed,rejected)').order('created_at', { ascending: false }).limit(60);
+      // the kind first (simple, advanced, no scripting: studio/kinds.ts), then a format that fits it
+      const made = [...(before ?? []).filter((r: any) => !(recent ?? []).some((p: any) => r.key.endsWith(p.id))).map((r: any) => r.value?.kind), ...(recent ?? []).map((r: any) => kindOf(r.spec))].filter(Boolean) as Kind[];
+      const kind = saved?.kind ?? pickKind((channel.style as any)?.strategy?.kinds, made, KIND_IDS.filter((k) => own.some((x) => kindFits(k, x.def)))), fit = own.filter((x) => kindFits(kind, x.def));
+      const used = [...(before ?? []).map((r: any) => r.value?.format), ...(recent ?? []).slice(0, 4).map((r: any) => r.spec?.template)].filter(Boolean) as string[], varied = fit.map((x) => ({ ...x, weight: x.def.id === used[0] && fit.length > 1 ? 0 : x.weight * 0.4 ** used.filter((t) => t === x.def.id).length }));
+      const def = (begun ? getFormat(begun) : undefined) ?? pickFormat(varied.some((x) => x.weight > 0) ? varied : fit), r = await planStudio(channel, post, run, def, own.map((x) => x.def), kind);
+      await run.ok(`"${r.idea.title}" was recorded in Roblox Studio. Finishing it.`, { title: r.idea.title, concept: r.idea.concept, caption: r.idea.caption });
+      return r;
+    }
     // Moo News is planned from a real story found on the web (news/store.ts)
     if (channelFamily(channel) === NEWS_FAMILY) {
       const r = await planNews(channel, post, run);
@@ -415,7 +430,7 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
   } catch (e) {
-    if (isFilmPause(e)) await run.ok((e as Error).message); else await run.fail(e);
+    if (isFilmPause(e) || isStudioWait(e)) await run.ok((e as Error).message); else await run.fail(e);
     throw e;
   }
 }
@@ -435,6 +450,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
       await run.ok(`Redrew the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });
       return r;
     }
+    if (def.family === STUDIO_FAMILY) return await planStudio(channel, post, run, def, [def], kindOf(spec) ?? 'simple', { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
     if (def.family === TOON_FAMILY) {
       const r = await planToon(channel, post, run, { idea, spec, problems: `${verdict.issues.map((i) => i.problem).join('; ')}. Suggested fix: ${verdict.fix || '(none)'}` });
       await run.ok(`Fixed the shots the reviewer turned down in "${r.idea.title}"`, { title: r.idea.title, caption: r.idea.caption });
@@ -468,7 +484,9 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     await run.ok(`Revised: ${out.changes}`, { title: out.title, caption: out.caption, spec: fixed });
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {
+    if (isStudioWait(e)) { await run.ok(`Fixed it. ${(e as Error).message}`); throw e; }
     await run.fail(e);
+    if (getFormat(spec.template)?.family === STUDIO_FAMILY) throw e; // without a new recording the same video would only be turned down again
     if (isPlanLimit(e) && [KATHA_FAMILY, TOON_FAMILY].includes(getFormat(spec.template)?.family ?? '')) throw e; // the same film again would only be turned down again
     // fall back to a fresh seed of the same plan, which changes the physics outcome
     return { idea, spec: { ...spec, seed: Math.floor(Math.random() * 1e9) } };
