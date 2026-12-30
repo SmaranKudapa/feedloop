@@ -1150,9 +1150,11 @@ export class MathDuel extends Sim {
     const k = clamp((this.t - this.finishT) / 0.5, 0, 1);
     const w = this.winnerEnt;
     ctx.save();
-    ctx.fillStyle = `rgba(9,12,19,${0.72 * k})`; ctx.fillRect(ARX, ARY, ARS, ARS);
+    // several balls and records stand here after a team win: what is left in the arena must not show through them
+    const team = this.mode === 'boss' && !!w && !w.boss;
+    ctx.fillStyle = `rgba(9,12,19,${(team ? 0.96 : 0.72) * k})`; ctx.fillRect(ARX + 2, ARY + 2, ARS - 4, ARS - 4);
     const bracketK = this.bracket ? clamp((this.t - this.finishT - 1.6) / 0.4, 0, 1) : 0;
-    if (w && this.mode === 'boss' && !w.boss) this.drawTeamWin(ctx, k);
+    if (team) this.drawTeamWin(ctx, k);
     else if (w && bracketK < 1) {
       ctx.globalAlpha = k * (1 - bracketK);
       const bounce = 1 + Math.sin(Math.min(1, (this.t - this.finishT) / 0.6) * Math.PI) * 0.15;
