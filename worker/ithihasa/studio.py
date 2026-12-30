@@ -163,6 +163,24 @@ def sheet(film, times, out, cols=6, wide=2000):
     im.save(out, quality=88)
 _F = None
 def _one(k): return check_shot(_F, k)
+def cuts(film):
+    """What jumps between two shots of the same place: somebody or something that stands elsewhere, or that a hand held and holds no more. Only the eye can say if time passed."""
+    out = []
+    def at(t):
+        REC.update(on=True, people=[], movers=[], place=None); L, P = shapes(film, t); pl = REC['place'][0] if REC['place'] else None; REC['on'] = False; big = [q for q in P if q['at'] == P[0]['at']] if P else []
+        who = {q['person'].who: np.asarray(q['X']).reshape(-1, 3) for q in big}; own = {q['name']: (np.asarray(q['X']).reshape(-1, 3), [getattr(h, 'who', None) for h in (q['hands'] or []) if getattr(h, 'who', None)]) for q in L if q['person'] is None and q['name'] != 'place' and not any(a in q['name'].lower() for a in AIR)}
+        many = {n for n in own if sum(q['name'] == n and q['person'] is None for q in L) > 1}; return pl, who, {n: v for n, v in own.items() if n not in many}
+    mid = lambda X: (X.min(0) + X.max(0)) / 2
+    for k in range(len(film.shots) - 1):
+        try: (pa, wa, ta), (pb, wb, tb) = at(float(film.start[k + 1]) - .05), at(float(film.start[k + 1]) + .05)
+        except Exception as e: print('cuts', k, e, file=sys.stderr); REC['on'] = False; continue
+        if not pa or pa != pb: continue
+        said = [f"{w} stands {d:.1f} m from where they were" for w in wa if w in wb and (d := float(np.linalg.norm((mid(wa[w]) - mid(wb[w]))[[0, 2]]))) > .8]
+        for n in ta:
+            if n in tb: d = float(np.linalg.norm(mid(ta[n][0]) - mid(tb[n][0]))); d > .4 and not (set(ta[n][1]) & set(tb[n][1])) and said.append(f'{n} is {d:.1f} m from where it was')
+            elif ta[n][1] and set(ta[n][1]) & set(wb): said.append(f"{', '.join(sorted(set(ta[n][1])))} held {n} and has nothing of it now")
+        if said: out.append(dict(shot=film.names[k + 1], at=0., kind='cut', who='', text=f"after the cut from {film.names[k]}: {'; '.join(said[:4])}. If no time passes between the two shots, everything starts where the last picture left it", times=1, worst=1., must=False))
+    return out
 def check(film, out):
     """What a viewer would call broken, measured. Each finding: shot, seconds into it, what."""
     global _F; _F = film; import multiprocessing as mp; F = {}; N = {}
@@ -181,6 +199,7 @@ def check(film, out):
         if q['kind'] in ('reach', 'body') and q['times'] < 3: q['must'] = False
         if q['kind'] == 'floats' and q['times'] >= 6: q['must'] = True  # a jump is short; this is somebody left in the air
         q['times'] = int(q['times'])
+    if SOLID: L += cuts(film)
     import library
     need_ = os.path.join(library.where() or '.', 'need.json')
     for who, text in library.faults(film.path, json.load(open(need_)) if os.path.exists(need_) else ()): L.append(dict(shot='', at=0, kind='library', who=who, text=text, times=1, worst=9, must=True))

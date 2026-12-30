@@ -1,0 +1,48 @@
+/**
+ * The only reviewer of an Ithihasa film (Smaran, Dec 30 2026): it reads the SCRIPT, before anything is drawn. Nobody turns a finished film down.
+ * Four readers who did not write it, at the same time: a scholar (is it true to the texts), the keeper of the series (does it continue what was told, with the
+ * same people), an editor with a checklist (is everything in it), and somebody who never heard the story (do they follow, laugh, stay).
+ * The version that is filmed is always one that was read as it is: after every correction it is read again.
+ */
+import { config } from '../config.js';
+import { askJSON } from '../llm.js';
+import { continuity, continuityNotes, type MapPart, type Past, type StoryMap } from './series.js';
+import type { IthihasaSource } from './plan.js';
+export interface ScriptToRead {
+  title: string; episode: boolean; script: string; lesson: string; comedy: string; spectacle: string[]; ends_on: string; hero: string; wants: string; stakes: string; sources: IthihasaSource[];
+  /** the research it was written from: facts, details */ story?: string; series: string; map: StoryMap | null; part: MapPart | null; past: Past[]; films: Past[]; meta: { channelId: string; postId: string; agent: 'ideator' };
+}
+/** must: it is not filmed before these are mended. could: worth mending while there is time. */
+export interface ScriptReview { must: string[]; could: string[]; summary: string; detail: object }
+const obj = (properties: Record<string, any>) => ({ type: 'object', required: Object.keys(properties), properties }), list = (items: object, description = '') => ({ type: 'array', items, description }), s = { type: 'string' }, b = { type: 'boolean' };
+
+export async function reviewScript(o: ScriptToRead): Promise<ScriptReview> {
+  const opus = { model: config.storyModel }, what = o.episode ? 'episode' : 'Short';
+  const [truth, holds, whole, viewer] = await Promise.all([
+    askJSON<{ wrong: { what: string; truth: string; url: string; serious: boolean }[] }>(`Check this script against the source texts. Open the pages (the ones listed and others) with WebFetch and read the passages.\n\nSCRIPT:\n${o.script}\nLESSON: ${o.lesson}\nSOURCES GIVEN:\n${o.sources.map((x) => `- ${x.claim} [${x.where}; ${x.status}; ${x.url}]`).join('\n')}\n\nList everything that contradicts the text, is invented but told as fact, puts words in the text's mouth (characters speak here: a short line that says what the text has them say or clearly mean is fine; an invented oath, teaching, curse, insult or feeling is not), happens in the wrong order, or is a later telling without saying so. Pictures may dramatise (light, scale, camera, a small gag by an onlooker): that is staging, not an error. serious = a devotee or a scholar would be right to complain.`,
+      obj({ wrong: list(obj({ what: s, truth: s, url: s, serious: b })) }), 'You are a scholar of the epics. You check, you never guess, and you say when a text is silent.', 5000, o.meta, { ...opus, web: true }),
+    o.series || o.films.length ? continuity({ series: o.series, script: o.script, map: o.map, part: o.part, past: o.past, films: o.films, meta: o.meta, model: config.storyModel }) : Promise.resolve({ missing: [], breaks: [] }),
+    askJSON<{ missing: { what: string; add: string; needed: boolean }[] }>(`This script of a ${what} is about to be filmed. Filming takes hours and is done once, so whatever is not in the script will be missing for good. Go through it with this list:
+- who the hero is, what they want ("${o.wants}") and what is lost if they fail ("${o.stakes}"), clear early and shown, not only planned;
+- how the trouble starts, how it turns, how it ends: no step a viewer needs is skipped, every cause is seen before its effect;
+- the funny moment ("${o.comedy}"): its setup and its turn are both in the shots;
+- the moments of spectacle (${o.spectacle.map((x) => `"${x}"`).join(', ')}): each has a shot with room;
+- the lesson ("${o.lesson}"): it grows out of what happens and is really said or seen, once;
+- the ending ("${o.ends_on}") is the last shot;
+- everything promised in the title or the first shot is kept;
+- whoever speaks or is spoken to is in the picture at that moment or was shown just before; whoever leaves or arrives is seen doing it;
+- every thing somebody uses is there before they use it, and is in one place at a time: in whose hand, on which side, whole or broken, from shot to shot;
+- the place, the time of day, the clothes and who stands where follow from one shot to the next, unless the script says it changes;
+- what is said and what is shown at the same moment agree, with the same numbers and names.
+
+THE ${what.toUpperCase()}: "${o.title}"\nHero: ${o.hero}\n${o.script}${o.story ? `\n\nWHAT IT WAS WRITTEN FROM (only to see whether something essential was left out; not everything has to be in it):\n${o.story.slice(0, 24000)}` : ''}\n\nmissing: what is not there or does not fit together, and exactly what to add or change, where (shot name). needed = without it the film would be confusing, untrue to its own title, or visibly wrong. Say nothing about taste.`,
+      obj({ missing: list(obj({ what: s, add: s, needed: b })) }), 'You are the script editor of an animation studio. You catch in the script what others only notice in the finished film.', 5000, o.meta, opus),
+    askJSON<{ retell: string; lost: string[]; laughed: boolean; bored: string[]; same: string[]; stay: boolean; stay_why: string; next: boolean }>(`You know nothing about Hinduism and met this ${what} by accident. You watch it once; the pictures are described with the spoken words, and a name in capitals says who speaks (otherwise it is the narrator).\n\n${o.script}\n\nRetell it in ${o.episode ? 'four' : 'two'} plain sentences. Where did you get lost, or did a name come from nowhere? Did you laugh? Where did you want to leave (empty if nowhere)? Which two moments felt like the same thing twice? stay: after the first ${o.episode ? '20' : '3'} seconds, with your thumb on the next video, do you honestly keep watching (stay_why: what holds you, or what is missing)? next: at the end, do you want the next one?`,
+      obj({ retell: s, lost: list(s), laughed: b, bored: list(s), same: list(s), stay: b, stay_why: s, next: b }), 'You are an honest, easily bored viewer.', 2500, o.meta),
+  ]);
+  const k = continuityNotes(holds), wrong = truth.wrong.filter((x) => x.serious), gaps = whole.missing.filter((x) => x.needed), say = (x: (typeof truth.wrong)[number]) => `${x.what}. The text: ${x.truth} (${x.url})`;
+  const must = [...wrong.map((x) => `WRONG: ${say(x)}`), ...k.serious, ...gaps.map((x) => `missing: ${x.what} Do this: ${x.add}`), ...(viewer.stay ? [] : [`they would leave in the first seconds: ${viewer.stay_why}. The opening needs a stronger moment, already going on`])];
+  const could = [...truth.wrong.filter((x) => !x.serious).map((x) => `loose: ${say(x)}`), ...k.minor, ...whole.missing.filter((x) => !x.needed).map((x) => `${x.what} (${x.add})`), ...viewer.lost.map((x) => `a first-time viewer got lost: ${x}`), ...(viewer.laughed ? [] : ['a first-time viewer did not laugh: the funny moment needs a clearer setup and a stronger turn']), ...viewer.bored.map((x) => `they wanted to leave here: ${x}`), ...viewer.same.map((x) => `felt the same twice: ${x}`), ...(o.episode && !viewer.next && /^(cliffhanger|hook)/i.test(o.part?.ends || 'hook') ? ['at the end they do not want the next episode: the last picture must open something they need to know'] : [])];
+  const n = (x: unknown[], t: string, fine: string) => (x.length ? `${x.length} ${t}` : fine);
+  return { must, could, summary: `Accuracy: ${n(wrong, 'wrong', 'true to the texts')}. Continuity: ${n(k.serious, 'to mend', 'holds')}. Complete: ${n(gaps, 'missing', 'everything is in it')}. A first-time viewer: ${viewer.retell}`.slice(0, 600), detail: { truth: truth.wrong, continuity: holds, missing: whole.missing, viewer } };
+}

@@ -16,6 +16,7 @@ import { keepDrawings } from '../katha/store.js';
 import { forgetTake, isStudioWait } from '../studio/record.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { handOver } from '../ithihasa/film.js';
+import { readKept } from '../ithihasa/store.js';
 import { channelFamily } from '../formats/lifecycle.js';
 import { linkPlannedSeries } from '../series.js';
 import { ideate, revise } from './ideator.js';
@@ -79,10 +80,10 @@ async function withStats(spec: SimSpec): Promise<SimSpec> {
  * the reviewer's notes, and it renders again (up to 3 tries). Only a passing video is queued.
  */
 export async function produce(channel: Channel, post: Post) {
-  // Ithihasa: once a film is written, its own job makes it and scripts/ithihasa-deliver.ts reviews and queues it
+  // Ithihasa: once a film is written, its own job makes it and scripts/ithihasa-deliver.ts queues it. Its reviewer reads the script, before the film is made (ithihasa/script-review.ts); the finished film is never turned down
   if (channelFamily(channel) === ITHIHASA_FAMILY) {
     const kept = (post.spec?.custom as any)?.ithihasa?.plan ? post.spec as SimSpec : null; // a film sent back for another try keeps its story
-    if (kept) return void await handOver(channel, post, post.title ?? 'film', kept);
+    if (kept) return void await handOver(channel, post, post.title ?? 'film', await readKept(channel, post, kept));
     const { idea, spec } = await ideate(channel, post), full = { ...spec, brand: brandFor(channel) };
     must(await db.from('posts').update({ title: idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags, idea: { concept: idea.concept, why_viral: idea.why_viral, format: spec.template }, spec: full, predicted_score: idea.predicted_score }).eq('id', post.id));
     return void await handOver(channel, post, idea.title, full);

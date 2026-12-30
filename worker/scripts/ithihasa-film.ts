@@ -146,7 +146,9 @@ try {
   }
   // 2. the narrator (slow: 20 to 75 minutes for the gentle voice), while the director already starts on the pictures? No: shot lengths follow the voice.
   const say = join(desk, 'say');
-  if (!existsSync(join(say, 'say.json'))) {
+  // spoken anew when the script changed, or when the voices were still made with effects (before Dec 30 2026)
+  const old = existsSync(join(say, 'say.json')) ? JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')) : null; if (old && (!old.pure || old.lines.length !== plan.lines.length || old.lines.some((l: any, i: number) => l.text !== plan.lines[i].text))) { rmSync(say, { recursive: true }); brief.problems = ['The lines were spoken anew, so their lengths changed: fit the shots to the new lengths (SPOKEN LINES).', ...(brief.problems ?? [])]; }
+  if (!old || !existsSync(join(say, 'say.json'))) {
     note('The narrator speaks.'); writeFileSync(join(desk, 'lines.json'), JSON.stringify({ voice: brief.voice, speed: brief.speed, sounds: Object.fromEntries((plan.sounds ?? []).map((s: any) => [s.word.toLowerCase(), s.hindi])), speakers: plan.speakers, lines: plan.lines }));
     const v = await new Promise<number | null>((done) => { const e: NodeJS.ProcessEnv = { ...process.env }; delete e.CLAUDE_CODE_OAUTH_TOKEN; const p = spawn('npx', ['tsx', 'ithihasa/voice.ts', join(desk, 'lines.json'), say], { env: e, stdio: 'inherit', timeout: 100 * 60_000 }); p.on('close', done); });
     if (v !== 0) throw new Error('The narrator failed.'); const j = JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')); for (const f of readdirSync(say)) if (f !== 'say.json' && f !== j.wav) rmSync(join(say, f), { recursive: true });
@@ -187,9 +189,9 @@ ${scriptText(plan)}
 Cameras: ${plan.shots.map((s: any) => `${s.name}: ${s.camera}`).join(' | ')}
 Sounds: ${plan.shots.map((s: any) => `${s.name}: ${s.sound}`).join(' | ')}
 
-THE CHANNEL'S RULES AND WHAT THE REVIEWER WILL CHECK
+THE CHANNEL'S RULES
 ${brief.rules}
-${brief.lessons.length ? `\nLEARNED FROM EARLIER FILMS:\n${brief.lessons.map((l) => `- ${l}`).join('\n')}` : ''}${brief.problems?.length ? `\nTHE LAST VERSION WAS TURNED DOWN FOR (fix these first; where it still paints things of the world flat with pen.shape or c.drawPath, build them as solids, GUIDE.md "Solid"):\n${brief.problems.map((l) => `- ${l}`).join('\n')}` : ''}
+${brief.lessons.length ? `\nLEARNED FROM EARLIER FILMS:\n${brief.lessons.map((l) => `- ${l}`).join('\n')}` : ''}${brief.problems?.length ? `\nFROM THE LAST TIME (fix these first; where it still paints things of the world flat with pen.shape or c.drawPath, build them as solids, GUIDE.md "Solid"):\n${brief.problems.map((l) => `- ${l}`).join('\n')}` : ''}
 
 You have no shell, but you have eyes: the tool see draws any moments of film.py as it is right now ("climb:1.2"), and check measures it. Work like a painter: write one shot, look at 2 to 4 moments of it, fix it until you would be proud of it, then write the next. Never answer with a change you have not looked at. In between I also show you every shot of the whole film. The bar: every single shot at least as rich, clear and alive as the ones in ${REF}.`;
   const boss = 'You are a brilliant animation director and Python programmer who builds solid scenes with code. You never settle: you look at your own pictures like a stranger would and fix what is weak.';
@@ -205,11 +207,11 @@ You have no shell, but you have eyes: the tool see draws any moments of film.py 
     if (L.error) { if (++broken > 8) throw new Error(`The film's code keeps failing: ${L.error.slice(-400)}`); note('The code fails; the director fixes it.'); a = await improve(`film.py fails:\n${L.error.slice(-3500)}\n\nFix it (check for the same mistake elsewhere).`); all = true; continue; }
     looks++; const must = L.findings.filter((f: any) => f.must), late = min() > DIRECT_UNTIL || looks >= LOOKS || spent > BUDGET;
     if ((a.done && !must.length && looks > 2) || late) {
-      // a critic who can't answer must not throw away hours of work: he is asked once more, then the film is finished with what it has (the reviewer still judges it)
+      // a critic who can't answer must not throw away hours of work: he is asked once more, then the film is finished with what it has
       let V: Verdict; try { V = await critic(L); } catch (e) { if (e instanceof PlanLimit) throw e; note(`The critic did not answer: ${e instanceof Error ? e.message.slice(0, 200) : e}`); if (++silent > 1 || late) break; a = { ...a, changed: [], done: true }; continue; }
       critics++; note(`Critic (spent ${spent.toFixed(0)} of ${BUDGET}): ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
       if (!best || V.score > best.score || (V.score === best.score && V.must_fix.length < best.must_fix.length)) { best = V; bestCode = readFileSync(join(desk, 'film.py'), 'utf8'); }
-      if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 7) break;
+      if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 3) break;
       a = await improve(`A critic who has never met you compared the film with ${REF} and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do, and look at every fix with see before you answer.`); continue;
     }
     a = await improve(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything of the world painted flat instead of solid? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is every greeting, prayer and thank-you a real namaste(...)? Is it as rich and alive as ${REF}? Is it beautiful?${WIDE ? ' Is the whole width used, or is something small lost in the middle? Would a cleverer angle tell it better?' : ''} Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);

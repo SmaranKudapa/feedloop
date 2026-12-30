@@ -216,18 +216,21 @@ class Ear:
         return same, words
 
 
-def best_take(say, spoken, text, ear, tries=3):
-    """Says a line until every word is right (three times at most) and keeps the best one."""
+def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0):
+    """Says a line until every word is right and it sounds like a person (three times at most) and keeps the best one."""
     best = None
     for k in range(tries):
         a = trim(steady(say, spoken, 2))
         same, words = ear(a, text)
-        if best is None or same > best[0]:
-            best = (same, a, words)
-        if best[0] >= 0.90:
+        real = human(a, SR) if human else None
+        real = 5.0 if real is None else real
+        mark = min(same, 0.9) * 3 + min(0.0, real - floor)
+        if best is None or mark > best[0]:
+            best = (mark, same, a, words, real)
+        if same >= 0.90 and real >= floor:
             break
-        print(f'  only {same:.0%} of the words were right, trying again', file=sys.stderr, flush=True)
-    return best
+        print(f'  {same:.0%} of the words were right, sounds human {real:.1f} (wants {floor:.1f}): trying again', file=sys.stderr, flush=True)
+    return best[1:]
 
 
 def kokoro_audio(job, kind, text, voice, speed, names):
@@ -335,12 +338,18 @@ def main():
             if job.get('listen') and not hi and ear is None:
                 try:
                     ear = Ear()
+                    from human import Human
+                    human, floors = Human(), {}
                 except Exception as e:  # without it the line is still spoken, only its word times are estimates
                     print('cannot listen back:', e, file=sys.stderr, flush=True)
                     job['listen'] = False
             if job.get('listen') and not hi:
-                same, audio, timed = best_take(speak, spoken, text, ear)
-                said_log[-1]['right'] = round(same, 2)
+                ref = b.get('ref') or job['ref']
+                if ref not in floors:  # a line may sound a little less real than the recording it is spoken like, not much (a shout or a child always gets less)
+                    r, rsr = sf.read(ref, dtype='float32')
+                    floors[ref] = min(3.0, (human(r.mean(1) if r.ndim > 1 else r, rsr) or 1.0) - 0.8)
+                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0))
+                said_log[-1].update(right=round(same, 2), human=round(real, 2))
             else:
                 audio = steady(speak, spoken)
         elif hi and job.get('verse_voice') == 'clone':

@@ -6,7 +6,7 @@
 import type { Idea } from '../agents/ideator.js';
 import { localDay, nextSlot } from '../agents/schedule.js';
 import { config } from '../config.js';
-import { db, type Channel, type Post, type Run } from '../db.js';
+import { db, Run, type Channel, type Post } from '../db.js';
 import { ITHIHASA_FAMILY, getFormat } from '../formats/index.js';
 import { instructionsFor } from '../instructions.js';
 import { FilmPause } from '../katha/store.js';
@@ -16,7 +16,8 @@ import { isPlanLimit } from '../limits.js';
 import { askJSON } from '../llm.js';
 import type { SimSpec } from '../render/types.js';
 import { activeSeries, attachEpisode, episodesOf, finishSeries, startSeries } from '../series.js';
-import { LENGTH, castText, channelFilms, comingUp, continuity, continuityNotes, loadMap, mapText, memoryText, nextPart, recordsOf, writeRecord, type MapPart, type Past, type StoryMap } from './series.js';
+import { LENGTH, castText, channelFilms, comingUp, loadMap, mapText, memoryText, nextPart, recordsOf, writeRecord, type MapPart, type Past, type StoryMap } from './series.js';
+import { reviewScript } from './script-review.js';
 import { libraryOf, libraryText } from './library.js';
 import { NARRATOR, person, voiceOf, voicesText } from './voices.js';
 import { CHAPTER, chapterRange, chaptersFor, FORMAT_EPISODE, FORMAT_SHORT, episodeProblems, episodeSchema, episodeSeconds, episodeText, isEpisode, planSchema, problems, scriptText, words, type IthihasaEpisode, type IthihasaPlan } from './plan.js';
@@ -67,6 +68,34 @@ async function standingOf(channel: Channel, title: string, postId: string): Prom
   const { data } = await db.from('posts').select('series_id,episode').eq('id', postId).single(), me = data as { series_id: string | null; episode: number | null } | null;
   return { past: (await recordsOf(me?.series_id ?? undefined, postId)).filter((p) => p.record.part < (me?.episode ?? 1e9)), part: null };
 }
+/** What the script reviewer reads of a plan. */
+function asRead(d: { title: string; plan: IthihasaPlan | IthihasaEpisode }) {
+  const p = d.plan, ep = isEpisode(p); return { title: d.title, script: ep ? episodeText(p) : scriptText(p), lesson: p.lesson, comedy: p.comedy, spectacle: ep ? [p.set_piece, ...p.chapters.flatMap((c) => c.spectacle)] : p.spectacle, ends_on: p.ends_on, hero: p.hero, wants: p.wants, stakes: p.stakes, sources: p.sources };
+}
+/** Reads and mends a script until it may be filmed (script-review.ts). What it returns was read exactly as it is. */
+async function rightScript<D extends { title: string; plan: IthihasaPlan | IthihasaEpisode }>(channel: Channel, postId: string, d: D, o: { rounds: number; from?: number; run: Run; before?: (d: D, round: number) => Promise<void>; faults: (d: D, round: number) => string[]; read: (d: D) => Parameters<typeof reviewScript>[0]; mend: (d: D, notes: string[]) => Promise<D> }): Promise<D> {
+  for (let round = o.from ?? 0; ; round++) {
+    await o.before?.(d, round); const bad = o.faults(d, round), r = await reviewScript(o.read(d)), must = [...bad, ...r.must], last = round >= o.rounds - 1;
+    await o.run.log(`Script reviewer: ${r.summary}`.slice(0, 600), must.length ? 'warn' : 'info', r.detail);
+    // the small things are worth two more rounds, not more: a script is never perfect, but it is always right
+    if (!must.length && (!r.could.length || round >= 2)) { const run = await Run.start('reviewer', channel.id, postId, `Reading the script of "${d.title}"`); await run.ok(`The script of "${d.title}" is right, so it can be filmed. ${r.summary}`.slice(0, 900), { notes: r.could }); return d; }
+    if (last) throw new Error(`The script reviewer does not let it be filmed: ${must.join('; ')}`.slice(0, 900));
+    d = await o.mend(d, [...must, ...(round < 4 ? r.could : [])]);
+  }
+}
+/** A film written before there was a script reviewer, on its way back to the studio: its script is read now, and mended if it has to be. */
+export async function readKept(channel: Channel, post: Post, spec: SimSpec): Promise<SimSpec> {
+  const e = (spec.custom as any)?.ithihasa, plan = planOf(spec); if (!plan || isEpisode(plan) || e.checked) return spec;
+  const run = await Run.start('ideator', channel.id, post.id, `Reading the script of "${post.title}" again`), meta = { channelId: channel.id, postId: post.id, agent: 'ideator' as const };
+  try {
+    const films = await channelFilms(channel.id, post.id), at = plan.series, { past, part } = at ? await standingOf(channel, at.title, post.id) : { past: [], part: null };
+    const rules = instructionsFor('ideator', channel, { format: getFormat(FORMAT_SHORT), family: ITHIHASA_FAMILY });
+    const d = await rightScript(channel, post.id, { title: post.title ?? '', plan }, { rounds: 5, from: 1, run, faults: (x) => problems(x.plan as IthihasaPlan, 0.1), read: (x) => ({ ...asRead(x), episode: false, series: at?.title ?? '', map: null, part, past, films, meta }),
+      mend: async (x, notes) => ({ title: x.title, plan: { ...(await askJSON<Draft>(`${rules}\n\nTHIS FILM IS HALF MADE. Its script:\n${JSON.stringify(x.plan)}\n\nMEND ONLY THIS, with the smallest changes. Keep every shot name and every line that has no fault, word for word:\n- ${notes.join('\n- ')}\n\nReturn the whole plan.`, planSchema, `You are the head writer of "${channel.name}".`, 14000, meta, { model: config.storyModel, web: true })).plan, series: plan.series } }) });
+    const was = plan, now = d.plan as IthihasaPlan, news = JSON.stringify(was) === JSON.stringify(now) ? [] : [`The script was corrected. plan.json is the new one: bring every shot in line with it.${now.shots.filter((x) => was.shots.find((y) => y.name === x.name)?.see !== x.see).map((x) => ` [${x.name}] ${x.see}`).join('')}`.slice(0, 6000)];
+    const out = { ...spec, custom: { ...(spec.custom as object), ithihasa: { ...e, plan: now, checked: true, problems: [...news, ...(e.problems ?? [])] } } } as SimSpec; await db.from('posts').update({ spec: out }).eq('id', post.id); await run.ok(news.length ? 'The script was corrected before it goes on being filmed.' : 'The script is right.'); return out;
+  } catch (x) { await run.fail(x); throw x; }
+}
 export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   if (isEpisodePost(post.spec)) return planEpisode(channel, post, run);
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
@@ -90,33 +119,18 @@ export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?
     const b = v.versions[Math.min(v.versions.length, Math.max(1, Math.round(v.best || 1))) - 1]; await run.log(`Version: ${b.angle}. ${v.why}`.slice(0, 400), 'info', { versions: v.versions });
     d = await askJSON<Draft>(`${rules}\n\n${story}\n\nTHE VERSION THAT WON:\n${JSON.stringify(b)}\nMAKE IT BETTER: ${v.sharpen.join(' | ')}\n\nWrite the full plan: the lines, and every shot as a director would need it.`, planSchema, system, 14000, meta, opus);
   }
-  // 3. somebody else checks the facts, a stranger listens once, and the writer fixes what they found
-  for (let round = 0; round < 5; round++) {
-    const p = d.plan, bad = problems(p, round < 2 ? 0 : 0.1); let notes: string[] = [];
-    if (round < 2) {
-      const r = await askJSON<{ wrong: { what: string; truth: string; url: string; serious: boolean }[] }>(`Check this script against the source texts. Open the pages (the ones listed and others) with WebFetch and read the passages.\n\nSCRIPT:\n${scriptText(p)}\nLESSON: ${p.lesson}\nSOURCES GIVEN:\n${p.sources.map((x) => `- ${x.claim} [${x.where}; ${x.status}; ${x.url}]`).join('\n')}\n\nList everything that contradicts the text, is invented but told as fact, puts words in the text's mouth (characters speak here: a short line that says what the text has them say or clearly mean is fine; an invented oath, teaching, curse, insult or feeling is not), or is a later telling without saying so. Pictures may dramatise (light, scale, camera, a small gag by an onlooker): that is staging, not an error. serious = a devotee or a scholar would be right to complain.`,
-        { type: 'object', required: ['wrong'], properties: { wrong: { type: 'array', items: { type: 'object', required: ['what', 'truth', 'url', 'serious'], properties: { what: { type: 'string' }, truth: { type: 'string' }, url: { type: 'string' }, serious: { type: 'boolean' } } } } } }, 'You are a scholar of the epics. You check, you never guess, and you say when a text is silent.', 3000, meta, { ...opus, web: true });
-      const l = await askJSON<{ retell: string; lost: { line: number; why: string }[]; funny: boolean; bored_at: string; lesson: string }>(`You know nothing about Hinduism and have never heard this story. You hear it once while scrolling. You see the pictures described in brackets.\n${p.shots.map((s) => `${s.line != null ? `"${p.lines[s.line].text}"` : ''} [${s.see}]`).join('\n')}\n\nRetell it in two plain sentences. List every line where you got lost or a name came from nowhere. Did you laugh? Where did you want to scroll on ("" if nowhere)? What did it teach you?`,
-        { type: 'object', required: ['retell', 'lost', 'funny', 'bored_at', 'lesson'], properties: { retell: { type: 'string' }, lost: { type: 'array', items: { type: 'object', required: ['line', 'why'], properties: { line: { type: 'number' }, why: { type: 'string' } } } }, funny: { type: 'boolean' }, bored_at: { type: 'string' }, lesson: { type: 'string' } } }, 'You are an honest, easily bored viewer.', 1500, meta);
-      const serious = r.wrong.filter((x) => x.serious); notes = [...r.wrong.map((x) => `${x.serious ? 'WRONG' : 'loose'}: ${x.what}. The text: ${x.truth} (${x.url})`), ...l.lost.map((x) => `a first-time listener got lost: ${x.why}`), ...(l.funny ? [] : ['a first-time listener did not laugh: the funny moment needs a clearer setup and a stronger turn']), ...(l.bored_at ? [`they wanted to scroll on here: ${l.bored_at}`] : [])];
-      const k = series ? continuityNotes(await continuity({ series: series.title, script: scriptText(p), map: series.map, part: series.part, past: series.past, meta, model: config.storyModel })) : { serious: [], minor: [] }; notes.push(...k.serious, ...k.minor);
-      await run.log(`Fact check: ${serious.length ? `${serious.length} wrong` : 'nothing wrong'}.${series ? ` Continuity: ${k.serious.length ? `${k.serious.length} to mend` : 'holds'}.` : ''} A first-time listener: ${l.retell}`.slice(0, 500), serious.length || k.serious.length ? 'warn' : 'info', { wrong: r.wrong, listener: l, continuity: k });
-      if (!serious.length && !k.serious.length && !bad.length && !l.lost.length && l.funny && !l.bored_at) break;
-    } else {
-      if (!series && films.length) bad.push(...continuityNotes(await continuity({ series: '', script: scriptText(p), map: null, part: null, past: [], films, meta, model: config.storyModel })).serious);
-      if (series) bad.push(...continuityNotes(await continuity({ series: series.title, script: scriptText(p), map: series.map, part: series.part, past: series.past, films, meta, model: config.storyModel })).serious);
-      if (!bad.length) break; if (round === 4) throw new Error(`The plan still has problems: ${bad.join('; ')}`);
-    }
-    d = await askJSON<Draft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(d)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${[...bad, ...notes].join('\n- ')}\n\nReturn the whole plan.`, planSchema, system, 14000, meta, opus);
-  }
+  // 3. the script reviewer reads it, the writer mends it, until the version that will be filmed was read and is right
+  d = await rightScript(channel, post.id, d, { rounds: 6, run,
+    faults: (x, round) => problems(x.plan, round < 2 ? 0 : 0.1), read: (x) => ({ ...asRead(x), episode: false, story, series: series?.title ?? before?.series?.title ?? '', map: series?.map ?? null, part: series?.part ?? null, past: series?.past ?? [], films, meta }),
+    mend: (x, notes) => askJSON<Draft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(x)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${notes.join('\n- ')}\n\nReturn the whole plan.`, planSchema, system, 14000, meta, opus) });
   let part: IthihasaPlan['series'] = before?.series ?? null;
   if (series) { const id = series.id ?? (await startSeries(channel, { kind: 'ithihasa', title: series.title, format_id: FORMAT_SHORT })).id; part = { title: series.title, part: await attachEpisode(post.id, id), ...(verseOf(series.part) ? { label: verseOf(series.part)! } : {}) }; }
-  // every film leaves a record: how its people look is remembered for the whole channel, and a part of a series also for the parts after it. A plan that is mended after a review keeps its place.
+  // every film leaves a record: how its people look is remembered for the whole channel, and a part of a series also for the parts after it. A plan that is mended later keeps its place.
   const at = part, line = series ?? (at && before ? { title: at.title, ...(await standingOf(channel, at.title, post.id)) } : null);
   const record = await writeRecord({ series: at?.title ?? '', part: at?.part ?? 0, key: at ? line?.part?.key ?? (redo?.spec as any)?.custom?.ithihasa?.record?.key ?? '' : '', title: d.title, script: scriptText(d.plan), past: line?.past ?? [], meta });
   const set = settingsOf(channel), plan: IthihasaPlan = { ...d.plan, series: part }, note = plan.sources.some((s) => s.status === 'later telling') ? '\nSome details come from later tellings.' : '';
   const idea = { title: part ? `${d.title} | ${part.title} ${part.label ?? part.part}`.slice(0, 95) : d.title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${note}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
-  const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, ithihasa: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, record } } } as unknown as SimSpec;
+  const spec = { template: FORMAT_SHORT, hook: d.hook, durationSec: Math.round(words(plan) / 2.6 + 18), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title: idea.title, ithihasa: { plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, checked: true, record } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
 }
 
@@ -191,27 +205,17 @@ WHAT THEY SAY stays true: where the text gives somebody's words, the line says t
 ${voicesText(before)}
  Shot 1 of chapter 1 is the opening: no line, 4 to 5 seconds, in the middle of the action, with the place and the characters who matter in it, the title card (series, episode number, title; the studio adds it, and it is shown nowhere else). "hook" is the job of shot 2 of chapter 1, "ending" of the last shot of the last chapter; the lesson comes before it, never after a cliffhanger.`;
   let d = kept ? tag(kept.d) : tag(await askJSON<EDraft>(`${rules}\n\n${story}\n\nTHE VERSION THAT WON:\n${JSON.stringify(b)}\nMAKE IT BETTER: ${sharpen.join(' | ')}\n\nWrite the full plan: every chapter, every line, every shot as a director would need it. ${limits}`, episodeSchema, system, 60000, meta, opus));
-  // 4. a scholar checks it, a stranger watches it once, somebody holds it against the map and the memory, the showrunner fixes it
-  const held = async (p: IthihasaEpisode) => continuityNotes(await continuity({ series: s.title, script: episodeText(p), map: here.map, part: here.part, past: here.past, films, meta, model: config.storyModel }));
-  for (let round = kept?.round ?? 0; round < 7; round++) {
-    await keep(d, Math.min(round, 5)); if (Date.now() - T0 > 45 * 60_000) throw new FilmPause(`the script of "${d.title}"`); /* the hourly run has an end: the next one goes on with the draft */ const p = d.plan, bad = episodeProblems(p, round < 2 ? 0 : 0.1); let notes: string[] = [];
-    if (round < 3) {
-      const r = await askJSON<{ wrong: { what: string; truth: string; url: string; serious: boolean }[] }>(`Check this script against the source texts. Open the pages (the ones listed and others) with WebFetch and read the passages.\n\n${episodeText(p)}\nLESSON: ${p.lesson}\nSOURCES GIVEN:\n${p.sources.map((x) => `- ${x.claim} [${x.where}; ${x.status}; ${x.url}]`).join('\n')}\n\nList everything that contradicts the text, is invented but told as fact, puts words in the text's mouth (characters speak here: a short line that says what the text has them say or clearly mean is fine; an invented oath, teaching, curse, insult or feeling is not), happens in the wrong order, or is a later telling without saying so. Pictures may dramatise (light, scale, camera, a small gag by an onlooker): that is staging, not an error. serious = a devotee or a scholar would be right to complain.`,
-        { type: 'object', required: ['wrong'], properties: { wrong: { type: 'array', items: { type: 'object', required: ['what', 'truth', 'url', 'serious'], properties: { what: { type: 'string' }, truth: { type: 'string' }, url: { type: 'string' }, serious: { type: 'boolean' } } } } } }, 'You are a scholar of the epics. You check, you never guess, and you say when a text is silent.', 5000, meta, { ...opus, web: true });
-      const l = await askJSON<{ retell: string; lost: string[]; laughed: string[]; left: { chapter: number; why: string }[]; same: string[]; lesson: string; stay: boolean; stay_why: string; next: boolean }>(`You know nothing about Hinduism and clicked on this by accident. You watch it once; pictures are described after the spoken words, and a name in capitals says who speaks (otherwise it is the narrator).\n\n${episodeText(p)}\n\nRetell it in four plain sentences. Where did you get lost, or did a name come from nowhere? What made you really laugh (empty if nothing)? In which chapters would you have left, and why (empty if none)? Which two shots or views felt like the same thing twice? What did it teach you? stay: after the first 20 seconds, with your thumb on the next video, do you honestly keep watching (stay_why: what holds you, or what is missing)? next: at the end, do you press on the next episode?`,
-        { type: 'object', required: ['retell', 'lost', 'laughed', 'left', 'same', 'lesson', 'stay', 'stay_why', 'next'], properties: { stay: { type: 'boolean' }, stay_why: { type: 'string' }, next: { type: 'boolean' }, retell: { type: 'string' }, lost: { type: 'array', items: { type: 'string' } }, laughed: { type: 'array', items: { type: 'string' } }, left: { type: 'array', items: { type: 'object', required: ['chapter', 'why'], properties: { chapter: { type: 'number' }, why: { type: 'string' } } } }, same: { type: 'array', items: { type: 'string' } }, lesson: { type: 'string' } } }, 'You are an honest, easily bored viewer.', 2500, meta);
-      const serious = r.wrong.filter((x) => x.serious); notes = [...r.wrong.map((x) => `${x.serious ? 'WRONG' : 'loose'}: ${x.what}. The text: ${x.truth} (${x.url})`), ...l.lost.map((x) => `a first-time viewer got lost: ${x}`), ...(l.laughed.length ? [] : ['a first-time viewer never laughed: the comedy needs clearer setups and stronger turns']), ...(l.stay ? [] : [`they would click away within the first 20 seconds: ${l.stay_why}. The opening needs a stronger moment, already going on`]), ...(l.next || !/^(cliffhanger|hook)/i.test(here.part?.ends || 'hook') ? [] : ['at the end they would not press on the next episode: the last picture must open something they need to know']), ...l.left.map((x) => `they would have left in chapter ${x.chapter}: ${x.why}`), ...l.same.map((x) => `felt the same twice: ${x}`)]; const k = await held(p); notes.push(...k.serious, ...k.minor);
-      await run.log(`Fact check: ${serious.length ? `${serious.length} wrong` : 'nothing wrong'}. Continuity: ${k.serious.length ? `${k.serious.length} to mend` : 'holds'}. A first-time viewer: ${l.retell}`.slice(0, 500), serious.length || k.serious.length ? 'warn' : 'info', { wrong: r.wrong, viewer: l, continuity: k });
-      if (!serious.length && !k.serious.length && !bad.length && l.stay && (round === 2 || (!l.lost.length && l.laughed.length && !l.left.length))) break;
-    } else { bad.push(...(await held(p)).serious); if (!bad.length) break; if (round === 6) throw new Error(`The episode's plan still has problems: ${bad.join('; ')}`); }
-    d = tag(await askJSON<EDraft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(d)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${[...bad, ...notes].join('\n- ')}\n\n${limits}\n\nReturn the whole plan.`, episodeSchema, system, 60000, meta, opus));
-  }
+  // 4. the script reviewer reads it, the showrunner mends it, until the version that will be filmed was read and is right
+  d = await rightScript(channel, post.id, d, { rounds: 7, from: kept?.round ?? 0, run,
+    before: async (x, round) => { await keep(x, Math.min(round, 5)); if (Date.now() - T0 > 45 * 60_000) throw new FilmPause(`the script of "${x.title}"`); }, // the hourly run has an end: the next one goes on with the draft
+    faults: (x, round) => episodeProblems(x.plan, round < 2 ? 0 : 0.1), read: (x) => ({ ...asRead(x), episode: true, story, series: s.title, map: here.map, part: here.part, past: here.past, films, meta }),
+    mend: async (x, notes) => tag(await askJSON<EDraft>(`${rules}\n\n${story}\n\nYOUR PLAN:\n${JSON.stringify(x)}\n\nPROBLEMS TO FIX (all of them; keep what works):\n- ${notes.join('\n- ')}\n\n${limits}\n\nReturn the whole plan.`, episodeSchema, system, 60000, meta, opus)) });
   const id = open?.id ?? (await startSeries(channel, { kind: 'ithihasa', title: s.title, format_id: FORMAT_EPISODE })).id, part = await attachEpisode(post.id, id), plan: IthihasaEpisode = { ...d.plan, kind: 'episode', series: { title: s.title, part } };
   // who speaks with which voice, fixed here: the cast and earlier parts win over what the script chose
   plan.speakers = [...new Set(plan.chapters.flatMap((c) => c.lines.map((l) => person(l.who))))].filter((x) => x !== NARRATOR).map((who) => ({ who, voice: voiceOf(who, d.plan.speakers, before) ?? 'steady' }));
   const record = await writeRecord({ series: s.title, part, key: here.part?.key ?? '', title: d.title, script: `${episodeText(plan)}\nLook: ${plan.look}\nReturning object: ${plan.motif}\nThe next part answers: ${plan.next}`, past: here.past, meta });
   const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = `${d.title} | ${s.title} Ep. ${part}`.slice(0, 98);
   const idea = { title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${later}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
-  const spec = { template: FORMAT_EPISODE, hook: d.hook, durationSec: Math.round(episodeSeconds(plan)), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title, ithihasa: { episode: true, series: s.title, plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, chapters: plan.chapters.map(() => ({})), record: { ...record, voices: plan.speakers } } } } as unknown as SimSpec;
+  const spec = { template: FORMAT_EPISODE, hook: d.hook, durationSec: Math.round(episodeSeconds(plan)), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title, ithihasa: { episode: true, series: s.title, plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, checked: true, chapters: plan.chapters.map(() => ({})), record: { ...record, voices: plan.speakers } } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
 }

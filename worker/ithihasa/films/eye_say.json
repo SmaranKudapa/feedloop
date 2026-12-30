@@ -65,8 +65,8 @@
   {
    "text": "Only the bird.",
    "who": "arjuna",
-   "how": "very calm, whispering",
-   "mood": "whisper"
+   "how": "calm, certain, focused",
+   "mood": "calm"
   },
   {
    "text": "Then describe it.",
@@ -77,8 +77,8 @@
   {
    "text": "I cannot. I see only its head.",
    "who": "arjuna",
-   "how": "very calm, whispering",
-   "mood": "whisper"
+   "how": "calm, certain, focused",
+   "mood": "calm"
   },
   {
    "text": "Shoot.",

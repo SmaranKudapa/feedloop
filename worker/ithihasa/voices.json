@@ -1,5 +1,5 @@
 {
- "about": "The voices of the characters in Ithihasa. Each one was designed from the words in 'design' with Qwen3-TTS VoiceDesign (Apache 2.0, no real person) and recorded once in six moods, in one take, so it is the same throat in every mood: assets/voices/cast/<voice>/<mood>.wav (scripts/cast_voices.py makes them). VoxCPM2 speaks every line like the recording of its mood, with names in Hindi sounds. people: who always has which voice, in every video of the channel. hz: how high the calm voice may be.",
+ "about": "The voices of the characters in Ithihasa. Each one was designed from the words in 'design' with Qwen3-TTS VoiceDesign (Apache 2.0, no real person) and recorded in one take in several moods: assets/voices/cast/<voice>/<mood>.wav (scripts/cast_voices.py makes them). NO RECORDING IS EVER CHANGED: no pitch, no throat, no whisper made by a computer, no echo (Smaran, Dec 30 2026). A voice that is wrong is recorded again. A mood without its own recording is acted from the calm one, with the acting note. VoxCPM2 speaks every line like the recording of its mood, with names in Hindi sounds. approved: the owner heard these and likes them, so their recordings stay exactly as they are. people: who always has which voice, in every video of the channel. hz: how high the calm voice may be.",
  "voices": {
   "hero": {
    "sex": "male",
@@ -182,6 +182,7 @@
    ]
   }
  },
+ "approved": ["wounded", "dark", "sly", "fire", "mother", "goddess", "gentle_lady", "crone"],
  "people": {
   "rama": "hero",
   "lakshmana": "proud",
@@ -254,7 +255,7 @@
   "angry": "furious, shouting",
   "sad": "broken, close to tears, slow",
   "happy": "laughing, overjoyed",
-  "whisper": "whispering, tense",
+  "quiet": "softly, low and close, in a full warm voice",
   "afraid": "terrified, breathless"
  }
 }

@@ -68,7 +68,15 @@ def beard3(s, b, F, X, U, Z, r, m, mo, t):
         for a in A: hi = lerp(-.70 - o, .0, ease(abs(a), .42, 1.25)); y = lerp(hi, -1.02 - o, u); row.append(edge(a, y, .035 + .07 * math.sin(u * math.pi * .7)))
         out.append(row)
     out = np.array(out); inn = out - (out - np.asarray(F(0, -.4, 0))) * .10; b.grid(np.concatenate([out, inn[:, ::-1]], 1), m)
-    b.loft([(F(w * u, lerp(-.86, -L, u) - o, lerp(.44, .74, u ** .7)), X, Z, r * wd * s.headw / .8, r * dp) for u, wd, dp in ((0, .62, .50), (.2, .60, .46), (.45, .48, .36), (.7, .30 if pt_ else .40, .24), (.9, .12 if pt_ else .28, .11), (1., .02 if pt_ else .10, .02))], m, 30, lambda u, h: .035 * u * np.sin(h * 9))
+    T_ = ((0, .62, .50), (.2, .60, .46), (.45, .48, .36), (.7, .30 if pt_ else .40, .24), (.9, .12 if pt_ else .28, .11), (1., .02 if pt_ else .10, .02)
+    P = [np.asarray(F(w * u, lerp(-.86, -L, u) - o, lerp(.44, .74, u ** .7)), float) for u, _, _ in T_]; X_, Z_ = [X] * len(P), [Z] * len(P); g = ease(1 - float(U[1]), .35, 1.1)
+    if g > 0:  # the head is tipped far over or hangs: hair is soft, it falls towards the ground in a curve, past one side of the face
+        us = np.linspace(0, 1, 13); P = np.stack([np.interp(us, [q[0] for q in T_], [q[k] for q in P]) for k in range(3)], 1); T_ = [(u, *(np.interp(u, [q[0] for q in T_], [q[k] for q in T_]) for k in (1, 2))) for u in us]; up_ = max(0., -float(U[1])); C = np.asarray(F(0, 0, 0), float); Q = [P[0]]
+        for i in range(1, len(P)):
+            d = P[i] - P[i - 1]; l = float(np.linalg.norm(d)); k = g * ease(us[i], .0, .55); d = nrm(lerp(d / l, nrm(V(0, -1, 0) + (X * .55 + Z * .75) * up_ * (1 - us[i])), k)) * l; q = Q[-1] + d; e = q - C; n = math.sqrt((e @ X / (1.0 * r)) ** 2 + (e @ U / (1.12 * r)) ** 2 + (e @ Z / (1.10 * r)) ** 2)
+            Q.append(C + e / n if n < 1 else q)
+        P = np.array(Q); D = nrm(np.gradient(P, axis=0)); X_ = [nrm(X - d * (X @ d)) for d in D]; Z_ = [np.cross(x, d) * (1 if np.cross(x, d) @ Z >= 0 or up_ > .3 else -1) for x, d in zip(X_, D)]
+    b.loft([(q, x_, z_, r * wd * s.headw / .8, r * dp) for q, x_, z_, (u, wd, dp) in zip(P, X_, Z_, T_)], m, 30, lambda u, h: .035 * u * np.sin(h * 9))
 def hand3(b, J, sd, H, m, grip, axis=None):
     """A hand with a palm, four fingers and a thumb. axis: what it is closed around."""
     P = H[-1]; d = nrm(H[-1] - H[-4]); k = 1 if sd == 'L' else -1; X, U, F = J['TT'].T; nm, nd = J.get('namaste') or (0., None)
@@ -295,7 +303,8 @@ def build(s, p, t):
     # legs, dhoti, feet
     if s.legs and lady: feet3(s, b, p, J, skin, gold)
     elif s.legs:
-        b.loft([(hip + hu * .045, hx, hz, lerp(pw, ww, .5) * 1.06 + .004, lerp(pd, wd, .5) * 1.06 + .004), (hip - hu * .012, hx, hz, pw * 1.09, pd * 1.10), (hip - hu * .020 - V(0, .025, 0), nrm(hx + bx), nrm(hz + bz), pw * 1.14, pd * 1.16), (hip - V(0, .08, 0), bx, bz, pw * 1.15, pd * 1.18), (hip - V(0, .135, 0), bx, bz, pw * 1.02, pd * 1.02), (hip - V(0, .175, 0), bx, bz, pw * .70, pd * .70)], cloth, 44); full = s.pants; panel = b.mat(mix(s.wear, '#fff6e0', .10), shade=.26, line=.8)
+        dn = nrm(lerp(V(0, 1, 0), hu, ease(1 - float(hu[1]), .3, .9)) + 1e-9)  # the seat of the cloth stays on the body, also when he hangs head down
+        b.loft([(hip + hu * .045, hx, hz, lerp(pw, ww, .5) * 1.06 + .004, lerp(pd, wd, .5) * 1.06 + .004), (hip - hu * .012, hx, hz, pw * 1.09, pd * 1.10), (hip - hu * .020 - dn * .025, nrm(hx + bx), nrm(hz + bz), pw * 1.14, pd * 1.16), (hip - dn * .08, bx, bz, pw * 1.15, pd * 1.18), (hip - dn * .135, bx, bz, pw * 1.02, pd * 1.02), (hip - dn * .175, bx, bz, pw * .70, pd * .70)], cloth, 44); full = s.pants; panel = b.mat(mix(s.wear, '#fff6e0', .10), shade=.26, line=.8)
         for sd, k in (('L', 1), ('R', -1)):
             a, kn, fo = J['th' + sd], J['kn' + sd], J['fo' + sd]; P, R = limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl); b.capsule(P, R * np.interp(np.linspace(0, 1, len(P)), [0, .25, s.pants * .8, min(1, s.pants * .95 + .001)], [.74, .84, .94, 1.]), skin, 16); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]; n = max(6, int(np.searchsorted(L, full * .97))); Pp = P[:n + 1]; u = np.linspace(0, 1, len(Pp)); fl = s.flare; Rp = np.interp(u, [0, .25, .55, 1], [s.rl[0] * 1.16, s.rl[0] * 1.22, s.rl[1] * 1.22, s.rl[2] * lerp(1.5, fl, .62) * (1.12 if full > .8 else 1.25)]); D = nrm(np.gradient(Pp, axis=0)); rows = []
             for i in range(len(Pp)): x_ = nrm(bx - D[i] * (bx @ D[i])); rows.append((Pp[i], x_, np.cross(x_, D[i]), Rp[i], Rp[i] * .94))
