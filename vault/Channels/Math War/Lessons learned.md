@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Math War"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
-updated: "2026-12-24"
+updated: "2026-12-30"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Math War)
@@ -18,7 +18,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The title says "Quarterfinal 1" and the caption says "one spot in the semis" and "win the whole bracket". The video has no stage chip and no bracket screen. The end card shows only WINS and 1-0, so the viewer sees a plain duel.
 
 ## All videos
-- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 2×)_
+- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 3×)_
   - e.g. The caption "eˣ is its own derivative. x³ and x² aren't so lucky." points viewers to eˣ before they watch, and eˣ is the announced winner. It also implies x³ and x² suffer against d/dx, but both survive with more HP (67 and 85) than eˣ (38).
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
@@ -27,3 +27,6 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 - [Math duel] Fix the move-explanation text so it is never truncated mid-number: shorten the string (e.g. "shots worth 1, 2, 6, 24…") or auto-fit or wrap it, and cut only at whole tokens. _(seen 1×)_
 - [Math duel] Fix the HP-bar move explanation so it is never truncated mid-number: shorten the string (e.g. "shots worth 1, 2, 6, 24…") or auto-fit and wrap the text, and fail the render if any explanation gets clipped. _(seen 1×)_
 - [Boss fight] Fix the n! move explanation so it never truncates a number mid-value: show '1, 2, 6, 24, 120…' (shortening the wording if needed), or '1, 2, 6, 24…' if the shots cycle. _(seen 1×)_
+- [Boss fight] When the challengers win a Boss fight, the end screen must show every surviving challenger together as the winning team (each with its record, fallen teammates included or marked), not a single ball. _(seen 1×)_
+- [Boss fight] Boss fight winner screen: when the challengers win, show every challenger on the winning team (all surviving and fallen allies) together with a team "WIN" and each one's record, not a single ball. _(seen 1×)_
+- [Boss fight] On a Boss fight win by the challengers, the winner screen must show all challengers on the team as winners (all their icons, 'TEAM WINS' or 'WIN', and each one's record), not just one ball. _(seen 1×)_

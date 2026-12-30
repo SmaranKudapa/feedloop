@@ -120,6 +120,7 @@ export const FORMAT_FAMILIES = [
   { id: 'crush-sim', label: 'Crushers', hint: 'Crushing machines, gauntlets and smash-through sims (Crush Labs)' },
   { id: 'math-duel', label: 'Math fights', hint: 'Math balls battle with abilities from what they do in math (Math War)' },
   { id: 'clips', label: 'Gameplay clips', hint: 'Moments cut from recordings you may use' },
+  { id: 'toon', label: 'Comic TV', hint: 'Flips through made-up TV channels: comedy in a comic-book 3D look with character voices (Interdimensional Comics)' },
   { id: 'katha', label: 'Katha films', hint: 'Old Indian tales as wordless one-minute films with drums (the style of Hanuman\'s Leap)' },
   { id: 'news', label: 'News skits', hint: 'True stories that sound impossible, told as 3D skits (Moo News)' },
   { id: 'studio', label: 'Roblox scripting skits', hint: 'Roblox Studio scripting explained as 3D skits that look like Roblox (One Million Studios)' },
@@ -165,6 +166,8 @@ export function payoutEstimate(p: Pick<Payout, 'rate' | 'cap' | 'views' | 'site'
 export const formatFamilyOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { format_family?: unknown })?.format_family; return typeof v === 'string' && v ? v : 'physics-sim'; };
 /** A format belongs to a channel if it is a built-in of the channel's family, or invented (own family names). */
 export const inFamily = (f: { family: string }, family: string) => f.family === family || !FORMAT_FAMILIES.some((x) => x.id === f.family);
+/** Retired: put away, never deleted. Its agents stay off, and Home lists it under Retired instead of with the running channels. */
+export const retiredOf = (c: Pick<Channel, 'style'>) => !!(c.style as { retired_at?: string })?.retired_at;
 export const singleFormatOf = (c: Pick<Channel, 'style'>) => { const v = (c.style as { single_format?: unknown })?.single_format; return typeof v === 'string' && v ? v : null; };
 export interface Theme { id: string; label: string; brief: string; status: FormatStatus; weight: number; videos: number; avg_views: number | null; lift: number | null; reason: string | null; status_since: string; origin: 'lab' | 'owner' }
 export interface IdeaDim { key: string; label: string; values: string[] }

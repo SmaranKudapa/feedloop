@@ -7,7 +7,7 @@ import { compactStat, resolveStats } from '../data/countries.js';
 import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
-import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY, STUDIO_FAMILY } from '../formats/index.js';
+import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY, TOON_FAMILY, STUDIO_FAMILY } from '../formats/index.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { keepDrawings } from '../katha/store.js';
@@ -125,7 +125,7 @@ export async function produce(channel: Channel, post: Post) {
         spec = own ?? { ...spec, seed: Math.floor(Math.random() * 1e9) };
         continue;
       }
-      await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, ...(isKatha(spec) ? {} : { spec }) });
+      await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, ...(isKatha(spec) || isToon(spec) ? {} : { spec }) });
 
       // ---- review (skipped when the owner turned the reviewer off for this channel: queued unchecked)
       const off = !reviewerOn(channel);
@@ -170,7 +170,7 @@ export async function produce(channel: Channel, post: Post) {
       turnedDown.push(`Try ${tries + 1}, ${objections(verdict)}`);
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
       // and push this format out of rotation until its renderer is fixed. (Clips are never drawn, so a new cut is always the fix; a film's drawings are its plan.)
-      const engineOnly = !clipOf(spec) && !isKatha(spec) && blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
+      const engineOnly = !clipOf(spec) && !isKatha(spec) && !isToon(spec) && blockers.length > 0 && blockers.every((i) => i.fix_in === 'engine');
       if (engineOnly && tries >= 1 && !isStory(spec)) {
         await rv.fail(new Error(`The ${format.label} renderer itself has problems a new plan can't fix: ${blockers.map((b) => b.problem).join('; ').slice(0, 300)}. Pausing this format until it's fixed.`));
         await db.from('channel_formats').update({ status: 'faded', weight: 0.02, reason: `${ENGINE_PAUSE} (${blockers.map((b) => b.rule).join('; ').slice(0, 200)}). Needs a code fix.${engineTag(spec.template)}`, status_since: new Date().toISOString() }).eq('channel_id', channel.id).eq('format_id', spec.template);
@@ -206,6 +206,7 @@ export async function produce(channel: Channel, post: Post) {
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
 }
 
+const isToon = (spec: SimSpec) => getFormat(spec.template)?.family === TOON_FAMILY;
 const isKatha = (spec: SimSpec) => getFormat(spec.template)?.family === KATHA_FAMILY;
 const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMILY;
 /** Math War: turns the plan's fighter keys into saved roster balls (and runs tournaments / no-repeat matchups). */
@@ -247,7 +248,8 @@ async function repairScenes(channel: Channel, spec: SimSpec, title: string, post
 function captionFor(caption: string, spec: SimSpec) {
   const lines = [caption.trim()];
   // a story's caption is exactly what was planned: the filler question of the sims doesn't belong there
-  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (![STORY_FAMILY, CLIP_FAMILY, NEWS_FAMILY, KATHA_FAMILY, TOON_FAMILY, STUDIO_FAMILY].includes(getFormat(spec.template)?.family ?? '') && spec.endCard && !caption.includes(spec.endCard)) lines.push(spec.endCard);
+  if (isToon(spec)) lines.push('Voices are AI generated.');
   if (isKatha(spec)) lines.push('⚡ Contains flashing images. Instrument samples: FluidR3 GM (CC BY 3.0), VCSL (CC0).');
   // clips: the creator's credit and what the campaign asks for (clips/footage.ts)
   const extra = clipOf(spec)?.caption ?? [];

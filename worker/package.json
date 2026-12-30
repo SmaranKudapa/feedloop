@@ -17,7 +17,8 @@
     "story:poses": "tsx src/render/story/posesheet.ts",
     "katha:sample": "tsx src/render/katha/sample.ts",
     "news:sample": "tsx src/render/news/sample.ts",
-    "studio:sample": "tsx src/render/studio/sample.ts"
+    "studio:sample": "tsx src/render/studio/sample.ts",
+    "toon:sample": "tsx src/render/toon/sample.ts"
   },
   "keywords": [],
   "author": "",

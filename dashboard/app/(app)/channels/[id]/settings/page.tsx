@@ -1,11 +1,11 @@
 import { getChannel, getChannelFormats, getFormats, getPromptPreview } from '@/lib/data';
-import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf, storyVoiceOf, reviewerOn } from '@/lib/types';
+import { AGENT_KEYS, AGENT_LABEL, brandOf, formatFamilyOf, inFamily, instructionsOf, singleFormatOf, storyVoiceOf, retiredOf, reviewerOn } from '@/lib/types';
 import { VoiceForm } from '@/components/voice-form';
 import { InstructionsForm } from '@/components/instructions-form';
 import { BrandForm } from '@/components/brand-form';
 import { ScheduleForm } from '@/components/schedule-form';
 import { ChannelForm } from '@/components/channel-form';
-import { DeleteChannel, FlagSwitch, FormatMode, ReviewerSwitch } from '@/components/client';
+import { DeleteChannel, FlagSwitch, FormatMode, RetireButton, ReviewerSwitch } from '@/components/client';
 import { Fold, Info } from '@/components/ui';
 
 export default async function Settings({ params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +37,7 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
           ))}
         </div>
       </Fold>}
+      <section className="panel switches" aria-label="Retire"><div><RetireButton channelId={id} retired={retiredOf(channel)} /><Info id="i-ret" title="Retire">Puts the channel away on Home. Nothing is made or posted, and its videos, stats and settings stay. You can bring it back any time.</Info></div></section>
       <Fold title="Delete channel" icon="trash"><DeleteChannel channelId={id} name={channel.name} /></Fold>
     </div>
   );

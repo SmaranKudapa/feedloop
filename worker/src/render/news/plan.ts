@@ -51,9 +51,9 @@ export const MAX_TOON_SHOTS = 2;
 /** Punch-ins per shot. In a two-second shot a second one (in and straight back out) only makes the eye search again (Dec 26 2026: "hard to follow"). */
 export const MAX_ZOOMS = 1;
 /** Shots in one episode, at most. Every cut makes a phone viewer find the people again; past this the story turns into flashes (Dec 26 2026). */
-export const MAX_SHOTS = 12;
-/** Length (owner, Dec 29 2026: 30 to 35 seconds; the raccoon at 30 was tighter than the lion at 42). Words before a plan is too long, words after the newspaper's own line, and seconds. */
-export const LENGTH = { words: 108, tail: 32, seconds: 38 };
+export const MAX_SHOTS = 10;
+/** Length (owner, Dec 29 2026: "take out some of the jokes, it's just a lot", about 39 seconds and five comic ideas). Words before a plan is too long, words after the newspaper's own line, and seconds. */
+export const LENGTH = { words: 88, tail: 28, seconds: 33 };
 /** Pace (owner, Dec 25 2026: "limit the humor gaps"). A joke pause is a hold of 0.5 s or more, or a shot where nobody speaks. */
 export const PACE = { pauses: 2, hold: 0.9, lastHold: 1.3, wait: 0.4, silentShot: 2.8, quiet: 5.5, reveal: 13 };
 /** Is a joke of this kind really built, or is it only a label on a shot? `run` = the shots tagged with it. Returns what is missing. */
@@ -161,7 +161,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
       witness: { show: s?.witness?.show !== false, leaves: s?.witness?.leaves ?? null },
     });
   });
-  // ---- the shape every episode has: story with two middle jokes, one true-story reveal, a short funny ending with the cow
+  // ---- the shape every episode has: story with one big middle joke, one true-story reveal, a short funny ending with the cow
   const rev = shots.findIndex((s) => s.part === 'reveal');
   if (rev < 0) problems.push('there is no reveal shot'); else {
     shots.forEach((s, i) => { if (i < rev) s.part = 'story'; else if (i > rev) s.part = s.part === 'explain' && i <= rev + 2 && ['reveal', 'explain'].includes(shots[i - 1].part) ? 'explain' : 'ending'; });
@@ -173,7 +173,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   problems.push(...sense(cast, props, shots));
   // ---- jokes that are really built, and the reason behind the story said out loud
   for (const g of new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag!))) { const idx = shots.map((s, i) => (s.gag === g && s.part === 'story' ? i : -1)).filter((i) => i >= 0), miss = BUILT[g]?.(idx.map((i) => shots[i]), shots[idx.at(-1)! + 1]); if (miss) problems.push(`shot ${idx.map((i) => i + 1).join(', ')}: tagged "${g}" but the joke isn't built. It needs ${miss}. Build it like its sample, or use another joke`); }
-  const jokes = (Array.isArray(raw?.jokes) ? raw.jokes : []).map((j: any) => ({ kind: one(j?.kind, GAGS, 'own_idea'), setup: text(j?.setup, 200), turn: text(j?.turn, 200), why_funny: text(j?.why_funny, 200), see: ids.has(j?.see) ? String(j.see) : undefined })).filter((j: Joke) => j.setup && j.turn).slice(0, 6); if (jokes.length < 2) problems.push('list in "jokes" at least 2 middle jokes: the setup, the turn, and why it is funny');
+  const jokes = (Array.isArray(raw?.jokes) ? raw.jokes : []).map((j: any) => ({ kind: one(j?.kind, GAGS, 'own_idea'), setup: text(j?.setup, 200), turn: text(j?.turn, 200), why_funny: text(j?.why_funny, 200), see: ids.has(j?.see) ? String(j.see) : undefined })).filter((j: Joke) => j.setup && j.turn).slice(0, 6); if (!jokes.length) problems.push('list in "jokes" the one big joke before the newspaper: the setup, the turn, and why it is funny'); if (jokes.length > 2) problems.push(`${jokes.length} middle jokes are too many; keep the best one (a second only if it is small and on the same idea) and tell the rest plainly`);
   for (const j of jokes) { const at = shots.filter((s) => s.gag === j.kind && s.part === 'story'); if (!at.length) problems.push(`the joke "${j.kind}" is listed, but no shot before the reveal is tagged with it`); else if (!j.see) problems.push(`joke "${j.kind}": fill in "see": the id of the one thing a viewer has to notice to laugh`); }
   const plain = (x: string) => spoken(x).toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(), why = raw?.why ? { question: text(raw.why.question, 160), answer: text(raw.why.answer, 240), line: text(raw.why.line, 220) } : undefined;
   if (!why?.answer || !why.line) problems.push('fill in "why": the question every viewer asks about this story (why did they do it, how could that work), its true answer, and the line of the script that says it');
@@ -185,14 +185,14 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   const pauses = shots.map((s, i) => ({ s, i })).filter(({ s, i }) => !s.card && i !== lastSaid && (s.say ? (s.hold ?? 0) >= 0.5 : !payoff(s, i))); if (pauses.length > PACE.pauses) problems.push(`${pauses.length} pauses for a joke (shots ${pauses.map((x) => x.i + 1).join(', ')}); keep the best ${PACE.pauses} and let the others play while the narrator goes on talking (hold 0.2)`);
   const quiet = shots.reduce((m, s) => m + (s.wait ?? 0) + (s.say ? (s.hold ?? 0) : s.dur ?? 1.4), 0); if (quiet > PACE.quiet + shots.length * 0.1) problems.push(`about ${quiet.toFixed(1)} seconds without narration; bring it under ${PACE.quiet}`);
   const slow = [...new Set(shots.map((s) => s.gag).filter((g) => g && SLOW_GAGS.includes(g)))]; if (slow.length > 1) problems.push(`${slow.join(' and ')} both need a long silence; keep one and make the other joke a fast one`);
-  const gags = [...new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag))]; if (gags.length < 2) problems.push(`only ${gags.length} kind(s) of middle joke are marked with "gag"; an episode needs 2 different ones before the reveal`);
-  // ---- easy to follow (Dec 26 2026: "the story and jokes are hard to follow"): few cuts, two jokes on one thread, the reason before the jokes, a camera on a few things
+  const gags = [...new Set(shots.filter((s) => s.part === 'story' && s.gag).map((s) => s.gag))]; if (!gags.length) problems.push('no shot before the reveal is marked with "gag"; mark the one big joke');
+  // ---- easy to follow (Dec 26 2026: "the story and jokes are hard to follow"): few cuts, one thread, the reason before the jokes, a camera on a few things
   if (shots.length > MAX_SHOTS) problems.push(`${shots.length} shots; tell it in ${MAX_SHOTS} or fewer. Every cut makes a phone viewer find the people again: join lines that happen in the same place into one shot, and cut the beat that adds least`);
-  if (gags.length > 3) problems.push(`${gags.length} kinds of middle joke (${gags.join(', ')}); keep the best 2 (a third only as one line that rides on the story), all on the same thread, and give the story the time you win`);
+  if (gags.length > 2) problems.push(`${gags.length} kinds of middle joke (${gags.join(', ')}) are too many; keep the best one, a second only if it is small and on the same idea, and tell the rest plainly`);
   const whyAt = why?.line ? shots.findIndex((s) => s.say && (plain(s.say).includes(plain(why.line)) || plain(why.line).includes(plain(s.say)))) : -1, firstGag = shots.findIndex((s) => s.part === 'story' && s.gag && s.gag !== 'own_idea');
   if (whyAt > 3 || (whyAt >= 0 && firstGag >= 0 && whyAt > firstGag)) problems.push(`the reason ("${why!.line}") comes in shot ${whyAt + 1}; say it in the first 4 shots, before any joke builds on it, so the viewer knows what everybody wants`);
   shots.forEach((s, i) => { const on = Array.isArray(s.cam?.on) ? s.cam!.on.length : 0; if (s.part === 'story' && on > 3 && !WIDE_GAGS.includes(s.gag ?? '')) problems.push(`shot ${i + 1}: the camera is on ${on} things, so everybody is small on a phone; keep it on the 2 or 3 that matter in this line (cam.on) and leave the rest out of the shot`); });
-  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > LENGTH.words) problems.push(`${total} spoken words is too long; aim for 80 to 100 (30 to 35 seconds). Cut the line that only reports, not a joke`);
+  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > LENGTH.words) problems.push(`${total} spoken words is too long; aim for 60 to 80 (25 to 30 seconds). Cut a joke or a comment first, not a step of the story`);
   const tail = rev < 0 ? 0 : shots.slice(rev + 1).reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (tail > LENGTH.tail) problems.push(`${tail} words after the newspaper line; keep it to ${LENGTH.tail}: one short true line, then the last joke`); if (shots.filter((s) => s.part === 'explain').length > 1) problems.push('two explain shots; one short true line is enough before the last joke');
   // ---- the voice acts (owner, Dec 29 2026): every line has its tone, and it changes where the feeling changes
   const said = shots.filter((s) => s.say), flat = said.filter((s) => !s.tone); if (flat.length) problems.push(`shot ${flat.map((s) => shots.indexOf(s) + 1).join(', ')}: fill in "tone": how the narrator says this line`); else if (new Set(said.map((s) => s.tone!.toLowerCase())).size < Math.min(4, said.length)) problems.push('the narrator says nearly every line in the same tone; change it where the feeling changes, most of all on the turn of a joke');
