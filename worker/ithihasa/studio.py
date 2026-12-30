@@ -310,7 +310,8 @@ def main(a):
     elif cmd == 'check': r = check(film, a[3]); print(json.dumps(dict(seconds=r['seconds'], measured=r['measured'], findings=len(r['findings']))))
     elif cmd == 'frames':
         part, parts = int(a[4]), int(a[5]); os.makedirs(a[3], exist_ok=True); s = skia.Surface(W, H)
-        for i in range(part, int(film.T * FPS), parts): s.getCanvas().clear(0); film.frame(s.getCanvas(), i / FPS); s.makeImageSnapshot().save(f'{a[3]}/f{i:05d}.jpg', skia.kJPEG, 97)
+        a_, b_ = map(int, os.environ.get('SPAN', f'0:{int(film.T * FPS)}').split(':'))  # SPAN=from:to draws only these frames
+        for i in range(a_ + part, min(b_, int(film.T * FPS)), parts): s.getCanvas().clear(0); film.frame(s.getCanvas(), i / FPS); s.makeImageSnapshot().save(f'{a[3]}/f{i:05d}.jpg', skia.kJPEG, 97)
     elif cmd == 'score':
         import music; m = music.Mix(film.T); S = {}; [S.setdefault(n, float(film.start[i])) for i, n in enumerate(film.names)]; film.m.score(m, S, [(x, e) for x, e, _ in film.said]); music.finish(m, film.vo, {i: film.at.get(i, 0) for i in range(len(film.L))}, a[3])
     elif cmd == 'still': picture(film, film.time(a[4])).save(a[3], skia.kPNG)
