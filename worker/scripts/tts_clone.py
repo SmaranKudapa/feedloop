@@ -354,7 +354,7 @@ def main():
                 if ref not in floors:  # a line may sound a little less real than the recording it is spoken like, not much (a shout or a child always gets less)
                     r, rsr = sf.read(ref, dtype='float32')
                     floors[ref] = min(3.0, (human(r.mean(1) if r.ndim > 1 else r, rsr) or 1.0) - 0.8)
-                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0), tries=5 if b.get('stress') else 3, stress=b.get('stress'), plain=(lambda x: own.say(x, b.get('ref'))) if engine == 'voxcpm' and b.get('how') else None)
+                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0), tries=1 if time.time() - t_load > 55 * 60 else 2 if time.time() - t_load > 30 * 60 else 5 if b.get('stress') else 3, stress=b.get('stress'), plain=(lambda x: own.say(x, b.get('ref'))) if engine == 'voxcpm' and b.get('how') else None)
                 said_log[-1].update(right=round(same, 2), human=round(real, 2))
             else:
                 audio = steady(speak, spoken)
