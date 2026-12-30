@@ -8,7 +8,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, type Channel } from '../db.js';
+import type { Channel } from '../db.js';
 import { engineOf, KATHA_FAMILY, getFormat, hasLeaderboard, NEWS_FAMILY, STORY_FAMILY, TOON_FAMILY } from '../formats/index.js';
 import { config } from '../config.js';
 import { familyFor, reviewFor } from '../families.js';
@@ -16,6 +16,7 @@ import { instructionsFor } from '../instructions.js';
 import { allowsFor, lessonsFor, lessonsText, type Lesson } from '../lessons.js';
 import type { QaFact } from '../render/render.js';
 import { clipOf } from '../render/clip.js';
+import { db } from '../db.js';
 
 /** Engine-measured facts below these values fail the video outright (no need to trust a vision guess). */
 export const QA_MIN: Record<string, { min: number; problem: string; rule: string; fix_in?: 'plan' }> = {
