@@ -1,0 +1,75 @@
+{
+ "voice": "gentle",
+ "speed": 0.75,
+ "sounds": {
+  "draupadi": "द्रौपदी",
+  "karna": "कर्ण",
+  "shantanu": "शांतनु",
+  "rama": "राम",
+  "kaikeyi": "कैकेयी",
+  "arjuna": "अर्जुन",
+  "bhima": "भीम",
+  "duryodhana": "दुर्योधन",
+  "satyavati": "सत्यवती",
+  "lanka": "लंका",
+  "hanuman": "हनुमान"
+ },
+ "speakers": [],
+ "lines": [
+  {
+   "text": "I am Draupadi. I will remember every face in this hall.",
+   "who": "draupadi",
+   "how": "burning, controlled anger"
+  },
+  {
+   "text": "Karna, my son. I should have told you long ago.",
+   "who": "kunti",
+   "how": "tender, close to tears"
+  },
+  {
+   "text": "Never ask me why, Shantanu. The day you ask, I leave.",
+   "who": "ganga",
+   "how": "serene, cold"
+  },
+  {
+   "text": "The forest does not frighten me, Rama.",
+   "who": "sita",
+   "how": "gentle, firm"
+  },
+  {
+   "text": "Sleep, Kaikeyi. Tomorrow they crown another woman's son.",
+   "who": "manthara",
+   "how": "crafty, whispering"
+  },
+  {
+   "text": "Breathe, Arjuna. I am here.",
+   "who": "krishna",
+   "how": "warm, smiling"
+  },
+  {
+   "text": "Who ate all the food? It was not Bhima. Ha! It was Bhima.",
+   "who": "bhim",
+   "how": "laughing"
+  },
+  {
+   "text": "Patience, Duryodhana. The dice have always loved me.",
+   "who": "shakuni",
+   "how": "silky, amused"
+  },
+  {
+   "text": "They laughed at Karna. They will never laugh again.",
+   "who": "karna",
+   "how": "hurt, low"
+  },
+  {
+   "text": "I gave my word to Satyavati before you were born.",
+   "who": "bhishma",
+   "how": "grave, tired"
+  },
+  {
+   "text": "Lanka has never fallen. And you send me Hanuman?",
+   "who": "ravana",
+   "how": "slow, amused, menacing"
+  }
+ ]
+}

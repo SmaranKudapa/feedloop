@@ -1,0 +1,23 @@
+# TEMPORARY (branch ithihasa-voices only, never merged): speaks the sample dialogue on the runner
+name: ithihasa-voices
+on: { push: { branches: [ithihasa-voices] } }
+permissions: { contents: read }
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { which: [eye, reel] } }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && pip install -q kokoro-onnx==0.6.1 soundfile && npm ci
+      - run: time npx tsx ithihasa/voice.ts ithihasa/films/${{ matrix.which }}_say.json /tmp/say
+        env: { SUPABASE_URL: 'http://localhost', SUPABASE_SERVICE_ROLE_KEY: x }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'say-${{ matrix.which }}', path: /tmp/say, retention-days: 3 }
