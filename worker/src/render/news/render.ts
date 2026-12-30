@@ -13,7 +13,7 @@ import { writeMix } from './sound.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '../../..'), FPS = 30;
 /** Bump when the drawing changes (formats/index.ts RENDER_VERSIONS). */
-export const NEWS_VERSION = 'news-11';
+export const NEWS_VERSION = 'news-12';
 /** The narrator the owner picked by ear on Dec 29 2026 (voice 2 of 5): it takes a tone for every line. */
 export const NEWS_VOICE = 'Aiden';
 
