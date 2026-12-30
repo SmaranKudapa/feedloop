@@ -32,7 +32,7 @@ async function freshNumbers(channelId: string, postId: string, s: Script): Promi
   for (const n of mine) taken[n] = postId; await write(k, taken);
 }
 const FORMAT = 'toon_tv', SLICE_MIN = 35, BATCH = 4;
-interface Bit { truth: string; show: string; channel_name: string; look: string; beats: string[]; topper: string; first_second: string; why: string }
+interface Bit { sort?: string; truth: string; show: string; channel_name: string; look: string; beats: string[]; topper: string; first_second: string; why: string }
 interface Pick3 { bits: Bit[]; callback: string; last_laugh: string; order_reason: string; title: string }
 type Script = Omit<Episode, 'shots'> & { shots: Omit<ToonShot, 'code'>[]; video_title: string; caption: string; hashtags: string[]; concept: string; why_viral: string; predicted_score: number };
 interface State { bits?: Bit[]; pick?: Pick3; script?: Script; punched?: boolean; code?: Record<string, string>; helpers?: string; seen?: string[]; watched?: number; at?: string }
@@ -46,7 +46,7 @@ const read = async <T,>(k: string): Promise<T | null> => ((await db.from('worker
 const write = async (k: string, value: unknown) => { const { error } = await db.from('worker_state').upsert({ key: k, value, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't save the episode's progress: ${error.message}`); };
 
 const str = { type: 'string' }, strs = { type: 'array', items: str }, num = { type: 'number' };
-const bit = { type: 'object', required: ['truth', 'show', 'channel_name', 'look', 'beats', 'topper', 'first_second', 'why'], properties: { truth: { ...str, description: 'the wrong rule of this world in one plain sentence; then, for irony, the true thing about life today under it, or "pure absurdity"' }, show: { ...str, description: 'the kind of television it is told as' }, channel_name: { ...str, description: 'the kind of show in plain words, max 22 letters (Wildlife Documentary, Breaking News, Game Show, Cooking Show); not a funny title' }, look: { type: 'string', enum: LOOKS }, beats: { ...strs, description: '3 to 5 beats, with the exact lines and what we see' }, topper: { ...str, description: 'the last, biggest laugh, best without words' }, first_second: { ...str, description: 'the action it opens on' }, why: { ...str, description: 'why somebody laughs out loud, honestly' } } };
+const bit = { type: 'object', required: ['sort', 'truth', 'show', 'channel_name', 'look', 'beats', 'topper', 'first_second', 'why'], properties: { sort: { type: 'string', enum: ['pure absurdity', 'irony'], description: 'pure absurdity: a thing or a body does what it never could, no message; irony: a true thing about life today lies under it. Be honest' }, truth: { ...str, description: 'the wrong rule of this world in one plain sentence; then, for irony, the true thing about life today under it' }, show: { ...str, description: 'the kind of television it is told as' }, channel_name: { ...str, description: 'the kind of show in plain words, max 22 letters (Wildlife Documentary, Breaking News, Game Show, Cooking Show); not a funny title' }, look: { type: 'string', enum: LOOKS }, beats: { ...strs, description: '3 to 5 beats, with the exact lines and what we see' }, topper: { ...str, description: 'the last, biggest laugh, best without words' }, first_second: { ...str, description: 'the picture it opens on, 1.5 seconds long: who is there, where, and what is about to happen; then the first big act' }, why: { ...str, description: 'why somebody laughs out loud, honestly' } } };
 const bitsSchema = { type: 'object', required: ['bits'], properties: { bits: { type: 'array', items: bit } } };
 const pickSchema = { type: 'object', required: ['bits', 'callback', 'last_laugh', 'order_reason', 'title'], properties: { bits: { type: 'array', items: bit, description: 'the three, sharpened, in order' }, callback: { ...str, description: 'how the channels are one universe (only when it is a real joke, about one episode in three), a small thing that comes back, or "none"' }, last_laugh: { ...str, description: 'the very last thing we see before the television comes back: the biggest laugh' }, order_reason: str, title: str } };
 const shotPlan = { type: 'object', required: ['id', 'ch', 'say', 'pre', 'gap', 'post', 'min', 'see'], properties: { id: { ...str, description: 'one word' }, ch: { ...num, description: 'channel number' }, say: { ...strs, description: 'ids of the lines said in it, in order; empty for none' }, pre: num, gap: num, post: num, min: num, whip: { type: 'array', items: num }, sky: { type: 'string', enum: SKIES }, air: { type: 'string', enum: ['day', 'dusk', 'night'] }, see: { ...str, description: 'what happens, who does what, how big it is in the picture, what the camera does, drawn words and sounds and when' } } };
@@ -56,6 +56,8 @@ const scriptSchema = { type: 'object', required: ['title', 'channels', 'cast', '
   video_title: { ...str, description: 'max 60 characters; the funniest impossible thing in it said as a plain fact, makes people curious, never gives the topper away' }, caption: { ...str, description: 'one short line, no hashtags' }, hashtags: strs, concept: str, why_viral: str, predicted_score: { ...num, description: '0 to 100, calibrated' } } };
 const codeSchema = (fix = false) => ({ type: 'object', required: ['shots', ...(fix ? ['saw'] : [])], properties: { ...(fix ? { saw: { ...str, description: 'what was wrong in the pictures and what you changed, short' } } : {}), shots: { type: 'array', items: { type: 'object', required: ['id', 'code'], properties: { id: str, code: { ...str, description: 'the body of shot(s), Python, 4 spaces, not indented at the top' } } } }, helpers: { ...str, description: 'only when new or changed: ALL shared Python (costumes as dicts, sets, props as functions) used by several shots, whole' } } });
 
+/** The owner wants a completely absurd channel in every episode (Dec 30 2026). */
+const hasAbsurd = (p: Pick3) => p.bits.some((b) => b.sort === 'pure absurdity');
 const EYES = `Look at every strip the way the owner does (each is one shot from start to end):
 - Is the funny thing the first thing the eye finds, big and in the middle? Would you get it on a phone with the sound off?
 - Faces: can you read the feeling? Is somebody cut off by the edge, hidden behind letters, furniture or another person?
@@ -78,12 +80,12 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
   const rules = `${instructionsFor('ideator', channel, { format: getFormat(FORMAT), family: TOON_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(await lessonsFor(channel, FORMAT))}`;
   const writer = `You write for "${channel.name}", a comedy channel. You are a professional comedy writer: observant, exact, economical, and embarrassed by a weak joke.`;
   const director = `You are the director and animator of "${channel.name}". You think in timing, faces and silhouettes, and you write clean, careful staging code.`;
-  const example = `THE REFERENCE EPISODE, WHOLE (the standard for staging, timing and care. Its three jokes are the irony kind: most of yours are pure absurdity. Learn from it, never reuse its jokes or its props' code by heart)\n${reference()}`;
+  const example = `THE REFERENCE EPISODE, WHOLE (the standard for staging, timing and care. Its three jokes are the irony kind: most of yours are pure absurdity. It is also older than the rule about the first 1.5 seconds of a channel: yours are quiet there. Learn from it, never reuse its jokes or its props' code by heart)\n${reference()}`;
   const st: State = redo ? {} : (await read<State>(key(post))) ?? {}, save = async (what: string) => { st.at = new Date().toISOString(); await write(key(post), st); if (Date.now() - t0 > SLICE_MIN * 60_000) throw new FilmPause(what); };
   const eng = () => `${tools()}\n\n${example}`;
 
   if (redo) return repair(redo);
-  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode }>(readyKey(post.id)); if (ready?.ep?.shots?.length) return pack(ready.idea, tidy(ready.ep));
+  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode }>(readyKey(post.id)); if (ready?.ep?.shots?.length) return pack(ready.idea, { ...tidy(ready.ep), set: channel.name });
 
   // ---- 1. many bits, then a comedian who is hard to please
   if (!st.bits) {
@@ -94,8 +96,11 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
     st.bits = out.bits; await run.log(`Wrote ${st.bits.length} bits: ${st.bits.map((b) => b.channel_name).join(', ')}`); await save('the first jokes');
   }
   if (!st.pick) {
-    st.pick = await askJSON<Pick3>(`${rules}\n\n${COMEDY}\n\n14 BITS BY A COLLEAGUE:\n${JSON.stringify(st.bits)}\n\nYou are the head writer and have to put your name on this. Read each as a stranger on a phone. Give every one an honest mark out of 10 in your head: would I really laugh, or only nod? Is it understood by nearly everybody, in any country? Have I seen it before? Take the best three, at least two of them pure absurdity (different subject, different show, different look, different sort of laugh), then make each one better: a sharper first second, a more exact word, fewer words, a topper that goes one step further. Order them: strongest opening first, biggest laugh last. Then decide whether these three are one universe (only when it is a real joke), and what the last laugh is.`, pickSchema, writer, 5000, meta, o);
-    await run.log(`Picked: ${st.pick.bits.map((b) => `${b.channel_name} (${b.truth})`).join(' | ')}`, 'info', { pick: st.pick }); await save('the three jokes');
+    const choose = (more = '') => askJSON<Pick3>(`${rules}\n\n${COMEDY}\n\n14 BITS BY A COLLEAGUE:\n${JSON.stringify(st.bits)}\n\nYou are the head writer and have to put your name on this. Read each as a stranger on a phone. Give every one an honest mark out of 10 in your head: would I really laugh, or only nod? Is it understood by nearly everybody, in any country? Have I seen it before? Take the best three, at least two of them pure absurdity (different subject, different show, different look, different sort of laugh), then make each one better: an opening picture that makes you curious, a more exact word, fewer words, a topper that goes one step further. Order them: strongest opening first, biggest laugh last. Then decide whether these three are one universe (only when it is a real joke), and what the last laugh is.${more}`, pickSchema, writer, 5000, meta, o);
+    st.pick = await choose();
+    if (!hasAbsurd(st.pick)) st.pick = await choose('\n\nYou just picked three without a single bit of pure absurdity. That is not allowed: at least one has to be THE ABSURD ONE.');
+    if (!hasAbsurd(st.pick)) { const got = st.pick; st.pick = undefined; throw new Error(`No completely absurd channel among the three: ${got.bits.map((b) => b.channel_name).join(', ')}`); }
+    await run.log(`Picked: ${st.pick.bits.map((b) => `${b.channel_name} (${b.sort}: ${b.truth})`).join(' | ')}`, 'info', { pick: st.pick }); await save('the three jokes');
   }
   const idea3 = `THE THREE BITS:\n${JSON.stringify(st.pick)}`;
 
@@ -133,9 +138,9 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
   }
   const ep = assemble(st), last = await see(ep, join(dir, 'end'), all.map((s) => s.id), 2), dead = last.notes.filter(broken); rmSync(dir, { recursive: true, force: true });
   if (dead.length) { st.watched = 0; st.seen = st.seen.filter((id) => !dead.some((d) => d.includes(`"${id}"`))); await write(key(post), st); throw new Error(`The episode isn't finished: ${dead.join('; ').slice(0, 400)}`); }
-  ep.channels.forEach((c, i) => { c.premise = st.pick!.bits[i]?.truth; }); const wrong = problems(ep); if (wrong.length) await run.log(`Still open: ${wrong.join('; ')}`, 'warn');
+  ep.channels.forEach((c, i) => { const b = st.pick!.bits[i]; c.premise = b ? `${b.sort ? `${b.sort}: ` : ''}${b.truth}` : undefined; }); const wrong = problems(ep); if (wrong.length) await run.log(`Still open: ${wrong.join('; ')}`, 'warn');
   await db.from('worker_state').delete().eq('key', key(post)); const s = st.script, n = Number(s.predicted_score);
-  return pack({ title: String(s.video_title || s.title).slice(0, 90), concept: s.concept ?? '', why_viral: s.why_viral ?? '', predicted_score: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50, caption: s.caption ?? '', hashtags: (s.hashtags ?? []).slice(0, 6).map(String) }, ep);
+  return pack({ title: String(s.video_title || s.title).slice(0, 90), concept: s.concept ?? '', why_viral: s.why_viral ?? '', predicted_score: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50, caption: s.caption ?? '', hashtags: (s.hashtags ?? []).slice(0, 6).map(String) }, { ...ep, set: channel.name });
 
   /** The reviewer turned it down: only what it is about changes. */
   async function repair(r: NonNullable<typeof redo>): Promise<{ idea: Idea; spec: SimSpec }> {
@@ -145,7 +150,7 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
       for (const s of out.shots ?? []) { const x = ep.shots.find((q) => q.id === s.id); if (x && clean(s.code)) { x.code = clean(s.code); changed.push(x.id); } } if (clean(out.helpers)) ep.helpers = clean(out.helpers); for (const l of out.lines ?? []) { const x = ep.lines.find((q) => q.id === l.id); if (x) Object.assign(x, l); } Object.assign(ep.cast, out.cast ?? {});
       changed = [...new Set(changed)]; const p = await see(ep, join(dir, `r${round}`), out.helpers ? ids : changed.length ? changed : ids.slice(0, 1)); if (round && p.notes.some(broken)) Object.assign(ep, was); notes = p.notes; images = p.sheets; await run.log(`Fixed ${changed.join(', ') || 'the words'}: ${String(out.saw ?? '').slice(0, 300)}`); if (!notes.length) break;
     }
-    rmSync(dir, { recursive: true, force: true }); return pack(r.idea, ep);
+    rmSync(dir, { recursive: true, force: true }); return pack(r.idea, { ...ep, set: channel.name });
   }
 }
 const pack = (idea: Omit<Idea, 'spec'>, ep: Episode): { idea: Idea; spec: SimSpec } => { const spec: SimSpec = { template: FORMAT, seed: 1, durationSec: Math.round(seconds(ep)), hook: ep.title, competitors: [], custom: { toon: ep }, palette: { bg: '#10131f', fg: '#ffffff', accent: '#ffe23c' }, twist: { kind: 'none', atSec: 10, banner: '' }, params: {}, endCard: '', sound: { scale: 'pentatonic', root: 62 } }; return { idea: { ...idea, spec } as Idea, spec }; };
