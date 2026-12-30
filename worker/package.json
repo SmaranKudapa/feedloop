@@ -12,6 +12,7 @@
     "story:sheet": "tsx src/render/story/sheet.ts",
     "clips:sample": "tsx src/clips/sample.ts",
     "typecheck": "tsc --noEmit",
+    "vault:trim": "tsx scripts/trim-vault.ts",
     "once": "tsx src/index.ts --once",
     "story:preview": "tsx src/render/story/preview.ts",
     "story:poses": "tsx src/render/story/posesheet.ts",

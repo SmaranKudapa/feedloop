@@ -3,7 +3,7 @@ import { db, must, Run, type Channel } from '../db.js';
 import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { diagnose, report } from '../health.js';
-import { channelDir, referenceNote, writeNote } from '../vault.js';
+import { saveTrending } from '../vault.js';
 import { monidTrends, type Found } from './trends.js';
 import { refreshHeroIdeas } from './taglines.js';
 import { refreshScreenCast } from './screen-cast.js';
@@ -122,13 +122,12 @@ export async function scout(channel: Channel) {
         if (v) await db.from('refs').update({ title: v.snippet.title, views: +v.statistics.viewCount, likes: +(v.statistics.likeCount ?? 0), comments: +(v.statistics.commentCount ?? 0), published_at: v.snippet.publishedAt }).eq('id', r.id);
       }
     }
-    // the best new finds also become notes in the Obsidian vault
-    let saved = 0;
-    for (const r of rows.slice(0, 6)) {
-      const note = referenceNote({ title: r.title, url: r.url, dir: channelDir(channel), niche: channel.niche, views: r.views, published: r.published_at, velocity: r.velocity, score: r.score, source: 'scout' });
-      if (await writeNote(note.path, note.content, `scout: ${r.title}`.slice(0, 72)).catch(() => false)) saved++;
-    }
-    if (saved) await run.log(`Saved ${saved} new references to the vault`, 'info', { notes: rows.slice(0, 6).map((r) => r.title) });
+    // the best new finds also become notes in the Obsidian vault, which keeps only the best ones (trending.ts)
+    const vault = await (async () => {
+      const pins = must(await db.from('refs').select('url').eq('channel_id', channel.id).eq('pinned', true)) as { url: string | null }[];
+      return saveTrending(channel, rows.slice(0, 6), rows, pins.flatMap((p) => p.url ?? []));
+    })().catch(async (e) => { await run.log(`Trending notes not saved: ${e instanceof Error ? e.message : e}`, 'warn'); return null; });
+    if (vault && (vault.added || vault.removed)) await run.log(`Vault trending notes: ${vault.added} new, ${vault.updated} updated, ${vault.removed} removed`);
     const top = rows[0];
     if (config.youtubeApiKey) void report('youtube_api', 'Trend scouting', 'ok', `YouTube API working: ${found.filter((f) => f.platform === 'youtube').length} trending videos found.`);
     await run.ok(`Found ${rows.length} trending references${top ? `. Hottest: "${top.title}" (${top.velocity.toLocaleString()} views/hr)` : ''}`, { queries, top: rows.slice(0, 15).map((r) => ({ title: r.title, url: r.url, views: r.views, per_hour: r.velocity, score: r.score })) });

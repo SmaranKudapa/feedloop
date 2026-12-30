@@ -18,8 +18,12 @@ This is the reference library the agents read before making anything. Every chan
 ## Channels
 - [[Fun Sims]]: 2D physics sims
 - [[Math War]]: math balls fight on a coordinate plane
-- [[Crush Labs]]: crusher simulations
-- Guru Tales: Hindu mythology stories (being built)
+- [[Crush Labs]]: crusher simulations ("Crusher Labs" on the dashboard)
+- [[diggy clips]]: Roblox gameplay clips ("Diggy Clips" on the dashboard)
+- Moo News: true stories that sound impossible, as 3D comedy skits
+- Paata Katha: wordless one-minute films of old Indian tales
+- Interdimensional Comics: absurd comedy shorts, zapping through TV channels
+- Guru Tales: Hindu mythology stories (paused)
 
 ## Folder layout
 ```
@@ -29,11 +33,11 @@ Channels/<Channel name>/
   <Channel name>.md         home note: "About this channel" (the agents read it)
   Channel instructions.md   the owner's rules, copied from the dashboard (don't edit here)
   Decisions/                current strategy (newest decision note wins)
-  Research/                 what performs in the niche
+  Research/                 what performs in the niche (one note; the agents read its first 2,000 characters)
   Formats/                  video types
   Hooks/                    hooks that only fit this channel
   Benchmarks/               channels worth learning from
-  References/               example videos; the scout adds to References/Trending/
+  References/               example videos; the scout keeps its best 50 in References/Trending/
   Strategy/                 strategist reports (automatic)
   Lessons learned.md        rules from reviews (automatic)
 Templates/New channel/      the folder a new channel starts from
@@ -41,7 +45,7 @@ Templates/New channel/      the folder a new channel starts from
 
 ## How the agents use this
 - **Read:** before each idea, the agents load the channel's folder, everything in Shared and its family's folder under Families/. The channel's rules (dashboard) always win over any note. Notes with `draft: true` are skipped.
-- **Write:** the scout saves trending finds to `Channels/<channel>/References/Trending/`. References you add on the dashboard land in `Channels/<channel>/References/` with `source: you`. Strategy reports and lessons go into the same folder.
+- **Write:** the scout saves trending finds to `Channels/<channel>/References/Trending/` and keeps about 50 there: one note per video, ranked by views that count half as much for every week since the video was published. Notes that are pinned, that you added, or where you wrote your own take always stay. A removed video (by the scout or by you) doesn't come back; `seen.json` in that folder lists every video saved there. References you add on the dashboard land in `Channels/<channel>/References/` with `source: you`. Strategy reports and lessons go into the same folder.
 - **You:** add or edit any note here. Set `pinned: true` in a reference's properties to make sure the ideator always sees it.
 
 ## Adding a channel (for example, Hindu stories)

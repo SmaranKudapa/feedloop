@@ -100,7 +100,7 @@ Try it on a file: `cd worker && npm run clips:sample recording.mp4`. The idea of
 - `Shared/`: hooks, principles and platform notes that apply to every channel.
 - `Channels/<channel>/`: everything for one channel: a home note ("About this channel" and house rules), decisions, research, formats, channel-only hooks, benchmark channels, references, strategy reports and lessons. The folder is the channel's name at creation (stored as `style.vault_folder`, so renaming keeps it).
 - `Templates/New channel/`: the folder a new channel starts from. The worker copies it into `Channels/<channel>/` the first time it reads the vault for a channel with no home note. Template notes marked `draft: true` are ignored until you fill them in.
-- **The agents read it** before every idea (the latest Decision note is treated as the strategy). **They write to it** too: the scout saves fast-rising finds to `References/Trending/`, and references you add on the dashboard become pinned notes.
+- **The agents read it** before every idea (the latest Decision note is treated as the strategy). **They write to it** too: the scout saves fast-rising finds to `References/Trending/` and keeps about 50 per channel (the rule is at the top of `worker/src/trending.ts`; try it on a folder with `cd worker && npm run vault:trim -- ../vault`), and references you add on the dashboard become pinned notes.
 - The worker and dashboard reach the vault through the GitHub API, so set `GITHUB_TOKEN`: a fine-grained token with Contents read/write on this repo only.
 
 ## Setup
@@ -148,6 +148,7 @@ worker/src/index.ts                 main loop: commands, scout/analyst cadence, 
 worker/src/agents/                  scout, ideator, producer (render + upload), schedule, publisher, analyst
 worker/src/render/                  first format: 2D sims (physics + drawing, synth audio, ffmpeg)
 worker/src/vault.ts                 reads/writes the Obsidian vault through the GitHub API
+worker/src/trending.ts              which of the scout's notes stay in References/Trending/
 vault/                              the Obsidian vault: Shared/, Channels/<channel>/, Templates/New channel/
 scripts/build_vault.py              regenerates the research notes in the vault
 worker/src/platforms/               youtube, tiktok, instagram (publish + stats)
