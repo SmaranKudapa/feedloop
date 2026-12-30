@@ -16,7 +16,7 @@ from voice import pitch, split  # noqa: E402
 
 LINES = {'angry': 'No! I said no! Get out of my sight, all of you, now!', 'sad': 'He is gone. I held his hand, and there was nothing I could do.', 'happy': 'Ha ha! You did it! Oh, come here! I knew you could do it!',
          'whisper': 'Quiet. Do not move. They are right behind that door.', 'afraid': 'Wait. What is that? No, no, please! Stay away from me!'}
-TAKES = 6
+TAKES = int(os.environ.get('TAKES', 6))
 
 
 def main():
@@ -62,7 +62,7 @@ def main():
         like = 1.0
         if spk is not None:
             E = [who(c) for c in clips.values()]; like = float(np.mean([E[0] @ e for e in E[1:]]))
-        score = same * 2 + min(5, act) * .06 + like * 1.2 - min(1.5, wrong * 3) + min(.3, (max(lv) / (min(lv) + 1e-6) - 1) * .05)
+        score = same * 2 + min(5, act) * .06 + like * 1.2 - min(4, wrong * 6) + min(.3, (max(lv) / (min(lv) + 1e-6) - 1) * .05)
         print(f'take {k}: words {same:.2f}, calm {hz:.0f} Hz (wants {lo}-{hi}), acting {act:.1f}, one throat {like:.2f} -> {score:.2f}', flush=True)
         if best is None or score > best[0]:
             best = (score, clips, dict(words=round(same, 2), hz=round(hz), acting=round(act, 1), like=round(like, 2), take=k))
