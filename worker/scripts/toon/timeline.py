@@ -32,6 +32,21 @@ def room(tl, f):
     if q['flip'] and k < TV.IN: return TV.zoom_key(TV.smooth((k+1)/TV.IN)), '', k < 2, None
     if q['to'] is not None and f >= F(q['cut']): return TV.state(f-F(q['cut']), q['to'])
 
+SOFT = {'tick','click','whip','whoosh','stamp','scratch','squeak','rattle','sniff','typing','paper','steps'}      # little noises: the first to go
+def audible(tl, fx):
+    """The sound effects that are really heard. The owner liked episode 3 (40 in 51 s) and called 147 in one episode spam (Dec 30 2026):
+    the ones that matter stay (loud, with a drawn word or a hit), with air between them, and the same one is not repeated."""
+    S = [e for e in fx if e['k'] == 'sfx']; seen = [e['t'] for e in fx if e['k'] in ('impact','burst') or (e['k'] == 'word' and not e['small'])]; small = [e['t'] for e in fx if e['k'] == 'word' and e['small']]; out = []
+    talk = [(l['t'], l['t']+l['dur']) for l in tl['lines'].values()]; near = lambda T, t: any(abs(x-t) < .09 for x in T); long_ = {q['id']: q['t1']-q['t0'] for q in tl['shots']}
+    def worth(e): return float(e.get('gain', 1))*(.45 if e['name'] in SOFT else 1)*(2 if near(seen, e['t']) else 1.4 if near(small, e['t']) else 1)*(.6 if any(a <= e['t'] < b for a, b in talk) else 1)
+    for e in sorted(S, key=lambda e: (-worth(e), e['t'])):
+        mine = [x for x in out if x['shot'] == e['shot']]; close = [x for x in out if abs(x['t']-e['t']) < .25]; together = [x for x in close if abs(x['t']-e['t']) < .06]
+        if worth(e) < .35 or len(mine) >= room_for(long_[e['shot']]) or sum(x['name'] == e['name'] for x in mine) >= 2 or sum(abs(x['t']-e['t']) < 1 for x in out) >= 4: continue
+        if close and not (len(close) == len(together) == 1 and near(seen, e['t'])): continue        # only a real hit may be two sounds at once
+        out.append(e)
+    return sorted(out, key=lambda e: e['t'])
+def room_for(sec): return max(2, int(round(sec*.9)))      # how many effects a shot of this length can carry
+
 def envelope(p):
     import soundfile as sf
     a, sr = sf.read(p); n = int(len(a)/sr*FPS)+1; r = np.array([np.sqrt(np.mean(a[int(i*sr/FPS):int((i+1)*sr/FPS)]**2)) if len(a[int(i*sr/FPS):int((i+1)*sr/FPS)]) else 0 for i in range(n)]); return [round(float(x), 3) for x in r/max(1e-6, r.max())]
