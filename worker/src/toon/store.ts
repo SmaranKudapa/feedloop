@@ -4,7 +4,7 @@
  *
  * Every finished step is saved (worker_state "toon:post:<id>"), so a run that runs out of time goes on in the next one.
  */
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Idea } from '../agents/ideator.js';
 import { config } from '../config.js';
@@ -15,7 +15,7 @@ import { FilmPause } from '../katha/store.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { askJSON } from '../llm.js';
 import { look } from '../render/toon/engine.js';
-import { LOOKS, problems, seconds, SKIES, tidy, type Episode, type ToonShot } from '../render/toon/film.js';
+import { LOOKS, problems, seconds, SKIES, tidy, TOON, type Episode, type ToonShot } from '../render/toon/film.js';
 import type { SimSpec } from '../render/types.js';
 import { COMEDY, DIRECTING, reference, tools } from './craft.js';
 
@@ -85,7 +85,9 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
   const eng = () => `${tools()}\n\n${example}`;
 
   if (redo) return repair(redo);
-  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode }>(readyKey(post.id)); if (ready?.ep?.shots?.length) return pack(ready.idea, { ...tidy(ready.ep), set: channel.name });
+  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode; film?: string }>(readyKey(post.id));
+  if (ready?.film && !ready.ep) ready.ep = JSON.parse(readFileSync(join(TOON, 'films', `${ready.film.replace(/\W/g, '')}.json`), 'utf8')) as Episode;      // an episode made with the owner, kept in the repo
+  if (ready?.ep?.shots?.length) return pack(ready.idea, { ...tidy(ready.ep), set: channel.name });
 
   // ---- 1. many bits, then a comedian who is hard to please
   if (!st.bits) {
