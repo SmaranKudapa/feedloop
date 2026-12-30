@@ -147,7 +147,7 @@ try {
   // 2. the narrator (slow: 20 to 75 minutes for the gentle voice), while the director already starts on the pictures? No: shot lengths follow the voice.
   const say = join(desk, 'say');
   // only what changed is spoken: a line keeps its recording while its words and its acting stay the same. Recordings that were made with effects (before Dec 30 2026) are all made anew
-  const old = existsSync(join(say, 'say.json')) ? JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')) : null, same = (a: any, b: any) => a && b && a.text === b.text && (a.how ?? '') === (b.how ?? '') && (a.mood ?? 'calm') === (b.mood ?? 'calm');
+  const old = existsSync(join(say, 'say.json')) ? JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')) : null, same = (a: any, b: any) => a && b && (a.raw ?? a.text) === (b.raw ?? b.text) && (a.how ?? '') === (b.how ?? '') && (a.mood ?? 'calm') === (b.mood ?? 'calm');
   if (!old?.pure || old.lines.length !== plan.lines.length || plan.lines.some((l: any, i: number) => !same(l, old.lines[i]))) {
     note(old?.pure ? 'Some lines are spoken again.' : 'The narrator speaks.'); if (old) brief.problems = ['Lines were spoken anew, so their lengths changed: fit the shots to SPOKEN LINES, nothing else.', ...(brief.problems ?? [])];
     writeFileSync(join(desk, 'lines.json'), JSON.stringify({ voice: brief.voice, speed: brief.speed, sounds: Object.fromEntries((plan.sounds ?? []).map((s: any) => [s.word.toLowerCase(), s.hindi])), speakers: plan.speakers, lines: plan.lines }));

@@ -39,8 +39,10 @@ def leaning(a, sr, words, on):
     """0..1: how well the weight sits. The marked words should stand above the others; without marks small words (the, it, of) should not stand out."""
     if len(words) < 3:
         return 1.
-    z = weight(a, sr, words); key = lambda t: re.sub(r'[^a-z]', '', t.lower())
-    if on:
-        rest = [z[i] for i in range(len(z)) if i not in on]; return float(np.mean([np.mean([z[i] + .25 > r for r in rest]) if rest else 1. for i in on]))
+    z = weight(a, sr, words); key = lambda t: re.sub(r'[^a-z]', '', t.lower()); sent, k = [], 0
+    for t, _, _ in words:
+        sent.append(k); k += bool(re.search(r'[.!?…]["\')]*$', t))
+    if on:  # every marked word against the unmarked ones of its own sentence; "Shoot!" or "Ha!" has nobody to stand against
+        got = [np.mean([z[i] > z[j] - .1 for j in range(len(z)) if sent[j] == sent[i] and j not in on]) for i in on if any(sent[j] == sent[i] and j not in on for j in range(len(z)))]; return float(np.mean(got)) if got else 1.
     small = [z[i] for i, (t, _, _) in enumerate(words) if key(t) in SMALL]; big = [z[i] for i, (t, _, _) in enumerate(words) if key(t) not in SMALL]
     return float(np.mean([s < max(big) and s < np.mean(big) + .5 for s in small])) if small and big else 1.

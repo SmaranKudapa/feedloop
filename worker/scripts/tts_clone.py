@@ -216,20 +216,25 @@ class Ear:
         return same, words
 
 
-def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0):
-    """Says a line until every word is right and it sounds like a person (three times at most) and keeps the best one."""
+LEAN = 0.85  # how far the marked words have to stand out (stress.py)
+
+
+def best_take(say, spoken, text, ear, tries=3, human=None, floor=0.0, stress=None):
+    """Says a line until every word is right, it sounds like a person and the weight is on the right words (stress: their numbers), and keeps the best one."""
+    from stress import leaning
     best = None
     for k in range(tries):
         a = trim(steady(say, spoken, 2))
         same, words = ear(a, text)
         real = human(a, SR) if human else None
         real = 5.0 if real is None else real
-        mark = min(same, 0.9) * 3 + min(0.0, real - floor)
+        lean = leaning(a, SR, words, set(stress or ())) if len(words) == len(text.split()) else 1.0
+        mark = min(same, 0.9) * 3 + min(0.0, real - floor) + min(lean, LEAN) * 1.5
         if best is None or mark > best[0]:
             best = (mark, same, a, words, real)
-        if same >= 0.90 and real >= floor:
+        if same >= 0.90 and real >= floor and lean >= LEAN:
             break
-        print(f'  {same:.0%} of the words were right, sounds human {real:.1f} (wants {floor:.1f}): trying again', file=sys.stderr, flush=True)
+        print(f'  {same:.0%} of the words were right, sounds human {real:.1f} (wants {floor:.1f}), weight on the right words {lean:.0%}: trying again', file=sys.stderr, flush=True)
     return best[1:]
 
 
@@ -348,7 +353,7 @@ def main():
                 if ref not in floors:  # a line may sound a little less real than the recording it is spoken like, not much (a shout or a child always gets less)
                     r, rsr = sf.read(ref, dtype='float32')
                     floors[ref] = min(3.0, (human(r.mean(1) if r.ndim > 1 else r, rsr) or 1.0) - 0.8)
-                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0))
+                same, audio, timed, real = best_take(speak, spoken, text, ear, human=human, floor=floors[ref] - (0.8 if len(text.split()) < 4 else 0), tries=5 if b.get('stress') else 3, stress=b.get('stress'))
                 said_log[-1].update(right=round(same, 2), human=round(real, 2))
             else:
                 audio = steady(speak, spoken)

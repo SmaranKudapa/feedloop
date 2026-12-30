@@ -39,7 +39,7 @@
    "mood": "calm"
   },
   {
-   "text": "The bird! And some very ripe fruit.",
+   "text": "The *bird!* And some *very* ripe *fruit.*",
    "who": "bhim",
    "how": "loud, cheerful, hungry",
    "mood": "happy"
@@ -63,7 +63,7 @@
    "mood": "calm"
   },
   {
-   "text": "Only the bird.",
+   "text": "Only the *bird.*",
    "who": "arjuna",
    "how": "calm, certain, focused",
    "mood": "calm"
@@ -75,7 +75,7 @@
    "mood": "calm"
   },
   {
-   "text": "I cannot. I see only its head.",
+   "text": "I *cannot.* I see only its *head.*",
    "who": "arjuna",
    "how": "calm, certain, focused",
    "mood": "calm"
