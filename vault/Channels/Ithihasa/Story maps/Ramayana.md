@@ -13,13 +13,13 @@ The prince who was asked for by the gods.
 - text: Bala Kanda 1-4
 - tells: A sage sees a hunter kill one of two singing birds, and his grief comes out as the first poem. He makes a whole story in that rhythm and teaches it to two boys, who sing it in front of a king. The king doesn't know why he can't stop crying.
 - must: the two birds; the first verse; the boys with their lute; King Rama listening
-- opens: who the two boys are (46)
+- opens: who the two boys are ("The Two Singers")
 
 ### 2. The Bowl from the Fire
 - text: Bala Kanda 8-18
 - tells: Ravana has been promised that no god or demon can kill him. He forgot to mention humans. King Dasaratha, who has no son, lights a fire for one, and a shining figure climbs out of it with a bowl.
 - must: Ravana's careless wish; Vishnu agrees to be born a man; the bowl shared by three queens; four boys; the monkeys are born to help
-- opens: only a human can end Ravana (42)
+- opens: only a human can end Ravana ("The Last Day")
 
 ### 3. The Boy He Asked For
 - text: Bala Kanda 19-26
@@ -30,7 +30,7 @@ The prince who was asked for by the gods.
 - text: Bala Kanda 27-31
 - tells: Visvamitra gives Rama living weapons, who come and stand before him with folded hands. Six nights without sleep the brothers guard a fire, and one demon is blown a hundred leagues into the sea, alive.
 - must: the weapons as people; how they are called back; six silent nights; Maricha flung into the sea
-- opens: Maricha will remember that arrow (19)
+- opens: Maricha will remember that arrow ("The Golden Deer")
 
 ### 5. The River That Fell from the Sky
 - text: Bala Kanda 38-44
@@ -92,7 +92,7 @@ One night changes everything.
 - text: Ayodhya Kanda 80-115
 - tells: Bharata walks into the forest with an army to bring his brother back. Lakshmana climbs a tree and gets ready for war. They argue, each trying to give the kingdom away.
 - must: dust over the forest; Bharata at Rama's feet; the news of their father; both refusing the crown; the sandals on the throne, and Bharata living in a hut
-- opens: he will walk into the fire if Rama is one day late (44)
+- opens: he will walk into the fire if Rama is one day late ("The Flying Palace Home")
 
 ## The Forest
 Thirteen quiet years, and then one deer.
@@ -101,7 +101,7 @@ Thirteen quiet years, and then one deer.
 - text: Ayodhya Kanda 116-119, Aranya Kanda 1-13
 - tells: Anasuya gives Sita clothes and flowers that never fade. Then the trees close over them. The hermits show Rama the bones of those the demons have eaten.
 - must: the gift; Viradha, who can't be killed by weapons; the bones; Sita asks Rama whether he should fight those who did him no harm; Agastya's bow
-- opens: Sita's jewels (23)
+- opens: Sita's jewels ("The Monk on the Hill")
 
 ### 17. The Visitor
 - text: Aranya Kanda 14-21
@@ -119,7 +119,7 @@ Thirteen quiet years, and then one deer.
 - text: Aranya Kanda 31-44
 - tells: Ravana wants Sita. Maricha, who still shakes at any word that starts like "Rama", begs him to let it be, then turns into a deer of gold and jewels. Sita wants it.
 - must: Maricha's fear; "better to die by him than by you"; the deer; the chase; a dying voice calls in Rama's voice
-- closes: Maricha's arrow (4)
+- closes: Maricha's arrow ("Weapons That Bow")
 
 ### 20. The Beggar at the Door
 - text: Aranya Kanda 45-49
@@ -130,8 +130,8 @@ Thirteen quiet years, and then one deer.
 - text: Aranya Kanda 50-56, 64, 67-68
 - tells: Jatayu is sixty thousand years old and Ravana is young, armed and has a chariot. He flies up anyway.
 - must: the fight in the sky; the broken chariot; his wings; Sita drops her jewels to five monkeys on a hill; Rama finds the bird, and buries him like a father
-- opens: the jewels (23)
-- closes: the friend by the river (17)
+- opens: the jewels ("The Monk on the Hill")
+- closes: the friend by the river ("The Visitor")
 
 ### 22. The Monster with No Head
 - text: Aranya Kanda 57-63, 65-66, 69-75
@@ -146,7 +146,7 @@ Friends.
 - text: Kishkindha Kanda 1-8
 - tells: The monkey king in hiding is so scared of two strangers that he sends his cleverest friend, dressed as a monk. Hanuman says a few sentences, and Rama knows he has met somebody extraordinary.
 - must: Sugriva running from peak to peak; Hanuman's perfect speech; both brothers on his shoulders; friendship round a fire; the bundle of jewels, and Lakshmana knows only the anklets (this verse is missing from the oldest manuscripts)
-- closes: Sita's jewels (16, 21)
+- closes: Sita's jewels ("Into the Dark Forest" and "The Old Vulture")
 
 ### 24. Two Brothers and a Cave
 - text: Kishkindha Kanda 9-16
@@ -167,8 +167,8 @@ Friends.
 - text: Kishkindha Kanda 40-63
 - tells: Four armies go looking. Rama gives his ring to only one monkey. The south group gets lost in a magic cave, runs out of time and sits down to die, and an old vulture decides that's lunch.
 - must: the ring; the golden cave; Sampati, brother of Jatayu, whose wings burned saving him; he can see Sita from here; his wings grow back
-- opens: the ring (31)
-- closes: Jatayu (21)
+- opens: the ring ("The Ring")
+- closes: Jatayu ("The Old Vulture")
 
 ### 28. The One Who Had Forgotten
 - text: Kishkindha Kanda 64-67
@@ -192,14 +192,14 @@ One monkey against a city.
 - text: Sundara Kanda 18-40
 - tells: Ravana threatens her, and she puts a blade of grass between them. When she has given up, a voice in the tree starts telling her own story.
 - must: the blade of grass; two months left; Trijata's dream; "a monkey speaking Sanskrit will scare her"; the ring; she won't be carried away; the jewel from her hair
-- opens: two months (34)
-- closes: the ring (27)
+- opens: two months are left
+- closes: the ring ("The Cave of Forgetting")
 
 ### 32. The Tail on Fire
 - text: Sundara Kanda 41-55
 - tells: He could go home. Instead he takes the garden apart, lets himself be caught, and sits down in front of Ravana for a chat. They set fire to his tail.
 - must: the garden; the captured guest; Vibhishana: you don't kill a messenger; Sita's prayer keeps the fire cool; Lanka burns; his one terrible thought: what about her?
-- opens: Vibhishana, the brother who said no (34)
+- opens: Vibhishana, the brother who said no ("The Brother Who Crossed Over")
 
 ### 33. I Have Seen Her
 - text: Sundara Kanda 56-68
@@ -213,7 +213,7 @@ The bridge and the ten-headed king.
 - text: Yuddha Kanda 1-19
 - tells: In Lanka everyone tells Ravana what he wants to hear, except his little brother. Vibhishana flies over the sea with four friends, and hangs in the air while Rama's side argues about whether to trust him.
 - must: the yes-men; the insult; the argument; Rama: whoever comes to me once and says "I am yours" is safe
-- closes: the one who said no (32)
+- closes: the one who said no ("The Tail on Fire")
 
 ### 35. The Bridge
 - text: Yuddha Kanda 21-22
@@ -255,7 +255,7 @@ The bridge and the ten-headed king.
 - text: Yuddha Kanda 104-111
 - tells: Indra sends his own chariot. Every head that falls grows back. The driver says: use the one you were given.
 - must: the sage's hymn to the sun; two chariots; the heads; the arrow; Rama tells Vibhishana to bury him with honour: hate ends with death; Mandodari's lament
-- closes: the careless wish (2)
+- closes: the careless wish ("The Bowl from the Fire")
 
 ### 43. The Fire
 - text: Yuddha Kanda 112-120
@@ -266,7 +266,7 @@ The bridge and the ten-headed king.
 - text: Yuddha Kanda 121-128
 - tells: They fly home over everything we have seen, backwards. The fourteen years end tomorrow. Hanuman flies ahead, because Bharata swore to walk into a fire if they are one day late.
 - must: the story from above; Hanuman and Bharata; the sandals given back; the crown; Sita gives Hanuman her necklace
-- closes: the late day (15); fourteen years (10)
+- closes: the late day ("The King Who Was a Pair of Sandals"); fourteen years ("Two Promises")
 
 ## The Last Book
 Counted by many scholars as a later part of the Ramayana.
@@ -280,10 +280,10 @@ Counted by many scholars as a later part of the Ramayana.
 - text: Uttara Kanda 66, 91-96
 - tells: Two boys grow up with a poet and learn a very long story. Years later they sing it at the king's great ceremony. He listens to his own life, and starts to understand who they are.
 - must: the birth in the hermitage; the ceremony with a golden statue of Sita; the song; the picture from episode 1, now from the other side (no battle over the horse in this text)
-- closes: the boys (1)
+- closes: the boys ("The Bird That Made a Poem")
 
 ### 47. The Earth Opens
 - text: Uttara Kanda 97-110
 - tells: Asked to prove herself once more in front of everyone, Sita asks her mother instead. Her mother is the Earth. Years later the river takes Rama home, and one friend stays behind on purpose.
 - must: Valmiki speaks for her; the throne that rises; Rama's grief; Lakshmana's last service; the walk into the river; Hanuman stays as long as the story is told
-- closes: Sita from the furrow (7)
+- closes: Sita from the furrow ("The Bow Nobody Could Lift")

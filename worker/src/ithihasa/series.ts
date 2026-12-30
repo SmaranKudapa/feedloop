@@ -91,7 +91,7 @@ export function mapText(map: StoryMap, part: MapPart): string {
   const at = map.parts.indexOf(part), line = (p: MapPart) => `${p.n}. "${p.title}" [${p.text}]: ${p.tells}`;
   return `THE STORY MAP, set by the owner: this part is number ${part.n} of ${map.parts.length} (${part.season}).
 THIS PART: ${line(part)}
-It must show: ${part.must.join('; ') || '-'}${part.opens ? `\nIt opens: ${part.opens}` : ''}${part.closes ? `\nIt pays off (numbers are parts): ${part.closes}` : ''}
+It must show: ${part.must.join('; ') || '-'}${part.opens ? `\nIt opens: ${part.opens}` : ''}${part.closes ? `\nIt pays off (in brackets: the part that opened it): ${part.closes}` : ''}
 BEFORE IT: ${map.parts.slice(Math.max(0, at - 2), at).map(line).join(' | ') || '(nothing: this is the beginning)'}
 AFTER IT, not to be told yet (a hint is fine): ${map.parts.slice(at + 1, at + 4).map(line).join(' | ') || '(nothing: this is the last part, let the whole series come to rest)'}
 About the source: ${map.note}`;
