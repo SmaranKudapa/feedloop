@@ -240,3 +240,6 @@ def snake(pen, cam, P, col, belly='#ffe9a8', w=.045, mouth=0., t=0., lw=None, mo
     q = h; pen.shape(smooth([q - d * r * .85 + n * r * .45, q - d * r * .1 + n * r * .80, q + up * r * .75 + n * r * .45, q + up * r * 1.35 + n * r * .02, q + up * r * .7 - n * r * (.12 if mouth > .06 else .42), q - d * r * .6 - n * r * (.1 if mouth > .06 else .5)]), col, lw, r * .15)
     if mouth > .06: [pen.shape(poly([q + up * r * k + n * r * -.02, q + up * r * (k - .2) + n * r * .0, q + up * r * (k - .1) - n * r * .42]), '#fffdf4', lw * .5) for k in (1.12, .75)]
     e = q + up * r * .15 + n * r * .62; e = q + up * r * .25 + n * r * .40; pen.dot(e, r * .20 + 1, pen.line); pen.dot(e, r * .20, '#f0c040'); pen.stroke([e + n * r * .13, e - n * r * .13], r * .08, '#160a14'); pen.stroke([e - up * r * .30 + n * r * .24, e + up * r * .32 + n * r * .16], r * .07)
+snake_ = snake
+def snake(*a, **k): f = SOLIDS.get('snake'); return (f or snake_)(*a, **k)
+snake.__doc__, snake.painted = snake_.__doc__, snake_

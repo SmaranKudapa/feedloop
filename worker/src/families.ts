@@ -46,6 +46,7 @@ export interface Family {
   about: string; // one line, for picking a channel's family and for the dashboard
   vaultGroup?: string; // vault/Families/<group>/ notes are read by channels in this family
   ideator: string; // how plans for this engine are shaped and what it draws
+  vertical?: false; // it also makes wide videos, so its own notes say which picture a format has, not the shared basics
   ownLength?: boolean; // its format guide sets the length, so the ideator is not told the shared 55 s cap (instructions.ts)
   formatLab?: string; // what a new format in this family is
   /** House rules a brand-new channel starts with when it gets this engine and has none of its own (formats/lifecycle.ts); from then on they are the owner's. */
@@ -324,22 +325,25 @@ WHAT THE ENGINE DOES BY ITSELF
 /** Ithihasa: films from the epics, staged shot by shot by a director agent (worker/ithihasa/, ithihasa/). */
 FAMILIES.ithihasa = {
   id: 'ithihasa', label: 'Narrated epics', vaultGroup: 'Ithihasa films',
-  about: 'short animated films from the epics: 2D characters on real 3D skeletons, a camera that moves in space, one narrator, every shot staged by hand for its story',
-  ideator: `${STORY_CRAFT.replace(/^HOW A STORY IS TOLD.*$/m, 'HOW A STORY IS TOLD')}
+  about: 'animated films from the epics (vertical Shorts and wide weekly episodes): everything is a real 3D shape coloured flat so it looks drawn, a camera that moves in space, one narrator, every shot staged by hand for its story',
+  ownLength: true, vertical: false,
+  ideator: `${STORY_CRAFT.replace(/^HOW A STORY IS TOLD.*$/m, 'HOW A STORY IS TOLD').replace('Sentences average 6 to 9 words and never pass 14.', 'Sentences average 6 to 9 words; one may run to about 20 when it lists what happened.')}
+- IN A WEEKLY EPISODE all of this holds for the pictures first and the words second: where we are, who somebody is and why they act may be shown instead of said, as long as a newcomer gets it at once. Its first shot is the wordless opening; what the title promises comes right after it.
 
 WHAT THIS ENGINE CAN DO (plan for it, a director stages every shot from your words)
-- Anything can happen on screen: the director writes the drawing for each shot. Think like a film-maker: tiny people against huge things, flights over the sea, armies, storms, a city under a river, the inside of a body, a mountain in a palm. Every shot says who does what with body and face, where, in what light, and how the camera sees it.
-- Ready to use: about sixty people (Ram, Sita, Lakshman, Hanuman, Ravan with ten heads, Kumbhakarna, Krishna, the Pandavas, Karna, Bhishma, Draupadi, gods, sages, nagas, soldiers, vanaras), their weapons, horses, elephants, deer, great birds, chariots, a sea monster; forest, hermitage, palace, battlefield, shore, open sea, Lanka (also burning), a royal city, the Himalaya, caves, sky and clouds, the river and Nagaloka; dawn, day, gold, dusk, night, storm, fire. Someone or something new can be drawn too.
+- Shorts are vertical (1080x1920), weekly episodes wide (1920x1080). Both have exactly the same look.
+- Anything can happen on screen: the director builds each shot. Think like a film-maker: tiny people against huge things, flights over the sea, armies, storms, a city under a river, the inside of a body, a mountain in a palm. Every shot says who does what with body and face, where, in what light, and how the camera sees it.
+- Ready to use: about sixty people (Ram, Sita, Lakshman, Hanuman, Ravan with ten heads, Kumbhakarna, Krishna, the Pandavas, Karna, Bhishma, Draupadi, gods, sages, nagas, soldiers, vanaras), their weapons, horses, elephants, deer, great birds, chariots, a sea monster; forest, hermitage, palace, battlefield, shore, open sea, Lanka (also burning), a royal city, the Himalaya, caves, sky and clouds, the river and Nagaloka; dawn, day, gold, dusk, night, storm, fire. Snakes of any size. Someone or something new can be built too. Everything in a scene is solid and stays in its place, so the camera may go anywhere around it.
 - Weak spots, so plan around them: crowds are simple in the background; two people wrestling or hugging needs a clear pose; long talks between people standing still are dull. Show acts, reactions and consequences.
 - Pictures can hold more than one view: slanted split pictures, a framed picture inside the picture, through somebody's eyes or a hole, a reflection, black silhouettes, an old painted scroll that unrolls, a map with a journey, a camera that circles, falls into a point or rides along with an arrow. Name the view in the shot when it tells the moment better.
-- The film is as long as its shots; ignore durationSec and its 55 s cap (the format says how long).
+- The film is as long as its shots; the format says how long that should be. Leave durationSec alone.
 - The narrator is one calm, warm voice that speaks slowly (about 2.6 words a second). There are no other voices: people act, gesture and react.`,
   review: (spec) => { const q = (spec.custom as any)?.ithihasa?.plan, p = q?.chapters ? { ...q, shots: q.chapters.flatMap((c: any, k: number) => c.shots.map((s: any) => ({ ...s, line: null, see: `(chapter ${k + 1}) ${s.see}` }))), lines: [] } : q, wide = spec.template === 'ithihasa_episode'; return {
     script: p ? `${p.shots.map((s: any, i: number) => `${i + 1}. [${s.job}] ${s.line != null ? `"${p.lines[s.line]?.text ?? ''}" ` : '(no words) '}${String(s.see).slice(0, 260)}`).join('\n')}\nThe lesson: ${p.lesson}\nThe funny moment: ${p.comedy}` : undefined,
     lastFrame: 'the last picture of the story (no end card)',
     sense: 'someone who knows nothing of the epics understands who wants what, why, and how it ends; what is seen fits what is said at that moment; the lesson grows out of what happened; the funny moment is acted clearly',
     notRandom: 'Visions in golden light, see-through figures, elephants made of light, going inside a body, sudden scale, speed lines, flashes and dust are the director telling the story.',
-    text: 'the title in the first shot, a name card when somebody important first appears, and the narration a few words at a time near the bottom with the spoken word on a gold pill',
+    text: 'the title in the first shot, a name card when somebody important first appears, the narration a few words at a time near the bottom with the spoken word on a gold pill, and now and then a small note in the corner (a jump in time such as "Years later", or an honest "Our own picture")',
     extra: `${wide ? 'This is one chapter of a weekly episode in wide picture: it may start and end in the middle of things, has no title unless it is chapter 1 (which opens without a word for 4 to 5 seconds: the camera glides over the place and past the people who matter in it, with music and the title in big letters), and long stretches without words are wanted. ' : ''}By design: everything is a real three-dimensional shape coloured flat, with a thin dark edge, so it looks like a drawing: people, trees, houses, animals and what they hold all stand in one space, throw their own shadow on the ground and grow paler with distance; the sky, light, sparks, drops and speed lines are painted; blue or jewel-coloured skin for gods and nagas, simple figures in far crowds. Hold it to the best animated Shorts: a hand that does not touch what it holds, floating or sliding feet, a face hidden behind somebody, limbs through bodies or behind a head they belong in front of, a joint bent further than a real one, a tool or weapon used the way nobody would hold it, jewellery or cloth over the wrong limb, trees, bushes or branches hanging in the air, people sliding over the ground when the camera moves, an empty half of the frame or a stiff figure is a blocker.`,
   }; },
 };

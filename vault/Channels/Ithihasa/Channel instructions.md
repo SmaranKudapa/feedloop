@@ -19,7 +19,7 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Every video explains a lesson that grows out of what happens in it, said simply, once.
 - Some comedy in every video, and it has to be really funny: from character and situation, obvious at once, timed well, never random, and never at the expense of the gods.
 - Gods and saints always appear with dignity.
-- Characters look like the Guru Tales figures: real proportions, oval faces, soft light, more realistic than cartoony. Everything (people, places, trees, animals, what they hold) is a real 3D shape coloured flat with a thin edge, so it looks 2D. No shiny 3D look, no heavy outlines.
+- Characters look like the Guru Tales figures: real proportions, oval faces, more realistic than cartoony. Everything (people, places, trees, animals, what they hold) is a real 3D shape coloured flat with a thin edge, so it looks 2D. No shiny 3D look, no heavy outlines.
 - Colorful, amazing and creative, with a lot of creative liberty in how things look (nagas in jewel colours, elephants of light). Every video finds new pictures.
 - Movement matches the action: whoever walks moves over the ground exactly as fast as their feet. Nothing stiff, nothing floating, no broken-looking joints.
 - Whoever holds something really holds it, with the fingers around it. A hug looks like a hug.

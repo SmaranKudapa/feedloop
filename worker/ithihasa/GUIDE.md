@@ -13,7 +13,6 @@ def meet(c, t, d):            # c: canvas, t: seconds into this shot, d: its len
     forest(c, cam, t, 'gold')
     pen = Soft(c, (.6, -.8))                                               # light direction
     W = walk(-1.2, 0, 1.2, .9 * t)                                         # .9 metres per second; feet lock to the ground
-    shadow(c, cam, W['hip'][0], 0)
     WHO['rama'].draw(pen, cam, {**W, 'face': blend('calm', 'awe', ease(t, 1, 1.4)), 'held': held(lambda J: bow(pen, J, 'L'), L=GRIP('bow'))}, t)
     name(c, 'Shri Ram', ease(t, .3, .6) * (1 - ease(t, d - .5, d - .2)))
 
@@ -26,13 +25,13 @@ def score(m, S, L):           # m: mixer, S['meet']: when that shot starts, L[i]
 `FIX = {'Ram': 'Shri Ram'}` (optional) changes how a word is written in the captions.
 
 ## Space
-Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera at z 2 to 5, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is `W` x `H`: 1080x1920 for a Short, 1920x1080 for a chapter of a weekly episode (always use W and H, never the numbers): `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
+Metres. x right, y up, z towards us; ground is y=0. People stand at z about 0, the camera 1 to 5 metres from the people who matter, backgrounds are far behind. A standing adult's head centre is at y 1.36 (radius .13, top of the crown 1.6), mouth 1.28, shoulders 1.11, hips .75; a child's head centre is at 1.05, shoulders .82, hips .56. Feet are at y .05. The frame is `W` x `H`: 1080x1920 for a Short, 1920x1080 for a chapter of a weekly episode (always use W and H, never the numbers): `Cam(pos, at, lens, roll)`, lens 1 = natural, 1.4 = longer, .8 = wide and dramatic. `cam(p)` gives (x, y, pixels per metre, distance) on screen.
 In a Short, captions sit at y 1600: keep faces and hands above y 1480. In a wide chapter they sit at y 965: keep faces above y 880. Fill the frame: a figure's head-to-knee usually takes half the height or more; in the wide picture that means the camera stands 1.0 to 2.3 m from the people who matter. Titles and names place themselves.
 **One place per scene, decided once.** At the top of the file write down where things are, in metres (`TREE = V(6.7, 0, -.7)`, `MARK = V(1, 0, 0)`), and let every shot look at that same place from somewhere else, as `films/eye.py` does. The camera travels; people and things stay where they are.
 The places go all the way round, so the camera may stand anywhere and circle; `palace` is a closed hall 37 m wide (z -15 to 14.8), `cave` a tunnel along z; a city, Lanka and the serpents' palace stand on one side (z about -40), with open sky behind you. `clear=[(x, z, r)]` keeps trees out of where the scene plays.
 **Everything is a real shape** (see "Solid" below): who is in front, what a trunk hides and where a shadow falls is worked out for you, point by point. So the order you draw in does not matter, but the place comes FIRST, then the people and things, then light, sparks and words.
 Nothing hangs in the air: leaves need a branch, a branch needs a trunk, a trunk stands on the ground (`bigtree`; `perchtree(c, cam, foot, tip, t)` has a bough that ends exactly at `tip`, for whoever sits there). A sitting bird's feet are ON the bough.
-Several people in one picture: `together(pen, c, cam, [('rama', pose), ('sita', pose)], t)` draws them with their shadows.
+Several people in one picture: `together(pen, c, cam, [('rama', pose), ('sita', pose)], t)` draws them; shadows on the ground come by themselves.
 Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 
 ## People
@@ -40,7 +39,7 @@ Yaw: 0 faces us, + turns to screen right, 1.57 = side view, 3.14 = back.
 Pose = a dict:
 - `hip` place, `yaw`, `lean=(side, forward)`, `twist`, `tilt=rotZ(a)` (whole body), `squash`
 - `head=(yaw, pitch, roll)` in world terms (match `yaw` to look ahead), `look=(x, y)` eyes only, `face`: calm happy laugh sly angry roar shock awe asleep sick worry kind smug, or `blend('calm','shock',k)`, or `{**MOOD['angry'], 'mo': .6}` (mo = mouth open; animate it when they speak)
-- `handL/handR`, `footL/footR`: places in metres, or `('rel', x, y, z)` relative to the shoulder/hip in arm lengths. L is THEIR left (screen right when they face us). `elbowL=(x,y,z)` which way it bends. Which arm lies in front of the body or of the other arm is worked out from real depth; `frontL=1` / `-1` overrides it, almost never needed.
+- `handL/handR`, `footL/footR`: places in metres, or `('rel', x, y, z)` relative to the shoulder/hip in arm lengths. L is THEIR left (screen right when they face us). `elbowL=(x,y,z)` which way it bends. Which arm lies in front of the body or of the other arm comes from real depth: put the hand where it truly is.
 - `gripL/gripR`: relax open flat fist point claw hold; `wristL`
 - `wind=(x,y,z)` moves the sash, `hairwind=(x,y)`, `hairlift` (0..1, under water or falling)
 - `held=held(lambda J: item(pen, J, 'R', 'gada', ang), R=GRIP('gada', ang))`, or a list of them. ANYTHING held goes through held(), so the fingers close over it. Two hands on one thing: `held(draw, R=..., L=...)`.
@@ -60,7 +59,7 @@ Think how the thing is really done before you pose it. An archer stands side on 
 `alive(pose, t, i)` around any standing or sitting pose gives breath, weight and small looks (another i for each person). Use it for everybody who only waits or watches.
 
 ## Places, animals, effects (all take `c, cam, t`)
-worlds.py: `forest ashram palace battlefield shore sea lanka city himalaya cave sky cloudsea` with mood dawn day gold dusk night storm fire; `ground hills peaks tufts bigtree hut thron courtier crowd banner rain petals speedlines`. places.py: `bank` (river camp), `deep` (under water), `nagaloka`, `garden`, `tent`, `fishes`, `bubbles`, `motes`, `glow`, `ray`, `burst`, `splash`, `dust`, `shadow`, `laddu`, `fruit`, `plate`, `pot`. props.py: `item bow arrow flame fire lightning`. beasts.py: `bird` (Jatayu, Garuda: acts with mood, look, neck; carries things with hold and inbeak) `tortoise horse deer chariot chariot_front seabeast arrows`; creatures.py: `elephant herd spirit eyeslit`.
+worlds.py: `forest ashram palace battlefield shore sea lanka city himalaya cave sky cloudsea` with mood dawn day gold dusk night storm fire; `ground hills peaks tufts bigtree hut thron courtier crowd banner rain petals speedlines`. places.py: `bank` (river camp), `deep` (under water), `nagaloka`, `garden`, `tent`, `fishes`, `bubbles`, `motes`, `glow`, `ray`, `burst`, `splash`, `dust`, `laddu`, `fruit`, `plate`, `pot`. props.py: `item bow arrow flame fire lightning`. beasts.py: `bird` (Jatayu, Garuda: acts with mood, look, neck; carries things with hold and inbeak) `tortoise horse deer chariot seabeast arrows`, `snake(pen, cam, places, colour, belly, thickness, mouth, t, mood=)` along any line in space, head last; creatures.py: `elephant herd spirit eyeslit`.
 Animals take `turn=` (radians) besides d, to look in any direction. A thing at a place gets it as `cam(place)`: `pot(pen, cam(q), .1 * cam(q)[2])`, `arrow(pen, cam(a), cam(b), S)`. Look at a function's signature before you use it. Anything missing (a bridge of stones, a mountain in a palm, a ring) you build as a solid, see below.
 Helpers: `ease back eout ein keys lerp blend shake seen(c, a, draw) scaled(c, cam, p, k, draw) fade flash tint noise1`.
 
@@ -99,15 +98,15 @@ These are a start, not a list to tick off. Think of what the moment IS and find 
 - Music carries it: change the mood with the story, leave near silence before the biggest moment, and let the last sound ring; it runs on into the next chapter.
 
 ## What makes it good
-1. The first second shows the most amazing thing in the story, already moving.
+1. In a Short the first second shows the most amazing thing in the story, already moving. In an episode that is the second shot of chapter 1, right after the wordless opening.
 2. 10 to 16 shots a minute. Every shot has one clear idea, a reason for its camera, and changes size or angle from the one before: wide, close, from below, from above, over a shoulder.
 3. Real spectacle at least three times: scale (tiny hero, huge thing), a camera that travels, light, water, fire, crowds, a transformation. Invent. Go inside a body, into a memory, up into the stars. Colour changes with the feeling.
 4. The picture shows what the words say when they say it, and usually more than they say.
 5. Comedy is acted: set it up, hold it, pay it off with a face. Gods and saints are never the joke.
 6. Impact: hold still for 2 or 3 frames before a blow, then burst, shake, flash, dust.
 7. The climax is the longest, biggest shot. The last shot holds the lesson in one image, then something small and human or funny.
-8. Nothing broken: no hand near a thing it should hold, no feet floating, no faces behind other people, no limbs through bodies, no empty half of the frame, nobody cut off by accident, no plain background, no jewellery, cloth or weapon lying over the wrong limb.
-9. Every person who matters gets `name(...)` the first time, once. The title gets `title(c, ['Two short', 'lines'], a)` in the first shot.
+8. Nothing broken: no hand near a thing it should hold, no feet floating, no faces behind other people, no limbs through bodies, no empty half of the frame, nobody cut off by accident, no plain background, no jewellery, cloth or weapon lying over the wrong limb, nothing of the world painted flat.
+9. Every person who matters gets `name(...)` the first time, once. The title gets `title(c, ['Two short', 'lines'], a)` in the first shot of a Short or of chapter 1, once. A jump in time or an honest "Our own picture" in the plan is `note(c, 'Years later', a)`: small, in the corner.
 
 ## Sound
 `score` covers every second: a `bed` under everything (change mood when the story turns; leave a breath of near silence before the climax), and a noise for everything that happens on screen: footsteps, cloth, blows, water, animals, crowd. music.py has `shankh clang twang whizz thud thunder wind crackle waves cheer roar flap heartbeat footstep hoof shimmer riser hit sting`; sound.py `strings pluck pizz wood bell flute drum tak slide whoosh splash bubble crunch rumble burp trumpet`. Calls: `m.music(sound, when, loudness, pan)`, `m.fx(...)`. Noises .1 to .9. The voice is mixed in for you and the music steps back under it.

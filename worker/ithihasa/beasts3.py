@@ -146,4 +146,26 @@ def arrows(c, cam, a, b, k, n=30, spread=(6, 2, 3), t=0., fire_=False, seed=0, a
         if 0 < u < 1: e = f(u); dart3(B, e - uni(e - f(u - .03)) * .80, e, .011, *ms); G.append(e)
     B.n and put(c, cam, B, 1.1, t=t)
     if fire_: [glow(c, cam(e), float(cam(e)[2]) * .4, '#ff9a2a', .9) for e in G if cam(e)[3] > .6]
-NAMES = ('quad', 'horse', 'deer', 'bird', 'elephant', 'chariot', 'chariot_front', 'tortoise', 'seabeast', 'arrows')
+def snake(pen, cam, P, col, belly='#ffe9a8', w=.045, mouth=0., t=0., lw=None, mood='angry'):
+    """A snake along places in space, its head at the last one. w: how thick (metres). mouth 0..1. mood: angry, calm, x (dizzy)."""
+    if skip(): return
+    P = np.asarray(P, float); Q = crv(P, 9); u = np.linspace(0, 1, len(Q)); R = w * np.interp(u, [0, .3, .85, 1], [.10, .95, .85, .72]); q0 = cam(Q[-1]); b = Body(); m, bl, sp = b.mat(col, group=1, shade=.32, gloss=.25), b.mat(belly, shade=.22), b.mat(mix(col, '#3a1030', .40), shade=.15, line=.3); b.capsule(Q, R, m, 18); T = nrm(np.gradient(Q, axis=0))
+    v = Y_ - T[0] * (T[0] @ Y_); v = v if np.linalg.norm(v) > .25 else -cam.f - T[0] * (T[0] @ -cam.f); up = np.zeros_like(Q)  # its back is carried along from the tail, so it never flips over
+    for i in range(len(Q)): v = v - T[i] * (T[i] @ v); v = v / (np.linalg.norm(v) + 1e-9); up[i] = v
+    up = -up if up[-1] @ Y_ < -.15 else up; side = nrm(np.cross(up, T)); dn = -up; an = np.linspace(-.95, .95, 9); n = max(4, int(len(Q) * .97)); rr = (R * 1.02)[:n, None, None]; G = Q[:n, None] + rr * (np.cos(an)[None, :, None] * dn[:n, None] + np.sin(an)[None, :, None] * side[:n, None]); b.grid(G, bl, closed=False, N=nrm(G - Q[:n, None]))
+    for i in range(5, len(Q) - 6, 6):
+        fr = np.stack([side[i], up[i], T[i]], 1); [b.ball(Q[i] + (up[i] * math.cos(g) + side[i] * math.sin(g)) * R[i] * .90, np.stack([np.cross(up[i] * math.cos(g) + side[i] * math.sin(g), T[i]), up[i] * math.cos(g) + side[i] * math.sin(g), T[i]], 1), V(.34, .14, .52) * R[i], sp, 9, 6) for g in (-.95, .95)]
+    # the head: two jaws on a hinge
+    f = nrm(Q[-1] - Q[-5]); z = side[-1]; up_ = nrm(np.cross(z, f)); up_ = up_ if up_ @ up[-1] > 0 else -up_; r = w * 1.75; h = Q[-1]; A = lambda x, y, s_=0.: h + (f * x + up_ * y + z * s_) * r; o = mouth * .42; U = lambda x, y, s_=0.: A(-.30 + (x + .30) * math.cos(o) - y * math.sin(o), y * math.cos(o) + (x + .30) * math.sin(o), s_); Lj = lambda x, y, s_=0.: A(-.30 + (x + .30) * math.cos(o * 1.5) + y * math.sin(o * 1.5), y * math.cos(o * 1.5) - (x + .30) * math.sin(o * 1.5), s_)
+    limb(b, [A(-1.05, .02), U(-.45, .16), U(.10, .20), U(.65, .15), U(1.10, .08), U(1.30, .05)], np.array((.42, .44, .40, .27, .14, .03)) * r, np.array((.42, .66, .68, .46, .27, .05)) * r, z, m, 20, 4); limb(b, [A(-.95, -.10), Lj(-.40, -.16), Lj(.15, -.18), Lj(.70, -.13), Lj(1.12, -.07)], np.array((.32, .24, .17, .12, .03)) * r, np.array((.38, .60, .58, .40, .06)) * r, z, bl if mouth <= .06 else m, 18, 4)
+    sf = lambda x, g, k, o_=0.: U(x, float(np.interp(x, [-.45, .10, .65, 1.10], [.16, .20, .15, .08])) + (float(np.interp(x, [-.45, .10, .65, 1.10], [.44, .40, .27, .14])) + o_) * math.cos(g), k * (float(np.interp(x, [-.45, .10, .65, 1.10], [.66, .68, .46, .27])) + o_) * math.sin(g))  # a place on the skull: how far forward, how far round from the top
+    ey, pu, br = b.mat('#f0c040', shade=.1), b.mat('#160a14', flat=True), b.mat(mix(col, '#1a0a14', .55), shade=.1)
+    for k in (-1, 1):
+        e = sf(.24, .95, k, -.05); n_ = nrm(z * k * .85 + f * .40 + up_ * .30); fx = nrm(np.cross(up_, n_)); ax = np.stack([fx, np.cross(n_, fx), n_], 1)
+        if mood == 'x': [b.tube([e + (ax[:, 0] * s_ + ax[:, 1]) * .16 * r + n_ * .10 * r, e - (ax[:, 0] * s_ + ax[:, 1]) * .16 * r + n_ * .10 * r], .045 * r, pu, 5) for s_ in (-1, 1)]
+        else: b.ball(e, ax, V(.20, .20 if mood != 'calm' else .17, .12) * r, ey, 12, 9); b.ball(e + n_ * .085 * r, ax, V(.045, .15, .05) * r, pu, 8, 6); b.capsule(crv([sf(-.04, .50, k, .02), sf(.24, .56, k, .05), sf(.50, .80 if mood == 'angry' else .50, k, .03)], 5), np.interp(np.linspace(0, 1, 11), [0, .5, 1], [.030, .055, .035]) * r, br, 10)
+        b.ball(U(1.12, .16, k * .12), np.eye(3), .035 * r, pu, 6, 5)
+    if mouth > .06:
+        b.ball(A(-.12, .0), np.stack([f, up_, z], 1), V(.36, .10 + .26 * mouth, .44) * r, mr := b.mat('#8a1a30', shade=.25), 14, 10); limb(b, [U(-.35, .0), U(.10, -.04), U(.65, -.02), U(1.02, .01)], np.array((.12, .20, .13, .02)) * r, np.array((.40, .56, .38, .05)) * r, z, mr, 14, 4); limb(b, [Lj(-.35, -.02), Lj(.15, -.02), Lj(.70, -.03), Lj(1.0, -.04)], np.array((.10, .08, .05, .01)) * r, np.array((.36, .48, .31, .04)) * r, z, mr, 14, 4); tn = b.mat('#ff4a5a', shade=.2); b.tube(crv([A(-.1, -.08), A(.55, -.08 - .10 * mouth), A(1.05, .04 + .06 * math.sin(t * 9))], 4), np.linspace(.09, .05, 9) * r, tn, 7); [b.tube([A(1.02, .03 + .06 * math.sin(t * 9)), A(1.42, .14 + .06 * math.sin(t * 9), k * .16)], np.array([.045, .006]) * r, tn, 6) for k in (-1, 1)]; fg = b.mat('#fffdf4', shade=.2); [b.tube([U(.86, .02, k * .24), U(.80, -.36, k * .23)], np.array([.075, .004]) * r, fg, 7) for k in (-1, 1)]
+    show(pen.c, cam, b, float(q0[2]) * max(.35, w * 6), t)
+NAMES = ('snake', 'quad', 'horse', 'deer', 'bird', 'elephant', 'chariot', 'chariot_front', 'tortoise', 'seabeast', 'arrows')

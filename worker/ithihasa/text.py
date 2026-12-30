@@ -37,3 +37,6 @@ def title(c, lines, a, y=190 if WIDE else 300, s=92):
     [put(c, l, W / 2, y + i * s * 1.0, font('italic', s), CREAM, a, 22, mid=True) for i, l in enumerate(lines)]; rule(c, y + (len(lines) - 1) * s + 40, 200, a)
 def name(c, s, a, y=150 if WIDE else 330):
     if a > 0: put(c, s.upper(), W / 2, y, font('title', 60), CREAM, a, 18, 10, True); rule(c, y + 38, 130, a)
+def note(c, s, a, right=False):
+    """A small quiet line in a lower corner: a jump in time ('Years later'), or an honest 'Our own picture'."""
+    f = font('italic', 40 if WIDE else 44); w = f.measureText(s); put(c, s, (W - 70 - w / 2) if right else 70 + w / 2, CAPTION_Y + (75 if WIDE else 150), f, CREAM, .92 * a, 9, 0, True)
