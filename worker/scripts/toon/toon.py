@@ -25,7 +25,8 @@ def ones(tl, fx):
         if e['k'] in ('impact','burst'): add(e['t']-.12, e['t']+.3)
     for q in tl['shots']: out.add(F(q['t0'])); add(q['t0']-.09, q['t0']+.1)
     for q in tl['shots']:      # small on the set, behind the remote: a few pictures do
-        if q['to'] is not None: a, b = F(q['cut'])+TV.OUT, F(q['t1']); out -= {f for f in range(a, b) if (f-a)%5}
+        if q['to'] is not None: a, b = F(q['cut'])+TV.OUT, F(q['t1']); out -= set(range(a, b)); out.update(range(a, b, 5))
+    out.add(tl['frames'])      # the film never ends without a picture
     return sorted(out)
 def main():
     A = argparse.ArgumentParser(); A.add_argument('do'); A.add_argument('ep'); A.add_argument('out'); A.add_argument('--voices'); A.add_argument('--shots'); A.add_argument('--per', type=int, default=4); A.add_argument('--part', default='0/1'); A.add_argument('--size', type=int, default=66); a = A.parse_args(); os.makedirs(a.out, exist_ok=True)
