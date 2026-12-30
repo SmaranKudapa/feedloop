@@ -1,12 +1,87 @@
-{"voice":"gentle","speed":0.75,"sounds":{"drona":"द्रोण","yudhishthira":"युधिष्ठिर","arjuna":"अर्जुन"},"lines":[
-{"text":"The teacher Drona set a wooden bird high in a tree, and called his students."},
-{"text":"Shoot off its head, he said. But first, tell me what you see."},
-{"text":"Yudhishthira saw the tree, the bird, his brothers, and his teacher."},
-{"text":"Step aside, said Drona."},
-{"text":"One after another, they all saw everything. One after another, he sent them away."},
-{"text":"Then came Arjuna."},
-{"text":"I see only the bird, he said."},
-{"text":"Now I see only its head."},
-{"text":"Then shoot."},
-{"text":"They all had the same bow, and the same bird."},
-{"text":"Only Arjuna let the rest of the world go quiet."}]}
+{
+ "voice": "gentle",
+ "speed": 0.75,
+ "sounds": {
+  "drona": "द्रोण",
+  "yudhishthira": "युधिष्ठिर",
+  "arjuna": "अर्जुन"
+ },
+ "speakers": [],
+ "lines": [
+  {
+   "text": "The teacher Drona set a wooden bird high in a tree, and called his students.",
+   "who": "narrator",
+   "how": ""
+  },
+  {
+   "text": "There is your target. But do not shoot yet.",
+   "who": "drona",
+   "how": "calm, a little amused"
+  },
+  {
+   "text": "Yudhishthira. Tell me what you see.",
+   "who": "drona",
+   "how": "quiet, testing him"
+  },
+  {
+   "text": "I see the tree, the bird, my brothers, and you, teacher.",
+   "who": "yudhishthira",
+   "how": "polite, sure of himself"
+  },
+  {
+   "text": "Step aside.",
+   "who": "drona",
+   "how": "flat, disappointed"
+  },
+  {
+   "text": "The bird! And some very ripe fruit.",
+   "who": "bhim",
+   "how": "loud, cheerful, hungry"
+  },
+  {
+   "text": "The bird. And everyone looking at me.",
+   "who": "duryodhana",
+   "how": "smug, pleased with himself"
+  },
+  {
+   "text": "Aside. All of you.",
+   "who": "drona",
+   "how": "tired, short"
+  },
+  {
+   "text": "Arjuna. What do you see?",
+   "who": "drona",
+   "how": "softly, hopeful"
+  },
+  {
+   "text": "Only the bird.",
+   "who": "arjuna",
+   "how": "very calm, whispering"
+  },
+  {
+   "text": "Then describe it.",
+   "who": "drona",
+   "how": "leaning closer, quiet"
+  },
+  {
+   "text": "I cannot. I see only its head.",
+   "who": "arjuna",
+   "how": "very calm, whispering"
+  },
+  {
+   "text": "Shoot.",
+   "who": "drona",
+   "how": "sharp, sudden"
+  },
+  {
+   "text": "They all had the same bow, and the same bird.",
+   "who": "narrator",
+   "how": ""
+  },
+  {
+   "text": "Only Arjuna let the rest of the world go quiet.",
+   "who": "narrator",
+   "how": ""
+  }
+ ]
+}
