@@ -290,7 +290,8 @@ jobs:
         run: |
           set -eu
           now=$(date -u +%FT%TZ); value=$(jq -nc --arg at "$now" --argjson t "$TRIES" '{status: "failed", at: $at, tries: $t}')
-          if [ -s out/video.mp4 ] && curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/videos/work/toon/$NAME.mp4" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: video/mp4" --data-binary @out/video.mp4 > /dev/null; then
+          # sound.json is written last: without it the video is only half there
+          if [ -s out/video.mp4 ] && [ -s out/sound.json ] && curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/videos/work/toon/$NAME.mp4" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: video/mp4" --data-binary @out/video.mp4 > /dev/null; then
             value=$(jq -nc --arg at "$now" --argjson t "$TRIES" --arg f "work/toon/$NAME.mp4" --slurpfile a out/timeline.json --slurpfile b out/sound.json --slurpfile c voice/voice.json '{status: "drawn", at: $at, tries: $t, file: $f, timeline: $a[0], sound: $b[0], voice: $c[0]}')
           fi
           jq -nc --arg k "toon:draw:$NAME" --argjson v "$value" --arg at "$now" '{key: $k, value: $v, updated_at: $at}' > row.json
