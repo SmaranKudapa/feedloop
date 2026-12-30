@@ -5,6 +5,8 @@ One comic episode, from its plan (JSON, or a .py film with EP and shot_<id> func
   python3 toon.py look   ep.json out_dir [--voices dir] [--shots a,b] [--per 4]    contact sheets, one per shot, + report.json (errors, measurements)
   python3 toon.py render ep.json out_dir --voices dir [--part 0/2] [--size 66]      frames (skips the ones that exist)
   python3 toon.py finish ep.json out_dir --voices dir                                out_dir/video.mp4 + timeline.json
+
+With voices/have.json (reuse.py plan) render and room leave out what an earlier run already drew.
 """
 import argparse, inspect, json, math, os, re, subprocess, sys, textwrap, traceback
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -18,6 +20,7 @@ def load(p):
     parts = re.split(r'^def shot_(\w+)\(s\):\n', body, flags=re.M); ep['helpers'] = parts[0].split('\n', 1)[1] if '\n' in parts[0] else ''; code = {parts[i]: textwrap.dedent(parts[i+1]).rstrip() for i in range(1, len(parts), 2)}
     for s in ep['shots']: s['code'] = code[s['id']]
     return ep
+def picture(f): return LAYER.frame(f).tobytes()
 def ones(tl, fx):
     """Frames worth drawing at 24 a second: hits, whips and flips. The rest is drawn every second frame, like cartoons."""
     F = lambda t: int(round(1+t*24)); out = set(range(1, tl['frames']+1, 2)); add = lambda a, b: out.update(range(max(1, F(a)), min(tl['frames'], F(b))+1))
@@ -30,14 +33,16 @@ def ones(tl, fx):
     return sorted(out)
 def main():
     A = argparse.ArgumentParser(); A.add_argument('do'); A.add_argument('ep'); A.add_argument('out'); A.add_argument('--voices'); A.add_argument('--shots'); A.add_argument('--per', type=int, default=4); A.add_argument('--part', default='0/1'); A.add_argument('--size', type=int, default=66); a = A.parse_args(); os.makedirs(a.out, exist_ok=True)
-    ep = load(a.ep); tl = timeline(ep, a.voices); json.dump(tl, open(f'{a.out}/timeline.json', 'w'))
-    if a.do == 'room': TV.render([r[0] for r in (room(tl, f) for f in range(1, tl['frames']+1)) if r], f'{a.out}/room', tuple(map(int, a.part.split('/'))), label=ep.get('set') or ''); print('DONE'); return
+    ep = load(a.ep); tl = timeline(ep, a.voices); json.dump(tl, open(f'{a.out}/timeline.json', 'w')); hp = f'{a.voices}/have.json'; have = json.load(open(hp)) if a.voices and os.path.exists(hp) else {'shots': {}, 'room': {}}
+    if a.do == 'room': TV.render([r[0] for r in (room(tl, f) for f in range(1, tl['frames']+1)) if r], f'{a.out}/room', tuple(map(int, a.part.split('/'))), label=ep.get('set') or '', have=have['room']); print('DONE'); return
     if a.do == 'finish':
         import cv2, fx as X, sound
         fx = json.load(open(f'{a.out}/fx.json')); L = X.Layer(ep, tl, fx, f'{a.out}/frames'); w = h = None
         clear = sound.build(ep, tl, fx, a.voices, f'{a.out}/mix.wav')
         p = subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','720x1280','-r','24','-i','-','-i',f'{a.out}/mix.wav','-vf','scale=1080:1920:flags=lanczos,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','21','-maxrate','7M','-bufsize','12M','-c:a','aac','-b:a','192k','-af','loudnorm=I=-14:TP=-1.5','-ar','48000','-shortest','-movflags','+faststart',f'{a.out}/video.mp4'], stdin=subprocess.PIPE)
-        for f in range(1, tl['frames']+1): p.stdin.write(L.frame(f).tobytes())
+        global LAYER; LAYER = L; cv2.setNumThreads(1); import multiprocessing as mp      # every picture stands alone: all processors at once
+        with mp.get_context('fork').Pool(os.cpu_count() or 1) as pool:
+            for b in pool.imap(picture, range(1, tl['frames']+1), 6): p.stdin.write(b)
         p.stdin.close()
         if p.wait(): raise SystemExit('ffmpeg could not write the video')
         json.dump({'voice_over_sound_db': clear}, open(f'{a.out}/sound.json', 'w')); print('DONE', tl['end']); return
@@ -68,5 +73,8 @@ def main():
         for i in range(0, len(sheets), 3):      # three strips on a picture: fewer pictures to open
             r = [cv2.imread(p) for p in sheets[i:i+3]]; w = max(x.shape[1] for x in r); r = [cv2.copyMakeBorder(x, 0, 6, 0, w-x.shape[1], cv2.BORDER_CONSTANT) for x in r]; p = f'{a.out}/look-{i//3}.png'; cv2.imwrite(p, np.concatenate(r)); big.append(p)
         json.dump({'shots': rep, 'sheets': big, 'seconds': tl['end']}, open(f'{a.out}/report.json', 'w'), indent=1); print(json.dumps(rep, indent=1)); return
-    fx = G.build(ep, tl); json.dump(fx, open(f'{a.out}/fx.json', 'w')); G.setup(tl['frames'], a.size); k, n = map(int, a.part.split('/')); fr = ones(tl, fx); print('FRAMES', len(fr), 'of', tl['frames'], flush=True); G.render(fr[k::n], f'{a.out}/frames'); print('DONE')
+    for s in ep['shots']: s['_skip'] = s['id'] in have['shots']
+    new = [q for s, q in zip(ep['shots'], tl['shots']) if not s['_skip']]
+    if not new: json.dump([], open(f'{a.out}/fx.json', 'w')); print('DONE'); return
+    F = lambda t: int(round(1+t*24)); fx = G.build(ep, tl); json.dump(fx, open(f'{a.out}/fx.json', 'w')); G.setup(tl['frames'], a.size); k, n = map(int, a.part.split('/')); fr = [f for f in ones(tl, fx) if any(F(q['t0']) <= f < F(q['t1']) or q is tl['shots'][-1] and f == tl['frames'] for q in new)]; print('FRAMES', len(fr), 'of', tl['frames'], flush=True); G.render(fr[k::n], f'{a.out}/frames'); print('DONE')
 if __name__ == '__main__': main()

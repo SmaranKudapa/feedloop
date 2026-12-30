@@ -27,6 +27,7 @@ jobs:
       crashed: ${{ steps.work.outcome == 'failure' }}
       toon: ${{ steps.work.outputs.toon }}     # draw this comic TV episode
       toon_tries: ${{ steps.work.outputs.toon_tries }}
+      toon_runs: ${{ steps.work.outputs.toon_runs }}   # earlier runs that drew this video
     if: vars.FEEDLOOP_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 140   # the last video of a run may start near the 45-minute mark (a Guru Tales story in the gentle voice takes 20 min on a fast machine, up to 75 on a slow one)
@@ -80,7 +81,7 @@ jobs:
         with: { name: overseer-brief, path: '${{ runner.temp }}/overseer/brief.json' }
       - if: steps.work.outputs.toon != ''
         uses: actions/upload-artifact@v4
-        with: { name: toon-brief, path: '${{ runner.temp }}/toon', retention-days: 1 }
+        with: { name: toon-brief, path: '${{ runner.temp }}/toon', retention-days: 14 }
 
   # An overseer found a problem only a code change can solve (worker/src/overseers/fixes.ts). Claude edits a copy of
   # the repo and checks it here. No database or platform keys, no push rights: the result is a patch.
@@ -208,7 +209,7 @@ jobs:
     if: needs.run.outputs.toon != ''
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    permissions: { contents: read }
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -216,11 +217,25 @@ jobs:
         with: { python-version: '3.12' }
       - uses: actions/download-artifact@v4
         with: { name: toon-brief, path: brief }
-      - run: (sudo apt-get install -y -qq ffmpeg sox || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox)) > /dev/null
-      - run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1 faster-whisper soundfile
-      - run: cd worker/scripts/toon && python voice.py $GITHUB_WORKSPACE/brief/job.json $GITHUB_WORKSPACE/voice
+      # what earlier runs of this video left: unchanged voices and shots are used again
+      - if: needs.run.outputs.toon_runs != ''
+        env: { GH_TOKEN: "${{ github.token }}", RUNS: "${{ needs.run.outputs.toon_runs }}" }
+        run: |
+          for r in $RUNS; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired == false) | .name] | unique | map(select(test("^toon-(part-[0-7]|voice|brief)$"))) | length' || echo 0)
+            if [ "$n" = 10 ]; then gh run download "$r" -R "$GITHUB_REPOSITORY" -n toon-brief -D "old/$r/brief" && gh run download "$r" -R "$GITHUB_REPOSITORY" -n toon-voice -D "old/$r/voice" || rm -rf "old/$r"; fi
+          done
+      - id: keep
+        run: pip install -q numpy soundfile && mkdir -p old && python worker/scripts/toon/reuse.py voices brief voice old >> $GITHUB_OUTPUT
+      - if: steps.keep.outputs.need == 'true'
+        run: (sudo apt-get install -y -qq ffmpeg sox || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox)) > /dev/null
+      - if: steps.keep.outputs.need == 'true'
+        run: pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts==0.1.1 faster-whisper soundfile
+      - if: steps.keep.outputs.need == 'true'
+        run: cd worker/scripts/toon && python voice.py $GITHUB_WORKSPACE/voice/todo.json $GITHUB_WORKSPACE/voice
+      - run: python worker/scripts/toon/reuse.py plan brief voice old
       - uses: actions/upload-artifact@v4
-        with: { name: toon-voice, path: voice, retention-days: 1, if-no-files-found: error }
+        with: { name: toon-voice, path: voice, retention-days: 14, if-no-files-found: error }
   toon-draw:
     needs: [run, toon-voice]
     runs-on: ubuntu-latest
@@ -250,7 +265,7 @@ jobs:
         with:
           name: toon-part-${{ matrix.part }}
           path: out
-          retention-days: 1
+          retention-days: 14   # so an edit only draws what changed
           compression-level: 1
           if-no-files-found: error
   toon-join:
@@ -258,7 +273,7 @@ jobs:
     if: always() && needs.run.outputs.toon != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions: { contents: read }
+    permissions: { contents: read, actions: read }
     env: { DRAWN: "${{ needs.toon-draw.result == 'success' }}" }
     steps:
       - if: env.DRAWN == 'true'
@@ -277,9 +292,14 @@ jobs:
         uses: actions/download-artifact@v4
         with: { path: out, pattern: toon-part-*, merge-multiple: true }
       - if: env.DRAWN == 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          . voice/runs.txt
+          for r in $runs; do gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'toon-part-*' -D "old/$r"; done
+      - if: env.DRAWN == 'true'
         run: (sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra)) > /dev/null
       - if: env.DRAWN == 'true'
-        run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile && cd worker/scripts/toon && python toon.py finish $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice
+        run: pip install -q numpy scipy pillow opencv-python-headless OpenEXR soundfile && python worker/scripts/toon/reuse.py copy brief voice old out && rm -rf old && cd worker/scripts/toon && python toon.py finish $GITHUB_WORKSPACE/brief/brief.json $GITHUB_WORKSPACE/out --voices $GITHUB_WORKSPACE/voice
       # tells the worker: the video is there, or it didn't work and may be asked for again
       - if: always()
         env:
@@ -297,3 +317,13 @@ jobs:
           jq -nc --arg k "toon:draw:$NAME" --argjson v "$value" --arg at "$now" '{key: $k, value: $v, updated_at: $at}' > row.json
           curl -fsS -X POST "$SUPABASE_URL/rest/v1/worker_state?on_conflict=key" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" --data-binary @row.json
           echo "$value" | jq -r .status
+  # the video is ready: the worker picks it up now, not at the next full hour
+  toon-next:
+    needs: [run, toon-join]
+    if: needs.toon-join.result == 'success' && needs.run.outputs.toon != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run worker.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

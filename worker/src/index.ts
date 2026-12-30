@@ -95,7 +95,8 @@ async function handleCommands() {
       if (cmd.type === 'publish_now') await db.from('posts').update({ status: 'scheduled', scheduled_for: new Date().toISOString() }).eq('id', cmd.payload.post_id).in('status', ['scheduled', 'awaiting_approval']);
       if (cmd.type === 'retry_post') {
         const { data: p } = await db.from('posts').select('video_url').eq('id', cmd.payload.post_id).single();
-        await db.from('posts').update(p?.video_url ? { status: 'scheduled', scheduled_for: new Date().toISOString(), error: null } : { status: 'queued', error: null }).eq('id', cmd.payload.post_id);
+        const { data: edit } = await db.from('worker_state').select('key').eq('key', `toon:edit:${cmd.payload.post_id}`).maybeSingle(); // an edit that didn't work is tried again, the old video isn't posted instead
+        await db.from('posts').update(p?.video_url && !edit ? { status: 'scheduled', scheduled_for: new Date().toISOString(), error: null } : { status: 'queued', error: null }).eq('id', cmd.payload.post_id);
       }
       await db.from('commands').update({ status: 'done', done_at: new Date().toISOString() }).eq('id', cmd.id);
     } catch (e) {

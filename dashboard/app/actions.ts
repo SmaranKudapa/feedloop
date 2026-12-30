@@ -374,6 +374,38 @@ export async function setStrictness(channelId: string, level: 'relaxed' | 'norma
   refresh();
 }
 
+/** The line the worker adds under a comic TV caption (worker/src/agents/producer.ts captionFor). */
+const AI_LINE = 'Voices are AI generated.';
+/**
+ * Change a finished comic TV video. Title and caption are saved right away. What should look or sound different goes to the
+ * worker as a note (worker_state "toon:edit:<post id>"): only the shots it is about are drawn again.
+ */
+export async function editComic(postId: string, _: unknown, f: FormData): Promise<{ error: string | null; ok: false | 'text' | 'video' }> {
+  await guard();
+  const title = str(f, 'title').slice(0, 90), text = str(f, 'caption').slice(0, 1000), notes = [...f.getAll('fix').map(String), str(f, 'note')].map((x) => x.trim()).filter(Boolean).join('\n').slice(0, 3000);
+  if (!title) return { error: 'The video needs a title.', ok: false };
+  const caption = [text, AI_LINE].filter(Boolean).join('\n');
+  if (isDemo) {
+    const p = demo().posts.find((x) => x.id === postId); if (p) { p.title = title; p.caption = caption; if (notes) p.status = 'queued'; }
+    refresh(); return { error: null, ok: notes ? 'video' : 'text' };
+  }
+  const { data } = await db().from('posts').select('status,locked_by').eq('id', postId).single(), p = data as { status: string; locked_by: string | null } | null;
+  const free = !!p && (['scheduled', 'awaiting_approval', 'failed', 'rejected', 'queued'].includes(p.status) || (p.status === 'rendering' && p.locked_by === 'drawing'));
+  if (!p || !free) return { error: p?.status === 'published' ? 'It is posted already.' : 'It is being worked on right now. Try again in a few minutes.', ok: false };
+  must(await db().from('posts').update({ title, caption }).eq('id', postId).eq('status', p.status));
+  // a video that is still being made takes its words from its plan
+  const { data: row } = await db().from('worker_state').select('value').eq('key', `toon:ready:${postId}`).maybeSingle(), ready = (row as { value: { idea?: object } } | null)?.value;
+  if (ready) must(await db().from('worker_state').update({ value: { ...ready, idea: { ...ready.idea, title, caption: text } } }).eq('key', `toon:ready:${postId}`));
+  if (notes) {
+    const key = `toon:edit:${postId}`, { data: open } = await db().from('worker_state').select('value').eq('key', key).maybeSingle(), before = (open as { value: { notes?: string } } | null)?.value?.notes;
+    must(await db().from('worker_state').upsert({ key, value: { notes: [before, notes].filter(Boolean).join('\n'), at: now() }, updated_at: now() }));
+    must(await db().from('posts').update({ status: 'queued', priority: 10, error: null, locked_by: null }).eq('id', postId).eq('status', p.status));
+    await kickWorker();
+  }
+  refresh();
+  return { error: null, ok: notes ? 'video' : 'text' };
+}
+
 /** Turns the reviewer on or off for a channel. Off: finished videos go straight to the queue, unchecked. */
 export async function setReviewer(channelId: string, enabled: boolean) {
   await guard();
