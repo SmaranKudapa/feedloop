@@ -88,6 +88,27 @@ def _shade(I, Z, NB, col, dk, hi, P, L, F, fog, f0, f1, fk, out, K1):
                 u = min(1., max(0., (nl - P[i, 0]) / (P[i, 1] - P[i, 0]))); k1 = u * u * (3 - 2 * u); u = min(1., max(0., (nl - P[i, 2]) / (P[i, 3] - P[i, 2]))); k2 = u * u * (3 - 2 * u) * P[i, 4]; u = min(1., max(0., (nl - .90) / .04)); sp = u * u * (3 - 2 * u) * P[i, 5] * .55
             g = min(1., max(0., (Z[y, x] - f0) / (f1 - f0))); g = g * (2 - g) * fk * P[i, 7]; K1[y, x] = k1
             for j in range(3): v = dk[i, j] * (1 - k1) + (col[i, j] * (1 - k2) + hi[i, j] * k2) * k1; v = v * (1 - sp) + 255 * sp; out[y, x, j] = v * (1 - g) + fog[j] * g
+@njit(cache=True, fastmath=True)
+def _edges(I, G, Z, li, LC, E, lc):
+    """Marks every point where one thing stands before another, with the line strength and colour of the nearer one."""
+    h, w = I.shape
+    for y in range(h):
+        for x in range(w):
+            i = I[y, x]
+            for q in range(4):
+                yy = y + (q > 0); xx = x + (1 if q in (0, 2) else -1 if q == 3 else 0)
+                if yy >= h or xx >= w or xx < 0: continue
+                j = I[yy, xx]
+                if i == j and (i == 0 or G[y, x] == 0): continue
+                da = Z[y, x] - Z[yy, xx]; n = i if da < 0 else j
+                if n == 0: continue
+                if G[y, x] == G[yy, xx] and G[y, x] > 0:
+                    if abs(da) <= .030: continue
+                elif i == j: continue
+                k = min(li[n], min(li[i] if i > 0 else 1., li[j] if j > 0 else 1.) + .45); v = int(k * 200)
+                if v > E[y, x]: E[y, x] = v
+                if v > 0:
+                    for c in range(3): lc[y, x, c] = LC[n, c]
 
 # ---------------------------------------------------------------- shapes
 RGB = lambda h: np.array([int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
@@ -246,9 +267,8 @@ def look(tx, x, y):
     x, y = x[ok], y[ok]; i, j = x.astype(int), y.astype(int); fx, fy = (x - i)[:, None], (y - j)[:, None]; A = [(tx[j + b, i + a], (fx if a else 1 - fx) * (fy if b else 1 - fy)) for a in (0, 1) for b in (0, 1)]; al = sum(c[:, 3:] * w for c, w in A); g[ok] = np.concatenate([sum(c[:, :3] * c[:, 3:] * w for c, w in A) / (al + 1e-6), al], 1); return g
 def _lines(b, I, G, Z, A, im, al, lw):
     """Round everything, and where one thing stands before another; never over something nearer."""
-    h, w = I.shape; lnw = max(1., lw * SS * .52); li = np.array([0] + [m['line'] for m in b.mats], np.float32); E = np.zeros((h, w), np.uint8); Lm = li[I]; lc = np.zeros((h, w, 3), np.float32); LC = np.array([[0, 0, 0]] + [RGB(mix(m['col'], '#2a0f18', .62)) for m in b.mats], np.float32)
-    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        a = (slice(0, h - dy), slice(max(0, -dx), w - max(0, dx))); c_ = (slice(dy, h), slice(max(0, dx), w - max(0, -dx))); da = Z[a] - Z[c_]; Ia, Ic = I[a], I[c_]; Ga, Gc = G[a], G[c_]; same = (Ga == Gc) & (Ga > 0); near = da < 0; e = np.where(same, np.abs(da) > .030, Ia != Ic) & np.where(near, Ia > 0, Ic > 0); k_ = np.where(near, Lm[a], Lm[c_]) * e; far_l = np.minimum(np.where(Ia > 0, Lm[a], 1), np.where(Ic > 0, Lm[c_], 1)); k_ = np.minimum(k_, far_l + .45); val = (k_ * 200).astype(np.uint8); E[a] = np.maximum(E[a], val); q = val > 0; t_ = lc[a]; t_[q] = np.where(near[..., None], LC[Ia], LC[Ic])[q]
+    h, w = I.shape; lnw = max(1., lw * SS * .52); li = np.array([0] + [m['line'] for m in b.mats], np.float32); E = np.zeros((h, w), np.uint8); lc = np.zeros((h, w, 3), np.float32); LC = np.array([[0, 0, 0]] + [RGB(mix(m['col'], '#2a0f18', .62)) for m in b.mats], np.float32)
+    _edges(I, G, Z.astype(np.float32), li, LC, E, lc)
     k = int(round(lnw)); K = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * (k // 2) + 1,) * 2); Ed = cv2.dilate(E, K); lcd = cv2.dilate(lc, K); La = np.clip((Ed.astype(np.float32) / 200) * .80, 0, .85); zn = cv2.erode(np.where(A, Z, 1e9).astype(np.float32), K); La = np.where(A | (Z > zn - .02), La, 0)[..., None]
     al = np.maximum(al, La); im = np.where(A[..., None], im, lcd); return im * (1 - La) + lcd * La, al
 def world(c, cam, bodies, fog=None, sun=None, floor=0., t=0., shade=.20, col='#0c2420'):
