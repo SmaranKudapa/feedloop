@@ -7,7 +7,7 @@ import { REFERENCE, SECONDS, SOUNDS, TONES, TUNES } from '../render/studio/skit.
 
 /** Written into a new channel's own rules the first time it gets this engine and has none (formats/lifecycle.ts). The owner edits them on the dashboard. */
 export const STARTER_RULES = [
-  'Mostly animations that explain Roblox scripting, sometimes an animation that is only funny. Every skit is animated and recorded inside Roblox Studio and looks like Roblox.',
+  'Three kinds of videos: simple scripting ideas for beginners, advanced ones for people who already script, and cartoons without any scripting. Try each kind, find out which ones do well, and make more of those. Every skit is animated and recorded inside Roblox Studio and looks like Roblox.',
   'Two characters: Diggy (black suit, metal bucket with blue horns) knows how it works and is a little tired of it; Nooby (yellow, green shirt, red and brown cap) is excited and gets it wrong. Both have the owner\'s own voice.',
   'Show it, don\'t say it: the idea becomes a thing that happens (a RemoteEvent is a pipe you throw messages into). A viewer with the sound off should nearly get it.',
   'Cartoony physics and toon force: stretch, squash, hang in the air before falling, pop-out eyes, long arms, things that swell when something is inside them. Use bounce, elastic and back easing.',
@@ -21,7 +21,7 @@ export const STARTER_RULES = [
 ];
 
 export const TEACHING = `HOW A SKIT TEACHES
-- ONE idea. Somebody who has opened Studio twice understands it, and can say it back afterwards in one sentence.
+- ONE idea. The viewer this skit is for (see KIND) understands it, and can say it back afterwards in one sentence.
 - Find the machine: what does this idea look like as a real object that DOES it? RemoteEvent = a pipe between two places. Anchored = a part that ignores gravity until you untick it. A loop without a wait = a treadmill that never lets go. leaderstats = a scoreboard the server writes on. The whole skit is that one object, and it behaves exactly like the real thing: what you can do wrong with the code goes wrong with the object. If the object only decorates the words, it is the wrong object.
 - Start from something Nooby wants or just did, in his words. Never from a definition. The name of the thing (RemoteEvent, Debounce) is said once, when we already see it.
 - Right, then wrong or wrong, then right: Nooby misuses it and the consequence is physical, big and funny. That is the lesson people remember, and usually the punchline.

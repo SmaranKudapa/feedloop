@@ -2,12 +2,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RenderResult } from '../render.js';
+import type { Kind } from '../../studio/kinds.js';
 import type { SimSpec } from '../types.js';
 import { luauTools, sh, studioPython, type Film } from './skit.js';
 
 /** Bump when the kit, the sound, the voices or the lettering changes (formats/index.ts RENDER_VERSIONS). */
 export const STUDIO_VERSION = 'studio-live-1';
-export interface StudioPlan { film: Film; take?: string; voices?: string; match?: Record<string, { match: number; heard: string }> }
+export interface StudioPlan { kind?: Kind; film: Film; take?: string; voices?: string; match?: Record<string, { match: number; heard: string }> }
 
 /** `take` = the joined recording, `voices` = the folder with the lines: both are put there by studio/record.ts right before this. */
 export async function renderStudio(spec: SimSpec, outDir: string, _o: unknown = {}): Promise<RenderResult> {

@@ -36,7 +36,7 @@ export const FORMATS: FormatInfo[] = [
   { id: 'studio_bug', family: 'studio', label: 'What went wrong?', pitch: 'Nooby\'s game breaks in a spectacular way, and one line of code is why.', tags: ['v1', 'studio'] },
   { id: 'studio_versus', family: 'studio', label: 'This or that', pitch: 'Two things beginners mix up, as two rival machines side by side.', tags: ['v1', 'studio'] },
   { id: 'studio_make', family: 'studio', label: 'How to make it', pitch: 'One mechanic people want, built in three cartoon steps with the code that does it.', tags: ['v1', 'studio'] },
-  { id: 'studio_story', family: 'studio', label: 'Roblox life', pitch: 'A cartoon without a lesson: something every Roblox player or developer knows, taken much too far.', tags: ['v1', 'studio', 'story'] },
+  { id: 'studio_story', family: 'studio', label: 'Roblox life', pitch: 'A cartoon without a lesson and without scripting: something every Roblox player knows, or a funny story in that world, taken much too far.', tags: ['v1', 'studio', 'story'] },
   { id: 'toon_tv', family: 'toon', label: 'Comic TV episode', pitch: 'Flipping through TV channels from other dimensions: three absurd worlds where the impossible is completely normal, each a different kind of show.', tags: ['v1', 'toon'] },
   { id: 'katha_film', family: 'katha', label: 'Katha film', pitch: 'One old tale as a fast, wordless one-minute film: grand poses, a moving camera, drawn sounds, impact frames and South Indian drums.', tags: ['v1', 'katha'] },
   { id: 'moo_news', family: 'news', label: 'Moo News episode', pitch: 'A true story that sounds impossible, from the news or from history, told as a skit, then revealed as true.', tags: ['v1', 'news'] },
