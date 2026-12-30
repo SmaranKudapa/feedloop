@@ -1,5 +1,6 @@
 /** Renders a Moo News plan: narration (Qwen3-TTS, acted line by line), the 3D stage in headless Chrome, sound, and one MP4. */
 import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -54,13 +55,28 @@ export const newsPython = () => (python ??= (async () => {
 
 /** A line without a tone of its own (older plans) is said the way its part of the episode usually is. */
 const toneOf = (s: Shot) => s.tone || ({ story: 'plain, matter-of-fact, a little amused', reveal: 'firm and clear, like a news anchor who still can\'t believe it', explain: 'warm and plain', ending: 'dry and flat, dead serious' } as const)[s.part];
-/** Speaks every line; returns one voice per shot (null = nothing is said). */
-async function speak(plan: NewsPlan, dir: string): Promise<{ voices: (LineVoice | null)[]; wav: (i: number) => string }> {
-  const py = await newsPython(); mkdirSync(dir, { recursive: true }); const job = join(dir, 'job.json');
-  writeFileSync(job, JSON.stringify({ voice: NEWS_VOICE, lines: plan.shots.map((s) => ({ text: spoken(s.say), tone: toneOf(s), speed: s.speed, cut: s.cut, sounds: Object.fromEntries((plan.say_as ?? []).map((x) => [x.word, x.like])) })) }));
+/** One spoken line, saved with the video: a change to another line must not change how this one sounds. */
+interface Take extends LineVoice { key: string; flac: string }
+interface Said { text: string; tone: string; speed?: number; cut?: boolean; sounds: Record<string, string>; seed: number }
+const takeKey = (l: Said) => createHash('sha1').update(JSON.stringify([NEWS_VOICE, l.text, l.tone, l.speed ?? 1.08, !!l.cut, Object.entries(l.sounds).filter(([w]) => l.text.toLowerCase().includes(w.toLowerCase()))])).digest('hex');
+async function savedTakes(url?: string): Promise<Take[]> { if (!url) return []; try { const r = await fetch(url); return r.ok ? ((await r.json()) as { lines: Take[] }).lines ?? [] : []; } catch { return []; } }
+/** Where the takes of a finished render are (producer.ts keeps them until the video is posted). */
+export const TAKES = 'voice/takes.json';
+/**
+ * Speaks every line; returns one voice per shot (null = nothing is said). Lines that are the same as in `had` (words, tone, speed, cut) keep
+ * their recording. Without a recording (older videos) the seed is the line's old number (`from`), which gives the same reading again.
+ */
+async function speak(plan: NewsPlan, dir: string, had: Take[] = [], from?: (number | null)[]): Promise<{ voices: (LineVoice | null)[]; wav: (i: number) => string }> {
+  mkdirSync(dir, { recursive: true }); const job = join(dir, 'job.json');
+  const all: Said[] = plan.shots.map((s, i) => ({ text: spoken(s.say), tone: toneOf(s), speed: s.speed, cut: s.cut, sounds: Object.fromEntries((plan.say_as ?? []).map((x) => [x.word, x.like])), seed: from?.[i] ?? i })), file = (i: number) => join(dir, `line-${i}.wav`), kept = new Map<number, Take>();
+  for (const [i, l] of all.entries()) { const t = l.text && had.find((x) => x.key === takeKey(l) && ![...kept.values()].includes(x)); if (!t) continue; writeFileSync(`${file(i)}.flac`, Buffer.from(t.flac, 'base64')); await ff(['-loglevel', 'error', '-i', `${file(i)}.flac`, '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'pcm_s16le', file(i)]); kept.set(i, t); }
+  const pack = async (lines: LineVoice[]) => { const out: Take[] = []; for (const [i, l] of lines.entries()) { if (!l.words.length) continue; if (kept.has(i)) { out.push(kept.get(i)!); continue; } await ff(['-loglevel', 'error', '-i', file(i), '-c:a', 'flac', '-compression_level', '12', `${file(i)}.flac`]); out.push({ dur: l.dur, cutAt: l.cutAt, words: l.words, key: takeKey(all[i]), flac: readFileSync(`${file(i)}.flac`).toString('base64') }); } writeFileSync(join(dir, 'takes.json'), JSON.stringify({ lines: out })); return { voices: lines.map((l) => (l.words.length ? l : null)), wav: file }; };
+  if (all.every((l, i) => !l.text || kept.has(i))) return pack(all.map((_, i) => kept.get(i) ?? { dur: 0, words: [] })); // nothing new is said: the voice isn't even loaded
+  const py = await newsPython();
+  writeFileSync(job, JSON.stringify({ voice: NEWS_VOICE, lines: all.map((l, i) => (kept.has(i) ? { ...l, text: '' } : l)) }));
   const out = await new Promise<string>((res, rej) => execFile(py, [join(ROOT, 'scripts/tts_moo.py'), job, dir], { timeout: 40 * 60_000, maxBuffer: 1 << 25, env: { ...process.env, HF_HOME: join(homedir(), 'moo-models') } }, (e, o, err) => (e ? rej(new Error(`Narration failed: ${e.message}\n${String(err).slice(-800)}`)) : res(o))));
   const r = JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? '{}'); if (!r.lines) throw new Error('Narration failed: no timing output');
-  return { voices: r.lines.map((l: LineVoice) => (l.words.length ? l : null)), wav: (i) => join(dir, `line-${i}.wav`) };
+  return pack(r.lines.map((l: LineVoice, i: number) => kept.get(i) ?? l));
 }
 const ff = (args: string[]) => new Promise<string>((res, rej) => execFile('ffmpeg', ['-hide_banner', '-y', ...args], { timeout: 10 * 60_000, maxBuffer: 1 << 26 }, (e, _o, err) => (e ? rej(new Error(String(err).slice(-800))) : res(String(err)))));
 
@@ -73,11 +89,11 @@ export async function measure(page: Page): Promise<{ framed: number; clear: numb
   const notes = [...hard.map((j) => `shot ${j.shots.map((i) => i + 1).join(', ')}: the joke "${j.kind}" depends on seeing "${j.id}", and it is big and uncovered for only ${j.secs.toFixed(1)} s. Zoom in on it (cam.zoom) on the word that matters, and keep it there for a second`), ...m.flatMap((x, i) => [...(x.framed < 1 ? [`shot ${i + 1}: who the camera is on is not in the picture`] : []), ...(x.hits.length ? [`shot ${i + 1}: ${x.hits.join(', ')} stand inside each other; move them apart`] : []), ...x.lost.map((l) => `shot ${i + 1}: the line says ${l}, but it can't be seen; get it into the picture (cam.on, place) or change the line`), ...x.air.map((l) => `shot ${i + 1}: ${l}. Stand it on something, build it in one piece, or let someone hold it (grab)`)])];
   return { obvious: jokes.length ? 1 - hard.length / jokes.length : 1, grounded: 1 - m.filter((x) => x.air.length).length / Math.max(1, m.length), framed: m.reduce((a, x) => a + x.framed, 0) / Math.max(1, m.length), clear: m.reduce((a, x) => a + x.clear, 0) / Math.max(1, m.length), shown: 1 - m.reduce((a, x) => a + x.lost.length, 0) / Math.max(1, m.reduce((a, x) => a + x.named, 0)), notes };
 }
-/** One picture per shot (two for shots where things happen), with estimated timing: the planner looks at this before anything is rendered. */
-export async function preview(plan: NewsPlan, dir: string): Promise<{ sheets: string[]; notes: string[]; duration: number }> {
+/** One picture per shot (two for shots where things happen), with estimated timing: the planner looks at this before anything is rendered. `only`: just these shots (from 0). */
+export async function preview(plan: NewsPlan, dir: string, only?: number[]): Promise<{ sheets: string[]; notes: string[]; duration: number }> {
   mkdirSync(dir, { recursive: true }); const r = timeline(plan, plan.shots.map((s) => (s.say ? guessVoice(s.say, s.speed) : null))), st = await openStage(r);
   try {
-    const { notes } = await measure(st.page); r.shots.forEach((s, i) => { for (const a of s.acts) if (VOCAB.toons.includes(a.do) && a.t + a.dur > s.t1 + 0.1) notes.push(`shot ${i + 1}: "${a.do}" is cut off ${(a.t + a.dur - s.t1).toFixed(1)} s before it is done; start it earlier or give it a shorter dur`); }); const files: string[] = []; for (const [i, s] of r.shots.entries()) for (const k of s.acts.length > 1 ? [0.25, 0.85] : [0.6]) { const f = join(dir, `p-${String(files.length).padStart(3, '0')}.jpg`); writeFileSync(f, await frame(st.page, s.t0 + (s.t1 - s.t0) * k, 0.8)); files.push(f); void i; }
+    const { notes } = await measure(st.page); r.shots.forEach((s, i) => { for (const a of s.acts) if (VOCAB.toons.includes(a.do) && a.t + a.dur > s.t1 + 0.1) notes.push(`shot ${i + 1}: "${a.do}" is cut off ${(a.t + a.dur - s.t1).toFixed(1)} s before it is done; start it earlier or give it a shorter dur`); }); const files: string[] = []; for (const [i, s] of r.shots.entries()) if (!only || only.includes(i)) for (const k of s.acts.length > 1 ? [0.25, 0.85] : [0.6]) { const f = join(dir, `p-${String(files.length).padStart(3, '0')}.jpg`); writeFileSync(f, await frame(st.page, s.t0 + (s.t1 - s.t0) * k, 0.8)); files.push(f); void i; }
     const sheets: string[] = []; for (let a = 0; a < files.length; a += 12) { const out = join(dir, `sheet-${a}.png`), n = Math.min(12, files.length - a); await ff(['-loglevel', 'error', '-start_number', String(a), '-i', join(dir, 'p-%03d.jpg'), '-frames:v', '1', '-vf', `scale=300:-1,tile=6x${Math.ceil(n / 6)}:padding=6:color=white:nb_frames=${n}`, out]); sheets.push(`data:image/png;base64,${readFileSync(out).toString('base64')}`); }
     return { sheets, notes, duration: r.duration };
   } finally { await st.close(); }
@@ -85,7 +101,7 @@ export async function preview(plan: NewsPlan, dir: string): Promise<{ sheets: st
 
 export async function renderNews(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   const { plan } = check((spec.custom as any)?.news); if (!plan.shots.length) throw new Error('This Moo News plan has no shots'); mkdirSync(outDir, { recursive: true });
-  const { voices, wav } = await speak(plan, join(outDir, 'voice')), r = timeline(plan, voices), raw = join(outDir, 'mix.wav'), silent = join(outDir, 'silent.mp4'), videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png');
+  const { voices, wav } = await speak(plan, join(outDir, 'voice'), await savedTakes((spec.custom as any)?.voice), (spec.custom as any)?.from), r = timeline(plan, voices), raw = join(outDir, 'mix.wav'), silent = join(outDir, 'silent.mp4'), videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png');
   const spokenFor = r.voice.reduce((m, v) => m + (v.until ?? voices[v.line]!.dur), 0) / Math.max(1, r.duration); writeMix(r, wav, raw); const st = await openStage(r); let qa: Awaited<ReturnType<typeof measure>>;
   try {
     qa = await measure(st.page); const n = Math.ceil(r.duration * FPS), hot = r.shots.find((s) => s.fx.length) ?? r.shots[Math.min(1, r.shots.length - 1)], thumbT = Math.min(hot.t1 - 0.05, hot.t0 + 0.45);

@@ -390,6 +390,10 @@ export async function editComic(postId: string, _: unknown, f: FormData): Promis
   await guard();
   const title = str(f, 'title').slice(0, 90), text = str(f, 'caption').slice(0, 1000), notes = [...f.getAll('fix').map(String), str(f, 'note')].map((x) => x.trim()).filter(Boolean).join('\n').slice(0, 3000);
   if (!title) return { error: 'The video needs a title.', ok: false };
+  if (!isDemo) {
+    const { data: t } = await db().from('posts').select('template:spec->>template').eq('id', postId).single();
+    if ((t as { template: string | null } | null)?.template === NEWS) return editNews(postId, title, text, notes);
+  }
   const caption = [text, AI_LINE].filter(Boolean).join('\n');
   if (isDemo) {
     const p = demo().posts.find((x) => x.id === postId); if (p) { p.title = title; p.caption = caption; if (notes) p.status = 'queued'; }
@@ -406,6 +410,32 @@ export async function editComic(postId: string, _: unknown, f: FormData): Promis
     const key = `toon:edit:${postId}`, { data: open } = await db().from('worker_state').select('value').eq('key', key).maybeSingle(), before = (open as { value: { notes?: string } } | null)?.value?.notes;
     must(await db().from('worker_state').upsert({ key, value: { notes: [before, notes].filter(Boolean).join('\n'), at: now() }, updated_at: now() }));
     must(await db().from('posts').update({ status: 'queued', priority: 10, error: null, locked_by: null }).eq('id', postId).eq('status', p.status));
+    await kickWorker();
+  }
+  refresh();
+  return { error: null, ok: notes ? 'video' : 'text' };
+}
+
+const NEWS = 'moo_news';
+/**
+ * The same panel for a Moo News video. The note waits in worker_state "news:edit:<post id>" (worker/src/news/edits.ts); the video, its time and
+ * its plan stay on the post until the new one is ready.
+ */
+async function editNews(postId: string, title: string, caption: string, notes: string): Promise<{ error: string | null; ok: false | 'text' | 'video' }> {
+  const { data } = await db().from('posts').select('status,video_url,cast:spec->custom->news->cast,first:spec->custom->news->shots->0->cast').eq('id', postId).single();
+  const p = data as { status: string; video_url: string | null; cast: unknown[] | null; first: unknown[] | null } | null;
+  if (!p?.video_url || !['scheduled', 'awaiting_approval', 'failed', 'rejected', 'queued'].includes(p.status)) return { error: p?.status === 'published' ? 'It is posted already.' : p?.status === 'publishing' ? 'It is being posted right now.' : 'It is being worked on right now. Try again in a few minutes.', ok: false };
+  if (notes && !(p.cast?.length && p.first)) return { error: 'This video was made by hand, so only its title and caption can be changed.', ok: false };
+  // only if it hasn't started going out in the meantime
+  const text = must(await db().from('posts').update({ title, caption }).eq('id', postId).eq('status', p.status).select('id')) as { id: string }[];
+  if (!text.length) return { error: 'It is being posted right now.', ok: false };
+  const key = `news:edit:${postId}`, { data: row } = await db().from('worker_state').select('value').eq('key', key).maybeSingle();
+  // a change that is still waiting: his words count for the new video, and for the old one if that comes back
+  const open = (row as { value: { notes: string; was?: string; before?: object; ready?: object } } | null)?.value;
+  if (open || notes) must(await db().from('worker_state').upsert({ key, value: { ...open, ...(open?.before ? { before: { ...open.before, title, caption } } : {}), ...(open?.ready ? { ready: { ...open.ready, title, caption } } : {}), was: open?.was ?? p.status, notes: [open?.notes, notes].filter(Boolean).join('\n'), at: now() }, updated_at: now() }).select('key'));
+  if (notes) {
+    const moved = must(await db().from('posts').update({ status: 'queued', priority: 10, error: null, locked_by: null }).eq('id', postId).eq('status', p.status).select('id')) as { id: string }[];
+    if (!moved.length) { if (!open) await db().from('worker_state').delete().eq('key', key); return { error: 'It is being posted right now.', ok: false }; }
     await kickWorker();
   }
   refresh();

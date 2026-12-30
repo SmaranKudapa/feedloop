@@ -57,6 +57,7 @@ export function awake(channel: Channel, at: Date | number): boolean {
   const h = +new Intl.DateTimeFormat('en-US', { timeZone: channel.timezone, hourCycle: 'h23', hour: '2-digit' }).format(new Date(at));
   return h >= from && h < to;
 }
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 async function isPaid(channel: Channel, postId?: string): Promise<boolean> {
   if ((channel.style as any)?.format_family !== 'clips' || !postId) return false;
   const { data } = await db.from('posts').select('spec').eq('id', postId).maybeSingle();
@@ -66,8 +67,10 @@ async function isPaid(channel: Channel, postId?: string): Promise<boolean> {
 /** Next free posting slot from the channel's post_times (in its own time zone). For a series episode
  *  (`post.series_id`), days that already have an episode of that series are skipped. */
 export async function nextSlot(channel: Channel, post?: { id?: string; series_id?: string | null }): Promise<Date> {
+  // Moo News: a video that is being changed keeps its time, so nothing else takes it
+  const held = (channel.style as any)?.format_family === 'news' ? ['queued', 'ideating', 'rendering'] : [];
   const { data } = await db.from('posts').select('scheduled_for').eq('channel_id', channel.id)
-    .in('status', ['scheduled', 'publishing', 'published']).gte('scheduled_for', new Date(Date.now() - 86400_000).toISOString());
+    .in('status', ['scheduled', 'publishing', 'published', ...held]).neq('id', held.length && post?.id ? post.id : NOBODY).gte('scheduled_for', new Date(Date.now() - 86400_000).toISOString());
   const taken = (data ?? []).map((r: any) => new Date(r.scheduled_for).getTime());
   const busyDays = post?.series_id ? await seriesDays(channel, post.series_id, post.id) : new Set<string>();
   const paid = await isPaid(channel, post?.id);

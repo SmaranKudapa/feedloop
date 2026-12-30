@@ -1,7 +1,7 @@
 import { forgetDrawn, isDrawPause } from '../render/toon/remote.js';
 import { dropPlan, keepPlan } from '../toon/store.js';
 import { fixStory } from './fixer.js';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
 import { db, must, Run, type Channel, type Post } from '../db.js';
@@ -14,6 +14,8 @@ import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { askedFor, forgetFilm, keptSlot, undoEdit } from '../katha/edits.js';
 import { keepDrawings } from '../katha/store.js';
+import { forgetNewsEdit, newsEdit, undoNewsEdit } from '../news/edits.js';
+import { TAKES } from '../render/news/render.js';
 import { forgetTake, isStudioWait } from '../studio/record.js';
 import { prepareMath, recordMath } from '../math/store.js';
 import { handOver } from '../ithihasa/film.js';
@@ -151,7 +153,7 @@ export async function produce(channel: Channel, post: Post) {
       let verdict;
       if (off) verdict = { pass: true, score: 0, summary: 'Not reviewed (the reviewer is off for this channel).', issues: [] as Awaited<ReturnType<typeof reviewVideo>>['issues'], violated: [] as Awaited<ReturnType<typeof reviewVideo>>['violated'], fix: '' };
       else try {
-        verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, qa: res.qa ?? [], spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id, asked: isKatha(spec) ? await askedFor(post.id) : undefined });
+        verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, qa: res.qa ?? [], spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id, asked: isKatha(spec) ? await askedFor(post.id) : isNews(spec) ? (await newsEdit(post.id))?.asked : undefined });
       } catch (e) {
         // reviewer unavailable (e.g. AI limit): don't post unreviewed videos; retry the whole post later
         await rv.fail(e);
@@ -159,7 +161,7 @@ export async function produce(channel: Channel, post: Post) {
         throw new Error(`Review unavailable: ${e instanceof Error ? e.message : e}`);
       }
       // the owner watched the last version and said what to change: the reviewer still looks, but doesn't overrule them
-      const edited = isToon(spec) && !!(spec.custom as any).edited;
+      const edited = (isToon(spec) || isNews(spec)) && !!(spec.custom as any).edited;
       if (edited && !verdict.pass) verdict = { ...verdict, pass: true };
       const added = off || edited ? 0 : await recordLessons(channel, spec.template, verdict.violated, verdict.issues.map((i) => ({ rule: i.rule, applies_to: i.applies_to, example: i.problem, fix_in: i.fix_in, severity: i.severity })));
       const detail = { score: verdict.score, summary: verdict.summary, issues: verdict.issues, broke_lessons: verdict.violated.map((l) => l.rule), fix: verdict.fix || undefined, new_lessons: added };
@@ -173,10 +175,13 @@ export async function produce(channel: Channel, post: Post) {
         const { data: link } = await db.from('posts').select('series_id').eq('id', post.id).single();
         const sid = (link as any)?.series_id ?? null;
         const nowOk = post.post_now && (!sid || !(await seriesDays(channel, sid, post.id)).has(localDay(Date.now(), channel.timezone)));
-        const scheduled_for = (isKatha(spec) && !nowOk && await keptSlot(channel, post.id)) || (edited && !nowOk && await sameSlot(channel, post)) || (nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString());
-        must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => edited || i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        const scheduled_for = (isKatha(spec) && !nowOk && await keptSlot(channel, post.id)) || (edited && !nowOk && await sameSlot(channel, post, isNews(spec))) || (nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString());
+        // Moo News: the spoken lines stay with the video, so changing one line later doesn't change how the others sound
+        const takes = join(dir, TAKES), news = isNews(spec) ? { spec: { ...spec, custom: { ...(spec.custom as any), edited: undefined, from: undefined, voice: existsSync(takes) ? await upload(takes, `voice/${post.id}-${stamp}.json`, 'application/json', meta) : undefined } }, error: edited ? (await newsEdit(post.id))?.left.join(' ').slice(0, 600) || null : null } : {};
+        must(await db.from('posts').update({ ...news, status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => edited || i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
         if (isToon(spec)) { await dropPlan(post.id); await forgetDrawn((spec.custom as any).toon); }
         if (isKatha(spec)) { await keepDrawings(channel, spec).catch((e) => rv.log(`Couldn't keep the film's drawings: ${e instanceof Error ? e.message : e}`, 'warn')); await forgetFilm(post.id); }
+        if (isNews(spec) && edited) await forgetNewsEdit(post.id);
         if (isStudio(spec)) await forgetTake(post.id).catch(() => {});
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
         await rv.ok(`${off ? 'Queued without a review (the reviewer is off for this channel).' : `Approved (${verdict.score}/10): ${verdict.summary}`} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
@@ -234,14 +239,16 @@ export async function produce(channel: Channel, post: Post) {
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
 }
 
-/** The time a comic TV video the owner changed had before, when that hasn't passed and nothing else took it. */
-async function sameSlot(channel: Channel, post: Post): Promise<string | null> {
-  const at = post.scheduled_for; if (!at || Date.parse(at) < Date.now() + 5 * 60_000) return null;
+/** The time a video the owner changed had before, when that hasn't passed and nothing else took it. `late`: when it passed while the change was made, it goes out right away. */
+async function sameSlot(channel: Channel, post: Post, late = false): Promise<string | null> {
+  const at = post.scheduled_for; if (!at) return null;
+  if (Date.parse(at) < Date.now() + 5 * 60_000) return late ? new Date().toISOString() : null;
   const { data } = await db.from('posts').select('id').eq('channel_id', channel.id).neq('id', post.id).in('status', ['scheduled', 'publishing', 'published']).eq('scheduled_for', at).limit(1);
   return data?.length ? null : new Date(at).toISOString();
 }
 
 const isStudio = (spec: SimSpec) => getFormat(spec.template)?.family === STUDIO_FAMILY;
+const isNews = (spec: SimSpec) => getFormat(spec.template)?.family === NEWS_FAMILY;
 const isToon = (spec: SimSpec) => getFormat(spec.template)?.family === TOON_FAMILY;
 const isKatha = (spec: SimSpec) => getFormat(spec.template)?.family === KATHA_FAMILY;
 const isMath = (spec: SimSpec) => getFormat(spec.template)?.family === MATH_FAMILY;
