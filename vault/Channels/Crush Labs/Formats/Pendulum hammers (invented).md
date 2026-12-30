@@ -31,6 +31,6 @@ END: At about 125% overstuff the ring bulges, reddens, and explodes instantly, u
 
 HERO MODE (optional): The hero ball is larger, with a bright white halo and outline, in a colour that no generation ball uses (hot white-gold). The tagline under the arena names it without naming a colour. If the hero is crushed, it freezes with a flash and a ring pulse, and the counter shows it. Otherwise it is visibly alive, glowing, at the explosion.
 
-HOOK QUESTION: 'How many swings until it explodes?' or 'Can one ball dodge the hammers?'
+HOOK QUESTION: 'How many balls until it explodes?' or 'Can one ball dodge the hammers?'
 
 [Test render](https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/formats/pendulum_hammers.mp4)

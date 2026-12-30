@@ -16,7 +16,7 @@ Makes comedy shorts that flip through made-up TV channels in a comic-book 3D loo
 - **Channel numbers.** Used once, ever: `freshNumbers()` in `store.ts` keeps the ones that were taken (`worker_state` `toon:numbers:<channel id>`) and swaps a used one.
 - **The voices.** Qwen3-TTS VoiceDesign (free, Apache 2.0): a character is a description of a voice, every line has an acting note. A character speaks all their lines in one performance, which is then cut into lines, so they always sound like the same person. The words are heard back and checked, a voice that comes out far too high or low for its description is made again, and long breaths are cut.
 - **The sound.** `sound.py` makes every effect and all the music itself: nothing to license.
-- **Time.** On GitHub's free runner a finished plan takes roughly 45 to 60 minutes to voice and render.
+- **Time.** Too much for the worker's own machine (it hit the 140 minute limit on Dec 30, 2026). The worker hands a finished plan to other jobs of the same run: voices on one machine, pictures on eight, then one joins them (`worker/src/render/toon/remote.ts`, jobs `toon-*` in `worker.yml`). The other channels go on meanwhile, and a later hourly run picks the video up and reviews it. A finished plan is kept until its video passed or was dropped.
 - **Safety.** The shots' code runs without any keys and may only use the stage's tools (`check()` in `stage.py`).
 - **File size.** Kept under 50 MB (Supabase's free storage takes no bigger file).
 - **Fonts.** Bangers (Open Font License) and Luckiest Guy (Apache 2.0); name cards also use DejaVu.

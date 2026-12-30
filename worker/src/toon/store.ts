@@ -38,6 +38,10 @@ type Script = Omit<Episode, 'shots'> & { shots: Omit<ToonShot, 'code'>[]; video_
 interface State { bits?: Bit[]; pick?: Pick3; script?: Script; punched?: boolean; code?: Record<string, string>; helpers?: string; seen?: string[]; watched?: number; at?: string }
 
 const key = (post: Post) => `toon:post:${post.id}`;
+/** A finished plan is kept until its video passed or was dropped, so an episode is never written twice because its drawing took several runs. */
+const readyKey = (postId: string) => `toon:ready:${postId}`;
+export const keepPlan = (postId: string, idea: Omit<Idea, 'spec'>, ep: Episode) => write(readyKey(postId), { idea: { ...idea, spec: undefined }, ep });
+export const dropPlan = async (postId: string) => { await db.from('worker_state').delete().eq('key', readyKey(postId)); };
 const read = async <T,>(k: string): Promise<T | null> => ((await db.from('worker_state').select('value').eq('key', k).maybeSingle()).data as any)?.value ?? null;
 const write = async (k: string, value: unknown) => { const { error } = await db.from('worker_state').upsert({ key: k, value, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't save the episode's progress: ${error.message}`); };
 
@@ -79,6 +83,7 @@ export async function planToon(channel: Channel, post: Post, run: Run, redo?: { 
   const eng = () => `${tools()}\n\n${example}`;
 
   if (redo) return repair(redo);
+  const ready = await read<{ idea: Omit<Idea, 'spec'>; ep: Episode }>(readyKey(post.id)); if (ready?.ep?.shots?.length) return pack(ready.idea, tidy(ready.ep));
 
   // ---- 1. many bits, then a comedian who is hard to please
   if (!st.bits) {

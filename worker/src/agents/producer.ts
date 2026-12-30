@@ -1,3 +1,5 @@
+import { forgetDrawn, isDrawPause } from '../render/toon/remote.js';
+import { dropPlan, keepPlan } from '../toon/store.js';
 import { fixStory } from './fixer.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -87,8 +89,10 @@ export async function produce(channel: Channel, post: Post) {
   let attempt = (prior ?? 0);
   const turnedDown: string[] = []; // one line per try: why it wasn't good enough
 
-  for (let tries = 0; tries < MAX_ATTEMPTS; tries++) {
+  // comic TV is drawn on other machines, over several runs: the tries of earlier runs count
+  for (let tries = isToon(spec) ? Math.min(prior ?? 0, MAX_ATTEMPTS - 1) : 0; tries < MAX_ATTEMPTS; tries++) {
     attempt++;
+    if (isToon(spec)) await keepPlan(post.id, idea, (spec.custom as any).toon);
     must(await db.from('posts').update({
       status: 'rendering', title: (spec.custom as any)?.title ?? idea.title, hook: spec.hook, caption: captionFor(idea.caption, spec), hashtags: idea.hashtags,
       idea: { concept: idea.concept, why_viral: idea.why_viral, voiceover: idea.voiceover, format: spec.template, theme: idea.theme, tags: idea.tags }, spec: refreshable(spec.template) ? { ...spec, ending: renderVersion(spec.template) } : spec, predicted_score: idea.predicted_score,
@@ -155,6 +159,7 @@ export async function produce(channel: Channel, post: Post) {
         const nowOk = post.post_now && (!sid || !(await seriesDays(channel, sid, post.id)).has(localDay(Date.now(), channel.timezone)));
         const scheduled_for = nowOk ? new Date().toISOString() : (await nextSlot(channel, { id: post.id, series_id: sid })).toISOString();
         must(await db.from('posts').update({ status: 'scheduled', video_url, thumbnail_url, scheduled_for, locked_by: null, reviewed_at: new Date().toISOString(), review: off ? null : { score: verdict.score, summary: verdict.summary, minor: verdict.issues.filter((i) => i.severity === 'minor').map((i) => i.problem), attempts: attempt } }).eq('id', post.id));
+        if (isToon(spec)) { await dropPlan(post.id); await forgetDrawn((spec.custom as any).toon); }
         if (isKatha(spec)) await keepDrawings(channel, spec).catch((e) => rv.log(`Couldn't keep the film's drawings: ${e instanceof Error ? e.message : e}`, 'warn'));
         if (isStudio(spec)) await forgetTake(post.id).catch(() => {});
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
@@ -168,6 +173,7 @@ export async function produce(channel: Channel, post: Post) {
       const ithumb = await upload(res.thumbPath, `iterations/${post.id}/${istamp}.png`, 'image/png', meta);
       const { count: prior } = await db.from('post_iterations').select('id', { count: 'exact', head: true }).eq('post_id', post.id);
       await db.from('post_iterations').insert({ post_id: post.id, attempt: (prior ?? 0) + 1, video_url: ivid, thumbnail_url: ithumb, spec, score: verdict.score, issues: verdict.issues });
+      if (isToon(spec)) await forgetDrawn((spec.custom as any).toon);
       const blockers = verdict.issues.filter((i) => i.severity === 'blocker');
       turnedDown.push(`Try ${tries + 1}, ${objections(verdict)}`);
       // only engine problems (drawing/camera/physics)? A new plan can't fix those: one re-roll, then stop
@@ -194,7 +200,8 @@ export async function produce(channel: Channel, post: Post) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (isStudioWait(e)) { if ((e as any).fromRender) await run.ok(`The recording was broken. ${msg}`); throw e; } // fixed, and waiting to be recorded again
-      if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
+      if (isDrawPause(e)) await run.ok(msg).catch(() => {});
+      else if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
       else if (!/^Review unavailable/.test(msg)) {
         const storage = /storage|bucket|upload|413|payload/i.test(msg);
         void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
@@ -205,6 +212,7 @@ export async function produce(channel: Channel, post: Post) {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+  if (isToon(spec)) await dropPlan(post.id);
   // the first words are how the morning summary (digest.ts) and self-repair (engine-repair.ts) recognise a dropped video
   must(await db.from('posts').update({ status: 'failed', locked_by: null, error: `Didn't pass review after ${turnedDown.length} tries. ${turnedDown.join(' | ')}` }).eq('id', post.id));
 }

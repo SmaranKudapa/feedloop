@@ -9,7 +9,7 @@ import type { Channel } from './types';
  * worker/src/cleanup.ts and worker/src/formats/lifecycle.ts.
  */
 const H = 3600_000;
-const EVERY = { scout: 6 * H, analyst: 3 * H, strategist: 24 * H, cleanup: 6 * H }; // SCOUT/ANALYZE/STRATEGIZE_EVERY_HOURS defaults
+const EVERY = { scout: 6 * H, analyst: 3 * H, strategist: 24 * H, cleanup: 2 * H }; // SCOUT/ANALYZE/STRATEGIZE_EVERY_HOURS defaults
 const INVENT_WEEKLY = 7 * 24 * H, MAX_EXPERIMENTS = 2, MIN_LIVE_FORMATS = 4;
 // an agent's clock is checked a minute or so into a run, so a run starting just before it's due still counts
 const SLACK = 60_000;
@@ -21,7 +21,7 @@ export type AgentSchedule = { scout?: NextRun; analyst?: NextRun; strategist?: N
 export async function getAgentSchedule(channel: Channel): Promise<AgentSchedule> {
   if (isDemo) {
     const t = (h: number) => new Date(Math.ceil((Date.now() + h * H) / H) * H).toISOString();
-    return { scout: { at: t(2), note: 'Every 6 hours' }, analyst: { at: t(1), note: 'Every 3 hours' }, strategist: { at: t(14), note: 'Once a day' }, inventor: { at: t(86), note: 'Weekly experiment' }, cleanup: { at: t(4), note: 'Every 6 hours' } };
+    return { scout: { at: t(2), note: 'Every 6 hours' }, analyst: { at: t(1), note: 'Every 3 hours' }, strategist: { at: t(14), note: 'Once a day' }, inventor: { at: t(86), note: 'Weekly experiment' }, cleanup: { at: t(1), note: 'Every 2 hours' } };
   }
   const last = async (agent: string) => {
     const { data } = await db().from('agent_runs').select('started_at').eq('agent', agent).eq('channel_id', channel.id).order('started_at', { ascending: false }).limit(1).maybeSingle();
@@ -46,7 +46,7 @@ export async function getAgentSchedule(channel: Channel): Promise<AgentSchedule>
   };
 
   const cleanupAt = new Date((st.data as { value?: { at?: string } } | null)?.value?.at ?? 0).getTime();
-  const out: AgentSchedule = { cleanup: at(cleanupAt + EVERY.cleanup, 'Clears old video files every 6 hours') };
+  const out: AgentSchedule = { cleanup: at(cleanupAt + EVERY.cleanup, 'Clears old video files every 2 hours') };
   if (channel.status !== 'active') {
     const paused: NextRun = { at: null, note: 'Channel paused' };
     return { ...out, scout: paused, analyst: paused, strategist: paused, inventor: paused };
