@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anatomy
 from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
 import creatures as _K, beasts as _B, toon as _T, text as _X
-from text import title, name, note, episode, cover
+from hits import *
+from text import title, name, note, where, episode, cover
 FPS = 24; UP = ('dir', 0, -1, .28)
 # ------------------------------------------------ poses people keep needing (moved here from the Bhim film)
 def stand(x=0., z=0., yaw=0., h=.75, w=.10, bob=0., y=0., **k):
@@ -21,6 +22,13 @@ def alive(p, t, i=0., k=1.):
     w = math.sin(t * 1.15 + i * 2.1); b = math.sin(t * 2.3 + i * 1.3); n = noise1(t * .7 + i * 9.7, i); r = rotY(p.get('yaw', 0.)); q = dict(p); q['hip'] = np.asarray(p['hip'], float) + r @ V(.030 * w * k, -.010 + .008 * b, 0); l = p.get('lean', (0, 0)); q['lean'] = (l[0] - .045 * w * k, l[1] + .018 * b); h = p.get('head', (p.get('yaw', 0.), 0, 0)); q['head'] = (h[0] + .16 * n * k, h[1] + .035 * b, h[2] + .04 * w * k); q.setdefault('look', (.35 * n, 0))
     for sd, s in (('L', 1), ('R', -1)): 'hand' + sd in p or q.update({'hand' + sd: ('rel', s * (.16 + .05 * w * s), -.93 + .03 * b, .16 + .06 * n)})
     return q
+def gesture(t, a, b, t0, t1, arc=.10, over=.07, back_=.06, bow=(0, 1, 0)):
+    """A hand from a to b the way people move: a small pull back first, quickly there in a curve (arc metres towards bow), a little too far, then it settles. Give the two hands different times."""
+    a, b = np.asarray(a, float), np.asarray(b, float); u = (t - t0) / max(.05, t1 - t0)
+    if u <= 0: return a.copy()
+    d = b - a; k = -back_ * math.sin(math.pi * cl(u / .22)) if u < .22 else ease(u, .16, .80) + over * math.sin(math.pi * cl((u - .72) / .75)) * math.exp(-2.2 * max(0, u - .72)); k = k if u >= .22 else k + ease(u, .16, .80)
+    return a + d * k + uni3(bow) * arc * math.sin(math.pi * cl(ease(u, .10, .85)))
+uni3 = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 def steps(a, b, k, lift=.09):
     """From one stance to another in two real steps. a, b: dicts with footL, footR; k 0..1."""
     u, v = ease(k, 0, .52), ease(k, .46, 1); q = {}
@@ -146,11 +154,17 @@ class Film:
     def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
     def frame(s, c, t, words=True):
         i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, max(0., float(t - s.start[i])), s.shots[i][0]), c.restore())
-        if SC and SOLID and not SC.NOW['survey']:   # first find out where everybody is, then draw: nobody's hand goes into somebody else
+        if SC and SOLID and not SC.NOW['survey'] and SC.NOW['track'] is None:   # first find out where everybody is, then draw: nobody's hand goes into somebody else
             was = SC.NOW['blind'], REC['on'], SC.NOW['feel']; SC.begin(); SC.NOW.update(blind=True, feel=None, meet=[], met=None); REC['on'] = False
             try: go(c)
             except Exception: SC.NOW['meet'] = []
-            m = SC.NOW['meet']; SC.NOW.update(blind=was[0], feel=was[2], meet=None, met=m if len(m) > 1 else None, turn=-1); REC['on'] = was[1]
+            m = SC.NOW['meet']; then = []
+            if not was[0] and SC.NOW['feel'] is None and was[2] is None and t - s.start[i] > .02:   # and where they were a moment ago: hands, hair and silk trail behind
+                SC.begin(); SC.NOW.update(meet=None, met=None, note=then); t0 = t; t = max(float(s.start[i]), t - .11); TALK['t'] = t
+                try: go(c)
+                except Exception: then = []
+                t = t0; TALK['t'] = t; SC.NOW['note'] = None
+            SC.NOW.update(then=then); SC.NOW.update(blind=was[0], feel=was[2], meet=None, met=m if len(m) > 1 else None, everyone=[q for _, q in m], turn=-1); REC['on'] = was[1]
         SC and SC.begin(); go(c); SC and SC.NOW.update(met=None)
         if words: [_X.caption(c, ws, t) for a, _, ws in s.said if ws and ws[0][1] - .3 <= t <= ws[-1][2] + .6 and not any(b > a and w2 and t >= w2[0][1] - .36 for b, _, w2 in s.said)]
     def time(s, x):
@@ -220,21 +234,81 @@ def _touching(film, k, add, nul):
         for w in {q['at'] for q in P}:
             who = {id(q['person']): q['person'] for q in P if q['at'] == w}; T = [(q['name'], q['solid'], q['hands'] or [], q['X'], q['T'] if q['name'] != 'place' else q['T'][q['X'][q['T']][:, :, 1].max(1) > .30]) for q in L if q['at'] == w and q['person'] is None and not any(a in q['name'].lower() for a in AIR)]
             for nm, q, part, g, n, own in touch.measure([x for x in T if len(x[4])], list(who.values())):
-                if q.free or (part.endswith('shin') and own is not q) or g < (.10 if any(a in nm.lower() for a in SOFT) else .022 if own is q else .07 if nm != 'place' else .08): continue
+                if q.free or (part.endswith('shin') and own is not q) or g < (.06 if any(a in nm.lower() for a in SOFT) else .022 if own is q else .035 if nm != 'place' else .05): continue
                 seen_.setdefault((nm, q.who, part, own.who if own else ''), []).append((g, t, n))
             for a, pa, b, pb, g, n in touch.between(list(who.values())):
-                if a.free or b.free or a.who == b.who or g < (.08 if 'arm' in pa and 'arm' in pb else .06): continue
+                if a.free or b.free or a.who == b.who or g < (.05 if 'arm' in pa and 'arm' in pb else .035): continue
                 seen_.setdefault((f"{a.who}'s {pa}", b.who, pb, ''), []).append((g, t, n))
     for (nm, who, part, own), v in seen_.items():
         g, t, n = max(v, key=lambda q: q[0]); own_ = own == who and own; what = nm if "'s " in nm else 'something of the place' if nm == 'place' else f"{own}'s {nm}" if own else f'the thing drawn by {nm}()'
         add(k, t, 'through', who, f"{what} goes {g * 100:.0f} cm into {'their own' if own_ else who + chr(39) + 's'} {part}. Way out: move it {g * 100 + 2:.0f} cm {touch.way(n)}" + (', or point it another way' if own else '') + " (if it is meant, a blow that lands: 'through': True in the pose of whoever is hit)", g, len(v) > 1 or g > .09)
+def _gap(q, L, v=None, reach=.6):
+    """How far the nearest other thing or person is from this one (metres), and what it is."""
+    from scipy.spatial import cKDTree
+    import touch; Y, _ = touch.surface(q['X'], q['T'], .02, 4000)
+    if v is not None: s_ = Y @ v; Y = Y[s_ > s_.max() - max(.03, .22 * float(np.ptp(s_)) * float(np.linalg.norm(v)))]  # what hits is its front
+    lo, hi = Y.min(0) - reach, Y.max(0) + reach; best = (9., 'anything')
+    for o in L:
+        if o is q or o['at'] != q['at'] or any(a in o['name'].lower() for a in AIR): continue
+        X, T = o['X'], o['T']; k = ((X[T].max(1) >= lo) & (X[T].min(1) <= hi)).all(1)
+        if not k.any(): continue
+        P, _ = touch.surface(X, T[k], .02, 20000); d = float(cKDTree(P).query(Y)[0].min())
+        if d < best[0]: best = (d, o['person'].who if o['person'] is not None else 'the place' if o['name'] == 'place' else o['name'])
+    y = float(Y[:, 1].min()); return min(best, (abs(y), 'the ground'), key=lambda v: v[0])
+def _apart(L, L0, v, dt):
+    """Without what flies along with it (a snake wound round the arrow, a burning tip): that is no target."""
+    m = lambda q: (q['X'].min(0) + q['X'].max(0)) / 2; n = {}; old = {}; out = []
+    for q in L0: i = n[q['name']] = n.get(q['name'], -1) + 1; old[q['name'], i] = m(q)
+    n = {}
+    for q in L:
+        i = n[q['name']] = n.get(q['name'], -1) + 1; o = old.get((q['name'], i))
+        if o is None or q['name'] == 'place' or q['person'] is not None or np.linalg.norm((m(q) - o) / dt - v) > .35 * np.linalg.norm(v): out.append(q)
+    return out
+def _hits(film, k, add):
+    """Whatever flies and suddenly turns or stops must touch something in that moment. A head that bounces off the air, an arrow that ends a hand above the crown: found here."""
+    import scene; dt = 1 / FPS; d = film.shots[k][0]; T = np.arange(.0, max(dt, d - dt / 2), dt); way = {}; blows = []
+    for u in T:
+        scene.NOW['track'] = R = []; scene.NOW['blow'] = False
+        try: shapes(film, float(film.start[k] + u))
+        except Exception: pass
+        finally: scene.NOW['track'] = None
+        scene.NOW['blow'] and blows.append(round(u / dt)); n = [r[0] for r in R]; [way.setdefault((nm, sum(1 for j in range(i) if n[j] == nm)), {}).__setitem__(round(u / dt), (c, s)) for i, (nm, c, s) in enumerate(R)]
+    _blows(film, k, add, way, blows, dt); seen_ = set()
+    for (nm, i), W_ in way.items():
+        if any(a in nm.lower() for a in AIR) or len(W_) < 5: continue
+        for j in sorted(W_):
+            if not all(j + e in W_ for e in (-2, -1, 1, 2)): continue
+            p = [W_[j + e][0] for e in (-2, -1, 0, 1, 2)]; v0, v1 = (p[1] - p[0]) / dt, (p[4] - p[3]) / dt; a, b = float(np.linalg.norm(v0)), float(np.linalg.norm(v1)); dv = float(np.linalg.norm(v1 - v0)); near_ = max(W_[j][1], .02)
+            if a < 1.6 or a > 60 or b > 60 or dv < max(1.8, .75 * a) or (float(v0 @ v1) > .5 * a * b and b > .03): continue  # the same way on, only slower: slow motion
+            if any((nm, i, j + e) in seen_ for e in range(-8, 9)): continue
+            seen_.add((nm, i, j)); g = (9., ''); L0 = shapes(film, float(film.start[k] + (j - 2) * dt))[0]; L1 = shapes(film, float(film.start[k] + (j - 1) * dt))[0]; free = {(q['name'], len(q['X'])) for q in _apart(L1, L0, v0, dt)}
+            for e in (-1, 0, 1):
+                t = float(film.start[k] + (j + e) * dt); L, _ = shapes(film, t); S_ = [q for q in L if q['name'] == nm and q['person'] is None]; i < len(S_) and (g := min(g, _gap(S_[i], [q for q in L if q is S_[i] or (q['name'], len(q['X'])) in free or q['person'] is not None], nrm_(v0)), key=lambda v: v[0]))
+            if .035 < g[0] < 9: add(k, film.start[k] + j * dt, 'air hit', nm, f"{nm} is flying at {a:.1f} m/s and suddenly {'stops' if b < .4 * a else 'turns'} although it touches nothing: the nearest thing is {g[1]}, {g[0] * 100:.0f} cm away. What hits something has to reach its real surface: take the place from touches() in hits.py, never a guessed height", g[0], g[0] > .05)
+def _blows(film, k, add, way, blows, dt):
+    """An impact frame says: now it hits. Then what flies has to be on its target, not a hand's breadth beside it."""
+    for j in blows:
+        if j - 1 in blows: continue
+        fast = [w for w, W_ in way.items() if not any(a in w[0].lower() for a in AIR) and j - 1 in W_ and j - 2 in W_ and W_[j - 1][1] < .9 and float(np.linalg.norm(W_[j - 1][0] - W_[j - 2][0])) / dt > .2]; names = {w[0] for w in fast}; best = (9., '', '')
+        L0, L1 = (shapes(film, float(film.start[k] + (j + e) * dt))[0] for e in (-2, -1)) if fast and j > 1 else ([], [])
+        for e in (0, -1):
+            if not fast or j < 2: continue
+            L, _ = shapes(film, float(film.start[k] + (j + e) * dt))
+            for nm, i in fast[:6]:
+                S_ = [q for q in L if q['name'] == nm and q['person'] is None]
+                v = (way[nm, i][j - 1][0] - way[nm, i][j - 2][0]) / dt; free = {(q['name'], len(q['X'])) for q in _apart(L1, L0, v, dt)}
+                if i < len(S_): g = _gap(S_[i], [o for o in L if o['name'] == nm or o['person'] is not None or o['name'] not in names and (o['name'], len(o['X'])) in free], nrm_(v)); g[1] != 'the ground' and (best := min(best, (*g, nm), key=lambda v: v[0]))
+        if .035 < best[0] < .8: add(k, film.start[k] + j * dt, 'air hit', best[2], f"the impact frame says that something hits, but {best[2]} is still {best[0] * 100:.0f} cm away from {best[1]}. Let it arrive on the real surface in that moment: touches() and crown_of() in hits.py say where that is, never a guessed height", best[0], best[0] > .05)
 def check_shot(film, only, step=1 / 6):
     F = {}; N = dict(ground=[0, 0], grips=[0, 0], faces=[0, 0], life=[0, 0], pops=[0, 0]); dt = 1 / FPS; nul = skia.MakeNullCanvas() if hasattr(skia, 'MakeNullCanvas') else skia.Surface(8, 8).getCanvas()
     def add(k, t, kind, who, text, v=1., bad=True): q = F.setdefault((film.names[k], kind, who), dict(shot=film.names[k], at=round(t - film.start[k], 2), kind=kind, who=who, text=text, times=0, worst=0, must=bad)); q['times'] += 1; (v > q['worst']) and q.update(worst=float(v), at=round(t - film.start[k], 2), text=text)
     def shot_at(t):
         SC = sys.modules.get('scene'); SC and SC.NOW.update(blind=True); REC.update(on=True, people=[], movers=[], place=None); film.frame(nul, t, False); REC['on'] = False; SC and SC.NOW.update(blind=False); return REC['people'], REC['movers']
     def key(ps): n = {}; r = {}; [(n.__setitem__(q['who'], n.get(q['who'], -1) + 1), r.__setitem__((q['who'], n[q['who']]), q)) for q in ps]; return r
-    if SOLID: _touching(film, only, add, nul)
+    if SOLID:
+        _touching(film, only, add, nul)
+        try: _hits(film, only, add)
+        except Exception as e: print('hits', only, e, file=sys.stderr)
     for k, (d, fn, _) in [(only, film.shots[only])]:
         hist = {}; ts = np.arange(.02, max(.05, d - dt - .01), step); cover = {}; heard = {}
         for u in ts:

@@ -10,12 +10,12 @@ X_, Y_, Z_ = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
 turn = lambda a: np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
 def bunch(L):
     """Many Bodies as one, each put somewhere: [(body, place, turn, size)]."""
-    o = Body(); o.mats = []; Vs, Ns, Ts, Ms = [], [], [], []; n = 0; seen = {}
+    o = Body(); o.mats = []; Vs, Ns, Ts, Ms, Us = [], [], [], [], []; n = 0; seen = {}
     for b, p, a, k in L:
-        X, N, U, T, M, _ = b.pack(); R = turn(a)
-        if id(b) not in seen: seen[id(b)] = len(o.mats); o.mats += b.mats
-        Vs.append(X @ R.T * k + np.asarray(p, float)); Ns.append(N @ R.T); Ts.append(T + n); Ms.append(M + seen[id(b)]); n += len(X)
-    if Vs: o.ready = (np.vstack(Vs), np.vstack(Ns).astype(np.float32), np.zeros((n, 2), np.float32) - 9, np.vstack(Ts), np.concatenate(Ms), None)
+        X, N, U, T, M, _ = b.pack(); R = turn(a); Us.append(U)
+        if id(b.mats) not in seen: seen[id(b.mats)] = len(o.mats); o.mats += b.mats
+        Vs.append(X @ R.T * k + np.asarray(p, float)); Ns.append(N @ R.T); Ts.append(np.asarray(T, np.int64) + n); Ms.append(M + seen[id(b.mats)]); n += len(X)
+    if Vs: o.ready = (np.vstack(Vs), np.vstack(Ns).astype(np.float32), np.vstack(Us) if any(m['tex'] is not None for m in o.mats) else np.zeros((n, 2), np.float32) - 9, np.vstack(Ts), np.concatenate(Ms), None)
     return o
 def unseen(cam, p, room=.05):
     """Is this point hidden behind something solid? For light, sparks and drops, which are painted."""

@@ -18,6 +18,11 @@ def facesheet(s, p, t, HR, R=230, size=560, nose=False):
     try: s.face_(pen, G)
     finally: nose or (s.__dict__.pop('nose_') if had is None else s.__dict__.__setitem__('nose_', had))
     return sf.makeImageSnapshot().toarray().astype(np.float32)  # b g r a
+def extra_face(s, p, HR):
+    """The painted face of a soldier in a crowd: one per expression, shared by all his moments."""
+    F = s.__dict__.setdefault('faces_', {}); f = p.get('face', 'calm'); f = f if isinstance(f, str) else 'angry'
+    if f not in F: F[f] = facesheet(s, p, 0., HR)[::2, ::2]
+    return F[f]
 def chestsheet(s, R=700, size=420):
     if 'chest3' in s.__dict__: return s.__dict__['chest3']
     sf = skia.Surface(size, size); c = sf.getCanvas(); c.clear(0); o = size / 2; q = lambda x, y: V(o + x * R, o - y * R); dk = mix(s.skin, '#2a0f18', .55); w, h = s.chest[0], s.torso
@@ -50,7 +55,7 @@ def crown3(s, b, F, X, U, Z, r, gold, gem, t=0.):
         else: [b.ball(F(math.sin(a) * .98, .64, math.cos(a) * 1.02), HR, V(.05, .05, .05) * r, gem) for a in (-1.2, -.6, .6, 1.2)]
 def hair3(s, b, F, X, U, Z, r, m, t):
     k = getattr(s, 'hairdo', 'long') or 'long'; hl = s.hairlen * {'boy': .62, 'tuft': .55, 'short': .3}.get(k, 1.); fem = isinstance(s, Lady); cr = .90 if s.crown and s.crown != 'tiara' else 1.; top = [(1.12, -.06, .10, .10), (1.08, -.07, .42, .46), (.98, -.08, .66, .70), (.82, -.09, .85, .84), (.62, -.16, .93, .86), (.15, -.32, .97, .72)] if s.crown in (None, 'tiara', 'band', 'peacock') else [(1.12 * cr, -.10, .10, .10), (1.08 * cr, -.12, .40 * cr, .44 * cr), (.98 * cr, -.14, .64 * cr, .66 * cr), (.80, -.17, .84 * cr, .80 * cr), (.52, -.22, .935 * lerp(1, cr, .8), .80 * cr), (.15, -.32, .97, .72)]
-    low = [(lerp(.0, -1.86 * hl, u), lerp(-.36, -.52, u), w, d) for u, w, d in ((.1, .99, .66), (.4, 1.0, .60), (.7, .97, .52), (.9, .80, .40), (1., .45, .22))]; b.loft([(F(math.sin(t * 1.7 - y) * .02 * (y < 0), y, z), X, Z, w * r, d * r) for y, z, w, d in top + low], m, 44, lambda u, h: .034 * ease(u, .35, .8) * np.sin(h * 13))
+    dg = s.__dict__.get('drag_'); dg = None if dg is None else np.array([dg @ X, dg @ U, dg @ Z]); low = [(lerp(.0, -1.86 * hl, u), lerp(-.36, -.52, u), w, d) for u, w, d in ((.1, .99, .66), (.4, 1.0, .60), (.7, .97, .52), (.9, .80, .40), (1., .45, .22))]; b.loft([(F(math.sin(t * 1.7 - y) * .02 * (y < 0) + (0 if dg is None else dg[0] * min(1.9, max(0, -y))), y, min(z, z + (0 if dg is None else dg[2] * min(1.9, max(0, -y))))), X, Z, w * r, d * r) for y, z, w, d in top + low], m, 44, lambda u, h: .034 * ease(u, .35, .8) * np.sin(h * 13))
     if k == 'bun' and not getattr(s, 'veil', False): b.ball(F(0, .30, -1.12), np.stack([X, U, Z], 1), V(.40, .40, .32) * r, m, 24, 16); [b.ball(F(.44 * math.sin(a), .30 + .44 * math.cos(a), -1.02), np.eye(3), .055 * r, b.mat('#fff4e0', line=.5), 8, 6) for a in np.linspace(0, TAU, 12, endpoint=False)]
     if k == 'braid':
         P = crv([F(.30, -.55, -.85), F(.80, -1.0, -.35), F(.86, -1.55, .15), F(.80 + .04 * math.sin(t * 1.2), -2.3, .22), F(.78 + .07 * math.sin(t * 1.2), -3.0, .20)], 6); [b.ball(P[i], np.stack([X, U, Z], 1) @ rotZ((.5, -.5)[i % 2]), V(.17, .13, .13) * r * (1.1 - .016 * i), m, 14, 9) for i in range(0, len(P), 1) if i % 2 == 0]; b.ring(P[-1], X, Z, .11 * r, .11 * r, .035 * r, b.mat(GOLDC, gloss=1.), 16); b.puff(P[-1] - U * .14 * r, .13 * r, m, 3, 14, 9, 7)
@@ -86,6 +91,9 @@ def hand3(b, J, sd, H, m, grip, axis=None):
         y = float(d @ U); a = F * max(0., -y) + U * (1 - y * y) * .9 - X * k * max(0., y)
         if nm > .3: a = lerp(a, -F, ease(nm, .3, .95))
         a = a - d * (a @ d); a = nrm(a) if np.linalg.norm(a) > .05 else nrm(np.cross(d, X))
+    wr = J.get('wrist' + sd)
+    if wr is not None and axis is None and nm < .05 and grip in ('relax', 'open', 'cup', 'claw'):  # a wrist is loose: the hand hangs a little and comes after the arm
+        d = nrm(d + (V(0, -1, 0) - d * -d[1]) * (.34 if grip == 'relax' else .10) + wr); a = a - d * (a @ d); a = nrm(a) if np.linalg.norm(a) > .05 else nrm(np.cross(d, X))
     pm = -np.cross(a, d) * k  # the palm looks this way: a left hand held up with the thumb towards the head shows its palm in front
     if axis is not None and grip == 'fist':
         g = P + d * .014; b.ball(g, np.stack([d, a, pm], 1), (.037, .041, .025), m)
@@ -113,7 +121,7 @@ def bow3(b, h, o, k, nocked, wood, gold, white, red, steel, fire=False):
 def head3(s, b, p, t, hd, J, gold, gem, hair, r=None):
     """Skull, face, ears, hair, crown and beard of anybody: people, monkeys, bears, nagas."""
     hy, pt, rl = (*p.get('head', (0, 0, 0)), 0, 0)[:3]; HR = rotY(hy) @ rotX(pt) @ rotZ(-rl); r = r or s.head; hX, hU, hZ = HR.T; F = lambda a, b_, c=0.: hd + (hX * a + hU * b_ + hZ * c) * r; f = p.get('face', 'calm'); f = MOOD[f] if isinstance(f, str) else f; mo = max(0, f['mo']); jaw = mo * .17; beast = isinstance(s, Vanara)
-    sheet = facesheet(s, p, t, HR, nose=beast); RS = 230 / 560; uvf = lambda V_: np.where((((V_ - hd) @ hZ) > .10 * r)[:, None], np.stack([.5 + ((V_ - hd) @ hX) / r * RS, .5 - ((V_ - hd) @ hU) / r * RS], 1), -9.); face = b.mat(s.skin, group=2, tex=sheet, shade=.26); hw = s.headw; rows = []
+    sheet = extra_face(s, p, HR) if getattr(s, 'extra_', False) else facesheet(s, p, t, HR, nose=beast); RS = 230 / 560; uvf = lambda V_: np.where((((V_ - hd) @ hZ) > .10 * r)[:, None], np.stack([.5 + ((V_ - hd) @ hX) / r * RS, .5 - ((V_ - hd) @ hU) / r * RS], 1), -9.); face = b.mat(s.skin, group=2, tex=sheet, shade=.26); hw = s.headw; rows = []
     for y in np.linspace(-1., 1., 26): e = ease(-y, .10, 1.); w = max(0, 1 - abs(y) ** 2.7) ** .5; rows.append((F(0, y * s.headh - jaw * e, .08 * e), hX, hZ, (w * hw * (1.02 - .20 * e)) * r + .001, (max(0, 1 - abs(y) ** 2.9) ** .5 * (.90 - .12 * e)) * r + .001))
     b.loft(rows, face, 48, uv=uvf); nz = b.mat(mix(s.skin, '#b0502a', .07), group=2, shade=.24, line=.55)
     if beast:
@@ -233,6 +241,11 @@ def along(kind, k):
     if (kind, k) not in _ALONG:
         b = Body(); item3(b, V(0, 0, 0), V(0, 1, 0), kind, k); X = np.concatenate(b.V); T = np.concatenate(b.T); X, _ = touch.surface(X, T, .03); a = np.round(X[:, 1] / .04) * .04; r = np.hypot(X[:, 0], X[:, 2]); _ALONG[kind, k] = [(q, min(.16 * k, float(r[a == q].max()), .06 if kind == 'axe' else 9.)) for q in np.unique(a)]
     return _ALONG[kind, k]
+def above(J, h, d, kind, k):
+    """A long thing never sticks into the ground: it slides up through the fist until its end is over it."""
+    if kind not in LONG or 'foL' not in J: return h
+    A = [a for a, _ in along(kind, k)]; lo = min(A) if d[1] > 0 else max(A); y = float(h[1] + d[1] * lo); f = min(float(J['foL'][1]), float(J['foR'][1])) - .045
+    return h + d * min(.45, (f - y) / max(.15, abs(d[1]))) * (1 if d[1] > 0 else -1) if -.6 < y - f < 0 else h
 def item(pen, J, sd, kind, ang=0., k=1., t=0., dir=None, free=False):
     """angle 0 = straight up, + = leaning to +x in the world (screen right when the camera looks from the front); or dir=(x, y, z).
     A long thing turns round the fist by itself until it clears the arm, head, trunk and legs of whoever holds it (free=True: it stays exactly as asked)."""
@@ -241,7 +254,7 @@ def item(pen, J, sd, kind, ang=0., k=1., t=0., dir=None, free=False):
     if kind in LONG and not free and 'solid' in J and not J.get('both'): d = touch.hold(J['solid'], h, d, along(kind, k), sd)
     if J.get('aiming'): J['aim'][sd] = d; return
     if skip() or 'cam' not in J: return
-    b = Body(); item3(b, h, d, kind, k, t, J['TT'][:, 2]); b.info = dict(name=NAMES3.get(kind, kind), solid=J.get('solid'), hands=[h]); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
+    b = Body(); item3(b, h if free else above(J, h, d, kind, k), d, kind, k, t, J['TT'][:, 2]); b.info = dict(name=NAMES3.get(kind, kind), solid=J.get('solid'), hands=[h]); put(pen.c, J['cam'], b, J['lw'], pen, t=t)
 NAMES3 = dict(gada='mace', vajra='thunderbolt', chakra='discus', mala='beads', kamandalu='water pot', damaru='drum')
 def bow(pen, J, sd, draw=None, ang=0., k=1., nocked=True, col='#a8622a', fire=False, t=0.):
     if skip() or 'cam' not in J: return
@@ -249,7 +262,7 @@ def bow(pen, J, sd, draw=None, ang=0., k=1., nocked=True, col='#a8622a', fire=Fa
     if fire: q = J['cam'](h + f * .2); S = q[2] * k; glow(pen.c, q[:2], S * .5, '#ff9a2a', .9); flame(pen.c, q[:2], S * .16, t)
     return f
 def build(s, p, t):
-    J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; b = Body(); T, TT, B = J['T'], J['TT'], J['B']; X, Up, Z = TT.T; hx, hu, hz = T.T; bx, _, bz = B.T; hip, ch, nk = J['hip'], J['chest'], J['neck']; to = s.torso; cw, cd = s.chest; ww, wd = s.waist; pw, pd = s.hip
+    J = s.solve(p); 'nth_' in p and drag(s, J, p['nth_']); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; b = Body(); T, TT, B = J['T'], J['TT'], J['B']; X, Up, Z = TT.T; hx, hu, hz = T.T; bx, _, bz = B.T; hip, ch, nk = J['hip'], J['chest'], J['neck']; to = s.torso; cw, cd = s.chest; ww, wd = s.waist; pw, pd = s.hip
     skin = b.mat(s.skin, group=1, shade=.30); gold = b.mat(GOLDC, shade=.36, gloss=1.); gem = b.mat(s.gem, line=.7, gloss=1.); hair = b.mat(s.hair, shade=.40); cloth = b.mat(s.wear, group=3, shade=.26); silk = b.mat(s.sash, shade=.32) if s.sash else 0; hem = b.mat('#f2c04a', shade=.3)
     chm = b.mat(s.skin, group=1, tex=chestsheet(s), shade=.30); uvc = lambda V_: np.where((((V_ - ch) @ Z) > cd * .15)[:, None], np.stack([.5 + ((V_ - ch) @ X) * 700 / 420, .5 - ((V_ - ch) @ Up) * 700 / 420], 1), -9.)
     # trunk
@@ -289,7 +302,7 @@ def build(s, p, t):
         A = np.linspace(0, TAU, 73); sa, ca = np.sin(A), np.cos(A); g = (1 + sa) / 2; pf = .020 if plate else 0; hh = np.cumsum([0] + [np.linalg.norm(trunk[i + 1][0] - trunk[i][0]) for i in range(len(trunk) - 1)]); top_ = lerp(float(hh[7]), float(hh[8]), .72); bot_ = float(hh[1]) + .040; yy = top_ + (bot_ - top_) * g
         I_ = lambda k: np.stack([np.interp(yy, hh, [np.asarray(r_[k], float)[j] for r_ in trunk]) for j in range(3)], 1) if k < 3 else np.interp(yy, hh, [r_[k] for r_ in trunk]); C_, X_, Z_, rx, rz = (I_(k) for k in range(5)); bust = np.exp(-((yy - float(hh[5]) - .03) / .07) ** 2) * np.maximum(0, ca); e_ = .009 + pf * np.maximum(0, ca) + .012 * bust
         nn = nrm(X_ * (sa / rx)[:, None] + Z_ * (ca / rz)[:, None] + Up * (np.maximum(0, .22 - g) * 3 / cw)[:, None]); Q = C_ + X_ * (sa * rx)[:, None] + Z_ * (ca * rz)[:, None] + nn * e_[:, None]; tn = nrm(np.gradient(Q, axis=0)); W = np.cross(tn, nn); b.ribbon(Q, W, .035, .005, silk); [b.tube(Q + W * k * .032 + nn * .0045, .0036, b.mat(GOLDC, line=0, shade=.3), 6) for k in (-1, 1)]
-        w = np.asarray(p.get('wind', (.12, 0, -.1)), float); gr = p.get('gravity', 1.)
+        w = np.asarray(p.get('wind', (.12, 0, -.1)), float) + (0 if s.__dict__.get('drag_') is None else s.drag_ * 1.6); gr = p.get('gravity', 1.)
         for side in ((-1, 1) if s.scarf else (-1,)):
             a = ch + TT @ V(side * s.sw * .52, to * .17, -cd * .80); P = [a]; n = 13; bk = -Z
             for i in range(1, n):
@@ -306,7 +319,7 @@ def build(s, p, t):
         dn = nrm(lerp(V(0, 1, 0), hu, ease(1 - float(hu[1]), .3, .9)) + 1e-9)  # the seat of the cloth stays on the body, also when he hangs head down
         b.loft([(hip + hu * .045, hx, hz, lerp(pw, ww, .5) * 1.06 + .004, lerp(pd, wd, .5) * 1.06 + .004), (hip - hu * .012, hx, hz, pw * 1.09, pd * 1.10), (hip - hu * .020 - dn * .025, nrm(hx + bx), nrm(hz + bz), pw * 1.14, pd * 1.16), (hip - dn * .08, bx, bz, pw * 1.15, pd * 1.18), (hip - dn * .135, bx, bz, pw * 1.02, pd * 1.02), (hip - dn * .175, bx, bz, pw * .70, pd * .70)], cloth, 44); full = s.pants; panel = b.mat(mix(s.wear, '#fff6e0', .10), shade=.26, line=.8)
         for sd, k in (('L', 1), ('R', -1)):
-            a, kn, fo = J['th' + sd], J['kn' + sd], J['fo' + sd]; P, R = limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl); b.capsule(P, R * np.interp(np.linspace(0, 1, len(P)), [0, .25, s.pants * .8, min(1, s.pants * .95 + .001)], [.74, .84, .94, 1.]), skin, 16); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]; n = max(6, int(np.searchsorted(L, full * .97))); Pp = P[:n + 1]; u = np.linspace(0, 1, len(Pp)); fl = s.flare; Rp = np.interp(u, [0, .25, .55, 1], [s.rl[0] * 1.16, s.rl[0] * 1.22, s.rl[1] * 1.22, s.rl[2] * lerp(1.5, fl, .62) * (1.12 if full > .8 else 1.25)]); D = nrm(np.gradient(Pp, axis=0)); rows = []
+            a, kn, fo = J['th' + sd], J['kn' + sd], J['fo' + sd]; P, R = limb3(s, J, 'th' + sd, 'kn' + sd, 'fo' + sd, s.rl); b.capsule(P, R * np.interp(np.linspace(0, 1, len(P)), [0, .25, s.pants * .8, min(1, s.pants * .95 + .001)], [.74, .84, .94, 1.]), skin, 16); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]; n = max(6, int(np.searchsorted(L, full * .97))) if not getattr(s, 'extra_', False) else max(6, round((len(P) - 1) * full * .97)); Pp = P[:n + 1]; u = np.linspace(0, 1, len(Pp)); fl = s.flare; Rp = np.interp(u, [0, .25, .55, 1], [s.rl[0] * 1.16, s.rl[0] * 1.22, s.rl[1] * 1.22, s.rl[2] * lerp(1.5, fl, .62) * (1.12 if full > .8 else 1.25)]); D = nrm(np.gradient(Pp, axis=0)); rows = []
             for i in range(len(Pp)): x_ = nrm(bx - D[i] * (bx @ D[i])); rows.append((Pp[i], x_, np.cross(x_, D[i]), Rp[i], Rp[i] * .94))
             bump = lambda v, h, k=k: (.010 + .040 * v) * np.sin(h * 11 + k); b.loft(rows, cloth, 77, bump); fold = b.mat(mix(s.wear, '#2a0f28', .20), line=0, shade=.1); [b.tube(np.array([r_[0] + (r_[1] * math.sin(a_) * r_[3] + r_[2] * math.cos(a_) * r_[4]) * (1 + bump(j / (len(rows) - 1), a_)) * 1.004 for j, r_ in enumerate(rows)][int(len(rows) * f0):]), np.linspace(.0012, .0032, len(rows) - int(len(rows) * f0)), fold, 6) for i_ in range(11) for a_, f0 in (((-math.pi / 2 - k + i_ * TAU) / 11, .12 + .30 * ((i_ * 7) % 5) / 5),)]; c, x_, z_, rx, rz = rows[-1]; h = np.linspace(0, TAU, 78); bb = (1 + bump(1., h))[:, None] * 1.015; b.tube(c + (np.outer(np.sin(h) * rx, x_) + np.outer(np.cos(h) * rz, z_)) * bb, .0085, hem, 8)
             fw = nrm(fo - kn); toe = np.asarray(p['toe' + sd], float) if p.get('toe' + sd) is not None else B @ V(k * .16, 0, 1); toe = nrm(toe - fw * 0); up_ = nrm(V(0, 1, 0) - toe * toe[1]); sx = np.cross(up_, toe); fr = np.stack([sx, up_, toe], 1); L_ = s.foot; b.ball(fo + toe * L_ * .42 - up_ * .020, fr, (L_ * .40, L_ * .30, L_ * .98), skin); [b.ball(fo + toe * L_ * (1.28 - .07 * abs(i - 1)) + sx * k * (.026 - .0135 * i) - up_ * .030, fr, V(.0085, .009, .013) * (1.25 if i == 4 else 1), skin, 10, 7) for i in range(5)]; b.ring(lerp(fo, kn, .10), nrm(np.cross(fw, V(0, 0, 1))), nrm(np.cross(fw, np.cross(fw, V(0, 0, 1)))), s.rl[-1] * 1.22, s.rl[-1] * 1.22, .0078, gold, 24)
@@ -342,17 +355,43 @@ def aims(s, J, p):
     try: [h_['draw']({**J, 'both': len(h_['hands']) > 1}) for h_ in hs]
     except Exception: J['aim'].clear()
     scene.NOW.update(old); studio.REC['on'] = rec; J.pop('aiming')
+LAG = .11  # seconds
+def loosen(s, p, t):
+    """Nobody is a doll whose arms move while the rest stands still. The chest breathes, the trunk turns and leans along with what the hands do, arms that nothing was said about hang bent and sway.
+    Hands and feet stay exactly where the film puts them. 'still': True in a pose switches it off (asleep, dead, a statue, frozen in fear)."""
+    if p.get('still') or p.get('prop3') or p.get('face') == 'asleep' or p.get('anybody'): return p
+    p = dict(p); i = (sum(map(ord, str(p.get('is') or getattr(s, 'info', {}).get('name', '') or s.wear))) % 97) * .37; b = math.sin(t * 1.9 + i); w = math.sin(t * .83 + i * 1.7); R = rotY(p.get('yaw', 0.)); nm = p.get('namaste'); nm = nm[0] if isinstance(nm, (tuple, list)) else nm or 0.; k = 1 - cl(float(nm)); hip = np.asarray(p['hip'], float); q = {}
+    if s.legs and p.get('tilt') is None:
+        for sd, g in (('L', 1), ('R', -1)):
+            h = p.get('hand' + sd)
+            if h is None: h = p['hand' + sd] = ('rel', g * (.20 + .02 * w * g), -.90 + .012 * b, .20 + .035 * w * g)
+            q[sd] = V(0, 0, 0) if isinstance(h[0], str) else R.T @ (np.asarray(h, float) - hip)
+        f = lambda sd: float(np.clip(q[sd][2] - .18, -.25, .40)); up = lambda sd: float(np.clip((q[sd][1] - .42) / .7, 0, 1)); l = p.get('lean', (0, 0)); p['lean'] = (l[0] - .075 * (up('L') - up('R')) * k + .010 * w, l[1] + .12 * (f('L') + f('R')) / 2 * k - .030 * (up('L') + up('R')) / 2 * k + .008 * b); p['twist'] = p.get('twist', 0.) + float(np.clip(.38 * (f('R') - f('L')), -.17, .17)) * k
+    p['squash'] = p.get('squash', 1.) * (1 + .0055 * b)
+    for sd in 'LR': p['shrug' + sd] = np.asarray(p.get('shrug' + sd, (0, -.028, 0)), float) + V(0, .0045 * b, 0)
+    return p
+def drag(s, J, i):
+    """What hangs on a body comes after it: how the hands, the hair and the silk trail, from where they were a moment ago."""
+    then = scene.NOW.get('then'); s.__dict__['drag_'] = None
+    if not then or i >= len(then): return
+    A = then[i]
+    if A['s'] is not s or np.linalg.norm(A['hip'] - J['hip']) > .9: return
+    v = (J['chest'] - A['chest']) / LAG; n = np.linalg.norm(v); s.__dict__['drag_'] = -v * min(1., 1.6 / (n + 1e-6)) * .16
+    for sd in 'LR': u = ((J['ha' + sd] - J['chest']) - (A['ha' + sd] - A['chest'])) / LAG; n = float(np.linalg.norm(u)); J['wrist' + sd] = -u * min(1., 2.2 / (n + 1e-6)) * .30
 def draw(s, pen, cam, p, t=0.):
     """The same call as the drawn draw()."""
-    p = dict(p); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p; me = scene.crowd(cam, pen.c)
+    import studio; p = loosen(s, dict(p), studio.TALK['t']); v = cam.p - np.asarray(p['hip'], float); p.setdefault('camyaw', math.atan2(v[0], v[2])); s.__dict__['_p'] = p; me = scene.crowd(cam, pen.c)
     if me is not None: p['crowd'] = p.get('solid', True) and touch.Crowd(me) or None
-    if skip():  # only where everybody is
+    if skip() or scene.NOW.get('track') is not None:  # only where everybody is
         J = s.solve(p); J['head'] = J['neck'] + (J['head'] - J['neck']) * s.nk / .95; J['S'] = cam(J['chest'])[2]; J['lw'] = 2.; J['camyaw'] = p['camyaw']
         for sd in 'LR': J['H3' + sd] = limb3(s, J, 'sh' + sd, 'el' + sd, 'ha' + sd, s.ra)[0]; J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
         J['solid'] = thick(s, J); scene.meet(cam, pen.c, J['solid'])
+        if scene.NOW.get('track') is not None: return J
+        if scene.NOW.get('note') is not None: scene.NOW['note'].append(dict(s=s, hip=J['hip'], chest=J['chest'], haL=J['haL'], haR=J['haR']))
         import studio; studio.REC['on'] and aims(s, J, p)  # being measured: does a weapon flip sides?
         return J
-    p['cam_'] = cam; b, J = build(s, p, t); c = pen.c
+    scene.NOW['nth'] = scene.NOW.get('nth', -1) + 1; p['nth_'] = scene.NOW['nth']
+    p['cam_'] = cam; b, J = build(s, p, t); s.__dict__['drag_'] = None; c = pen.c
     J['cam'] = cam; J['S'] = cam(J['chest'])[2]; S = J['S']; J['lw'] = cl(s.lw * S, 2.2, 13); J['camyaw'] = p['camyaw']
     for sd in 'LR': J['P' + sd] = cam.many(J['H3' + sd])[:, :2]
     halo = getattr(s, 'halo', None)

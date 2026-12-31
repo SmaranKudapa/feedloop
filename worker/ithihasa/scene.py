@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None, pin=None, roll=0.)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None, pin=None, roll=0., nth=-1, then=None, note=None, track=None, everyone=())
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -194,10 +194,13 @@ def crowd(cam, c):
 def feel(c, cam, b):
     """Measuring: notes the shape instead of drawing it."""
     if NOW['ghost'] or not b.V: return
+    if NOW.get('track') is not None and (b.n > 9000 or getattr(b, 'info', None) and b.info.get('person') is not None): return
     import sys; i = getattr(b, 'info', None) or {}; n = i.get('name'); f = sys._getframe(2)
     while not n and f: n = f.f_code.co_name if f.f_code.co_name not in ('put', 'f', 'g', '<lambda>', 'draw', 'solid_') else None; f = f.f_back
-    X = np.concatenate(b.V); T = np.concatenate(b.T); NOW['feel'].append(dict(at=_where(c, cam), name=n or 'something', X=X, T=T, person=i.get('person'), solid=i.get('solid') or (NOW['holds'] or (None,))[0], hands=i.get('hands') or (NOW['holds'] or (0, None))[1]))
-def begin(): NOW.update(roll=0., layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
+    X = np.concatenate(b.V)
+    if NOW.get('track') is not None: NOW['track'].append((n or 'something', (X.min(0) + X.max(0)) / 2, float(np.ptp(X, axis=0).max()) / 2)); return
+    T = np.concatenate(b.T); NOW['feel'].append(dict(at=_where(c, cam), name=n or 'something', X=X, T=T, person=i.get('person'), solid=i.get('solid') or (NOW['holds'] or (None,))[0], hands=i.get('hands') or (NOW['holds'] or (0, None))[1]))
+def begin(): NOW.update(nth=-1, roll=0., layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
 def ghost(draw):
     """Draws something we can see through: it leaves nothing in the depth map, so it never hides what comes after it."""
     L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; NOW['ghost'] += 1

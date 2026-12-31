@@ -44,9 +44,10 @@ export const planSchema = {
 const WAY_IN = /\b(beginning|start(s|ed)? (from|with|at|when|long)|go(es)? back|how did|how (it|this|all this) (all )?(began|started|happened|came)|it (all )?(began|started)|earlier|before (this|that|all)|(years?|days?|nights?) (ago|before)|long ago|let's)\b/i;
 const JOIN = /\b(so|but|then|because|after|before|meanwhile|now|later|when|while|until|once|first|next|finally|at last|instead|still|since|that's (why|how|when)|which is why|even though|and)\b/i;
 /** spoken: the lines in order, hook = how many of them belong to the opening. */
-export function unclear(spoken: IthihasaLine[], hook: number): string[] {
+export function unclear(spoken: IthihasaLine[], hook: number, episode = false): string[] {
   const plain = (l: IthihasaLine) => l.text.replace(/\*/g, ''), told = spoken.map((l, i) => ({ l, i })).filter((x) => person(x.l.who) === NARRATOR), rest = told.filter((x) => x.i >= hook), out: string[] = [];
   if (!rest.slice(0, 2).some((x) => WAY_IN.test(plain(x.l)))) out.push('after the opening nothing leads into the story: the narrator\'s next line takes the viewer by the hand ("Let\'s start from the beginning.", "But how did it come to this?", "It all began when..."), in new words every time');
+  if (episode) return out; // an episode takes its time: small joining words only where they are needed (Smaran, Dec 30 2026)
   const loose = rest.filter((x) => !JOIN.test(plain(x.l)) && !WAY_IN.test(plain(x.l))); if (rest.length > 2 && loose.length > rest.length * 0.35) out.push(`these lines of the narrator stand alone; join each to what came before with a small word (so, but, then, because, after that, meanwhile, that's why): ${loose.map((x) => `"${plain(x.l)}"`).join(' ')}`);
   return out;
 }
@@ -135,7 +136,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
     const sexes = new Set(who.map((x) => CAST[voiceOf(x, e.speakers) ?? '']?.sex)); if (!sexes.has('female')) out.push('no woman speaks: give a woman of this story her own lines (a queen, a mother, a goddess, a maid who saw it)');
     if (e.chapters.filter((c) => c.lines.some((l) => person(l.who) !== NARRATOR)).length < n - 1) out.push('in all chapters but one, somebody in the story speaks');
   }
-  if (e.speakers) out.push(...unclear(e.chapters.flatMap((c) => c.lines), Math.max(1, (e.chapters[0]?.shots ?? []).filter((s) => s.job === 'hook' && s.line != null).length)));
+  if (e.speakers) out.push(...unclear(e.chapters.flatMap((c) => c.lines), Math.max(1, (e.chapters[0]?.shots ?? []).filter((s) => s.job === 'hook' && s.line != null).length), true));
   e.chapters.forEach((c, i) => {
     const at = `chapter ${i + 1}: `, w = wordsOf(c.lines), L = c.lines.length, S = c.shots.length;
     if (w < CHAPTER.words[0] * (1 - slack) || w > CHAPTER.words[1] * (1 + slack)) out.push(`${at}${w} spoken words; needs ${CHAPTER.words[0]}-${CHAPTER.words[1]}`);

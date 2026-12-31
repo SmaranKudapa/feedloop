@@ -2,7 +2,7 @@
 look at ONE real place: the tree, the bough, the bird and every person keep their spot (metres) from the first shot to the last. Copy that habit.
     FILM=wide SAY=folder python3 studio.py films/eye.py sheet out.jpg 24 4"""
 from studio import *
-import music as mu; from text import put as _put, font, CREAM; from scene import Body, put, uni, crv
+import music as mu; from text import put as _put, font, CREAM; from scene import Body, put, uni, crv, once
 
 # ---- the place, once and for all
 TREE = V(6.7, 0, -.7); BIRD = V(4.5, 3.15, .30)          # the big tree; the bird stands on its bough, which reaches towards the archers
@@ -102,9 +102,12 @@ def hit_(c, t, d):
         for i in range(26): m = hd + V(q.uniform(-.4, 1.6), q.uniform(-.2, 1.5), q.uniform(-.8, .8)) * u - V(0, 4.9, 0) * u * u; k = cam(m); o = q.uniform(0, TAU) + u * 9; flat(c, poly([k[:2] + rotZ(o)[:2, :2] @ V(*w) for w in ((-13, 0), (13, 6), (-6, 11))]), ('#c8703a', '#f0dcb4', '#e8b84a')[i % 3])
     flash(c, .85 * (1 - ease(t, h, h + .16)) if t > h else 0)
 # ---------------------------------------------------------------- 13. what comes down on Bhim, who came to look at the fruit
+def looksup(t, g, B):
+    """Bhim, who came to look at the fruit: his pose at time t; g is when it lands on him."""
+    bo = ease(t, g, g + .07) * (1 - ease(t, g + .1, g + .5)); return {**alive(stand(B[0], B[2], -.35, .75 - .06 * bo), t, 2), 'head': (-.4, -.45 + .85 * bo + .55 * ease(t, g + .5, g + .8), .12 * bo), 'face': 'happy' if t < g else blend('shock', 'laugh', ease(t, g + .8, g + 1.1)), 'handR': lerp(V(B[0] - .28, .8, 1.0), V(B[0] - .20, 1.52, .86), ease(t, g + .15, g + .4)), 'gripR': 'open'}
 def bonk(c, t, d):
-    B = V(5.15, 0, .75); g = .75; cam = Cam((4.95, 1.30, 3.1), (4.95, 1.28, 0), 1.35) ; grove(c, cam, t, 'gold', head=(0, -9, 0)); pen = Soft(c, LIGHT); bo = ease(t, g, g + .07) * (1 - ease(t, g + .1, g + .5)); u = t - g; hd = V(B[0], 1.72 + 4.9 * u * u, B[2]) if u < 0 else V(B[0] + .55 * u, max(.07, 1.72 + 1.5 * u - 4.9 * u * u), B[2] + .5 * u); far = u < 0
-    together(pen, c, cam, [('bhim', {**alive(stand(B[0], B[2], -.35, .75 - .06 * bo), t, 2), 'head': (-.4, -.45 + .85 * bo + .55 * ease(t, g + .5, g + .8), .12 * bo), 'face': 'happy' if u < 0 else blend('shock', 'laugh', ease(t, g + .8, g + 1.1)), 'handR': lerp(V(B[0] - .28, .8, 1.0), V(B[0] - .20, 1.52, .86), ease(t, g + .15, g + .4)), 'gripR': 'open'})], t)
+    B = V(5.15, 0, .75); g = .75; ball = Body(); birdhead(ball, V(0, 0, 0), .36, rotY(1.25) @ rotZ(9 * g)); HD, _ = crown_of('bhim', looksup(g, g, B)); at = once('the bird lands on bhim', lambda: touches('bhim', looksup(g, g, B), HD + V(0, .9, 0), HD - V(0, .6, 0), shape=ball))['p']; cam = Cam((4.95, 1.30, 3.1), (4.95, 1.28, 0), 1.35) ; grove(c, cam, t, 'gold', head=(0, -9, 0)); pen = Soft(c, LIGHT); u = t - g; hd = tossed(t, at, g, at + V(0, 2.8, 0), V(B[0] + .62, .07, B[2] + .55), .22)
+    together(pen, c, cam, [('bhim', looksup(t, g, B))], t)
     b = Body(); birdhead(b, hd, .36, rotY(1.25) @ rotZ(9 * t if hd[1] > .08 else .5)); put(c, cam, b, 2.4, pen); u > 0 and [star(c, cam(V(B[0] + .24 * math.cos(t * 7 + i * 2.1), 1.74 + .04 * math.sin(t * 5 + i), B[2] + .24 * math.sin(t * 7 + i * 2.1)))[:2], 17, '#ffe06a', 4, .35) for i in range(3) if u < 1.1]
 # ---------------------------------------------------------------- 14. the teacher's arms
 def proud(c, t, d):
