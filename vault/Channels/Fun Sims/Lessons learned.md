@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Fun Sims"
 niche: "2D Simulations"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Fun Sims)
@@ -16,7 +16,7 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Hook, title and caption must name the same stat the data uses, and the result must never contradict them. If the biggest value might not win, make the hook a question ("Does the biggest population win?") or clearly frame an upset. _(caught 105×)_
   - e.g. merged from earlier reviews
-- Title and caption name only actual competitors and use one call to action. Don't hint at the winner or answer, or use giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 104×)_
+- Title and caption name only actual competitors and use one call to action. Don't hint at the winner or answer, or use giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 105×)_
   - e.g. merged from earlier reviews
 - Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 1×)_
   - e.g. merged from earlier reviews
