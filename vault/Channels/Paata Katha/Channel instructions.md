@@ -22,7 +22,7 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - Nothing floats. Land, sea and buildings share one perspective and carry on to the horizon.
 - In a group everybody is seen; nobody covers anybody else.
 - Vary the framing: big places with small figures, wide shots, close shots. Never everything close up and packed. The camera moves through the space.
-- Fast, about 60 seconds, but the biggest moments slow down so they land.
+- Calm enough to follow: at most 60 seconds, 14 to 20 scenes. Most scenes stay 3 to 5 seconds, so somebody who has never heard the tale sees who is there, what they want and what just happened before the picture changes. Only a hit may be shorter than 2 seconds, and the biggest moments slow down so they land. Tell less, and tell it fully.
 - Colour is a choice: sad and dark parts lose their colour, victories burst with it.
 - Impact frames on the real hits only.
 - The music is South Indian, led by drums, on one steady beat that never breaks. Notes keep the rhythm of the drums. No drum spam.
