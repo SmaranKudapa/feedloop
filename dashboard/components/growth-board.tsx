@@ -21,7 +21,8 @@ function Choice<T extends string | number>({ label, value, options, onPick }: { 
   );
 }
 
-/** All channels together: the totals, a line per channel, and who gained the most. */
+/** All channels together: the totals, a line per channel for what it gained (so a channel that joined with an audience
+ *  doesn't flatten the rest), and each channel's own curve on its own scale. */
 export function GrowthBoard({ days, channels }: { days: string[]; channels: Row[] }) {
   const [measure, setMeasure] = useState<Measure>('followers');
   const [range, setRange] = useState<Range>(30);
@@ -31,10 +32,9 @@ export function GrowthBoard({ days, channels }: { days: string[]; channels: Row[
   const total = (k: Measure) => seen.reduce((s, c) => s + c.growth.now[k], 0);
   const gained = (k: Measure) => seen.reduce((s, c) => s + c.growth.gained[range][k], 0);
   const shown = days.slice(-(range + 1));
-  const lines = seen.map((c) => ({ id: c.id, name: c.name, color: lineColor(c.primary), pts: c.growth.daily[measure].slice(-(range + 1)) }));
+  const lines = seen.map((c) => ({ id: c.id, name: c.name, color: lineColor(c.primary), pts: c.growth.lines[range][measure] }));
   const gain = (c: Row) => c.growth?.gained[range][measure] ?? null;
   const ranked = [...channels].sort((a, b) => (gain(b) ?? -Infinity) - (gain(a) ?? -Infinity));
-  const most = Math.max(1, ...ranked.map((c) => gain(c) ?? 0));
 
   return (
     <>
@@ -48,7 +48,7 @@ export function GrowthBoard({ days, channels }: { days: string[]; channels: Row[
           <Choice label="Show" value={measure} options={[['followers', 'Followers'], ['views', 'Views']]} onPick={setMeasure} />
           <Choice label="Period" value={range} options={RANGES.map((r) => [r, `${r} days`])} onPick={setRange} />
         </div>
-        <LinesChart key={`${measure}${range}`} days={shown} lines={lines} what={measure === 'followers' ? 'Followers' : 'Total views'} />
+        <LinesChart key={`${measure}${range}`} days={shown} lines={lines} what={measure === 'followers' ? 'New followers' : 'New views'} />
       </section>
       <section className="panel" aria-labelledby="who-h">
         <div className="panel-head"><h2 id="who-h">{measure === 'followers' ? 'New followers' : 'New views'}</h2><span className="faint">{range} days</span></div>
@@ -61,7 +61,7 @@ export function GrowthBoard({ days, channels }: { days: string[]; channels: Row[
                   {c.face}
                   <span><b>{c.name}</b><span className="faint num">{c.growth ? `${full(c.growth.now[measure])} ${measure === 'followers' ? 'followers' : 'views'} in total` : 'No stats yet'}</span></span>
                   <span className={`gain num ${n ? (n > 0 ? 'up' : 'down') : 'zero'}`}>{n == null ? '–' : n ? `${n > 0 ? '+' : '−'}${compact(Math.abs(n))}` : 'No change'}</span>
-                  <span className="kb"><i style={{ width: `${(Math.max(0, n ?? 0) / most) * 100}%` }} /></span>
+                  {c.growth && <Spark key={`${measure}${range}`} pts={c.growth.lines[range][measure]} />}
                 </Link>
               </li>
             );
@@ -69,6 +69,21 @@ export function GrowthBoard({ days, channels }: { days: string[]; channels: Row[
         </ul>
       </section>
     </>
+  );
+}
+
+/** One channel's curve over the period, scaled to itself. The number beside it says how much. */
+function Spark({ pts }: { pts: (number | null)[] }) {
+  const known = pts.flatMap((v, i) => (v == null ? [] : [{ v, i }]));
+  if (known.length < 2) return null;
+  const lo = Math.min(...known.map((p) => p.v)), hi = Math.max(...known.map((p) => p.v));
+  if (hi === lo) return null;
+  const at = known.map(({ v, i }) => `${(i / (pts.length - 1)) * 100},${38 - ((v - lo) / (hi - lo)) * 36}`);
+  return (
+    <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d={`M${at.join(' L')} L100,40 L${(known[0].i / (pts.length - 1)) * 100},40 Z`} fill="var(--line)" opacity="0.14" />
+      <path d={`M${at.join(' L')}`} fill="none" stroke="var(--line)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
@@ -89,12 +104,14 @@ function LinesChart({ days, lines, what }: { days: string[]; lines: Line[]; what
   const PAD = { l: 44, r: small ? 52 : 176, t: 12, b: 28 };
   // whole-number steps of 1, 2 or 5
   const max = Math.max(4, ...lines.flatMap((l) => l.pts.map((v) => v ?? 0)));
-  const p10 = 10 ** Math.floor(Math.log10(max / 4));
-  const step = Math.max(1, [1, 2, 5, 10].find((m) => m * p10 >= max / 4)! * p10);
+  const min = Math.min(0, ...lines.flatMap((l) => l.pts.map((v) => v ?? 0)));
+  const p10 = 10 ** Math.floor(Math.log10((max - min) / 4));
+  const step = Math.max(1, [1, 2, 5, 10].find((m) => m * p10 >= (max - min) / 4)! * p10);
   const top = Math.ceil(max / step) * step;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const low = Math.floor(min / step) * step;
+  const ticks = Array.from({ length: Math.round((top - low) / step) + 1 }, (_, i) => low + i * step);
   const x = (i: number) => PAD.l + (i / (days.length - 1)) * (W - PAD.l - PAD.r);
-  const y = (v: number) => PAD.t + (1 - v / top) * (H - PAD.t - PAD.b);
+  const y = (v: number) => PAD.t + (1 - (v - low) / (top - low)) * (H - PAD.t - PAD.b);
 
   // labels at the line ends, pushed apart and kept inside the plot
   const ends = lines.map((l) => ({ ...l, v: l.pts.at(-1) ?? 0, y: y(l.pts.at(-1) ?? 0) })).sort((a, b) => a.y - b.y);
@@ -141,7 +158,7 @@ function LinesChart({ days, lines, what }: { days: string[]; lines: Line[]; what
         {hover != null && (
           <div className="tip" style={{ left: Math.min(W - 95, Math.max(95, x(hover))), top: 0 }}>
             <div className="muted" style={{ marginBottom: 4 }}>{dayLabel(days[hover])}</div>
-            {[...lines].sort((a, b) => (b.pts[hover] ?? -1) - (a.pts[hover] ?? -1)).map((l) => (
+            {[...lines].sort((a, b) => (b.pts[hover] ?? -Infinity) - (a.pts[hover] ?? -Infinity)).map((l) => (
               <div className="r" key={l.id}><span><i className="pdot" style={{ background: l.color, marginRight: 6 }} />{short(l.name)}</span><b className="num">{full(l.pts[hover])}</b></div>
             ))}
           </div>
