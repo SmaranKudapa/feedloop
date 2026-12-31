@@ -4,7 +4,7 @@
  * (src/ithihasa/script-review.ts). Only a film that could not be finished goes back in line, up to MAX_TRIES times.   usage: tsx scripts/ithihasa-deliver.ts <brief.json> <film dir>
  */
 import { addFilm } from '../src/ithihasa/library.js';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { recordLlm, recordRender } from '../src/costs.js';
 import { db, must, Run, type Channel, type Post } from '../src/db.js';
@@ -39,6 +39,13 @@ if (r.limit) await pause(resetTime(String(r.error))); // everyone waits until th
 if (brief.recut) { mkdirSync(dir, { recursive: true }); await finalCut(episodeOf(post.spec)!, epic.chapters); process.exit(0); }
 if (brief.cover) { await cover(); process.exit(0); }
 if (brief.chapter) { await chapter(brief.chapter.i); process.exit(0); }
+/** Storage takes files up to 50 MB. A longer or busier film is packed a little tighter instead of being lost (Dec 31 2026: a finished film of 72 MB went back to be filmed again). */
+function fits(video: string, mb = 46): string {
+  if (statSync(video).size <= 49 * 1024 * 1024) return video;
+  const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).toString()), k = Math.floor(mb * 8 * 1024 * 1024 / seconds / 1000) - 170, out = join(dir, 'film-small.mp4');
+  for (const pass of ['1', '2']) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', video, '-map', '0:v', ...(pass === '2' ? ['-map', '0:a'] : []), '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${k}k`, '-maxrate', `${Math.round(k * 1.6)}k`, '-bufsize', `${k * 3}k`, '-pix_fmt', 'yuv420p', '-pass', pass, '-passlogfile', join(dir, 'pass'), ...(pass === '1' ? ['-f', 'mp4', '/dev/null'] : ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out])], { stdio: 'inherit' });
+  console.log(`Packed from ${(statSync(video).size / 1048576).toFixed(0)} to ${(statSync(out).size / 1048576).toFixed(0)} MB.`); return out;
+}
 /** The thumbnails the studio drew: every one is kept, the best one is used. */
 async function covers(tall: boolean): Promise<{ url: string; words: string; why: string }[]> {
   const c = read('covers.json') as { words: string; why: string }[] | null, out: { url: string; words: string; why: string }[] = [];
@@ -66,7 +73,7 @@ try {
   if (!r.ok || !existsSync(video)) await again(run, r.limit ? 'the Claude plan limit was reached; it goes on where it stopped' : String(r.error ?? 'no film').slice(0, 300), r.limit ? epic.problems ?? [] : [String(r.error ?? '').slice(0, 600)], !!r.limit);
   else {
     const score = Number(r.critic?.score ?? 0);
-    const ivid = await upload(video, `${channel.id}/${post.id}-${stamp}.mp4`, 'video/mp4', meta), thumb = await upload(join(dir, 'thumb.png'), `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
+    const ivid = await upload(fits(video), `${channel.id}/${post.id}-${stamp}.mp4`, 'video/mp4', meta), thumb = await upload(join(dir, 'thumb.png'), `${channel.id}/${post.id}-${stamp}.png`, 'image/png', meta);
     {
       const at = await slot(), art = await covers(true).catch(() => []); await shelve(run); must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url: ivid, thumbnail_url: art[0]?.url ?? (epic.edit && Array.isArray(epic.cover) ? epic.cover[0]?.url : null) ?? thumb, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: null, spec: spec({ resume: existsSync(join(dir, 'state.tgz')) ? await upload(join(dir, 'state.tgz'), `films/${post.id}-${stamp}.tgz`, 'application/gzip', meta) : epic.resume, problems: undefined, edit: undefined, cover: art.length ? art : epic.cover }) }).eq('id', post.id));
       await run.ok(`The film is finished; its script was checked before it was drawn. The studio's own critic gave the drafts ${score}/10 after ${r.looks} looks. Scheduled for ${at.toLocaleString('en-US', { timeZone: channel.timezone })}.`, { video: ivid, critic: r.critic, story: planOf(post.spec)?.story });
