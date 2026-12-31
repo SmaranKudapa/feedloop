@@ -2,7 +2,7 @@
 type: "lessons"
 channel: "Math War"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Math War)
@@ -20,6 +20,8 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 3×)_
   - e.g. The caption "eˣ is its own derivative. x³ and x² aren't so lucky." points viewers to eˣ before they watch, and eˣ is the announced winner. It also implies x³ and x² suffer against d/dx, but both survive with more HP (67 and 85) than eˣ (38).
+- Before planning a duel, check the channel's history and never reuse a pair of balls that has already fought, however the title is worded. _(caught 1×)_
+  - e.g. n! vs eˣ was already a Math duel on 2026-12-24 ("Can n! beat eˣ?", eˣ won). This is the same matchup with the same result, and returning viewers would feel they have already seen it.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Math duel] Move-name chips, multiplier labels and damage numbers need collision avoidance. Stagger or offset them so they never overlap each other or the balls. _(seen 1×)_
