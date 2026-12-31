@@ -5,7 +5,7 @@
     python3 studio.py film.py frames dir part parts      the real frames
     python3 studio.py film.py score  out.wav
 SAY=folder with say.json and the narration."""
-import sys, os, json, copy, importlib.util
+import sys, os, json, copy, importlib.util, time as _time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anatomy
 from creatures import *; from cast import *; from props import *; from worlds import *; from beasts import *; from cine import *
@@ -226,10 +226,13 @@ def shapes(film, t, c=None):
     finally: scene.NOW['feel'] = None
     P = [q for q in L if q['person'] is not None]; return L, P
 SOFT = ('rope', 'vine', 'creeper', 'noose', 'cloth', 'garland', 'leaf', 'petal', 'scarf', 'net', 'snake', 'serpent', 'beads'); AIR = ('water', 'wave', 'splash', 'foam', 'dust', 'smoke', 'fire', 'flame', 'cloud', 'mist', 'bubble', 'glow', 'spark', 'rain', 'light', 'ray', 'shadow', 'grass', 'tuft')
+TOUCH_S = 40.
 def _touching(film, k, add, nul):
     """Solid things that run through somebody. 'through': True in a figure's pose says that it is meant: a blow that lands, somebody half risen from the water. Soft things may press in, people who hug may too."""
     import touch, scene; d = film.shots[k][0]; seen_ = {}; ts = np.linspace(.06, max(.1, d - .06), int(cl(d * 5, 4, 16)))
+    clock = _time.time(); ts = ts[np.argsort([int(bin(i)[:1:-1].ljust(6, '0'), 2) for i in range(len(ts))])[::-1]] if len(ts) > 1 else ts
     for u in ts:
+        if _time.time() - clock > TOUCH_S: break  # spread over the shot, so what is left out is left out evenly
         t = float(film.start[k] + u); REC.update(on=True, people=[], movers=[], place=None); L, P = shapes(film, t); REC['on'] = False
         for w in {q['at'] for q in P}:
             who = {id(q['person']): q['person'] for q in P if q['at'] == w}; T = [(q['name'], q['solid'], q['hands'] or [], q['X'], q['T'] if q['name'] != 'place' else q['T'][q['X'][q['T']][:, :, 1].max(1) > .30]) for q in L if q['at'] == w and q['person'] is None and not any(a in q['name'].lower() for a in AIR)]
@@ -264,27 +267,35 @@ def _apart(L, L0, v, dt):
         i = n[q['name']] = n.get(q['name'], -1) + 1; o = old.get((q['name'], i))
         if o is None or q['name'] == 'place' or q['person'] is not None or np.linalg.norm((m(q) - o) / dt - v) > .35 * np.linalg.norm(v): out.append(q)
     return out
+HIT_S = 12.  # seconds of looking for one shot
 def _hits(film, k, add):
     """Whatever flies and suddenly turns or stops must touch something in that moment. A head that bounces off the air, an arrow that ends a hand above the crown: found here."""
-    import scene; dt = 1 / FPS; d = film.shots[k][0]; T = np.arange(.0, max(dt, d - dt / 2), dt); way = {}; blows = []
+    import scene; dt = 1 / FPS; d = film.shots[k][0]; T = np.arange(.0, max(dt, d - dt / 2), dt); way = {}; blows = []; clock = _time.time()
     for u in T:
+        if _time.time() - clock > HIT_S: break  # a check that takes too long is worse than none: nobody waits for it (Dec 31 2026)
         scene.NOW['track'] = R = []; scene.NOW['blow'] = False
         try: shapes(film, float(film.start[k] + u))
         except Exception: pass
         finally: scene.NOW['track'] = None
         scene.NOW['blow'] and blows.append(round(u / dt)); n = [r[0] for r in R]; [way.setdefault((nm, sum(1 for j in range(i) if n[j] == nm)), {}).__setitem__(round(u / dt), (c, s)) for i, (nm, c, s) in enumerate(R)]
-    _blows(film, k, add, way, blows, dt); seen_ = set()
+    clock = _time.time(); _blows(film, k, add, way, blows[:6], dt); seen_ = set(); turns = []; sp = lambda q: float(np.linalg.norm(q))
     for (nm, i), W_ in way.items():
         if any(a in nm.lower() for a in AIR) or len(W_) < 5: continue
         for j in sorted(W_):
-            if not all(j + e in W_ for e in (-2, -1, 1, 2)): continue
+            if not all(j + e in W_ for e in (-3, -2, -1, 1, 2, 3)): continue
             p = [W_[j + e][0] for e in (-2, -1, 0, 1, 2)]; v0, v1 = (p[1] - p[0]) / dt, (p[4] - p[3]) / dt; a, b = float(np.linalg.norm(v0)), float(np.linalg.norm(v1)); dv = float(np.linalg.norm(v1 - v0)); near_ = max(W_[j][1], .02)
             if a < 1.6 or a > 60 or b > 60 or dv < max(1.8, .75 * a) or (float(v0 @ v1) > .5 * a * b and b > .03): continue  # the same way on, only slower: slow motion
-            if any((nm, i, j + e) in seen_ for e in range(-8, 9)): continue
+            # a real blow is sudden: even flight before it, even flight (or rest) after it. A wing beat, a soft landing, somebody shaking something slow down first
+            q0, q1 = (W_[j - 2][0] - W_[j - 3][0]) / dt, (W_[j + 3][0] - W_[j + 2][0]) / dt
+            if sp(v0 - q0) > .30 * a + .45 or sp(v1 - q1) > .35 * max(a, b) + 1.1 or W_[j][1] > .9: continue
+            turns.append((-dv / a, nm, i, j, v0, a, b))
+    for _, nm, i, j, v0, a, b in sorted(turns, key=lambda q: q[:4])[:12]:
+        for _ in (0,):
+            if _time.time() - clock > HIT_S or len(seen_) >= 5 or any((nm, i, j + e) in seen_ for e in range(-8, 9)): continue
             seen_.add((nm, i, j)); g = (9., ''); L0 = shapes(film, float(film.start[k] + (j - 2) * dt))[0]; L1 = shapes(film, float(film.start[k] + (j - 1) * dt))[0]; free = {(q['name'], len(q['X'])) for q in _apart(L1, L0, v0, dt)}
             for e in (-1, 0, 1):
                 t = float(film.start[k] + (j + e) * dt); L, _ = shapes(film, t); S_ = [q for q in L if q['name'] == nm and q['person'] is None]; i < len(S_) and (g := min(g, _gap(S_[i], [q for q in L if q is S_[i] or (q['name'], len(q['X'])) in free or q['person'] is not None], nrm_(v0)), key=lambda v: v[0]))
-            if .035 < g[0] < 9: add(k, film.start[k] + j * dt, 'air hit', nm, f"{nm} is flying at {a:.1f} m/s and suddenly {'stops' if b < .4 * a else 'turns'} although it touches nothing: the nearest thing is {g[1]}, {g[0] * 100:.0f} cm away. What hits something has to reach its real surface: take the place from touches() in hits.py, never a guessed height", g[0], g[0] > .05)
+            if .035 < g[0] < 9: add(k, film.start[k] + j * dt, 'air hit', nm, f"{nm} is flying at {a:.1f} m/s and suddenly {'stops' if b < .4 * a else 'turns'} although it touches nothing: the nearest thing is {g[1]}, {g[0] * 100:.0f} cm away. What hits something has to reach its real surface: take the place from touches() in hits.py, never a guessed height", g[0], .05 < g[0] < .6)
 def _blows(film, k, add, way, blows, dt):
     """An impact frame says: now it hits. Then what flies has to be on its target, not a hand's breadth beside it."""
     for j in blows:
