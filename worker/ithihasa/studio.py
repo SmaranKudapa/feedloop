@@ -98,7 +98,7 @@ _T.Toon.draw = _spy
 def _mv(fn, kind, ix, isz=None):
     def g(*a, **k):
         if REC['on']:
-            import inspect; b = inspect.signature(fn).bind(*a, **k); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x), float(v['s']), v.get('d', 1)))
+            import inspect; b = inspect.signature(fn); b = b.bind(*a, **{x: y for x, y in k.items() if x in b.parameters}); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x) + sys.modules['scene'].NOW.get('roll', 0.), float(v['s']), v.get('d', 1)))
         return fn(*a, **k)
     g.__doc__ = fn.__doc__; g.__name__ = fn.__name__; return g
 def _pl(fn, front=False):

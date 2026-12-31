@@ -10,7 +10,7 @@ from numba import njit
 from core import *
 uni = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
 SS = 2          # points per pixel, each way
-NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None, pin=None)
+NOW = dict(layer=None, layers={}, cam=None, hands=[], keep=[], survey=False, blind=False, meet=None, met=None, feel=None, ghost=0, holds=None, pin=None, roll=0.)
 def skip():
     """Nothing is drawn: the film is only being surveyed, or measured."""
     return NOW['survey'] or NOW['blind']
@@ -183,7 +183,7 @@ class Body:
 
 # ---------------------------------------------------------------- the picture being made
 class Layer:
-    def __init__(s, key, w, h): s.key, s.w, s.h, s.Z, s.fog, s.sun, s.floor, s.solid = key, w, h, np.full((h, w), 1e9, np.float32), None, SUN, 0., False
+    def __init__(s, key, w, h): s.key, s.w, s.h, s.Z, s.fog, s.sun, s.floor, s.solid, s.height = key, w, h, np.full((h, w), 1e9, np.float32), None, SUN, 0., False, None
 # ---------------------------------------------------------------- everybody in the picture, known before anybody is drawn (touch.py)
 def _where(c, cam): t = c.getTotalMatrix(); return tuple(np.round(np.concatenate([cam.p, cam.f, [cam.k / 1e3]]), 4)), round(t.getScaleX(), 3), round(t.getTranslateX()), round(t.getTranslateY())
 def meet(cam, c, solid): NOW['meet'] is not None and not NOW['ghost'] and NOW['meet'].append((_where(c, cam), solid))
@@ -197,7 +197,7 @@ def feel(c, cam, b):
     import sys; i = getattr(b, 'info', None) or {}; n = i.get('name'); f = sys._getframe(2)
     while not n and f: n = f.f_code.co_name if f.f_code.co_name not in ('put', 'f', 'g', '<lambda>', 'draw', 'solid_') else None; f = f.f_back
     X = np.concatenate(b.V); T = np.concatenate(b.T); NOW['feel'].append(dict(at=_where(c, cam), name=n or 'something', X=X, T=T, person=i.get('person'), solid=i.get('solid') or (NOW['holds'] or (None,))[0], hands=i.get('hands') or (NOW['holds'] or (0, None))[1]))
-def begin(): NOW.update(layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
+def begin(): NOW.update(roll=0., layer=None, layers={}, cam=None, hands=[], keep=[])  # keep: skia does not hold on to pixels that a recorded picture (a reflection) draws later
 def ghost(draw):
     """Draws something we can see through: it leaves nothing in the depth map, so it never hides what comes after it."""
     L = NOW['layer']; Z = L.Z.copy() if L is not None and not skip() else None; NOW['ghost'] += 1
@@ -243,6 +243,8 @@ def cast(c, cam, L, C, a=.24, col='#0c2420', im=None, box=None):
     s = L.sun; S = None
     for X, T in C:
         h = np.maximum(X[:, 1] - L.floor, 0); Y = X - s * (h / s[1])[:, None]; Y[:, 1] = L.floor + .004
+        if L.height is not None:  # hills: the shadow climbs with the ground
+            g0 = L.height(X[:, 0], X[:, 2]); Y = X - s * (np.maximum(X[:, 1] - g0, 0) / s[1])[:, None]; Y[:, 1] = L.height(Y[:, 0], Y[:, 2]) + .004
         z = (Y - cam.p) @ cam.f; T = T[(z[T] > .08).all(1)]
         if not len(T): continue
         P = _project(cam, L, Y); ok = z > .08; x0, y0 = (0, 0) if box is None else box; ww, hh = L.w, L.h
