@@ -22,4 +22,5 @@ Cuts moments out of real recordings (`worker/src/clips/`, `worker/src/render/cli
 - Layouts: crop (fills the screen), tall (nearly half the width, blurred strips above and below), square and wide (over a blurred copy), stack (face camera above the game).
 - On screen: the credit "Clip: <creator>" low on the left, the captions and the hit counter. When the footage has an end line (what a campaign wants viewers told), it closes the video for 2.4 seconds. No subtitles.
 - Paid clips have a "Paid ad" label low on the left, right above the credit, the whole time, and are tracked per campaign in the Payouts list.
+- A campaign that wants its logo on screen gets it (`footage.logo_url`, a link to a picture anyone can open): on a dark plate right above the "Paid ad" label, the whole time. If the logo can't be fetched, the clip isn't made.
 - The caption always carries the credit, the footage's own caption line, and starts with #ad when the clips are paid.

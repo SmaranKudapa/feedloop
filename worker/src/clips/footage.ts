@@ -15,7 +15,7 @@ export type Permission = 'campaign' | 'written' | 'cc-by' | 'own';
 /** One recording (table `footage`, migration 0014). */
 export interface Footage {
   id: string; channel_id: string; url: string; title: string; creator: string | null; game: string | null;
-  permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; end_line?: string | null; paid: boolean;
+  permission: Permission; proof_url: string | null; rules: string | null; caption_line: string | null; end_line?: string | null; logo_url?: string | null; paid: boolean;
   pay_site?: PaySite | null; pay_campaign?: string | null; pay_rates?: Record<string, number> | null; pay_cap?: number | null;
   status: 'new' | 'ready' | 'used_up' | 'error' | 'removed'; error: string | null;
   duration: number | null; moments: Moment[] | null; created_at: string;
@@ -81,6 +81,17 @@ async function open(link: string): Promise<Response> {
     url = new URL(to, url);
   }
   throw new Error('The link redirects too many times');
+}
+
+/** The campaign's logo as a picture file's bytes. Small on purpose: it is a label, not footage. */
+export async function fetchLogo(link: string): Promise<Buffer> {
+  const r = await open(fileUrl(link));
+  if (!r.ok) { await r.body?.cancel(); throw new Error(`The campaign's logo could not be downloaded (${r.status})`); }
+  const type = r.headers.get('content-type') ?? '';
+  if (/text\/html/.test(type) || Number(r.headers.get('content-length')) > 8 * 1024 ** 2) { await r.body?.cancel(); throw new Error('The logo link must lead to a picture under 8 MB that anyone can open'); }
+  const b = Buffer.from(await r.arrayBuffer());
+  if (b.length > 8 * 1024 ** 2) throw new Error('The logo link must lead to a picture under 8 MB that anyone can open');
+  return b;
 }
 
 export interface Probe { duration: number; width: number; height: number; audio: boolean }

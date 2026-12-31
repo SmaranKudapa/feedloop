@@ -205,6 +205,7 @@ export function toPlan(c: Choice, m: Moment, f: Footage): ClipPlan {
     footage: f.id, url: f.url, start: r(start), end: r(end), peak: m.peak, layout, focusX: num(c.focusX, 0, 1, 0.5), face,
     hook: String(c.hook ?? '').trim().split(/\s+/).slice(0, 8).join(' ').slice(0, 60) || undefined,
     endLine: f.end_line?.trim().slice(0, 60) || undefined,
+    logo: f.logo_url?.trim() || undefined,
     credit: f.permission === 'own' ? undefined : f.creator!.trim().slice(0, 40), caption: captionLines(f), pay: payOf(f),
   };
 }
