@@ -19,20 +19,22 @@ export const STARTER_RULES = [
   'Nothing floats. Land, sea and buildings share one perspective and carry on to the horizon.',
   'In a group everybody is seen; nobody covers anybody else.',
   'Vary the framing: big places with small figures, wide shots, close shots. Never everything close up and packed. The camera moves through the space.',
-  'Fast, about 60 seconds, but the biggest moments slow down so they land.',
+  'Calm enough to follow: at most 60 seconds, 14 to 20 scenes. Most scenes stay 3 to 5 seconds, so somebody who has never heard the tale sees who is there, what they want and what just happened before the picture changes. Only a hit may be shorter than 2 seconds, and the biggest moments slow down so they land. Tell less, and tell it fully.',
   'Colour is a choice: sad and dark parts lose their colour, victories burst with it.',
   'Impact frames on the real hits only.',
   'The music is South Indian, led by drums, on one steady beat that never breaks. Notes keep the rhythm of the drums. No drum spam.',
   'The urumi groan is smooth, and sounds on the big moments, like somebody growing.',
   'The description (caption) of every video names the characters in it and the famous event by the names people search for, with common other names, the place and the source. First one or two punchy lines, then these names in natural sentences, never a bare list of keywords.',
+  'The title of every video names the main character, and the famous event or opponent, by the names people search for, and still makes people curious: "Krishna vs Kaliya Naag: He Jumped Into a River of Poison". At most 70 characters. The names come first.',
 ];
 
 export const CRAFT = `HOW A FILM IS DIRECTED (learned shot by shot on HANUMAN'S LEAP, the film the owner loves; every film has to be at least that good)
 
 STORY
 - One tale, one person who wants one thing, and it can be followed with the sound off by somebody who has never heard of it. If a shot would need a line of text to be understood, change the shot.
-- 45 to 65 seconds, aiming for about 60 (150 beats), 24 to 34 shots, at 150 beats a minute (beatFrames 12). Beats, not seconds, are the clock: every cut, hit and growth is on a whole beat.
-- The shape that worked: the wrong is done (0 to 15 beats, dark, the title over the first picture) > what it cost somebody (4) > the world and the task, wide (5) > our hero, small and not yet believing (5) > he understands (4) > he becomes who he is, in steps (8) > the breath before (4) > a black flash (under one beat) > the leap (3 + 5) > the journey, open and joyful (6) > three obstacles, each different in kind, place, colour and in how he beats it: one by kindness, one by wit, one by force (12 to 17 each) > the quiet, tender scene the film is really about (8 to 11) > trouble and the biggest payback (20) > home, everybody together, in full colour (10 to 12).
+- 50 to 60 seconds, aiming for 60 (150 beats), 14 to 20 shots, at 150 beats a minute (beatFrames 12). Beats, not seconds, are the clock: every cut, hit and growth is on a whole beat.
+- PACE (the owner, Dec 31 2026: the first film of this channel had 33 shots of under 2 seconds each and went by too fast for anybody who didn't know the tale). Most shots last 7 to 12 beats (3 to 5 seconds). A shot first shows who is there and where, then its event, then how somebody feels about it: that takes time. Only a hit, a leap or a black flash may last under 5 beats, at most 4 of them in a film. The first time we meet somebody important, the shot is at least 7 beats. When the tale has more events than that allows, leave events out; never squeeze them in. The music and the movement inside a shot stay lively: slow cutting, not slow acting. HANUMAN'S LEAP is cut faster than new films may be: learn its drawing, staging and acting, not its number of shots.
+- The shape that worked: the wrong is done (0 to 18 beats, dark, the title over the first picture) > what it cost somebody (8) > our hero, small, and the task (12) > he becomes who he is, in steps, and the breath before (14) > the leap into it (8) > one or two obstacles, each different in kind, place, colour and in how he beats it (20 to 25 each) > the quiet, tender scene the film is really about (12) > the biggest payback (22) > home, everybody together, in full colour (12 to 16).
 - Never two shots in a row with the same size of figure, the same angle and the same colour. Never a shot that only repeats what the last one said.
 - True to the tale: who is there, who does what, who holds what. Leave out what you are not sure of.
 

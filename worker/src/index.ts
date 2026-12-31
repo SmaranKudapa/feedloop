@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushNotes, loadVault, syncRefs } from './vault.js';
-import { undoEdit } from './katha/edits.js';
+import { keepOrder, undoEdit } from './katha/edits.js';
 import { undoNewsEdit } from './news/edits.js';
 import { isFilmPause } from './katha/store.js';
 import { HELD_BY, isDrawPause, wakeDrawn } from './render/toon/remote.js';
@@ -158,7 +158,7 @@ async function tick(): Promise<boolean> {
     const ch = byId.get(p.channel_id);
     if (!ch) continue;
     // missed its slot by hours (worker or channel was paused)? give it the next slot instead of a burst
-    if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString() }).eq('id', p.id); continue; }
+    if (Date.now() - new Date(p.scheduled_for!).getTime() > 2 * 3600_000) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString() }).eq('id', p.id); if ((ch.style as any)?.format_family === 'katha') await keepOrder(ch, p.id); continue; }
     // series: in order, and at most one episode of a series per day (worker/src/series.ts)
     if (!(await episodeReady(ch, p as any))) { await db.from('posts').update({ scheduled_for: (await nextSlot(ch, p as any)).toISOString(), post_now: false }).eq('id', p.id); continue; }
     busy = true; await publish(ch, p);
