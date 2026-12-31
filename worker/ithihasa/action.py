@@ -40,7 +40,8 @@ def show_(c, a, x=0, y=0):
 def impact(c, draw, p=None, kind=0, seed=0, ink='#12060f', paper='#fff6e0', accent='#e8321e', cut=.46):
     """One frame of pure force: the picture in two colours, torn by lines that burst from p (pixels).
     kind 0: black on paper, 1: the reverse, 2: paper on the accent colour. draw(canvas) paints the picture. Use it for 1 to 3 frames at the moment of contact."""
-    if skip(): return draw(c)
+    scene.NOW['blow'] = True
+    if skip() or scene.NOW.get('track') is not None or scene.NOW.get('feel') is not None: return draw(c)
     a = shot_(c, draw); g = cv2.GaussianBlur(a @ np.array([.30, .56, .14], np.float32), (0, 0), 2.2); lo, hi = np.percentile(g, 6), np.percentile(g, 94); g = (g - lo) / (hi - lo + 1); e = cv2.GaussianBlur(np.abs(cv2.Laplacian(cv2.GaussianBlur(a.mean(2), (0, 0), 1.6), cv2.CV_32F, ksize=3)), (0, 0), .9); m = np.clip((g - cut) / .03 + .5, 0, 1) * (1 - np.clip((e - 9) / 8, 0, 1)); I_, P_c = {0: (ink, paper), 1: (paper, ink), 2: (paper, accent)}[kind]; m = m if kind != 1 else m
     show_(c, RGB(I_) * (1 - m[..., None]) + RGB(P_c) * m[..., None]); p = V(W / 2, H / 2) if p is None else np.asarray(p, float)[:2]; q = np.random.default_rng(seed + kind * 7)
     for i in range(46): o = q.uniform(0, TAU); d = V(math.cos(o), math.sin(o)); l = q.uniform(.24, .62) * H * (1 + .5 * abs(d[0])); w = q.uniform(5, 30); e_ = p + d * 2600; n = perp(d); c.drawPath(poly([p + d * l, e_ + n * w * 3, e_ - n * w * 3]), paint((I_, P_c, accent if kind != 2 else ink)[q.choice(3, p=(.52, .34, .14))]))

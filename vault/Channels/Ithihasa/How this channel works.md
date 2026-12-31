@@ -61,3 +61,9 @@ Queue → the video → **Fix something**: one sentence, for an episode with the
 
 ## Easy to follow
 The writer gets `CLEAR` (`worker/src/ithihasa/store.ts`); `unclear()` in `plan.ts` turns a script down when nothing leads into the story after the opening or when, in a Short, too many of the narrator's sentences stand alone (an episode takes its time, `CLEAR_EPISODE`: joining words only where they are needed); the first-time viewer among the script readers names every place where they got lost, and those are mended before filming. **Edit** on a finished film understands a note about the story itself ("I couldn't follow it"): the script is told anew and the drawn pictures stay.
+
+## Hits, loose movement and extras (Dec 31 2026)
+- **Hits.** Twice something hit the air above a head: both times the film used a guessed height, and nothing measured it. `worker/ithihasa/hits.py` now works out where a flying thing meets the real surface of a person (`touches`, `crown_of`, `tossed`), and `check` reports `air hit` when something turns or stops without touching anything, or when an impact frame comes while the thing is still away from its target. The limits for things going through each other are stricter too.
+- **Loose movement.** `loosen()` and `drag()` in `solid.py`: breath, a trunk that goes along with the hands, bent arms that sway, loose wrists, hair and silk that trail. The engine looks at where everybody was 0.11 seconds earlier. `gesture()` in `studio.py` moves a hand in a curve.
+- **Extras.** `legion()` in `land.py`: near soldiers are whole people of the cast (`fighter`), the others simpler figures with faces (`trooper`), each with his own step, speed and temper.
+- **Captions.** `name()` for people, `where()` for places and times (`text.py`), both at the top.

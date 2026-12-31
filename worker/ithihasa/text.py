@@ -35,11 +35,23 @@ def caption(c, words, t, y=CAPTION_Y):
 def title(c, lines, a, y=190 if WIDE else 300, s=92):
     if a <= 0: return
     [put(c, l, W / 2, y + i * s * 1.0, font('italic', s), CREAM, a, 22, mid=True) for i, l in enumerate(lines)]; rule(c, y + (len(lines) - 1) * s + max(40, s * .38), 200, a)
+def proper(s):
+    """'ARJUNA' or 'arjuna' -> 'Arjuna'; what is already written the ordinary way stays."""
+    small = {'of', 'the', 'and', 'in', 'a', 'to', 'who', "king's", 'his', 'her'}
+    if s != s.upper() and s != s.lower(): return s
+    return ' '.join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(s.lower().split(' ')))
 def name(c, s, a, y=150 if WIDE else 330):
-    if a > 0: put(c, s.upper(), W / 2, y, font('title', 60), CREAM, a, 18, 10, True); rule(c, y + 38, 130, a)
+    """Who this is, at the top: 'Arjuna', written like a name (never in capitals)."""
+    if a > 0: put(c, proper(s), W / 2, y + 6, font('italic', 104 if WIDE else 100), CREAM, a, 20, 0, True); rule(c, y + 46, 130, a)
+def where(c, s, a, y=150 if WIDE else 330):
+    """Where or when we are, at the top in the middle, in CAPITALS: 'KURUKSHETRA', 'THE SEVENTEENTH DAY', 'MANY YEARS EARLIER'. Two lines with a list. Never together with a name."""
+    if a <= 0: return
+    L = [s] if isinstance(s, str) else list(s); q = 62
+    while max(font('title', q).measureText(l.upper()) + 10 * len(l) for l in L) > W * (.80 if WIDE else .88) and q > 30: q -= 2
+    [put(c, l.upper(), W / 2, y + i * q * 1.25, font('title', q if i == 0 else q * .8), CREAM if i == 0 else '#ffdf8a', a, 20, 10, True) for i, l in enumerate(L)]; rule(c, y + (len(L) - 1) * q * 1.25 + 40, 190, a)
 def note(c, s, a, right=False):
-    """A small quiet line in a lower corner: a jump in time ('Years later'), or an honest 'Our own picture'."""
-    f = font('italic', 40 if WIDE else 44); w = f.measureText(s); put(c, s, (W - 70 - w / 2) if right else 70 + w / 2, CAPTION_Y + (75 if WIDE else 150), f, CREAM, .92 * a, 9, 0, True)
+    """Any other caption ('Years later', 'Our own picture'): the same as where(), at the top. Nobody sees a corner."""
+    where(c, s, a)
 def episode(c, series, n, lines, a, t=0., y=None):
     """The title card of a weekly episode, over its wordless opening: the series and the number, and under them the title in big letters. lines: one or two short lines; a: 0..1 fades it; t lets it breathe."""
     if a <= 0: return

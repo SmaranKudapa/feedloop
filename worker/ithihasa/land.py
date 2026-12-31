@@ -4,13 +4,14 @@ air between them, weather, light with a direction, and life that goes on by itse
     start(c, cam, t, mood, ground, bodies)      begins a picture: sky, painted ground, everything that stands
     ganges  falls  heights  greathall  warfield  whole places, ready to use
 Build your own from the same parts: land3 (hills with real height), Turf (what the ground looks like), clouds, mist, shafts, flock, scatter."""
-__all__ = ['fbm', 'Turf', 'land3', 'clouds', 'mist', 'cloudlets', 'layerpaint', 'shafts', 'flock', 'start', 'scatter', 'blades', 'rock3', 'pine3', 'shikhara', 'pavilion', 'boat3', 'cascade', 'mirrored', 'ganges', 'falls', 'heights', 'greathall', 'warfield', 'trooper', 'legion', 'rows', 'wrap', 'wreck', 'smokes']
+__all__ = ['fbm', 'Turf', 'land3', 'clouds', 'mist', 'cloudlets', 'layerpaint', 'shafts', 'flock', 'start', 'scatter', 'blades', 'rock3', 'pine3', 'shikhara', 'pavilion', 'boat3', 'cascade', 'mirrored', 'ganges', 'falls', 'heights', 'greathall', 'warfield', 'trooper', 'fighter', 'apart', 'legion', 'rows', 'wrap', 'wreck', 'smokes']
 import scene
 from scene import *
 from nature3 import *
 from nature3 import P_, _one, _t
 from places3 import *
 from beasts3 import bird, deer
+import touch
 from places import motes
 from places3 import bunch, turn, flame_, banner_, folk, unseen, hut3, pillar_, X_, Y_, Z_
 import worlds, places
@@ -166,34 +167,83 @@ def _dirs(): u = np.linspace(.02, math.pi - .02, 14)[:, None]; h = np.linspace(0
 
 # ---------------------------------------------------------------- the field of Kurukshetra
 SIDE = dict(good=('#f0e6cc', '#2f6fb0', '#e8b84a', '#d8e4f0'), evil=('#7a1f26', '#3a2430', '#c8843a', '#8a7a78'))   # cloth, sash, metal, shield
-def trooper(side='good', kind=0, ph=0, mood='dusk', near=True, act='run'):
-    """A foot soldier in one of eight moments of his run (or act='stand'/'aim'/'strike'), facing +z. kind: 0 spear, 1 sword, 2 bow, 3 standard."""
+BUSY = dict(run=8, strike=8, stand=8, aim=4)   # how many moments of it are drawn
+def fighter(side='good', i=0, ph=0, act='run'):
+    """One soldier up close: a real person of the cast (own face, skin, beard, clothes, build), with a weapon in his fist and a shield on his arm, in one moment of what he does. i: who (12 of each side). Facing +z."""
     def make():
-        b = Body(); cl_, sa, me, shd = (shade(mood, k) for k in SIDE[side]); q = np.random.default_rng(kind * 7 + (side == 'evil')); sk = shade(mood, ('#a87048', '#8f5c3a', '#b98558')[kind % 3]); w, s, a, d, sh, k_ = b.mat(cl_, shade=.32), b.mat(sk, shade=.32), b.mat(me, shade=.40, gloss=.5), b.mat(shade(mood, '#5a3420'), shade=.3), b.mat(sa, shade=.32), b.mat('#1a0f12', shade=.1); n = 9 if near else 6
-        u = ph / 8 * TAU; run = act == 'run'; bob = .05 * abs(math.sin(u)) if run else 0.; ln = .20 if run else (.10 if act == 'strike' else 0.); hip = V(0, .80 + bob, 0); ch = hip + V(0, .50 * math.cos(ln), .50 * math.sin(ln)); hd = ch + V(0, .29, .05)
+        import solid; from cast import soldier; from studio import stand, archer; from figure import MOOD
+        s = once(('fighter', side, i), lambda: soldier(i * 3 + 1, 'good')); s.extra_ = True; q = np.random.default_rng(i * 17 + (side == 'evil') * 5); sd = SIDE[side]; s.wear, s.sash = (sd[0], mix(sd[0], sd[1], .45), sd[1], mix(sd[0], '#8a5a34', .4))[i % 4], sd[1]; s.armor = (sd[2], mix(sd[2], '#5a4a4a', .35), None)[i % 3]; s.scarf = False; s.sashlen = .34
+        n = BUSY[act]; u = ph / n * TAU; kd = ('spear', 'sword', 'spear', 'axe', 'sword', 'gada')[i % 6]; face = ('roar', 'angry', 'effort', 'calm', 'angry', 'roar')[(i + (ph // 4 if act != 'run' else 0)) % 6]; face = face if face in MOOD else 'angry'; w1, w2, w3 = math.sin(u), math.cos(u), math.sin(u * 2); k = q.uniform(.8, 1.2)
+        if act == 'run':
+            F_ = lambda v, x: V(x, .06 + .34 * max(0, -math.cos(v)) ** 1.2, .46 * math.sin(v)); up = i % 3 == 0; p = dict(hip=V(.018 * w1, .76 + .045 * abs(w1), 0), yaw=0., lean=(.05 * w1, .22 + .05 * (i % 3)), twist=.26 * w1 * k, head=(.10 * math.sin(i * 1.7) - .05 * w1, -.12, .04 * w1), footL=F_(u, .09), footR=F_(u + math.pi, -.09), handL=V(.30, 1.04 + .05 * w3, .30 - .14 * w1 * k), handR=V(-.34, (1.52 if up else .92) + .06 * w2, .06 + (.10 if up else .30) * w1 * k)); d = uni(V(-.05, .10 if up else .42 + .12 * w1, 1.))
+        elif act == 'strike':
+            a = ease(ph / n, .0, .35) - ease(ph / n, .42, .62) * 1.6 + ease(ph / n, .75, 1.) * .6; p = {**stand(0, 0, .25, .70), 'footL': V(.14, .05, .26), 'footR': V(-.14, .05, -.26), 'lean': (.06 * w1, .10 - .28 * a), 'twist': -.55 * a * k, 'head': (.12, -.05, 0), 'handL': V(.28, 1.10 + .06 * w1, .34), 'handR': V(-.34 + .10 * (a < 0), 1.18 + .42 * max(a, 0) - .10 * (a < 0), .10 - .20 * a + .30 * max(0, -a))}; d = uni(V(.0, .35 + .9 * max(a, 0), 1 - 1.1 * max(a, 0)))
+        elif act == 'aim': p = archer(None, 0, 0, .001, pull=(.25, .75, 1., 1.)[ph], up=.22 + .05 * (i % 4))
+        else:
+            g = i % 4; p = {**stand(0, 0, .12 * w1 * (g == 1), .75), 'footL': V(.12, .05, .06), 'footR': V(-.12, .05, -.04), 'hip': V(.030 * w1, .745 + .006 * w3, 0), 'lean': (-.05 * w1, .02 + .02 * w3 + .10 * (g == 2) * max(0, w1)), 'twist': .16 * w1 * (g != 0), 'head': (((.0, .5, .15, -.4)[g]) * w1, .10 * (g == 2) * w2, .05 * w1), 'handL': V(.27, .98 + .02 * w3 + .14 * (g == 3) * max(0, w2), .27), 'handR': V(-.33, 1.02 + (.16 * max(0, w1) if g == 2 else .02 * w1), .20)}; d = uni(V(.05 * w1, 1., .08 + .10 * (g == 1) * w2)); kd = 'spear' if kd != 'sword' else kd
+        p.update(face=face, gripL='fist', gripR='fist', still=True); act == 'aim' and p.pop('held', None); b, J = solid.build(s, p, i + ph * .3)
+        if act == 'aim': return b
+        H = J['H3R']; h = H[-1] + nrm(H[-1] - H[-4]) * .03; d = touch.hold(J['solid'], h, d, solid.along(kd, 1.), 'R'); solid.item3(b, solid.above(J, h, d, kd, 1.), d, kd, 1., 0., J['TT'][:, 2]); H = J['H3L']; solid.item3(b, H[-1] + nrm(H[-1] - H[-4]) * .03 + V(.02, 0, .02), Y_, 'shield', 1.15, 0., uni(V(.25, 0, 1.)))
+        return b
+    def small():   # hundreds of these are kept: only what is needed
+        b = make(); X, N, U, T, M, _ = b.pack(); o = Body(); o.mats = b.mats; o.ready = (X.astype(np.float32), N, U, T.astype(np.int32), M, None); return o
+    return once(('fighter', side, i, ph, act), small)
+def trooper(side='good', kind=0, ph=0, mood='dusk', near=True, act='run', who=0):
+    """A soldier farther away, in one of eight moments of his run (or act='stand'/'aim'/'strike'), facing +z. kind: 0 spear, 1 sword, 2 bow, 3 standard; who: one of five faces and dresses."""
+    def make():
+        b = Body(); cl_, sa, me, shd = (shade(mood, k) for k in SIDE[side]); cl_ = mix(cl_, (sa, '#8a5a34', me, cl_, '#c89a5a')[who], (.45, .30, .30, 0, .35)[who]); sk = shade(mood, ('#a87048', '#8f5c3a', '#b98558', '#7a4a30', '#a06a44')[who]); w, s, a, d, sh, k_ = b.mat(cl_, shade=.32), b.mat(sk, shade=.32), b.mat(me, shade=.40, gloss=.5), b.mat(shade(mood, '#5a3420'), shade=.3), b.mat(sa, shade=.32), b.mat('#1a0f12', shade=.1); n = 9 if near else 6
+        u = ph / 8 * TAU; run = act == 'run'; w_ = 0. if run else math.sin(u); bob = .05 * abs(math.sin(u)) if run else 0.; ln = .16 + .05 * (who % 3) if run else (.10 + .14 * w_ if act == 'strike' else .03 * w_); hip = V(.03 * w_, .80 + bob, 0); ch = hip + V(-.035 * w_, .50 * math.cos(ln), .50 * math.sin(ln)); hd = ch + V(.02 * w_, .29, .05)
         for i, x in ((0, -.10), (1, .10)):
             v = u + math.pi * i
             if run: f = V(x, .07 + .34 * max(0, -math.cos(v)) ** 1.2, .46 * math.sin(v)); kn = (hip + V(x, 0, 0) + f) / 2 + V(0, .06, .15 + .10 * max(0, -math.cos(v)))
             else: f = V(x * 1.7, .06, (.22 if i else -.22) * (act != 'stand')); kn = (hip + V(x, 0, 0) + f) / 2 + V(0, .0, .07)
             b.capsule(crv([hip + V(x, -.02, 0), kn, f], 3), np.linspace(.088, .046, 7), s, n); b.ball(f + V(0, -.02, .06), np.eye(3), V(.045, .035, .10), d, 7, 5)
         b.loft([(lerp(hip + V(0, -.30, -.05 * run), hip + V(0, .06, 0), v), X_, Z_, rx, rx * .8) for v, rx in ((0, .235), (.5, .20), (1, .165))], w, n * 2, lambda v, h: .05 * np.sin(h * 7) * (1 - v)); b.loft([(lerp(hip, ch, v) + V(0, .02, 0), X_, Z_, rx, rz) for v, rx, rz in ((0, .165, .125), (.45, .185, .135), (.85, .215, .135), (1., .16, .11), (1.1, .07, .07))], a, n * 2); b.tube([lerp(hip, ch, .95) + V(-.17, 0, .08), lerp(hip, ch, .5) + V(0, 0, .15), lerp(hip, ch, .05) + V(.16, 0, .06)], .035, sh, 5)
-        b.ball(hd, np.eye(3), V(.100, .125, .110), s, 10, 8); b.lathe(hd + V(0, .02, 0), [(.128, -.01), (.130, .03), (.105, .10), (.05, .15), (.018, .19), (.012, .27)], a, n + 3); b.ball(hd + V(0, .30, 0), np.eye(3), .030, sh, 6, 5)
-        if near: b.tube(crv([hd + V(-.052, -.052, .100), hd + V(0, -.040, .118), hd + V(.052, -.052, .100)], 2), .012, k_, 5); [b.ball(hd + V(x, .004, .100), np.eye(3), V(.014, .012, .010), k_, 6, 4) for x in (-.038, .038)]; [b.ball(ch + V(x, -.02, 0), np.eye(3), V(.085, .07, .085), a, 8, 6) for x in (-.21, .21)]
+        b.ball(hd, np.eye(3), V(.100, .125, .110), s, 10, 8); hr_ = b.mat('#1c120e' if who != 4 else '#6a5a50', shade=.2)
+        if who in (1, 4): b.lathe(hd + V(0, .025, 0), [(.118, -.01), (.142, .03), (.140, .075), (.10, .12), (.03, .145), (.002, .15)], sh if who == 1 else w, n + 3)   # a turban
+        elif who == 3: b.lathe(hd + V(0, .015, -.012), [(.112, -.09), (.124, -.02), (.116, .05), (.08, .105), (.02, .128), (.002, .13)], hr_, n + 3); b.ball(hd + V(0, .15, -.03), np.eye(3), .045, hr_, 7, 5); b.ring(hd + V(0, .045, 0), X_, Z_, .118, .124, .010, a, 14)
+        else: b.lathe(hd + V(0, .02, 0), [(.128, -.01), (.130, .03), (.105, .10), (.05, .15), (.018, .19), (.012, .27)], a, n + 3); b.ball(hd + V(0, .30, 0), np.eye(3), .030, sh, 6, 5)
+        if near:   # a face: nose, eyes with brows, a beard or a moustache, a mouth that shouts
+            wh_ = b.mat('#f4ead8', shade=.1); b.tube([hd + V(0, .012, .100), hd + V(0, -.030, .126)], [.010, .019], s, 6); [(b.ball(hd + V(x, .002, .098), np.eye(3), V(.021, .013, .012), wh_, 7, 5), b.ball(hd + V(x, .001, .108), np.eye(3), V(.010, .011, .006), k_, 6, 4), b.tube([hd + V(x * .45, .020, .108), hd + V(x * 1.0, .029, .106), hd + V(x * 1.6, .022, .094)], .0065, hr_, 4)) for x in (-.038, .038)]
+            who in (0, 1, 4) and b.tube(crv([hd + V(-.058, -.056, .096), hd + V(0, -.046, .118), hd + V(.058, -.056, .096)], 2), .013, hr_, 5); who in (2, 4) and b.ball(hd + V(0, -.092, .044), np.eye(3), V(.074, .058, .068), hr_, 9, 6); b.ball(hd + V(0, -.070, .100), np.eye(3), V(.026, .008 + .012 * (act != 'stand'), .014), b.mat('#5a1a16', shade=.1), 7, 5)
+        if near: [b.ball(ch + V(x, -.02, 0), np.eye(3), V(.085, .07, .085), a, 8, 6) for x in (-.21, .21)]
         S_ = lambda x: ch + V(x, -.03, 0); sw = math.sin(u) * .20 * run; arm = lambda x, el, ha: (b.capsule(crv([S_(x), el, ha], 3), np.linspace(.055, .036, 7), s, n - 1), b.ball(ha, np.eye(3), .045, s, 6, 5))
         if kind == 2: L, R = ch + V(.12, .02, .55), ch + V(-.10, .02, .06); arm(.21, ch + V(.24, -.06, .28), L); arm(-.21, ch + V(-.36, .0, -.05), R); P = crv([L + V(0, .62, -.16), L + V(0, .34, .03), L, L + V(0, -.34, .03), L + V(0, -.62, -.16)], 4); b.tube(P, .018, d, 5); b.tube([P[0], R, P[-1]], .005, k_, 3)
         else:
-            up = act == 'strike'; H_ = ch + (V(-.30, .34, .10) if up else V(-.31, -.12 + sw * .3, .20 + sw)); arm(-.21, ch + (V(-.42, .10, -.08) if up else V(-.33, -.26, -.06 + sw * .5)), H_); G = ch + V(.17, -.16, .34 - sw * .4); arm(.21, ch + V(.33, -.24, .10), G); r_ = .30; ax = np.stack([X_, Z_, -Y_], 1); b.lathe(G + V(0, 0, .03), [(r_, 0), (r_ * .92, .05), (r_ * .4, .10), (.01, .12)], b.mat(shade(mood, SIDE[side][3]), shade=.35, gloss=.3), 14, ax); b.ring(G + V(0, 0, .035), X_, Y_, r_, r_, .022, a, 14); b.ball(G + V(0, 0, .14), np.eye(3), .055, a, 7, 5)
+            up = act == 'strike'; H_ = ch + (V(-.30, .34 - .20 * max(0, -w_), .10 + .22 * max(0, -w_)) if up else V(-.31, -.12 + sw * .3 + .03 * w_, .20 + sw)); arm(-.21, ch + (V(-.42, .10, -.08) if up else V(-.33, -.26, -.06 + sw * .5)), H_); G = ch + V(.17, -.16, .34 - sw * .4); arm(.21, ch + V(.33, -.24, .10), G); r_ = .30; ax = np.stack([X_, Z_, -Y_], 1); b.lathe(G + V(0, 0, .03), [(r_, 0), (r_ * .92, .05), (r_ * .4, .10), (.01, .12)], b.mat(shade(mood, SIDE[side][3]), shade=.35, gloss=.3), 14, ax); b.ring(G + V(0, 0, .035), X_, Y_, r_, r_, .022, a, 14); b.ball(G + V(0, 0, .14), np.eye(3), .055, a, 7, 5)
             if kind == 1: e = uni(V(.05, .9, .25) if up else V(0, .55, .85)); b.ribbon([H_ + e * v for v in (.05, .5, .72, .82)], [Z_ - e * e[2]] * 4, [.030, .034, .026, .002], .008, b.mat(shade(mood, '#dfe6ee'), shade=.35, gloss=.8)); b.tube([H_ + V(-.08, 0, 0) + e * .04, H_ + V(.08, 0, 0) + e * .04], .016, a, 5)
             elif kind == 3: b.tube([H_ - Y_ * .6, H_ + Y_ * 2.5], .022, d, 5); fl = b.mat(shade(mood, SIDE[side][1]), shade=.25); b.grid(np.array([[H_ + V(.02 + v * .06 * math.sin(u + v * 4), 2.48 - y * (1 - .35 * v), -v * 1.05) for y in (0, .32, .62)] for v in np.linspace(0, 1, 6)]), fl, closed=False)
             else: e = uni(V(0, .35, .94) if run else (V(.04, .2, .98) if up else Y_)); b.tube([H_ - e * .8, H_ + e * 1.35], .018, d, 5); b.tube([H_ + e * 1.33, H_ + e * 1.42, H_ + e * 1.68], [.016, .046, .002], b.mat(shade(mood, '#dfe6ee'), shade=.35, gloss=.8), 6)
         return b
-    return once(('trooper', side, kind, ph, mood, near, act), make)
-def legion(c, cam, P, side, t, mood='dusk', yaw=0., act='run', seed=0, near=15., rate=1.5, lw=1.0, far=75.):
-    """An army: P (n, 2 or 3) places in metres, everybody in his own step. Runs on the spot (move the places yourself: 3.4 m/s fits the step)."""
-    if skip() or not len(P): return
-    P = np.asarray(P, float); P = P if P.shape[1] == 3 else np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1); q = np.random.default_rng(seed); n = len(P); fz = q.uniform(0, 8, n); kd = q.choice(4, n, p=(.42, .33, .21, .04)); sz = q.uniform(.94, 1.08, n); D = P - cam.p; z = D @ cam.f; lim = (W / 2 + 120) / cam.k; ok = (z > -.5) & (z < far) & (np.abs(D @ cam.r) < np.maximum(z, 0) * lim + 2.5); N_, F_ = [], []; cap = np.linalg.norm(D, axis=1)
-    for i in np.nonzero(ok)[0]: nr = cap[i] < near; (N_ if nr else F_).append((trooper(side, int(kd[i]), int(fz[i] + t * 8 * rate) % 8 if act == 'run' else 0, mood, bool(nr), act if act != 'mix' else ('strike', 'aim', 'stand')[i % 3]), P[i], yaw + .16 * math.sin(i * 2.4), float(sz[i])))
-    F_ and put(c, cam, bunch(F_), 0., t=t, throw=False); N_ and put(c, cam, bunch(N_), lw, t=t)
+    return once(('trooper', side, kind, ph, mood, near, act, who), make)
+def between_(get, u, n):
+    """The moment u (0..1) of a movement that was built in n steps, blended, so that nobody jerks from pose to pose."""
+    v = u * n; i = int(v) % n; f = v - int(v); a, b = get(i), get((i + 1) % n); x, y = a.pack(), b.pack()
+    if len(x[0]) != len(y[0]) or len(x[3]) != len(y[3]): return a if f < .5 else b
+    o = Body(); o.mats = a.mats; o.ready = (x[0] + (y[0] - x[0]) * f, nrm(x[1] + (y[1] - x[1]) * f).astype(np.float32), x[2], x[3], x[4], None); return o
+def apart(P, r=.82, n=6):
+    """Nobody in a crowd stands inside anybody else: whoever is too close steps aside."""
+    P = P.copy(); O = P[:, [0, 2]]
+    if len(O) > 900 or len(O) < 2: return P
+    for _ in range(n):
+        D = O[:, None] - O[None]; m = np.hypot(D[..., 0], D[..., 1]) + np.eye(len(O)) * 9; w = np.maximum(0, r - m)
+        if w.max() <= 1e-3: break
+        O = O + (D / m[..., None] * w[..., None]).sum(1) * .5
+    P[:, [0, 2]] = O; return P
+def legion(c, cam, P, side, t, mood='dusk', yaw=0., act='run', seed=0, near=15., rate=1.5, lw=1.0, far=75., faces=9.5):
+    """An army: P (n, 2 or 3) places in metres. Every one of them is somebody: his own face, build, weapon, step, speed and temper; no two move alike. Whoever is nearer than `faces` metres is a whole
+    person of the cast (fighter), the others are simpler (trooper). Runs on the spot (move the places yourself: 3.4 m/s fits the step). act: run, stand, strike, aim, mix. They leave room for the people of the scene."""
+    if skip() or not len(P) or scene.NOW.get('track') is not None: return
+    P = np.asarray(P, float); P = P if P.shape[1] == 3 else np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1); q = np.random.default_rng(seed); n = len(P); fz = q.uniform(0, 1, n); kd = q.choice(4, n, p=(.42, .33, .21, .04)); sz = q.uniform(.93, 1.09, n); sp = q.uniform(.84, 1.20, n); wh = q.integers(0, 12, n); tw = q.uniform(-1, 1, n); ph2 = q.uniform(0, TAU, n)
+    P = P + np.stack([.24 * np.sin(t * .9 * sp + ph2), 0 * ph2, .24 * np.sin(t * .7 * sp + ph2 * 2.3)], 1) * (act == 'run'); fx, fz_ = math.sin(yaw), math.cos(yaw); P = P + np.outer(.55 * np.sin(t * .55 * sp + ph2 * 1.7), V(fx, 0, fz_)) * (act == 'run')   # some push ahead, some fall back
+    P = apart(P); D = P - cam.p; z = D @ cam.f; lim = (W / 2 + 120) / cam.k; ok = (z > -.5) & (z < far) & (np.abs(D @ cam.r) < np.maximum(z, 0) * lim + 2.5); cap = np.linalg.norm(D, axis=1)
+    for h in scene.NOW.get('everyone') or (): ok &= np.hypot(P[:, 0] - h.c[0], P[:, 2] - h.c[2]) > .95
+    G = dict(full=[], near=[], far=[]); full = set(np.nonzero(ok & (cap < faces) & (cap > .7))[0][np.argsort(cap[ok & (cap < faces) & (cap > .7)])][:26].tolist())
+    for i in np.nonzero(ok)[0]:
+        a = act if act != 'mix' else ('strike', 'aim', 'stand', 'strike')[i % 4]; r = dict(run=rate, strike=.62, stand=.24, aim=.35)[a] * sp[i]; u = (fz[i] + t * r) % 1; y = yaw + (.16 if a == 'run' else .24) * tw[i] + .07 * math.sin(t * .8 * sp[i] + ph2[i])
+        if i in full: G['full'].append((between_(lambda j: fighter(side, int(wh[i]), j, a), u, BUSY[a]), P[i], y, float(sz[i])))
+        else: nr = cap[i] < near; a_ = a if a != 'stand' or i % 5 else 'aim'; G['near' if nr else 'far'].append((between_(lambda j: trooper(side, int(kd[i]), j, mood, True, a_, int(wh[i]) % 5), u, 8) if nr else trooper(side, int(kd[i]), int(u * 8) % 8, mood, False, a_, int(wh[i]) % 5), P[i], y, float(sz[i])))
+    G['far'] and put(c, cam, bunch(G['far']), 0., t=t, throw=False); G['near'] and put(c, cam, bunch(G['near']), lw, t=t); G['full'] and put(c, cam, bunch(G['full']), lw * 1.5, t=t)
 def rows(x0, x1, z0, z1, dx=1.15, dz=1.5, jit=.28, seed=0):
     """Places of soldiers standing in ranks over a rectangle."""
     q = np.random.default_rng(seed); X, Z = np.meshgrid(np.arange(x0, x1, dx), np.arange(z0, z1, dz)); X = X + (np.arange(X.shape[0])[:, None] % 2) * dx / 2; return np.stack([X.ravel() + q.uniform(-jit, jit, X.size), Z.ravel() + q.uniform(-jit, jit, X.size)], 1)
