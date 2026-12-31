@@ -10,39 +10,33 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- In data formats, pick a stat with clearly distinct values, avoiding ties and near-ties, so the placings can be read from the data. _(caught 223×)_
+- In data formats, pick a stat whose values are clearly distinct, with no ties or near-ties, so the placings are easy to read. _(caught 223×)_
   - e.g. merged from earlier reviews
-- Plan a tight vertical layout with no dead space or empty track stretches. Make competitors large relative to the arena or track, with flags readable on a phone. _(caught 205×)_
+- Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 205×)_
   - e.g. merged from earlier reviews
-- Title and caption name only actual competitors and use one call to action. Don't hint at the winner or answer, or use giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 108×)_
+- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including with giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 109×)_
   - e.g. merged from earlier reviews
-- Hook, title and caption must name the same stat the data uses, and the result must never contradict them. If the biggest value might not win, make the hook a question ("Does the biggest population win?") or clearly frame an upset. _(caught 105×)_
+- Hook, title and caption must name the same stat the data uses, and the result must not contradict them. If the biggest value might not win, ask it as a question ("Does the biggest population win?") or clearly frame an upset. _(caught 105×)_
   - e.g. merged from earlier reviews
 - Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 1×)_
   - e.g. merged from earlier reviews
 
 ## Elimination race
-- Race placings should match the stat order, or the reason for any difference must be obvious. Never show a value column for a pure-luck physics race. _(caught 121×)_
+- Race placings should match the stat order, or the reason for any difference must be obvious. A pure-luck physics race never shows a value column. _(caught 121×)_
   - e.g. merged from earlier reviews
-- Choose a setup or seed where the lead changes several times and a rival stays visibly close to the leader until the final stretch. _(caught 10×)_
+- Pick a seed where the lead changes several times and a rival stays visibly beside the leader, able to pass, until the last obstacle. Reject seeds where one marble pulls away alone early. _(caught 17×)_
   - e.g. merged from earlier reviews
-- Pick a seed where a rival stays on screen with the leader and can still pass it until the final stretch. _(caught 4×)_
-  - e.g. From about frame 5 to frame 9, roughly 40% of the video, Panama is the only marble in clear view as it drops through bars and pegs with no rival nearby. Anyone who picked another flag has no reason to keep watching. The lead changes early (Guatemala, Panama, Jamaica, Panama) and then not again.
-- Choose a seed where a rival is visibly beside the leader until the last obstacle before the finish. _(caught 2×)_
-  - e.g. Guatemala takes the lead around mid-video and pulls far clear. In frame 8 (about 15s) it is alone on screen, with Cuba only a faded shape up under the hook, so no visible rival can challenge it in the final stretch.
-- Reject race seeds where one marble leads alone from the early section; a rival must stay beside the leader and be able to pass it until the last obstacle (lessons 6, 7 and 9). _(caught 1×)_
-  - e.g. Greece takes the lead within the first few seconds and holds it to the finish. In the 4th, 5th and 9th frames it is completely alone on screen. In the other mid-race frames a rival is usually well behind it, so there is nothing left to wait for.
 
 ## Will it fit?
-- Center the shape at 70% or more of frame width or height, rotating or cropping elongated shapes so they're recognisable at a glance. Keep hole, pieces and wood high-contrast. Zoom on the final drop, hold a beat, then show the finished shape bright and uncovered by the flag and name. _(caught 93×)_
+- Center the shape at 70% or more of frame width or height, rotating or cropping elongated shapes so they read at a glance. Keep hole, pieces and wood high-contrast. Zoom on the final drop, hold a beat, then show the finished shape bright, not covered by the flag or name. _(caught 93×)_
   - e.g. merged from earlier reviews
 
 ## Data showdown
-- Choose a setup with a tight pace, where each elimination is a large, clear fall off the edge and survivors don't bunch into an unreadable overlap. _(caught 48×)_
+- Choose a tightly paced setup where each elimination is a large, clear fall off the edge and survivors don't bunch into an unreadable overlap. _(caught 48×)_
   - e.g. merged from earlier reviews
 
 ## Escape & multiply
-- Never say every ring adds balls while also giving the ring total: the final ring adds none, so the implied count is wrong. _(caught 1×)_
+- If you give the ring total, don't also say every ring adds balls: the final ring adds none, so the implied count is wrong. _(caught 1×)_
   - e.g. merged from earlier reviews
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
