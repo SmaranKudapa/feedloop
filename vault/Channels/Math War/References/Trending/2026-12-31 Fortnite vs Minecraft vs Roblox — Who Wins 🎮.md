@@ -2,19 +2,19 @@
 type: "reference"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
 source: "scout"
-url: "https://youtube.com/shorts/27H1gdUPINQ"
-views: 232210
-published: "2026-12-30"
-velocity: 10526
+url: "https://youtube.com/shorts/sfJxT5lmTvw"
+views: 863851
+published: "2026-12-29"
+velocity: 16310
 score: 72
 pinned: false
 tags: ["reference","trending"]
 ---
-# Cristiano Ronaldo Is Unstoppable Against Robots 🔥 Football Legends Battle #shorts
+# Fortnite vs Minecraft vs Roblox — Who Wins? 🎮
 
-- **Link:** https://youtube.com/shorts/27H1gdUPINQ
-- **Views:** 232,210
-- **Views/hour:** 10,526
+- **Link:** https://youtube.com/shorts/sfJxT5lmTvw
+- **Views:** 863,851
+- **Views/hour:** 16,310
 - **Viral potential:** 72/100
 
 ## Why it works / what to take from it
