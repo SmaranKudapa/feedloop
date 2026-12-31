@@ -147,7 +147,7 @@ try {
   // 2. the narrator (slow: 20 to 75 minutes for the gentle voice), while the director already starts on the pictures? No: shot lengths follow the voice.
   const say = join(desk, 'say');
   // only what changed is spoken: a line keeps its recording while its words and its acting stay the same. Recordings that were made with effects (before Dec 30 2026) are all made anew
-  const old = existsSync(join(say, 'say.json')) ? JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')) : null, same = (a: any, b: any) => a && b && a.text === b.text && (a.how ?? '') === (b.how ?? '') && (a.mood ?? 'calm') === (b.mood ?? 'calm');
+  const old = existsSync(join(say, 'say.json')) ? JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')) : null, same = (a: any, b: any) => a && b && (a.raw ?? a.text) === (b.raw ?? b.text) && (a.how ?? '') === (b.how ?? '') && (a.mood ?? 'calm') === (b.mood ?? 'calm');
   if (!old?.pure || old.lines.length !== plan.lines.length || plan.lines.some((l: any, i: number) => !same(l, old.lines[i]))) {
     note(old?.pure ? 'Some lines are spoken again.' : 'The narrator speaks.'); if (old) brief.problems = ['Lines were spoken anew, so their lengths changed: fit the shots to SPOKEN LINES, nothing else.', ...(brief.problems ?? [])];
     writeFileSync(join(desk, 'lines.json'), JSON.stringify({ voice: brief.voice, speed: brief.speed, sounds: Object.fromEntries((plan.sounds ?? []).map((s: any) => [s.word.toLowerCase(), s.hindi])), speakers: plan.speakers, lines: plan.lines }));
@@ -226,7 +226,12 @@ You have no shell, but you have eyes: the tool see draws any moments of film.py 
   // 4. the real thing
   if (bestCode) writeFileSync(join(desk, 'film.py'), bestCode); copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); chmodSync(join(pub, 'film.py'), 0o644); note('Drawing the real frames.');
   const fr = join(pub, 'frames'), n = cpus().length, parts = await Promise.all(Array.from({ length: n }, (_, i) => studio(['frames', fr, String(i), String(n)], 70))); const no = parts.find((p) => !p.ok); if (no) throw new Error(`Drawing failed: ${no.text.slice(-500)}`);
-  const snd = await studio(['score', join(pub, 'score.wav')], 15); if (!snd.ok) { note(`The music fails: ${snd.text.slice(-300)}`); await director(`score() fails:\n${snd.text.slice(-2500)}\nFix only score().`); copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); const again = await studio(['score', join(pub, 'score.wav')], 15); if (!again.ok) throw new Error(`The music failed: ${again.text.slice(-300)}`); }
+  // the music: its rules (few pieces that flow, tracks.py) are the director's to mend, twice; after that they no longer stop the film
+  for (let go = 0; ; go++) {
+    const snd = await run(['python3', join(KIT, 'studio.py'), join(pub, 'film.py'), 'score', join(pub, 'score.wav')], 15, pub, go > 1 ? { ...ENV, MUSIC_LENIENT: '1' } : ENV); if (snd.ok) break;
+    note(`The music fails: ${snd.text.slice(-300)}`); if (go > 2) throw new Error(`The music failed: ${snd.text.slice(-300)}`);
+    await director(`score() fails:\n${snd.text.slice(-2500)}\nFix only score() (GUIDE.md: "MUSIC FLOWS").`); copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); chmodSync(join(pub, 'film.py'), 0o644);
+  }
   const video = join(outDir, 'film.mp4'); execFileSync('bash', [join(KIT, 'finish.sh'), fr, join(pub, 'score.wav'), video], { stdio: 'inherit' });
   const t = thumb && /^\w+:[\d.]+$/.test(thumb) ? thumb : `${plan.shots[0].name}:1`; const th = await studio(['still', join(pub, 'thumb.png'), t], 5); if (!th.ok) await studio(['still', join(pub, 'thumb.png'), '1'], 5); copyFileSync(join(pub, 'thumb.png'), join(outDir, 'thumb.png')); await studio(['sheet', join(pub, 'sheet.jpg'), '24', WIDE ? '4' : '8'], 10); copyFileSync(join(pub, 'sheet.jpg'), join(outDir, 'sheet.jpg')); copyFileSync(join(pub, 'sheet.jpg'), join(desk, 'sheet.jpg')); if (WIDE) copyFileSync(join(pub, 'score.wav'), join(outDir, 'score.wav'));
   { const lib = join(pub, 'lib'); mkdirSync(lib, { recursive: true }); chmodSync(lib, 0o777); writeFileSync(join(pub, 'plan.json'), JSON.stringify({ shots: plan.shots })); const k = await studio(['library', lib, join(pub, 'plan.json')], 20); if (k.ok) cpSync(lib, join(outDir, 'lib'), { recursive: true }); else note(`The library could not be filled: ${k.text.slice(-300)}`); }

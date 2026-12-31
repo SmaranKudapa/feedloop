@@ -66,7 +66,7 @@ export const FEMALE_VOICES = ['hf_beta', 'hf_alpha', 'af_heart'];
 /** voice: a character's own line in a built-in voice (a female character speaking), instead of the narrator.
  * tone: how the line is said (Indic-Mio voices read it as an emotion tag; the others ignore it). */
 export type Tone = 'happy' | 'sad' | 'angry' | 'confused' | 'whisper';
-export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number; voice?: string; tone?: Tone; /** with a VoxCPM2 narrator: a recording this line is spoken like (a character), and how it is acted */ ref?: string; how?: string }
+export interface NarrationBeat { text: string; lang?: 'en' | 'hi'; pause?: number; voice?: string; tone?: Tone; /** with a VoxCPM2 narrator: a recording this line is spoken like (a character), and how it is acted */ ref?: string; how?: string; /** numbers of the words that carry the weight (scripts/stress.py) */ stress?: number[] }
 export interface Narration { wav: string; total: number; beats: { start: number; dur: number; words: [string, number, number][] }[] }
 
 async function download(url: string, to: string) {

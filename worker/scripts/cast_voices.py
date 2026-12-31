@@ -29,7 +29,7 @@ def main():
     J = json.load(open(os.path.join(HERE, '../ithihasa/voices.json'), encoding='utf-8'))
     if key in J.get('approved', []) and not os.environ.get('AGAIN'):
         raise SystemExit(f'{key}: the owner likes this voice as it is (approved in voices.json). It is not recorded again.')
-    v, moods = J['voices'][key], [m for m in J['moods'] if m != 'quiet']
+    v, moods = J['voices'][key], [m for m in J['moods'] if m != 'quiet' and m in os.environ.get('MOODS', m).split(',')]
     texts = [v['calm'] if m == 'calm' else LINES[m] for m in moods]
     text = ' '.join(texts)
     how = v['design'] + ' A great film actor, one person, the same voice throughout, separate lines with a clear pause after each one. ' + ' '.join(f"Line {i + 1} is {J['moods'][m] or 'calm and natural'}." for i, m in enumerate(moods))
@@ -53,7 +53,7 @@ def main():
         a = trim(np.asarray(w[0], np.float32).squeeze())
         seg = list(ear.transcribe(to16(a), word_timestamps=True, initial_prompt=text, condition_on_previous_text=False)[0])
         heard = [(x.word.strip(), float(x.start), float(x.end)) for q in seg for x in q.words]
-        if len(heard) < 20:
+        if len(heard) < min(20, len(text.split()) * .6):
             print(k, 'too few words', len(heard), flush=True); continue
         words, same = fit(text, heard)
         parts = split(a, words, [len(t.split()) for t in texts])
@@ -65,7 +65,7 @@ def main():
         lv = [float(np.sqrt((c ** 2).mean())) for c in clips.values()]
         like = 1.0
         if spk is not None:
-            E = [who(c) for c in clips.values()]; like = float(np.mean([E[0] @ e for e in E[1:]]))
+            E = [who(c) for c in clips.values()]; like = float(np.mean([E[0] @ e for e in E[1:]])) if len(E) > 1 else 1.
         real = human(clips['calm'], SR) or 0
         score = real * .5 + same * 2 + min(5, act) * .06 + like * 1.2 - min(4, wrong * 6) + min(.3, (max(lv) / (min(lv) + 1e-6) - 1) * .05)
         print(f'take {k}: words {same:.2f}, calm {hz:.0f} Hz (wants {lo}-{hi}), acting {act:.1f}, one throat {like:.2f}, human {real:.1f} -> {score:.2f}', flush=True)

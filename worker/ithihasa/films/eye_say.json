@@ -9,91 +9,91 @@
  "speakers": [],
  "lines": [
   {
-   "text": "The teacher Drona set a wooden bird high in a tree, and called his students.",
+   "text": "The teacher Drona set a *wooden* bird high in a tree, and called his students.",
    "who": "narrator",
    "how": "",
    "mood": "calm"
   },
   {
-   "text": "There is your target. But do not shoot yet.",
+   "text": "See that bird? *Don't* shoot. Not yet.",
    "who": "drona",
-   "how": "calm, a little amused",
+   "how": "a little amused, a hand up to stop them",
    "mood": "calm"
   },
   {
-   "text": "Yudhishthira. Tell me what you see.",
+   "text": "Yudhishthira! What do you *see?*",
    "who": "drona",
-   "how": "quiet, testing him",
+   "how": "brisk, testing him",
    "mood": "calm"
   },
   {
-   "text": "I see the tree, the bird, my brothers, and you, teacher.",
+   "text": "The tree, the bird... my brothers... oh, and *you*, teacher!",
    "who": "yudhishthira",
-   "how": "polite, sure of himself",
+   "how": "eager to please, remembering one more thing",
    "mood": "calm"
   },
   {
-   "text": "Step aside.",
+   "text": "Mm. Step *aside.*",
    "who": "drona",
-   "how": "flat, disappointed",
+   "how": "flat, unimpressed",
    "mood": "calm"
   },
   {
-   "text": "The bird! And some very ripe fruit.",
+   "text": "A *bird!* And... ooh, is that *fruit?*",
    "who": "bhim",
-   "how": "loud, cheerful, hungry",
+   "how": "loud, cheerful, then suddenly hungry",
    "mood": "happy"
   },
   {
-   "text": "The bird. And everyone looking at me.",
+   "text": "The bird. And *everyone* watching me.",
    "who": "duryodhana",
    "how": "smug, pleased with himself",
    "mood": "calm"
   },
   {
-   "text": "Aside. All of you.",
+   "text": "Aside! *All* of you!",
    "who": "drona",
-   "how": "tired, short",
+   "how": "fed up",
    "mood": "calm"
   },
   {
-   "text": "Arjuna. What do you see?",
+   "text": "Arjuna. What do *you* see?",
    "who": "drona",
-   "how": "softly, hopeful",
+   "how": "softer, hopeful",
    "mood": "calm"
   },
   {
-   "text": "Only the bird.",
+   "text": "The *bird.*",
    "who": "arjuna",
    "how": "calm, certain, focused",
    "mood": "calm"
   },
   {
-   "text": "Then describe it.",
+   "text": "Go on. *Describe* it.",
    "who": "drona",
-   "how": "leaning closer, quiet",
+   "how": "quiet, leaning closer",
    "mood": "calm"
   },
   {
-   "text": "I cannot. I see only its head.",
+   "text": "I... can't. I only see its *head.*",
    "who": "arjuna",
-   "how": "calm, certain, focused",
+   "how": "calm, almost surprised by it",
    "mood": "calm"
   },
   {
-   "text": "Shoot.",
+   "text": "*Shoot!*",
    "who": "drona",
    "how": "sharp, sudden",
    "mood": "calm"
   },
   {
-   "text": "They all had the same bow, and the same bird.",
+   "text": "They all had the *same* bow, and the *same* bird.",
    "who": "narrator",
    "how": "",
    "mood": "calm"
   },
   {
-   "text": "Only Arjuna let the rest of the world go quiet.",
+   "text": "Only *Arjuna* let the rest of the world go quiet.",
    "who": "narrator",
    "how": "",
    "mood": "calm"

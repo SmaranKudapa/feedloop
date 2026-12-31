@@ -35,6 +35,7 @@ export async function reviewScript(o: ScriptToRead): Promise<ScriptReview> {
 - one new person at a time: a name card only for somebody the words name or whose part is plain from the picture, and a vision or memory shows only the people the words speak of;
 - what falls, flies or runs across a cut goes on from where it was, over the same ground and under the same sky;
 - the place, the time of day, the clothes and who stands where follow from one shot to the next, unless the script says it changes;
+- everything a character says sounds like a living person who says it for the first time, in that second, to that listener: no stiff full sentences, no explaining of what both know, no two people who talk alike, no row of lines of the same length. A stiff line is needed = true: give the line as this person would really say it;
 - what is said and what is shown at the same moment agree, with the same numbers and names.
 
 THE ${what.toUpperCase()}: "${o.title}"\nHero: ${o.hero}\n${o.script}${o.story ? `\n\nWHAT IT WAS WRITTEN FROM (only to see whether something essential was left out; not everything has to be in it):\n${o.story.slice(0, 24000)}` : ''}\n\nmissing: what is not there or does not fit together, and exactly what to add or change, where (shot name). needed = without it the film would be confusing, untrue to its own title, or visibly wrong. Say nothing about taste.`,
