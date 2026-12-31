@@ -86,12 +86,14 @@ NOT: "This is Garuda. Snakes tricked his mother into slavery. Only the gods' mag
 function asRead(d: { title: string; plan: IthihasaPlan | IthihasaEpisode }) {
   const p = d.plan, ep = isEpisode(p); return { title: d.title, script: ep ? episodeText(p) : scriptText(p), lesson: p.lesson, comedy: p.comedy, spectacle: ep ? [p.set_piece, ...p.chapters.flatMap((c) => c.spectacle)] : p.spectacle, ends_on: p.ends_on, hero: p.hero, wants: p.wants, stakes: p.stakes, sources: p.sources };
 }
+/** Faults that are always asked to be mended but never stop a film for good (unclear() in plan.ts). */
+const SOFT = /^(after the opening nothing leads|these lines of the narrator stand alone)/;
 /** Reads and mends a script until it may be filmed (script-review.ts). What it returns was read as it is. */
 async function rightScript<D extends { title: string; plan: IthihasaPlan | IthihasaEpisode }>(channel: Channel, postId: string, d: D, o: { rounds: number; from?: number; run: Run; before?: (d: D, round: number) => Promise<void>; faults: (d: D, round: number) => string[]; read: (d: D) => Parameters<typeof reviewScript>[0]; mend: (d: D, notes: string[]) => Promise<D> }): Promise<D> {
   let asked: string[] = [], best: { d: D; left: string[] } | null = null;
   for (let round = o.from ?? 0; ; round++) {
     // two full readings; then only the points that are open. Somebody with fresh eyes finds something new in any script, and nothing would ever be filmed
-    await o.before?.(d, round); const bad = o.faults(d, round), r = round >= 2 && asked.length ? await mended(o.read(d), asked) : await reviewScript(o.read(d)), must = [...bad, ...r.must], last = round >= o.rounds - 1;
+    await o.before?.(d, round); const all = o.faults(d, round), bad = all.filter((x) => !SOFT.test(x)), r = round >= 2 && asked.length ? await mended(o.read(d), asked) : await reviewScript(o.read(d)), must = [...all, ...r.must], last = round >= o.rounds - 1;
     await o.run.log(`Script reviewer: ${r.summary}`.slice(0, 600), must.length ? 'warn' : 'info', r.detail);
     if (!bad.length && (!best || r.must.length <= best.left.length)) best = { d, left: r.must };
     const fine = !must.length && (!r.could.length || round >= 1);
