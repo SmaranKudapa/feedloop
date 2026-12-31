@@ -1,0 +1,44 @@
+[
+ {
+  "beat": 0,
+  "text": "Two brothers. Only one of them knew.",
+  "spoken": "Two brothers. Only one of them knew.",
+  "right": 1.0,
+  "human": 3.83
+ },
+ {
+  "beat": 1,
+  "text": "Arjuna! Only one of us goes home today!",
+  "spoken": "अर्जुना! Only one of us goes home today!",
+  "right": 1.0,
+  "human": 2.64
+ },
+ {
+  "beat": 2,
+  "text": "Then I hope someone is waiting for you, Karna!",
+  "spoken": "Then I hope someone is waiting for you, कर्णा!",
+  "right": 1.0,
+  "human": 3.02
+ },
+ {
+  "beat": 3,
+  "text": "I saved this one... for you.",
+  "spoken": "I saved this one... for you.",
+  "right": 1.0,
+  "human": 4.0
+ },
+ {
+  "beat": 4,
+  "text": "Arjuna! Get down!",
+  "spoken": "अर्जुना! Get down!",
+  "right": 1.0,
+  "human": 2.54
+ },
+ {
+  "beat": 5,
+  "text": "My turn.",
+  "spoken": "My turn.",
+  "right": 1.0,
+  "human": 3.07
+ }
+]
