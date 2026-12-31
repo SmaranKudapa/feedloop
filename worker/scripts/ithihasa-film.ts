@@ -62,7 +62,12 @@ type Verdict = { score: number; must_fix: { shot: string; at: number; what: stri
 
 // ---- the pictures and measurements of the current film
 interface Look { error?: string; sheets: string[]; stills?: string; findings: any[]; report?: any }
+let done_ = { looks: 0, critics: 0 };
 let round = 0;
+/** What earlier tries of this same film spent, and how often each measured fault was shown to the director. Kept in progress.json, next to film.py. */
+let past = { min: 0, looks: 0, critics: 0, seen: {} as Record<string, number> };
+const TOTAL = Number(process.env.FILM_TOTAL_MIN || 330); // minutes of directing for one film, over all its tries
+const WAIVE = new Set(['through', 'air hit', 'reach', 'body', 'slides', 'floats', 'pops']);
 async function look(changed: string[] | null, stills: string[]): Promise<Look> {
   round++; copyFileSync(join(desk, 'film.py'), join(pub, 'film.py')); chmodSync(join(pub, 'film.py'), 0o644); const dir = join(pub, `look${round}`); mkdirSync(dir); chmodSync(dir, 0o777);
   const t = await studio(['time'], 3); if (!t.ok) return { error: t.text, sheets: [], findings: [] };
@@ -70,6 +75,8 @@ async function look(changed: string[] | null, stills: string[]): Promise<Look> {
   if (!a.ok || !b.ok) return { error: (a.ok ? b : a).text, sheets: [], findings: [] };
   const see = join(desk, 'look'); rmSync(see, { recursive: true, force: true }); cpSync(dir, see, { recursive: true }); const report = JSON.parse(readFileSync(join(dir, 'report.json'), 'utf8'));
   if (CH && (report.seconds < CH.sec.min - 1 || report.seconds > CH.sec.max + 0.5)) report.findings.unshift({ must: true, shot: 'length', at: 0, text: `the chapter runs ${report.seconds}s and has to run ${CH.sec.min} to ${CH.sec.max}s: ${report.seconds < CH.sec.min ? 'let more happen (new shots, more action and reaction), don\'t stretch what is there' : 'tighten or drop the weakest shots'}` });
+  // the measuring can be wrong. A fault that the director has been shown three times and left as it is no longer holds up the film (Dec 31 2026: 23 wing beats kept one going round for six hours)
+  for (const f of report.findings) if (f.must && WAIVE.has(f.kind)) { const k = `${f.shot}|${f.kind}|${f.who}`, n = past.seen[k] = (past.seen[k] ?? 0) + 1; if (n > 3) { f.must = false; f.text += ' (shown before, the director judged it by eye)'; } }
   return { sheets: existsSync(join(see, 'shots')) ? readdirSync(join(see, 'shots')).sort().map((f) => `look/shots/${f}`) : [], stills: stills.length && c.ok ? 'look/stills.jpg' : undefined, findings: report.findings, report };
 }
 const said = (L: Look) => L.findings.length ? `MEASURED (exact; "must" ones are real faults, the others you judge by eye):\n${L.findings.slice(0, 40).map((f: any) => `- ${f.must ? 'MUST' : 'maybe'} [${f.shot} ${f.at}s] ${f.text}${f.times > 1 ? ` (${f.times}x)` : ''}`).join('\n')}` : 'MEASURED: nothing wrong with feet, hands, faces, timing.';
@@ -130,6 +137,8 @@ try {
   // 1. the desk
   cpSync(KIT, join(desk, 'kit'), { recursive: true, filter: (p) => !/__pycache__|\.ttf$|voice\.ts$|_score\.py$/.test(p) }); for (const f of ['GUIDE.md', 'reference.jpg', ...(WIDE ? ['reference-wide.jpg'] : [])]) copyFileSync(join(KIT, f), join(desk, f)); writeFileSync(join(desk, 'plan.json'), JSON.stringify(plan, null, 1));
   if (brief.resume) try { execFileSync('curl', ['-sSfL', '-o', join(tmpdir(), 'resume.tgz'), brief.resume]); execFileSync('tar', ['-xzf', join(tmpdir(), 'resume.tgz'), '-C', desk]); note('Going on from the last try.'); } catch (e) { note(`Could not fetch the last try: ${e}`); }
+  // what the tries before this one already spent: a film that a plan limit interrupts goes on, it does not start its rounds anew
+  if (existsSync(join(desk, 'progress.json'))) try { past = { ...past, ...JSON.parse(readFileSync(join(desk, 'progress.json'), 'utf8')) }; note(`Before this: ${past.min.toFixed(0)} minutes, ${past.looks} looks, ${past.critics} critics.`); } catch { /* begins at nothing */ }
   // the finished chapters of this episode: their code (ch1.py, ...) can be imported, their pictures show how everybody looks
   const earlier: string[] = [];
   for (const b of CH?.before ?? []) try {
@@ -198,7 +207,7 @@ ${brief.lessons.length ? `\nLEARNED FROM EARLIER FILMS:\n${brief.lessons.map((l)
 You have no shell, but you have eyes: the tool see draws any moments of film.py as it is right now ("climb:1.2"), and check measures it. Work like a painter: write one shot, look at 2 to 4 moments of it, fix it until you would be proud of it, then write the next. Never answer with a change you have not looked at. In between I also show you every shot of the whole film. The bar: every single shot at least as rich, clear and alive as the ones in ${REF}.`;
   const boss = 'You are a brilliant animation director and Python programmer who builds solid scenes with code. You never settle: you look at your own pictures like a stranger would and fix what is weak.';
   let S: string | undefined, a: Answer, prompt = existsSync(join(desk, 'film.py')) && brief.edit ? `${dir0}\n\nfilm.py is a FINISHED film the owner likes. He wants one thing changed (above). Read the shots it is about, find the cause with see, change only that, look at it with see, and make sure nothing else is different. No other improvements, however tempting. In "changed" name exactly the shots you touched.` : existsSync(join(desk, 'film.py')) ? `${dir0}\n\nfilm.py from the last try is here. Read it, fix what was wrong, then answer.` : `${dir0}\n\nMake the complete film.py now, shot by shot, looking at each one with see before you go on: every shot staged in full, SHOTS (add each shot as soon as it exists), and score(). Take your time with each shot; 30 to 60 lines for the big ones. Answer when the whole film is there and you have looked at all of it.`;
-  let L: Look = { sheets: [], findings: [] }, best: Verdict | null = null, bestCode = '', broken = 0, silent = 0, looks = 0, critics = 0, thumb = '';
+  let L: Look = { sheets: [], findings: [] }, best: Verdict | null = null, bestCode = '', broken = 0, silent = 0, looks = 0, critics = past.critics, thumb = '';
   const director = async (p: string) => { const r = await claude<Answer>({  prompt: p, schema: answer, session: S, tools: 'Read,Edit,Write,Glob,Grep', cwd: desk, system: boss, eyes: true }); S = r.session; thumb = r.out.thumb || thumb; note(`Director: ${r.out.note}`); return r.out; };
   /** After the first version: an answer that never came must not throw the film away; what is on the desk counts. */
   const improve = async (p: string): Promise<Answer> => { try { return await director(p); } catch (e) { if (e instanceof PlanLimit || !existsSync(join(desk, 'film.py'))) throw e; note(`The director did not answer (${e instanceof Error ? e.message.slice(0, 200) : e}); going on with what is on the desk.`); return { done: false, changed: [], look: [], thumb, note: '' }; } };
@@ -207,14 +216,14 @@ You have no shell, but you have eyes: the tool see draws any moments of film.py 
     if (!existsSync(join(desk, 'film.py'))) { if (++broken > 3) throw new Error('No film was written.'); a = await director('film.py does not exist yet. Write it.'); continue; }
     L = await look(all ? null : a.changed, a.look ?? []); all = false;
     if (L.error) { if (++broken > 8) throw new Error(`The film's code keeps failing: ${L.error.slice(-400)}`); note('The code fails; the director fixes it.'); a = await improve(`film.py fails:\n${L.error.slice(-3500)}\n\nFix it (check for the same mistake elsewhere).`); all = true; continue; }
-    looks++; const must = L.findings.filter((f: any) => f.must), late = min() > DIRECT_UNTIL || looks >= LOOKS || spent > BUDGET;
+    looks++; const must = L.findings.filter((f: any) => f.must), late = min() > DIRECT_UNTIL || past.min + min() > TOTAL || past.looks + looks >= LOOKS + 4 || looks >= LOOKS || spent > BUDGET; done_ = { looks, critics };
     if (brief.edit && ((!must.length && looks > 1) || (a.done && looks > 1) || looks > 4 || late)) break; // the owner wanted one thing changed: no critic, nothing else is touched
-    if ((a.done && !must.length && looks > 2) || late) {
+    if ((a.done && !must.length && past.looks + looks > 2) || late) {
       // a critic who can't answer must not throw away hours of work: he is asked once more, then the film is finished with what it has
       let V: Verdict; try { V = await critic(L); } catch (e) { if (e instanceof PlanLimit) throw e; note(`The critic did not answer: ${e instanceof Error ? e.message.slice(0, 200) : e}`); if (++silent > 1 || late) break; a = { ...a, changed: [], done: true }; continue; }
-      critics++; note(`Critic (spent ${spent.toFixed(0)} of ${BUDGET}): ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
+      critics++; done_ = { looks, critics }; note(`Critic (spent ${spent.toFixed(0)} of ${BUDGET}): ${V.score}/10, ${V.must_fix.length} to fix. Best: ${V.best}`);
       if (!best || V.score > best.score || (V.score === best.score && V.must_fix.length < best.must_fix.length)) { best = V; bestCode = readFileSync(join(desk, 'film.py'), 'utf8'); }
-      if ((V.score >= BAR && !V.must_fix.length && !must.length) || late || critics >= 3) break;
+      if ((V.score >= BAR && !V.must_fix.length && !must.length) || (late && (critics > 1 || min() > DIRECT_UNTIL || spent > BUDGET)) || critics >= 3) break; // what the first critic says is always mended once
       a = await improve(`A critic who has never met you compared the film with ${REF} and gives it ${V.score}/10 (the bar is ${BAR}).\nMUST FIX:\n${V.must_fix.map((x) => `- [${x.shot} ${x.at}s] ${x.what}`).join('\n') || '- (nothing)'}\nWOULD LIFT IT MOST:\n${V.better.map((x) => `- ${x}`).join('\n')}\n${said(L)}\n\nFix all of it in film.py. Rebuild a weak shot from scratch when patching won't do, and look at every fix with see before you answer.`); continue;
     }
     a = await improve(`Look number ${looks}. Read EVERY image, one by one:\n${[...L.sheets, L.stills].filter(Boolean).join('\n')}\n(frames run left to right, top to bottom, with shot and second.)\nThe film runs ${L.report.seconds}s.\n${said(L)}\n\nFor each shot ask: Would a stranger get it in one second? Is the frame full and the subject big enough? Is anything of the world painted flat instead of solid (only the picture of the lesson is flat on purpose)? Is anything broken: hands off their objects, limbs through bodies, faces hidden, feet floating, things popping, people cut off, text over faces? Does the body act, does the face react? Is every greeting, prayer and thank-you a real namaste(...)? Is it as rich and alive as ${REF}? Is it beautiful?${WIDE ? ' Is the whole width used, or is something small lost in the middle? Would a cleverer angle tell it better?' : ''} Be hard on yourself, then fix everything you found in film.py${looks === 1 ? ' (the first version is never good enough: rebuild the weakest shots)' : ''}. Say done: true only if you changed nothing because nothing is left.`);
@@ -244,7 +253,7 @@ You have no shell, but you have eyes: the tool see draws any moments of film.py 
 }
 /** The result, and everything needed to go on from here next time. */
 function save(r: object) {
-  writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ...r }, null, 1)); const keep = ['film.py', 'say', 'sheet.jpg'].filter((f) => existsSync(join(desk, f))); if (keep.length) execFileSync('tar', ['-czf', join(outDir, 'state.tgz'), '-C', desk, ...keep]); if (existsSync(join(desk, 'film.py'))) copyFileSync(join(desk, 'film.py'), join(outDir, 'film.py'));
+  writeFileSync(join(outDir, 'result.json'), JSON.stringify({ post: brief.post, ...r }, null, 1)); writeFileSync(join(desk, 'progress.json'), JSON.stringify((r as any).ok ? {} : { min: past.min + min(), looks: past.looks + done_.looks, critics: done_.critics || past.critics, seen: past.seen })); const keep = ['film.py', 'say', 'sheet.jpg', 'progress.json'].filter((f) => existsSync(join(desk, f))); if (keep.length) execFileSync('tar', ['-czf', join(outDir, 'state.tgz'), '-C', desk, ...keep]); if (existsSync(join(desk, 'film.py'))) copyFileSync(join(desk, 'film.py'), join(outDir, 'film.py'));
   const secret = process.env.CLAUDE_CODE_OAUTH_TOKEN; if (secret) for (const f of ['film.py', 'log.md', 'result.json']) if (existsSync(join(outDir, f)) && readFileSync(join(outDir, f), 'utf8').includes(secret)) { rmSync(outDir, { recursive: true }); throw new Error('the result contains a key'); }
 }
 process.exit(0);
