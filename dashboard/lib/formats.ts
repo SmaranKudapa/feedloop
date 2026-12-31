@@ -31,6 +31,8 @@ export const FORMATS: FormatInfo[] = [
   { id: 'clip_clutch', family: 'clips', label: 'Clutch clip', pitch: 'A win, escape or save that almost didn\'t happen.', tags: ['v1', 'clips'] },
   { id: 'clip_fail', family: 'clips', label: 'Fail clip', pitch: 'It was going well, until it wasn\'t.', tags: ['v1', 'clips'] },
   { id: 'clip_wild', family: 'clips', label: 'Wild moment', pitch: 'Something nobody expected: chaos, a glitch, a big reaction.', tags: ['v1', 'clips'] },
+  { id: 'clip_teaser', family: 'clips', label: 'Cold open', pitch: 'One second of the worst moment first, then how it came to that.', tags: ['v1', 'clips'] },
+  { id: 'clip_replay', family: 'clips', label: 'Instant replay', pitch: 'It happens. Then once more, slowly.', tags: ['v1', 'clips'] },
   { id: 'clip_cut', family: 'clips', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.', tags: ['v1', 'clips'] },
   { id: 'ithihasa_short', family: 'ithihasa', label: 'Ithihasa Short', pitch: 'One moment from the Ramayana, the Mahabharata or the Hanuman Chalisa, staged like a big animated film.', tags: ['v1', 'ithihasa'] },
   { id: 'ithihasa_episode', family: 'ithihasa', label: 'Ithihasa episode', pitch: 'The weekly part of the Ramayana or the Mahabharata: 8 to 10 minutes, some 5 to 6, in wide picture.', tags: ['v1', 'ithihasa', 'wide'] },

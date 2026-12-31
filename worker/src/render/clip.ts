@@ -21,6 +21,7 @@ export interface Box { x: number; y: number; w: number; h: number } // fractions
 export interface ClipPlan {
   footage: string; url: string; start: number; end: number; peak: number;
   layout: Layout; focusX: number; face?: Box;
+  game?: string; // so results can be compared by game (agents/strategist.ts)
   edit?: Edit; // captions, hits, sounds and dead time (clips/edit.ts); without it the cut plays plain
   hook?: string; // the first caption; drawn on its own for 3 s when there is no edit
   endLine?: string; // drawn over the last seconds: what the campaign wants viewers told
@@ -166,6 +167,13 @@ function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t
     ctx.save(); ctx.translate(lim(W / 2 - p.x * z, W - W * z, 0) + Math.sin(t * 91) * s, lim(H * 0.5 - p.y * z, H - H * z, 0) + Math.cos(t * 77) * s); ctx.scale(z, z); ctx.drawImage(pic, 0, 0); ctx.restore();
     if (punch.gray) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'color-dodge'; ctx.fillStyle = '#585858'; ctx.fillRect(0, 0, W, H); ctx.restore(); } // grey, and lighter so dark games stay readable
   }
+  const again = tl.replay && t >= tl.replay.from - 1e-6 && t < tl.replay.to - 1e-6 ? tl.replay : undefined;
+  if (again) { // the replay leans in on the spot, slowly
+    const z = 1.12 + 0.2 * ((t - again.from) / (again.to - again.from)), p = spot(c, size.width, size.height, c.edit?.replay?.from ?? c.start, again.x, again.y);
+    ctx.save(); ctx.translate(lim(W / 2 - p.x * z, W - W * z, 0), lim(H * 0.5 - p.y * z, H - H * z, 0)); ctx.scale(z, z); ctx.drawImage(pic, 0, 0); ctx.restore();
+  }
+  // a short flash marks the jump from a teaser to the start, and from the end to a replay
+  for (const j of [tl.teaser?.to, tl.replay?.from]) if (j != null && t >= j - 1e-6 && t < j + 0.14) { ctx.fillStyle = `rgba(255,255,255,${(0.7 * (1 - (t - j) / 0.14)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (age < 0.14) { ctx.fillStyle = `rgba(255,255,255,${(0.5 * (1 - age / 0.14)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   const closing = tl.end && t >= tl.end.from - 1e-6;
   if (closing) { ctx.fillStyle = `rgba(0,0,0,${(0.45 * Math.min(1, (t - tl.end!.from) / 0.2)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
@@ -201,38 +209,49 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   const sound = mix(game, c.start, tl);
   writeFileSync(wav, Buffer.from(sound.buffer));
 
-  const dec = spawn('ffmpeg', ['-loglevel', 'error', '-nostdin', ...cut, '-an', '-filter_complex', pictureChain(c, p.width, p.height, edit.focus.map((f) => ({ t: f.t - c.start, x: f.x }))), '-map', '[pic]', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'pipe'] });
   const enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', wav,
     '-af', `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=${RATE},alimiter=limit=0.8:level=false,${edit.hardEnd ? 'anull' : `afade=t=out:st=${Math.max(0, tl.duration - 0.15).toFixed(2)}:d=0.15`}`, '-t', tl.duration.toFixed(3),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '10M', '-bufsize', '20M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', videoPath], { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
-  for (const s of [dec, enc]) s.stderr!.on('data', (d) => { err = (err + d).slice(-3000); });
-  const done = new Promise<number | null>((res, rej) => { enc.on('close', res); enc.on('error', rej); dec.on('error', rej); });
+  const keep = (d: Buffer) => { err = (err + d).slice(-3000); };
+  enc.stderr!.on('data', keep);
+  let fail: (e: Error) => void = () => {};
+  const done = new Promise<number | null>((res, rej) => { fail = rej; enc.on('close', res); enc.on('error', rej); });
   let broken = false;
   enc.stdin.on('error', () => { broken = true; });
 
-  // the decoder hands out one picture per 1/30 s of the recording; skipped ones are dropped, frozen ones shown again
+  // the decoder hands out one picture per 1/30 s of the recording; skipped ones are dropped, frozen ones shown again.
+  // It only reads forward, so every jump back in time (after a teaser, into a replay) starts it again.
   const size = W * H * 4, pic = createCanvas(W, H), pctx = pic.getContext('2d'), canvas = createCanvas(W, H), ctx = canvas.getContext('2d');
-  let held: Buffer[] = [], have = 0, index = -1, i = 0;
-  const step = async () => { // draws every output frame that shows the picture just read
-    while (i < tl.frames.length && Math.round((tl.frames[i] - c.start) * FPS) <= index && !broken) {
-      drawFrame(ctx, pic, tl, { ...c, edit }, i / FPS, p, logo);
-      if (!enc.stdin.write(canvas.data())) await Promise.race([once(enc.stdin, 'drain'), done]);
-      if (++i % 30 === 0) opts.onProgress?.(Math.min(99, Math.round((i / tl.frames.length) * 100)));
+  const runs: { at: number; n: number }[] = [];
+  tl.frames.forEach((t, k) => { if (!k || t < tl.frames[k - 1] - 1e-6) runs.push({ at: k, n: 0 }); runs[runs.length - 1].n++; });
+  let i = 0;
+  for (const run of runs) {
+    const stop = run.at + run.n, from = tl.frames[run.at], long = tl.frames[stop - 1] - from + 2 / FPS;
+    const dec = spawn('ffmpeg', ['-loglevel', 'error', '-nostdin', '-ss', from.toFixed(3), '-t', long.toFixed(3), '-i', src, '-an', '-filter_complex', pictureChain(c, p.width, p.height, edit.focus.map((f) => ({ t: f.t - from, x: f.x }))), '-map', '[pic]', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    dec.stderr!.on('data', keep); dec.on('error', fail);
+    let held: Buffer[] = [], have = 0, index = -1;
+    const step = async () => { // draws every output frame that shows the picture just read
+      while (i < stop && Math.round((tl.frames[i] - from) * FPS) <= index && !broken) {
+        drawFrame(ctx, pic, tl, { ...c, edit }, i / FPS, p, logo);
+        if (!enc.stdin.write(canvas.data())) await Promise.race([once(enc.stdin, 'drain'), done]);
+        if (++i % 30 === 0) opts.onProgress?.(Math.min(99, Math.round((i / tl.frames.length) * 100)));
+      }
+    };
+    for await (const chunk of dec.stdout) {
+      held.push(chunk as Buffer); have += (chunk as Buffer).length;
+      while (have >= size) {
+        const all = held.length === 1 ? held[0] : Buffer.concat(held);
+        const f = new Uint8ClampedArray(all.buffer.slice(all.byteOffset, all.byteOffset + size));
+        held = [all.subarray(size)]; have -= size; index++;
+        if (i < stop && Math.round((tl.frames[i] - from) * FPS) <= index) { pctx.putImageData(new ImageData(f, W, H), 0, 0); await step(); }
+      }
+      if (broken) break;
     }
-  };
-  for await (const chunk of dec.stdout) {
-    held.push(chunk as Buffer); have += (chunk as Buffer).length;
-    while (have >= size) {
-      const all = held.length === 1 ? held[0] : Buffer.concat(held);
-      const f = new Uint8ClampedArray(all.buffer.slice(all.byteOffset, all.byteOffset + size));
-      held = [all.subarray(size)]; have -= size; index++;
-      if (tl.frames.slice(i, i + 1).some((t) => Math.round((t - c.start) * FPS) <= index)) { pctx.putImageData(new ImageData(f, W, H), 0, 0); await step(); }
-    }
+    if (index < 0) throw new Error(`ffmpeg could not read the clip: ${err}`);
+    index = Infinity; await step(); // a recording a frame shorter than it says: the last picture stays
     if (broken) break;
   }
-  if (index < 0) throw new Error(`ffmpeg could not read the clip: ${err}`);
-  index = Infinity; await step(); // a recording a frame shorter than it says: the last picture stays
   enc.stdin.end();
   const code = await done;
   if (code !== 0) throw new Error(`ffmpeg exited ${code}: ${err}`);

@@ -264,6 +264,16 @@ export const FORMATS: FormatDef[] = [
     design: 'Real gameplay of something unexpected, edited with captions and sounds, ending just after it.',
   }),
   clip({
+    id: 'clip_teaser', label: 'Cold open', pitch: 'One second of the worst moment first, then how it came to that.',
+    guide: 'A way to tell any strong moment: the video starts with a flash of about a second from just before the payoff, then jumps back and shows how it got there. Needs a payoff that looks alarming or absurd in a single second, large in the picture, and a short way there (the whole cut about 8 to 15 seconds). The title asks for the story behind it and never says how it ends.',
+    design: 'Real gameplay that starts with about a second taken from near its end, then a white flash and a whoosh, then the clip from its start up to and past that same instant. Seeing that instant twice is the format, not a repeat by mistake.',
+  }),
+  clip({
+    id: 'clip_replay', label: 'Instant replay', pitch: 'It happens. Then once more, slowly.',
+    guide: 'A way to tell a moment that is over too fast: a crash, a hit, a near miss, a scare. It plays at full speed, and right after it the best second comes again at half speed, closer. Needs a payoff that can be seen clearly in the picture and gets better the second time.',
+    design: 'Real gameplay at full speed, then a white flash and the payoff again at half speed, closer and without the game\'s sound, as the ending. The repeat and the slow, slightly stepped motion are the format.',
+  }),
+  clip({
     id: 'clip_cut', label: 'Perfectly cut', pitch: 'It cuts off in the middle of the scream.',
     guide: 'A scare, a scream or a surprise that the video stops dead on. Start in the calm before it and end the instant it hits (your end is the scare itself, not after it). Works best with a jump scare, a monster around the corner or a sudden death. The title is calm and gives nothing away.',
     design: 'Real gameplay with a quiet build-up that stops dead on the scare or scream. The abrupt end in the middle of it is the joke and is intended; there is nothing after it.',
