@@ -157,7 +157,7 @@ try {
   }
   cpSync(say, join(pub, 'say'), { recursive: true }); const spoken = JSON.parse(readFileSync(join(say, 'say.json'), 'utf8')).lines as { text: string; dur: number; who?: string; how?: string }[]; note(`Narration: ${spoken.reduce((m, l) => m + l.dur, 0).toFixed(1)}s in ${spoken.length} lines.`);
   // 3. the director
-  const dir0 = `You direct one film for "${brief.channel}": "${brief.title}". Your desk is this folder. Read GUIDE.md completely, look at ${WIDE ? 'reference-wide.jpg and reference.jpg, read kit/films/eye.py (the wide sample) and kit/films/bhim.py' : 'reference.jpg, read kit/films/bhim.py'} (the film the owner loved) and look things up in kit/*.py as you need them (signatures!). kit/ is read-only: everything you make goes into film.py.
+  const dir0 = `You direct one film for "${brief.channel}": "${brief.title}". Your desk is this folder. Read GUIDE.md completely, look at ${WIDE ? 'reference-wide.jpg and reference.jpg, read kit/films/eye.py (the wide sample) and kit/films/bhim.py' : 'reference.jpg, read kit/films/bhim.py'} (the film the owner loved), kit/films/settings.py (what a place can be) and, if anybody fights, kit/films/karna.py (what a battle can be), and look things up in kit/*.py as you need them (signatures!). kit/ is read-only: everything you make goes into film.py.
 ${CH ? `
 THIS IS CHAPTER ${CH.i + 1} OF ${CH.n} OF A WEEKLY EPISODE, IN WIDE PICTURE (1920x1080): "${CH.title}"
 The whole episode:

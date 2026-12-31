@@ -98,7 +98,7 @@ _T.Toon.draw = _spy
 def _mv(fn, kind, ix, isz=None):
     def g(*a, **k):
         if REC['on']:
-            import inspect; b = inspect.signature(fn).bind(*a, **k); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x), float(v['s']), v.get('d', 1)))
+            import inspect; b = inspect.signature(fn); b = b.bind(*a, **{x: y for x, y in k.items() if x in b.parameters}); b.apply_defaults(); v = b.arguments; x = v['p'][0] if 'p' in v else v['x']; REC['movers'].append((kind, float(x) + sys.modules['scene'].NOW.get('roll', 0.), float(v['s']), v.get('d', 1)))
         return fn(*a, **k)
     g.__doc__ = fn.__doc__; g.__name__ = fn.__name__; return g
 def _pl(fn, front=False):
@@ -145,7 +145,7 @@ class Film:
         return w
     def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
     def frame(s, c, t, words=True):
-        i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, t - s.start[i], s.shots[i][0]), c.restore())
+        i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, max(0., float(t - s.start[i])), s.shots[i][0]), c.restore())
         if SC and SOLID and not SC.NOW['survey']:   # first find out where everybody is, then draw: nobody's hand goes into somebody else
             was = SC.NOW['blind'], REC['on'], SC.NOW['feel']; SC.begin(); SC.NOW.update(blind=True, feel=None, meet=[], met=None); REC['on'] = False
             try: go(c)
