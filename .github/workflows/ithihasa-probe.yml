@@ -1,0 +1,27 @@
+# TEMPORARY (never merged): how long the measuring takes on the two films in work
+name: ithihasa probe
+on: { push: { branches: [ithihasa-probe] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { include: [ { n: garuda, wide: '', url: 'https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/films/7c5cdb62-7d74-4e07-882b-2c11c91fe512-mybkhdas.tgz' }, { n: ep, wide: 'wide', url: 'https://gwiqzgkdbaevdiupkmfx.supabase.co/storage/v1/object/public/videos/films/004b12e4-cfe8-4426-8971-a834dbba52ba-ch1-myblciv7.tgz' } ] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libegl1 libgl1 fonts-dejavu-core > /dev/null; pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow numba opencv-python-headless
+      - run: |
+          mkdir d && curl -sSfL -o s.tgz '${{ matrix.url }}' && tar -xzf s.tgz -C d && export FILM='${{ matrix.wide }}' SAY=$PWD/d/say && [ -n "$FILM" ] || unset FILM
+          cat > p.py <<'P'
+          import sys,time,json; sys.path.insert(0,'worker/ithihasa'); import studio,solid; solid.on(); F=studio.Film('d/film.py'); f=studio._touching; g=studio._hits
+          def tm(n,h):
+              def w(*a):
+                  t=time.time(); r=h(*a); print('T',n,F.names[a[1]],round(time.time()-t,1),flush=True); return r
+              return w
+          studio._touching=tm('touch',f); studio._hits=tm('hits',g); t=time.time(); r=studio.check(F,'r.json'); print('ALL',round(time.time()-t),'s for',r['seconds'],r['measured'])
+          for q in r['findings']: print('MUST' if q['must'] else 'maybe',q['shot'],q['at'],q['kind'],q['text'][:170])
+          P
+          timeout 1900 python p.py 2>&1 | grep -v ontconfig
