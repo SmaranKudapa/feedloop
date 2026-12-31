@@ -11,6 +11,7 @@ import { config } from '../config.js';
 import { db, must, type Channel, type Post, type Run } from '../db.js';
 import { catalog, CLIP_FAMILY } from '../formats/index.js';
 import { liveFormats } from '../formats/lifecycle.js';
+import { report } from '../health.js';
 import { instructionsFor } from '../instructions.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { askJSON } from '../llm.js';
@@ -62,6 +63,26 @@ export function footageHealth(name: string, f: { left: number; unsearched: numbe
   const days = f.left / Math.max(1, perDay);
   if (days > LOW_DAYS) return { status: 'ok', message: `${name} has enough footage.` };
   return { status: 'warn', message: `${name} is running out of clips: ${f.left} left${f.unsearched ? ' (maybe more in recordings not searched yet)' : ''}, about ${days < 1 ? 'less than a day' : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'}`} at ${perDay} a day.`, fix };
+}
+
+/** Thrown when every moment is used or turned down: expected, the post waits for new footage. Anything else planClip throws is a real error. */
+export class NoFootage extends Error { constructor() { super('No good moment is left in this channel\'s footage. Add more on the References tab.'); this.name = 'NoFootage'; } }
+export const isNoFootage = (e: unknown): e is NoFootage => e instanceof NoFootage;
+
+/** While a post waits for footage it is 'rendering', held by this name, so no run picks it up (the way skits wait for their recording). */
+export const FOOTAGE_HOLD = 'footage';
+export const holdForFootage = (post: Pick<Post, 'id'>) => db.from('posts').update({ status: 'rendering', locked_by: FOOTAGE_HOLD }).eq('id', post.id);
+
+/** Every tick: waiting posts go back in line, oldest first, as many as there are moments for. The owner gets the channel's one Footage check, not a message per post. */
+export async function watchFootage(channel: Channel): Promise<void> {
+  const held = must(await db.from('posts').select('id').eq('channel_id', channel.id).eq('status', 'rendering').eq('locked_by', FOOTAGE_HOLD).order('created_at')) as { id: string }[];
+  if (!held.length) return;
+  const f = await footageLeft(channel), h = footageHealth(channel.name, f, channel.posts_per_day);
+  void report(`footage:${channel.id}`, 'Footage', h.status, h.message, h.fix, channel.id);
+  const go = held.slice(0, f.left).map((p) => p.id), stay = held.slice(f.left).map((p) => p.id);
+  if (go.length) must(await db.from('posts').update({ status: 'queued', locked_by: null }).in('id', go).eq('locked_by', FOOTAGE_HOLD).select('id'));
+  // saved again so its updated_at stays fresh: a post that waits on purpose isn't stuck
+  if (stay.length) must(await db.from('posts').update({ locked_by: FOOTAGE_HOLD }).in('id', stay).eq('locked_by', FOOTAGE_HOLD).select('id'));
 }
 
 /** A moment together with the recording it is in: moments of several short files can be compared side by side. */
@@ -197,17 +218,22 @@ export function toIdea(c: Choice, clip: ClipPlan): { idea: Idea; spec: SimSpec }
   return { idea: { title, concept: c.concept, why_viral: c.why_viral, predicted_score: num(c.predicted_score, 0, 100, 50), caption: String(c.caption ?? ''), hashtags: Array.isArray(c.hashtags) ? c.hashtags.slice(0, 6).map(String) : [], spec }, spec };
 }
 
-/** The next clip for this slot. `redo` = the reviewer turned the last try down. */
+/** The moment a cut was made from. An edit moves the cut's start, end and peak, so it is recognised by what they share. */
+export function momentOf(moments: Moment[], cut: { start: number; end: number }): Moment | undefined {
+  const shared = (m: Moment) => Math.min(m.end, cut.end) - Math.max(m.start, cut.start);
+  return moments.filter((m) => shared(m) > 0).sort((a, b) => shared(b) - shared(a))[0];
+}
+
+/** The next clip for this slot. `redo` = the reviewer turned the last try down: its own moment is edited again first, and only
+ *  when the moment itself is the problem another one is looked for. Throws NoFootage when there is none. */
 export async function planClip(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   const [{ windows, last, recent, titles }, live, vault, lessons] = await Promise.all([usedWindows(channel, post.id), liveFormats(channel), loadVault(channel).catch(() => []), lessonsFor(channel)]);
   if (!live.length) throw new Error(`${channel.name} has no clip formats in rotation`);
   const before = redo && clipOf(redo.spec);
   const { data: own } = await db.from('post_iterations').select('spec').eq('post_id', post.id);
-  // on another try the turned-down moment may be cut and edited differently (an edit moves its start, end and peak, so it is
-  // recognised by overlap); other moments tried for this post are out
-  const same = (w: Window) => !!before && w.footage === before.footage && Math.min(w.end, before.end) - Math.max(w.start, before.start) > 0;
-  const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c && !same(c));
-  const taken = [...windows.filter((w) => !same(w)), ...mine];
+  // when another moment is needed, every one tried for this post is out (the turned-down one gets its second chance before that, below)
+  const mine = (own ?? []).map((r: any) => clipOf(r.spec ?? {})).filter((c): c is ClipPlan => !!c);
+  const taken: Window[] = [...windows, ...mine, ...(before ? [before] : [])];
   const rows = must(await db.from('footage').select('*').eq('channel_id', channel.id).in('status', ['new', 'ready']).order('created_at')) as Footage[];
   // the recording being redone first, then the game that hasn't been on for the longest, so games and campaigns take turns
   const { data: seen } = recent.length ? await db.from('footage').select('id,game').in('id', [...new Set(recent)]) : { data: [] };
@@ -215,8 +241,8 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
   const since = (f: Footage) => { const n = recent.findIndex((id) => f.game != null && gameOf.get(id) === f.game); return n < 0 ? 99 : n; };
   const order = [...rows].sort((a, b) => Number(b.id === before?.footage) - Number(a.id === before?.footage) || since(b) - since(a) || (a.game ?? '').localeCompare(b.game ?? '') || Number(a.id === last) - Number(b.id === last));
   const playbook = (channel.style as any)?.strategy?.playbook;
-  /** Shows Claude some moments; the one it picks comes back planned and edited. */
-  const look = async (looks: Look[]): Promise<{ idea: Idea; spec: SimSpec } | null> => {
+  /** Shows Claude some moments; the one it picks comes back planned and edited. `again` = the turned-down moment, on its own. */
+  const look = async (looks: Look[], again = false): Promise<{ idea: Idea; spec: SimSpec } | null> => {
     const dir = join(config.workDir, `look-${post.id}`), files = [...new Set(looks.map((l) => l.f))], many = files.length > 1;
     const about = (f: Footage) => `"${f.title}"${f.creator ? ` by ${f.creator}` : ''}${f.game ? `, game: ${f.game}` : ''}, ${length(Number(f.duration))}`;
     const rules = [...new Set(files.map((f) => f.rules).filter(Boolean))], own = [...new Set(files.flatMap(captionLines))].join(' | '), ends = [...new Set(files.map((f) => f.end_line?.trim()).filter(Boolean))];
@@ -225,30 +251,28 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     let c: Choice;
     try {
       c = await askJSON<Choice>(
-        `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${kinds.map((x) => `[${Math.round((x.weight / all) * 100)}%] ${catalog([x.def])}`).join('\n')}\n\n${many ? 'THE RECORDINGS: several short ones, one moment each (named below)' : `THE RECORDING: ${about(files[0])}`}.${rules.length ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${rules.join('\n---\n')}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${own || 'nothing'}${ends.length ? `\nDrawn over the last seconds for you: "${ends.join('" or "')}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${looks.map(({ m, f }, i) => `${i + 1}. ${many ? `${about(f)}: ` : ''}${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\nCut that moment differently if that fixes them, or pick another.\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut (you edit it in the next step). Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
+        `${instructionsFor('ideator', channel, { family: CLIP_FAMILY })}\n\nLEARNED - LESSONS FROM REVIEWING PAST VIDEOS:\n${lessonsText(lessons)}${playbook ? `\n\nLEARNED - PLAYBOOK: do: ${(playbook.do ?? []).join(' | ')}. Avoid: ${(playbook.dont ?? []).join(' | ')}` : ''}\n\n${briefing(vault, live)}\n\nFORMATS (kinds of moments; the share says how much this channel wants of each, so between two equally good moments take the bigger share):\n${kinds.map((x) => `[${Math.round((x.weight / all) * 100)}%] ${catalog([x.def])}`).join('\n')}\n\n${many ? 'THE RECORDINGS: several short ones, one moment each (named below)' : `THE RECORDING: ${about(files[0])}`}.${rules.length ? `\nTHE CREATOR'S OR CAMPAIGN'S RULES (as binding as the channel's rules):\n"""${rules.join('\n---\n')}"""` : ''}\nAdded to the caption for you (don't write these yourself): ${own || 'nothing'}${ends.length ? `\nDrawn over the last seconds for you: "${ends.join('" or "')}"` : ''}\n\nMOMENTS (image: one row per moment in this order, six frames each from its start to its end):\n${looks.map(({ m, f }, i) => `${i + 1}. ${many ? `${about(f)}: ` : ''}${m.start}s to ${m.end}s, peak at ${m.peak}s, score ${m.score}: ${m.why}`).join('\n')}\n\nTITLES ALREADY USED: ${titles.join(' | ') || '(none)'}\n${post.origin === 'user' && post.prompt ? `\nTHE OWNER'S BRIEF FOR THIS VIDEO: """${post.prompt}"""\n` : ''}${redo ? `\nTHE LAST TRY WAS TURNED DOWN. It was "${redo.idea.title}", ${JSON.stringify(before)}. Problems: ${redo.problems}\n${again ? 'The moment above is the one it was made from. If another cut, crop, layout, format, text, zoom, sound or title can fix every problem, pick 1 and plan it that way. If the moment itself is the problem (what happens in it), pick 0: another moment is looked for.' : 'That moment is out. Pick one that doesn\'t have these problems.'}\n` : ''}\nTASK: pick the one moment that makes the best stand-alone short, and plan its cut (you edit it in the next step). Someone who never saw the recording must get it. You can't hear the sound, so only claim what the frames show. If none is good enough, pick 0.`,
         choiceSchema(kinds.map((x) => x.def.id)), `You are the clip editor of "${channel.name}" (niche: ${channel.niche}).`, 3000,
         { channelId: channel.id, postId: post.id, agent: 'ideator' }, { images: [sheet(looks, dir)] });
     } finally { rmSync(dir, { recursive: true, force: true }); }
     const l = looks[Math.round(Number(c.pick)) - 1];
     if (l) {
-      const same = before && before.footage === l.f.id && Math.abs(before.peak - l.m.peak) < 30 ? { edit: before.edit, problems: redo!.problems } : undefined;
-      const r = await planEdit(channel, post, c, toPlan(c, l.m, l.f), l.f, l.file, same);
+      const r = await planEdit(channel, post, c, toPlan(c, l.m, l.f), l.f, l.file, again ? { edit: before!.edit, problems: redo!.problems } : undefined);
       await run.log(`Edited "${r.title}": ${r.clip.edit!.hits.length} hits, ${r.clip.edit!.captions.length} captions`, 'info', { edit: r.clip.edit });
       return toIdea({ ...c, title: r.title }, r.clip);
     }
     for (const x of looks) x.m.skip = true;
     for (const f of files) await save(f.id, { moments: f.moments, ...((f.moments ?? []).every((m) => m.skip) ? { status: 'used_up' as const } : {}) });
-    await run.log(`None of the ${looks.length} moments shown were good enough`);
+    await run.log(again ? 'Another edit can\'t fix this moment, so a different one is needed' : `None of the ${looks.length} moments shown were good enough`);
     return null;
   };
   const broken: string[] = []; // why recordings couldn't be opened, so the error says that instead of "add more"
-  let short: Look[] = []; // ready-made clips wait here, so Claude picks the best of several and not the first one
-  for (const f of order) {
+  /** The recording on disk with its moments found, or null when it can't be used. */
+  const open = async (f: Footage): Promise<string | null> => {
     const no = permissionProblem(f);
-    if (no) { await save(f.id, { status: 'error', error: `Not used: ${no}` }); await run.log(`Skipped "${f.title}": ${no}`, 'warn'); continue; }
-    let file: string;
+    if (no) { f.status = 'error'; await save(f.id, { status: 'error', error: `Not used: ${no}` }); await run.log(`Skipped "${f.title}": ${no}`, 'warn'); return null; }
     try {
-      file = await fetchFootage(f.url);
+      const file = await fetchFootage(f.url);
       if (!f.moments) {
         await run.log(`Listening through "${f.title}" for moments`);
         const r = await findMoments(file);
@@ -256,13 +280,27 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
         await save(f.id, { duration: r.duration, moments: r.moments, status: f.status, error: null });
         await run.log(`Found ${r.moments.length} moments in ${length(r.duration)} of "${f.title}"`, 'info', { moments: r.moments });
       }
+      return file;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      f.status = 'error';
       await save(f.id, { status: 'error', error: msg.slice(0, 400) });
       broken.push(msg);
       await run.log(`"${f.title}" can't be used: ${msg}`, 'warn');
-      continue;
+      return null;
     }
+  };
+  if (before) {
+    // its recording may be marked used up by now, often because this very post took its last moment: that doesn't count against it
+    const f = rows.find((r) => r.id === before.footage) ?? (must(await db.from('footage').select('*').eq('id', before.footage).eq('channel_id', channel.id).eq('status', 'used_up')) as Footage[])[0];
+    const m = f && momentOf(f.moments ?? [], before), file = m && await open(f);
+    if (m && file) { const r = await look([{ m, f, file }], true); if (r) return r; }
+  }
+  let short: Look[] = []; // ready-made clips wait here, so Claude picks the best of several and not the first one
+  for (const f of order) {
+    if (f.status === 'error') continue; // couldn't be opened just now
+    const file = await open(f);
+    if (!file) continue;
     const free = () => unused(f.moments ?? [], taken.filter((w) => w.footage === f.id)).slice(0, PER_LOOK).map((m) => ({ m, f, file }));
     if (Number(f.duration) <= SHORT) {
       const one = free();
@@ -281,6 +319,6 @@ export async function planClip(channel: Channel, post: Post, run: Run, redo?: { 
     }
   }
   if (short.length) { const r = await look(short); if (r) return r; }
-  if (broken.length) throw new Error(`${broken.length} of ${order.length} recordings couldn't be opened, and the others have no moments left. ${broken[0]}`);
-  throw new Error('No good moment is left in this channel\'s footage. Add more on the References tab.');
+  if (broken.length) throw new Error(`${broken.length} recording${broken.length > 1 ? 's' : ''} couldn't be opened, and the others have no moments left. ${broken[0]}`);
+  throw new NoFootage();
 }

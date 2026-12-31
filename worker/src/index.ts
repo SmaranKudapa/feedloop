@@ -39,7 +39,7 @@ import { CLIP_FAMILY, KATHA_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY, STUDIO_FAMILY,
 import { filmBusy, overBudget, sendBack } from './ithihasa/film.js';
 import { isEpisodePost, startEpisodes } from './ithihasa/store.js';
 import { holdPost, isStudioWait, watchRecordings } from './studio/record.js';
-import { footageHealth, footageLeft } from './clips/store.js';
+import { footageHealth, footageLeft, holdForFootage, isNoFootage, watchFootage } from './clips/store.js';
 import { trackPayouts } from './clips/payouts.js';
 import { syncSeason, trackSeason } from './math/season.js';
 
@@ -133,6 +133,7 @@ async function tick(): Promise<boolean> {
     if (Date.now() - (await lastRunAt('analyst', ch.id)) > config.analyzeEveryHours * 3600_000) await analyze(ch);
     await plan(ch);
     if (channelFamily(ch) === STUDIO_FAMILY) await watchRecordings(ch).catch((e) => console.error('skit recordings', e));
+    if (channelFamily(ch) === CLIP_FAMILY) await watchFootage(ch).catch((e) => console.error('waiting for footage', e));
     if (channelFamily(ch) === CLIP_FAMILY) await trackPayouts(ch); // anything the publisher couldn't save
     await closeFinishedSeries(ch).catch(() => {});
     if (channelFamily(ch) === MATH_FAMILY) {
@@ -225,6 +226,7 @@ async function tick(): Promise<boolean> {
         // a film that isn't finished yet lets the other channels go first, then goes on where it stopped
         // a finished skit is recorded on the owner's PC first; it comes back by itself (studio/record.ts)
         if (isStudioWait(e)) await holdPost(post, (e as Error).message.match(/^"(.+)" is ready/)?.[1]);
+        else if (isNoFootage(e)) await holdForFootage(post); // comes back by itself once there is footage (clips/store.ts)
         else if (isFilmPause(e)) await db.from('posts').update({ status: 'queued', locked_by: null, priority: -1 }).eq('id', post.id);
         else if (isDrawPause(e)) await db.from('posts').update({ status: 'rendering', locked_by: HELD_BY }).eq('id', post.id); // other machines draw it (render/toon/remote.ts)
         else if (isPlanLimit(e) || msg.startsWith('Review unavailable')) await db.from('posts').update({ status: 'queued', locked_by: null }).eq('id', post.id);

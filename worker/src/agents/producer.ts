@@ -10,6 +10,7 @@ import { brandFor } from '../brand.js';
 import { recordRender, recordStorage, recordTts } from '../costs.js';
 import { ENGINE_PAUSE, engineTag } from '../formats/engine-recover.js';
 import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY, refreshable, renderVersion, STORY_FAMILY, STUDIO_FAMILY, ITHIHASA_FAMILY, TOON_FAMILY } from '../formats/index.js';
+import { isNoFootage } from '../clips/store.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
 import { askedFor, forgetFilm, keptSlot, undoEdit } from '../katha/edits.js';
@@ -221,6 +222,7 @@ export async function produce(channel: Channel, post: Post) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (isStudioWait(e)) { if ((e as any).fromRender) await run.ok(`The recording was broken. ${msg}`); throw e; } // fixed, and waiting to be recorded again
+      if (isNoFootage(e)) throw e; // the render was fine; the post waits for footage (index.ts)
       if (isDrawPause(e)) await run.ok(msg).catch(() => {});
       else if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
       else if (!/^Review unavailable/.test(msg)) {

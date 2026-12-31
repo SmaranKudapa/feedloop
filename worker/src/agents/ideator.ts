@@ -8,7 +8,7 @@ import { editStory } from '../story/editor.js';
 import { storySchema, storyVocabulary } from '../story/script.js';
 import { absorbNewBalls, loadRoster, mathAvailable, rosterPrompt } from '../math/store.js';
 import { plainEnglish, seasonFormat, seasonOf, symbolsIn } from '../math/season.js';
-import { planClip } from '../clips/store.js';
+import { isNoFootage, planClip } from '../clips/store.js';
 import { isPlanLimit } from '../limits.js';
 import { planNews } from '../news/store.js';
 import { planIthihasa } from '../ithihasa/store.js';
@@ -257,6 +257,9 @@ async function inWords(channel: Channel, idea: Idea, log: (m: string) => Promise
   return out;
 }
 
+/** The owner is asked for footage once per channel, in System health (clips/store.ts watchFootage). */
+const WAITS_FOR_FOOTAGE = 'No unused moment is left, so this video waits for new footage.';
+
 /** Comes up with the next video. If the post has your own prompt, that prompt is the brief. */
 export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea; spec: SimSpec }> {
   const run = await Run.start('ideator', channel.id, post.id, post.origin === 'user' ? `Working from your prompt: "${post.prompt}"` : 'Brainstorming the next video from trends and past results');
@@ -433,7 +436,8 @@ export async function ideate(channel: Channel, post: Post): Promise<{ idea: Idea
     await run.ok(`Picked "${idea.title}" - ${getFormat(spec.template)?.label ?? spec.template}, predicted ${idea.predicted_score}/100. ${idea.why_viral}`, { title: idea.title, concept: idea.concept, why_viral: idea.why_viral, caption: idea.caption, hashtags: idea.hashtags, spec });
     return { idea, spec };
   } catch (e) {
-    if (isFilmPause(e) || isStudioWait(e) || (e as any)?.name === 'NotChanged' /* the owner is told why (news/edits.ts) */) await run.ok((e as Error).message); else await run.fail(e);
+    if (isNoFootage(e)) await run.ok(WAITS_FOR_FOOTAGE);
+    else if (isFilmPause(e) || isStudioWait(e) || (e as any)?.name === 'NotChanged' /* the owner is told why (news/edits.ts) */) await run.ok((e as Error).message); else await run.fail(e);
     throw e;
   }
 }
@@ -488,6 +492,7 @@ export async function revise(channel: Channel, post: Post, idea: Idea, spec: Sim
     return { idea: { ...idea, title: out.title || idea.title, caption: out.caption || idea.caption, spec: fixed }, spec: fixed };
   } catch (e) {
     if (isStudioWait(e)) { await run.ok(`Fixed it. ${(e as Error).message}`); throw e; }
+    if (isNoFootage(e)) { await run.ok(WAITS_FOR_FOOTAGE); throw e; } // the turned-down clip is never rendered again instead
     await run.fail(e);
     if (getFormat(spec.template)?.family === STUDIO_FAMILY) throw e; // without a new recording the same video would only be turned down again
     if (isPlanLimit(e) && [KATHA_FAMILY, TOON_FAMILY].includes(getFormat(spec.template)?.family ?? '')) throw e; // the same film again would only be turned down again
