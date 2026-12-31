@@ -10,11 +10,11 @@ Note: Left out on purpose, good for Shorts: Sakuntala, Yayati and his sons, the 
 How a family's promises began, long before the war.
 
 ### 1. The Boy Who Said Stay
-- length: 6
+- length: 7
 - text: Adi Parva 3, 40-58
 - starts: Snakes are ripped backwards out of a morning sky into a fire as wide as a town square, and one small boy walks towards it.
 - tells: King Janamejaya burns the world's snakes for his father, until a boy asks him to stop. The holy man Vyasa's pupil then begins the story of the king's own family.
-- must: the dead snake laid on the silent sage; the curse on Parikshit; Astika's three "Stay"s; Vyasa's pupil starts the great story
+- must: the king has shot a deer and it got away, which never happened to him before, and that is what he asks the silent sage about; the dead snake laid on him; the builder's warning that a Brahmin will stop the sacrifice, so nobody may be let in; the curse on Parikshit; Astika's three "Stay"s; Vyasa's pupil starts the great story
 - opens: why the cousins of this family destroyed each other
 - ends: hook: a river drawn in the ash. "It begins with a queen who carried her newborn into this river."
 
@@ -92,8 +92,8 @@ The cousins learn, and rivals are made.
 - length: 8
 - text: Adi Parva 134-135
 - starts: A dog runs out of the forest to the princes, its mouth full of arrows. Nobody has ever seen shooting like it.
-- tells: Drona asks his pupils what they see: only Arjuna sees nothing but the bird's head, and Drona promises to make him the best in the world. Then in the forest they meet a boy he once turned away, who taught himself in front of a clay statue and is better. Drona asks him for his right thumb.
-- must: the wooden bird, and all the wrong answers first; the crocodile at Drona's leg; Arjuna's reward, the weapon Brahmasira, with a warning; the barking dog silenced by seven arrows shot into its open mouth before it can shut it (the text does not say it was unhurt); the clay statue; Arjuna reminds Drona of his promise; the thumb, given with a smile
+- tells: Drona orders his pupils to aim at a bird in a tree and shoot off its head at his word, and first asks each one what he sees: only Arjuna sees nothing but the bird's head, and Drona promises to make him the best in the world. Then in the forest they meet a boy he once turned away, who taught himself in front of a clay statue and is better. Drona asks him for his right thumb.
+- must: the wooden bird; Drona's order before any question (aim at it, and shoot off its head when I say so; the head, not the eye as it is often told); all the wrong answers first, each sent aside without a shot; the crocodile at Drona's leg; Arjuna's reward, the weapon Brahmasira, with a warning; the barking dog silenced by seven arrows shot into its open mouth before it can shut it (the text does not say it was unhurt); the clay statue; Arjuna reminds Drona of his promise; the thumb, given with a smile
 - opens: the weapon that must never be used on people ("The Weapon He Couldn't Call Back"); what Arjuna's place at the top cost someone else
 - ends: quiet and bitter: the best archer bows with a bandaged hand, and the other one can't look at him.
 
