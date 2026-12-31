@@ -1,0 +1,8 @@
+{"voice": "gentle", "speed": 0.75, "sounds": {"karna": "कर्ण", "arjuna": "अर्जुन"}, "speakers": [], "lines": [
+ {"text": "Two brothers. Only *one* of them knew.", "who": "narrator", "how": "", "mood": "calm"},
+ {"text": "Arjuna! Only one of us goes *home* today!", "who": "karna", "how": "calling across a battlefield, proud, almost glad that the moment is here", "mood": "angry"},
+ {"text": "Then I hope someone is *waiting* for you, Karna!", "who": "arjuna", "how": "shouting back over the noise, sharp, fearless", "mood": "angry"},
+ {"text": "I saved this one... for *you.*", "who": "karna", "how": "low and close, dangerous calm, to himself", "mood": "calm"},
+ {"text": "Arjuna! Get *down!*", "who": "krishna", "how": "a sudden urgent shout", "mood": "angry"},
+ {"text": "My *turn.*", "who": "arjuna", "how": "quiet, out of breath, very sure", "mood": "calm"}
+]}
