@@ -1,4 +1,4 @@
-import { db, Run, type Channel } from '../db.js';
+import { db, Run, type Channel, patchStyle } from '../db.js';
 import { allFormats, getFormat, STUDIO_FAMILY } from '../formats/index.js';
 import { channelFamily, channelFormats, evolve, needsConcept, needsInvention, saveRows, type FormatStats } from '../formats/lifecycle.js';
 import { askJSON } from '../llm.js';
@@ -158,7 +158,7 @@ export async function strategize(channel: Channel) {
     }
     const strategy = { ...prev, ...(kinds ? { kinds } : {}), weights, updated_at: new Date().toISOString(), sample: judged.length, not_shown: notShown, settling, confidence, playbook, lifts: lifts.slice(0, 12), top: [...judged].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2) })),
       potential: judged.filter((r) => r.perf.potential).sort((a, b) => b.perf.quality - a.perf.quality).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2), why: describe(r.perf) })) };
-    await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy } }).eq('id', channel.id);
+    await patchStyle(channel.id, { strategy });
 
     const best = next.filter((r) => r.weight > 0).sort((a, b) => b.weight - a.weight)[0];
     await run.ok(judged.length
@@ -177,10 +177,10 @@ export async function strategize(channel: Channel) {
     const concept = needsConcept(channel, next);
     const why = concept ?? needsInvention(next, lastInv, trendDown);
     if (why) {
-      await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy: { ...strategy, last_invention_at: Date.now() } } }).eq('id', channel.id);
+      await patchStyle(channel.id, { strategy: { ...strategy, last_invention_at: Date.now() } });
       const ok = await inventFormat({ ...channel, style: { ...(channel.style ?? {}), strategy } } as Channel, why, playbook, allFormats().length);
       // a failed invention is retried with a fresh idea about a day later instead of waiting a week
-      if (!ok) await db.from('channels').update({ style: { ...(channel.style ?? {}), strategy: { ...strategy, last_invention_at: Date.now() - 6 * 86400_000 } } }).eq('id', channel.id);
+      if (!ok) await patchStyle(channel.id, { strategy: { ...strategy, last_invention_at: Date.now() - 6 * 86400_000 } });
     }
   } catch (e) {
     await run.fail(e);

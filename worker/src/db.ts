@@ -71,6 +71,17 @@ export async function lastRunAt(agent: Agent, channelId: string): Promise<number
   return data ? new Date((data as any).started_at).getTime() : 0;
 }
 
+/**
+ * Saves some of a channel's settings and leaves the rest as they are NOW. An agent's own copy of channel.style can be many minutes old:
+ * saving that whole copy erased a profile picture the owner had just set (Dec 29 2026).
+ */
+export async function patchStyle(channelId: string, patch: Record<string, unknown>): Promise<void> {
+  const { data, error } = await db.from('channels').select('style').eq('id', channelId).single();
+  if (error || !data) throw new Error(`Couldn't read the channel's settings: ${error?.message ?? 'not found'}`);
+  const { error: e2 } = await db.from('channels').update({ style: { ...((data as any).style ?? {}), ...patch } }).eq('id', channelId);
+  if (e2) throw new Error(`Couldn't save the channel's settings: ${e2.message}`);
+}
+
 /** Keep event details reasonably small (long strings trimmed, ~60 KB max). */
 function clip(v: unknown): unknown {
   const walk = (x: any, depth: number): any => {

@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { db, must, Run, type Channel } from '../db.js';
+import { db, must, Run, type Channel, patchStyle } from '../db.js';
 import { askJSON } from '../llm.js';
 import { instructionsFor } from '../instructions.js';
 import { diagnose, report } from '../health.js';
@@ -26,7 +26,7 @@ async function searchQueries(channel: Channel, run: Run): Promise<string[]> {
     undefined, 1000, { channelId: channel.id, agent: 'scout' },
   );
   const queries = out.queries.slice(0, 6);
-  await db.from('channels').update({ style: { ...channel.style, search_queries: queries } }).eq('id', channel.id);
+  await patchStyle(channel.id, { search_queries: queries });
   await run.log(`Picked search queries: ${queries.join(', ')}`);
   return queries;
 }
