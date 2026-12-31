@@ -145,7 +145,7 @@ class Film:
         return w
     def index(s, t): return max(0, min(int(np.searchsorted(s.start, t + 1e-6, 'right')) - 1, len(s.shots) - 1))
     def frame(s, c, t, words=True):
-        i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, t - s.start[i], s.shots[i][0]), c.restore())
+        i = s.index(t); TALK.update(film=s, t=t); SC = sys.modules.get('scene'); go = lambda c: (c.save(), s.shots[i][1](c, max(0., float(t - s.start[i])), s.shots[i][0]), c.restore())
         if SC and SOLID and not SC.NOW['survey']:   # first find out where everybody is, then draw: nobody's hand goes into somebody else
             was = SC.NOW['blind'], REC['on'], SC.NOW['feel']; SC.begin(); SC.NOW.update(blind=True, feel=None, meet=[], met=None); REC['on'] = False
             try: go(c)

@@ -2,8 +2,8 @@
 somebody who belongs there, and a far distance.
     FILM=wide python3 studio.py films/settings.py sheet out.jpg 24 4"""
 from studio import *
-from land import *; from action import quake, rows, legion, warfield
-from studio import name, note, title
+from land import *; from action import quake
+from scene import Body, put, crv; import scene
 import music as mu
 LIBRARY = {}; FIX = {}
 def says(c, text, t, d): note(c, text, ease(t, .6, 1.1) * (1 - ease(t, d - 1.0, d - .5)))

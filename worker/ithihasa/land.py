@@ -4,6 +4,7 @@ air between them, weather, light with a direction, and life that goes on by itse
     start(c, cam, t, mood, ground, bodies)      begins a picture: sky, painted ground, everything that stands
     ganges  falls  heights  greathall  warfield  whole places, ready to use
 Build your own from the same parts: land3 (hills with real height), Turf (what the ground looks like), clouds, mist, shafts, flock, scatter."""
+__all__ = ['fbm', 'Turf', 'land3', 'clouds', 'mist', 'cloudlets', 'layerpaint', 'shafts', 'flock', 'start', 'scatter', 'blades', 'rock3', 'pine3', 'shikhara', 'pavilion', 'boat3', 'cascade', 'mirrored', 'ganges', 'falls', 'heights', 'greathall', 'warfield', 'trooper', 'legion', 'rows', 'wrap', 'wreck', 'smokes']
 import scene
 from scene import *
 from nature3 import *

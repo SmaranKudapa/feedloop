@@ -1,12 +1,13 @@
 """Fights and battles. What makes a blow feel strong is never the blow alone: a breath before it, a camera that already moves, one or two frames of pure graphic, then dust, sparks and a shaking ground.
 
   time      ramp(t, (0, 1), (1.2, .15), (2., 1))        fast, slow, fast: gives the story's time for the film's time
-  camera    chase(path, t, back, side, up)   quake(cam, t, k)   swoop = cine.move with short legs
+  camera    flight(u, places, looks)   chase(path, t, back, side, up)   quake(cam, t, k)   swoop = cine.move with short legs
   frames    impact(c, draw, p, kind)   blur(c, draw, dx, dy)   zoom(c, draw, p, k)   ripple(c, draw, p, r, k)
   matter    sparks  debris  dustring  trail3  streaks  boom   (all have a place in metres; k runs 0..1 from the blow to its end)
 Impact frames: 1 to 3 film frames, at most two in one second and never strobing (some viewers get seizures from flicker faster than three flashes a second)."""
+__all__ = ['flight', 'ramp', 'quake', 'chase', 'impact', 'blur', 'zoom', 'ripple', 'sparks', 'debris', 'dustring', 'trail3', 'streaks', 'volley', 'boom', 'strikes']
 from land import *
-from land import X_, Y_, Z_
+from places3 import X_, Y_, Z_, unseen
 import scene
 from scene import *
 perp = lambda v: V(-v[1], v[0]) / (math.hypot(v[0], v[1]) + 1e-9)
@@ -18,9 +19,16 @@ def ramp(t, *K):
 def quake(cam, t, k, f_=17., roll=.02):
     """The same camera, shaken: k is how many metres (.02 a gallop, .08 a blow close by)."""
     a = lambda i: noise1(t * f_, i) * k; return Cam(cam.p + cam.r * a(1) + cam.u * a(2), cam.p + cam.f * 5 + cam.r * a(3) * 2.2 + cam.u * a(4) * 2.2, cam.k / (H / 2), math.asin(cl(float(cam.r[1]), -1, 1)) * 1. + noise1(t * f_, 5) * roll * min(1, k * 14))
+def flight(u, P, A, lens=.86, roll=0., soft=.25):
+    """A camera on one unbroken curve through the places P, looking along the places A. u 0..1 over the whole flight; it never stops at a place, as cine.move does. lens, roll: a number or one per place. soft: how gently it starts and ends (0: already flying at the cut)."""
+    u = cl(u); u = u * (1 - soft) + (u * u * (3 - 2 * u)) * soft; n = len(P); X, Y = crv(P, 16), crv(A, 16); i = u * (len(X) - 1); j = min(int(i), len(X) - 2); f = i - j; g = lambda v: float(np.interp(u, np.linspace(0, 1, n), v)) if np.ndim(v) else v; return Cam(lerp(X[j], X[j + 1], f), lerp(Y[j], Y[j + 1], f), g(lens), g(roll))
 def chase(P, t, back=1.6, side=.4, up=.3, lens=.85, ahead=.12, roll=0.):
     """Flies behind (back > 0) or in front of (back < 0) something that moves along P(t)."""
     p, q = np.asarray(P(t), float), np.asarray(P(t + ahead), float); f = uni(q - p); r = uni(np.cross(f, Y_)); return Cam(p - f * back + r * side + V(0, up, 0), p + f * 1.5 * (1 if back > 0 else 0), lens, roll)
+
+def strikes(t, *at, n=3, fps=24):
+    """Which frame of an impact this is (0, 1, 2) when a blow falls at one of these moments, else None:  i = strikes(t, hit); draw(c) if i is None else impact(c, draw, p, i)"""
+    return next((i for a in at for i in (round((t - a) * fps),) if 0 <= i < n), None)
 
 # ---------------------------------------------------------------- whole pictures, changed
 def shot_(c, draw, k=1.):
