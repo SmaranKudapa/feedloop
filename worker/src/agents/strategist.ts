@@ -8,6 +8,7 @@ import { inventFormat } from './inventor.js';
 import { lessonsFor, lessonsText } from '../lessons.js';
 import { baselines, countsOf, describe, NOT_SHOWN, reachOf, score as scoreVideo, SETTLE_DAYS, type Perf } from '../scoring.js';
 import { kindOf, KINDS, kindShares } from '../studio/kinds.js';
+import { openingKind } from '../clips/tries.js';
 import { evolveThemes, ideaLab, ideasOf, needsThemes, saveIdeas, singleFormatId, type Dim } from './themes.js';
 
 /**
@@ -33,12 +34,14 @@ const bucket = (n: number, edges: number[], labels: string[]) => { const i = edg
 /** Hour of day in the channel's own time zone (its posting times are set in that zone). */
 const localHour = (iso: string, tz: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(iso))) % 24;
 
-function features(p: any, dims: Dim[] = [], tz = 'UTC'): Record<string, string> {
+function features(p: any, dims: Dim[] = [], tz = 'UTC', games = new Map<string, string>()): Record<string, string> {
   const spec = p.spec ?? {};
   const hook: string = p.hook ?? '';
   const ideaFeatures: Record<string, string> = dims.length ? { theme: p.idea?.theme ?? 'none', ...Object.fromEntries(dims.map((d) => [`tag:${d.key}`, p.idea?.tags?.[d.key] ?? 'untagged'])) } : {};
+  const clip = spec.custom?.clip as { footage?: string; game?: string; hook?: string; edit?: { captions?: { text: string }[] } } | undefined; // gameplay clips: which game, and how it opens
   return {
     ...ideaFeatures,
+    ...(clip ? { game: clip.game ?? games.get(clip.footage ?? '') ?? 'unknown', opening: openingKind(clip.edit?.captions?.[0]?.text ?? clip.hook) } : {}),
     ...(kindOf(spec) ? { kind: kindOf(spec)! } : {}),
     format: spec.template ?? 'unknown',
     twist: spec.twist?.kind ?? 'none',
@@ -63,13 +66,16 @@ export async function strategize(channel: Channel) {
     const { data } = await db.from('posts').select('id,title,hook,idea,spec,predicted_score,published_at,publications(platform,views,likes,comments,shares,engaged_views,avg_view_pct,avg_view_sec,subs_gained)')
       .eq('channel_id', channel.id).eq('status', 'published').gte('published_at', since);
     const posts = (data ?? []).filter((p: any) => p.published_at).map((p: any) => ({ p, c: countsOf(p.publications ?? [], p.spec?.durationSec), age: (Date.now() - new Date(p.published_at).getTime()) / 86400_000 }));
+    const ids = [...new Set(posts.map(({ p }) => p.spec?.custom?.clip).filter((c: any) => c && !c.game).map((c: any) => c.footage as string))];
+    const { data: filmed } = ids.length ? await db.from('footage').select('id,game').in('id', ids) : { data: [] };
+    const games = new Map((filmed ?? []).filter((f: any) => f.game).map((f: any) => [f.id as string, f.game as string]));
     const base = baselines(posts);
     const scored = posts.map((x) => ({ ...x, reach: reachOf(x.c, x.age) }));
     const reaches = scored.filter((x) => x.age > 1).map((x) => x.reach).sort((a, b) => a - b);
     const medianReach = reaches.length >= 3 ? reaches[reaches.length >> 1] : null;
     const rows: Row[] = scored.map(({ p, c, age }) => {
       const perf = scoreVideo(c, age, base, medianReach);
-      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views: c.views, likes: c.likes, comments: c.comments, shares: c.shares ?? 0, score: perf.score, perf, features: features(p, dims, channel.timezone || 'UTC') };
+      return { id: p.id, title: p.title, hook: p.hook, spec: p.spec, predicted: p.predicted_score, published_at: p.published_at, views: c.views, likes: c.likes, comments: c.comments, shares: c.shares ?? 0, score: perf.score, perf, features: features(p, dims, channel.timezone || 'UTC', games) };
     });
     // only videos viewers have judged teach us something; the rest are counted, not scored
     const judged = rows.filter((r) => r.perf.verdict === 'judged');
@@ -117,6 +123,13 @@ export async function strategize(channel: Channel) {
     const kinds = channelFamily(channel) === STUDIO_FAMILY ? kindShares(statsBy('kind')) : undefined;
     if (kinds) await run.log(`Kinds: ${kinds.map((k) => `${KINDS[k.kind].label} ${Math.round(k.share * 100)}% (${k.judged} judged${k.lift == null ? '' : `, ${Math.round(k.lift * 100)}% vs average`})`).join(', ')}${kinds[0].trial ? '. Still trying each equally.' : ''}`, 'info', { kinds });
 
+    // gameplay clips: how each game and each kind of opening line does; clips/store.ts brings a good game back sooner
+    const compare = (key: string) => [...statsBy(key)].map(([value, x]) => ({ value, posted: x.posted, judged: x.n, lift: +x.lift.toFixed(3) })).sort((a, b) => b.lift - a.lift);
+    const clips = rows.some((r) => r.features.game) ? { games: compare('game').filter((x) => x.value !== 'unknown').map(({ value, ...x }) => ({ game: value, ...x })), openings: compare('opening') } : {};
+    if (clips.games) for (const [name, list] of [['Games', clips.games.map((g) => ({ ...g, value: g.game }))], ['Openings', clips.openings!]] as const) {
+      await run.log(`${name}: ${list.map((x) => `${x.value} ${x.judged ? `${x.lift >= 0 ? '+' : ''}${Math.round(x.lift * 100)}% vs average (${x.judged} judged)` : `not judged yet (${x.posted} posted)`}`).join(', ')}`);
+    }
+
     // ---- features
     const lifts: { feature: string; value: string; n: number; lift: number; avgViews: number }[] = [];
     if (judged.length >= 3) for (const key of Object.keys(judged[0].features)) {
@@ -156,7 +169,7 @@ export async function strategize(channel: Channel) {
       const note = `---\ntype: "strategy-report"\nniche: ${JSON.stringify(channel.niche)}\nchannel: ${JSON.stringify(channel.name)}\ndate: "${date}"\nsample: ${judged.length}\ntags: ["strategy"]\n---\n# Strategist report ${date}: ${channel.name}\n\n## Why the winners won\n${out.insights.map((x) => `- ${x}`).join('\n')}\n\n## Do more of\n${out.do.map((x) => `- ${x}`).join('\n')}\n\n## Stop doing\n${out.dont.map((x) => `- ${x}`).join('\n')}\n\n${ideas ? `## Idea themes\n${ideas.themes.filter((t) => t.status !== 'retired').map((t) => `- ${t.label}: ${t.status}, ${Math.round(t.weight * 100)}% of videos${t.reason ? ` (${t.reason})` : ''}`).join('\n')}` : `## Formats\n${next.filter((r) => r.status !== 'retired').map((r) => `- ${getFormat(r.format_id)?.label ?? r.format_id}: ${r.status}, ${Math.round(r.weight * 100)}% of videos${r.reason ? ` (${r.reason})` : ''}`).join('\n')}`}\n${changes.length ? `\nChanges: ${changes.join('; ')}\n` : ''}\n## Next ideas\n${out.next_ideas.map((x) => `- ${x}`).join('\n')}\n`;
       await writeNote(`${channelDir(channel)}/Strategy/${date} ${channel.name.replace(/[\\/:*?"<>|#^[\]]/g, '')}.md`, note, `strategist: ${channel.name} ${date}`).catch(() => false);
     }
-    const strategy = { ...prev, ...(kinds ? { kinds } : {}), weights, updated_at: new Date().toISOString(), sample: judged.length, not_shown: notShown, settling, confidence, playbook, lifts: lifts.slice(0, 12), top: [...judged].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2) })),
+    const strategy = { ...prev, ...(kinds ? { kinds } : {}), ...clips, weights, updated_at: new Date().toISOString(), sample: judged.length, not_shown: notShown, settling, confidence, playbook, lifts: lifts.slice(0, 12), top: [...judged].sort((a, b) => b.score - a.score).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2) })),
       potential: judged.filter((r) => r.perf.potential).sort((a, b) => b.perf.quality - a.perf.quality).slice(0, 5).map((r) => ({ id: r.id, title: r.title, views: r.views, format: r.features.format, quality: +r.perf.quality.toFixed(2), why: describe(r.perf) })) };
     await patchStyle(channel.id, { strategy });
 

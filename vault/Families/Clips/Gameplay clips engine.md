@@ -18,6 +18,9 @@ Cuts moments out of real recordings (`worker/src/clips/`, `worker/src/render/cli
 - Sounds (bell, boom, vine boom, whoosh, pop, riser, record scratch, crickets, airhorn, trombone) are made in `worker/src/clips/sound.ts`, so they need no licence. The one exception is the vine boom: the real sound, fetched from Remotion's public sound library when a clip needs it (no clear licence, so it isn't stored in the repo; if the site is down, a home-made boom takes its place).
 - `style.video.captions` caps how many captions a channel's clips may have.
 - Clips are 8 to 45 seconds. "Perfectly cut" clips (`clip_cut`) are 4 to 15 seconds and stop dead on the scare or scream: no counter, no last freeze, no fade. Footage with an end line can't stop dead, so this kind is never picked for it.
+- "Cold open" (`clip_teaser`) shows about a second from just before the payoff first, then a flash, then the clip from its start. "Instant replay" (`clip_replay`) shows the payoff once more at half speed after the end, closer and without game sound; an end line comes after the replay, not over it.
+- Every slot tests one format (`worker/src/clips/tries.ts`): all formats get the same share until each has 8 videos, then their results set it, and never the same one twice in a row. A format that fits no good moment is passed over.
+- Results are also compared by game and by kind of opening line (question, calm joke, statement). A game with at least 3 judged videos comes back up to 3 videos sooner or later.
 - The crop stays still unless the edit gives it points to glide between.
 - Layouts: crop (fills the screen), tall (nearly half the width, blurred strips above and below), square and wide (over a blurred copy), stack (face camera above the game).
 - On screen: the credit "Clip: <creator>" low on the left, the captions and the hit counter. When the footage has an end line (what a campaign wants viewers told), it closes the video for 2.4 seconds. No subtitles.
