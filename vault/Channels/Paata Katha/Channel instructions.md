@@ -1,7 +1,7 @@
 ---
 type: "channel-instructions"
 channel: "Paata Katha"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tags: ["instructions"]
 ---
 # Channel instructions (Paata Katha)
@@ -28,3 +28,4 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - The music is South Indian, led by drums, on one steady beat that never breaks. Notes keep the rhythm of the drums. No drum spam.
 - The urumi groan is smooth, and sounds on the big moments, like somebody growing.
 - The description (caption) of every video names the characters in it and the famous event by the names people search for, with common other names (Kaliya Naag, Kaliya Mardan), the place and the source (Bhagavata Purana, Ramayana...). First one or two punchy lines, then these names in natural sentences, never a bare list of keywords. Only who and what is really in the film.
+- The title of every video names the main character, and the famous event or opponent, by the names people search for, and still makes people curious: "Krishna vs Kaliya Naag: He Jumped Into a River of Poison". At most 70 characters. The names come first.
