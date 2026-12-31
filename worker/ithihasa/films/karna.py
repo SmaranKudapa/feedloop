@@ -52,7 +52,7 @@ def clash(c, t, d):
         cam = quake(Cam((.15 + .2 * t, .92, 2.15 - .25 * t), (.0, 1.30, -.6), .92, .07), t, .02 + .06 * math.exp(-max(0, t - hit) * 5) * (t > hit)); warfield(c, cam, u, MOOD_, 0, clear=3, crows=False)
         for sd, side, yaw in ((-1, 'evil', math.pi / 2), (1, 'good', -math.pi / 2)): P = np.array([(sd * (.62 + r * 1.5 + .3 * ((i * 7) % 3)) + sd * max(-3.4, -g if g < 0 else -min(g * .25, .10)) * 1., -.1 - i * 1.25 - .25 * (r % 2)) for r in range(9) for i in range(9)]); legion(c, cam, P[:12] if False else P, side, u, MOOD_, yaw, 'run' if g < 0 else 'strike', 3 + sd, 14.)
         k = (t - hit) / .7; sparks(c, cam, (.0, 1.35, -.1), k, 54, 1.7, seed=2); dustring(c, cam, (0, 0, -1.4), k, 2.0, .30, col='#d8905a', t=t); debris(c, cam, (0, 0, .4), k, 14, 1.3, 1.1, '#7a3a2c', .05, 4, t)
-    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, (W * .5, H * .42), i)
+    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, (W * .5, H * .42), 0, i)
 # ---------------------------------------------------------------- 2. along a chariot, from the wheel up to the man
 def wheel(c, t, d):
     s = 20 + SPEED * t; k = ease(t, .55, d); cam = move(t, (0, (-1.05, .42, 1.75), (.35, .52, 0), .78, .10), (.7, (-.55, .46, 1.75), (.8, .62, 0), .78, .06), (d, (1.35, 1.75, 2.15), (-.12, 1.88, 0), 1.02, -.03)); cam = quake(cam, t, .022); pen = Soft(c, LIGHTA)
@@ -92,7 +92,7 @@ def tip(c, t, d):
             for i in range(26): v = uni(q.normal(size=3)); p = V(0, y, -3.52) + v * eout(k, 0, 1.2) * q.uniform(.4, 1.7); w = rotX(k * 9 + i) @ rotZ(i) @ V(0, .07, 0); b.tube([p - w, p + w], .012, m, 5)
             put(c, cam, b, 1.4, t=t)
         streaks(c, cam, (0, 0, 1), t, int(54 * (1 - slow)), 40, (3, 2.5, 9), (0, y, za - 3), ln=2.4)
-    i = strikes(t, hit); p = (W * .5, H * .5); impact(c, draw, p, i, 3) if i is not None else zoom(c, draw, p, .16 * (1 - slow))
+    i = strikes(t, hit); p = (W * .5, H * .5); impact(c, draw, p, 1, 3 + i) if i is not None else zoom(c, draw, p, .16 * (1 - slow))
 # ---------------------------------------------------------------- 7. the sky goes dark with arrows
 def storm(c, t, d):
     s = 200 + SPEED * t; cam = quake(flight(t / d, [(-2.6, .75, 2.9), (-1.9, 1.5, 2.2), (-1.15, 1.95, 1.35)], [(.1, 2.9, -6), (.2, 3.9, -6), (.5, 4.3, -6)], [.80, .80, .76], [-.08, 0, .10], .2), t, .02); pen = Soft(c, LIGHTA); warfield(c, cam, t, MOOD_, s, clear=3, seed=5); armies(c, cam, t, s, 'evil', near=10.); sh = back(t, .55, 1.0)
@@ -124,7 +124,7 @@ def press(c, t, d):
             for i in range(11): a = i / 11 * TAU + q_.uniform(-.2, .2); L = 3.6 * eout(k, 0, .22) * q_.uniform(.6, 1.2); P = np.array([V(.6, .012, 0) + V(math.cos(a + .25 * math.sin(v * 9 + i)), 0, math.sin(a + .25 * math.sin(v * 9 + i))) * (.9 + L * v) for v in np.linspace(0, 1, 7)]); P = crv(P, 4); b.ribbon(P, [np.cross(uni(V(math.cos(a), 0, math.sin(a))), Y_)] * len(P), np.linspace(.075, .004, len(P)) * (1 + .5 * np.sin(np.arange(len(P)) * 1.9)), .003, m)
             put(c, cam, b, 0., t=t, throw=False)
         q = k / .95; dustring(c, cam, (.6, 0, 0), q, 3.0, .42, 26, '#d8905a', t=t); debris(c, cam, (.5, 0, 0), q, 34, 2.6, 2.3, '#7a3a2c', .11, 2, t); sparks(c, cam, (0, .4, -.6), k / .5, 30, 1.4, seed=5)
-    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, cam((.5, .5, 0)), i, 5)
+    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, cam((.5, .5, 0)), 1, 5 + i)
 # ---------------------------------------------------------------- 11. a hand's breadth
 def crown3d(c, cam, p, R, k, t, seed=1):
     """The crown: whole while k <= 0, then it bursts into its pieces."""
@@ -138,7 +138,7 @@ def crown(c, t, d):
     def draw(c):
         pen.c = c; q = ease(t, .1, .5) * (1 - ease(t, 2.4, 2.8)); s = 280; tone(c, lambda: (warfield(c, cam, 30 + u, MOOD_, s, clear=3, seed=7, crows=False), armies(c, cam, 30 + u, s, 'both', 'mix', near=9.)), '#1a3a5a', .7 * q, lerp(1., .5, q)); who = 'arjuna' if t < hit else BARE; P = {**stand(-.34, 0, math.pi + .55, .66 - .10 * ease(t, .1, 1.1), y=y, w=.2), 'lean': (.10 * ease(t, .2, 1.2), .10 + .16 * ease(t, .1, 1.1) - .10 * ease(t, 1.5, 3.)), 'head': (math.pi + .62, .26 * ease(t, .2, 1.) - .05, 0), 'face': 'shock', 'squash': 1 - .03 * ease(u, 0, .8), 'handL': V(-.71, y + .90 + .05 * math.sin(u * 5), .16), 'handR': V(-.22, y + .98, -.42), 'gripL': 'fist', 'held': held(lambda J: bow(pen, J, 'L', k=.85, nocked=False), L=GRIP('bow')), 'is': 'arjuna', 'wind': (.1, .5, .8), 'hairwind': (.2, .5 + .8 * cl(k)), 'hairlift': cl(k) * .6}
         ride(c, cam, pen, 30 + u, s, 0, who, P, 'good', sink=sink, dust=False, drv={'lean': (0, .5), 'face': 'angry', 'head': (1.5, .3, 0)}); t > hit and crown3d(c, cam, top + V(0, .02, .02 + max(0, k) * .1), rotX(cl(k) * .8), k, t); e = cam(tp); glow(c, e, float(e[2]) * .5, '#8affa0', .6); trail3(c, cam, lambda i, n: tp - V(0, 0, .8 + (n - i) * 1.6), t, 2, .8, .055, '#5ad88a', '#0a4a4a', .03, .03, 6); arrow_(c, cam, tp, (0, 0, 1), .95, '#1f8a5a', t); serpentine(pen, cam, tp, (0, 0, 1), t, 1., .85, .05, 1., .28); sparks(c, cam, top, (t - hit) / 1.3, 50, 1.0, (0, .3, 1), '#ffd86a', 4, .4)
-    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, cam(top), (0, 2, 1)[i], 9)
+    i = strikes(t, hit); draw(c) if i is None else impact(c, draw, cam(top), 1, 9 + i)
 # ---------------------------------------------------------------- 12. he rises without it
 def rise(c, t, d):
     s = 281; sink = .62; y = FLOOR - sink; k = ease(t, .3, 1.5); HD = V(-.34, y + 1.36, 0); cam = move(t, (0, HD + V(-.95, -.30, -1.35), HD + V(0, -.12, 0), 1.05, .05), (d, HD + V(-.70, -.02, -.86), HD + V(.0, .0, 0), 1.20, 0)); cam = quake(cam, t, .004); pen = Soft(c, LIGHTA); warfield(c, cam, 33 + t, MOOD_, s, clear=3, seed=7); armies(c, cam, 33 + t, s, 'good', 'mix', near=10.); up = back(t, 2.45, 2.9); dn = {**alive(stand(-.34, 0, math.pi + .35, y=y, w=.17), t, 1), 'face': blend('worry', 'angry', k), 'handR': V(-.02, y + .86, -.24), 'gripR': 'fist', 'handL': lerp(V(-.70, y + .84, -.16), V(-.86, y + 1.22, -.34), up), 'held': held(lambda J: bow(pen, J, 'L', k=.85), L=GRIP('bow')), 'is': 'arjuna', 'wind': (-.5, .2, 0), 'hairwind': (-.8, .25), 'hairlift': .15}; dn['head'] = (math.pi + .55, lerp(.55, -.06, k), 0)
@@ -154,7 +154,7 @@ def last(c, t, d):
             silhouette(c, lambda: (chariot(c, cam, X + sd * .15, 0, -sd, 0, t, horse_=False), man()), ink)
             if rel and k < 0: a = (t - go) / (hit - go); x = lerp(sd * 3.0, sd * .10, a); p = cam((x, 2.02, 0)); e = cam((x + sd * .9, 2.02, 0)); c.drawLine(float(p[0]), float(p[1]), float(e[0]), float(e[1]), paint(ink, stroke=7)); c.drawPath(poly([(p[0] - sd * 26, p[1]), (p[0], p[1] - 11), (p[0], p[1] + 11)]), paint(ink)); [c.drawLine(float(e[0]), float(e[1]), float(e[0] + sd * 28), float(e[1] + z_ * 15), paint(ink, stroke=5)) for z_ in (-1, 0, 1)]
         if k > 0: m = cam((0, 2.02, 0)); (c.save(), c.clipRect(skia.Rect.MakeLTRB(0, 0, W, GY)), ray(c, m, 2600, 18, '#fff6d0', .55 * (1 - cl(k * .7)), k * .2), c.restore()); boom(c, cam, (0, 2.02, 0), k / 1.5, 2.4); sparks(c, cam, (0, 2.02, 0), k / 1.4, 110, 5.0, seed=3, size=2.4)
-    i = strikes(t, hit); m = cam((0, 2.02, 0)); impact(c, draw, m, (1, 0, 2)[i], 12) if i is not None else ripple(c, draw, m, 1500 * eout(k, 0, 1.1, 2), 60 * (1 - cl(k / 1.1))) if 0 < k < 1.1 else draw(c); bars(c, 1. * ease(t, 0, .5))
+    i = strikes(t, hit); m = cam((0, 2.02, 0)); impact(c, draw, m, 0, 12 + i) if i is not None else ripple(c, draw, m, 1500 * eout(k, 0, 1.1, 2), 60 * (1 - cl(k / 1.1))) if 0 < k < 1.1 else draw(c); bars(c, 1. * ease(t, 0, .5))
 
 SHOTS = [(4.8, field, [(0, 1.1)]), (2.0, clash), (2.6, wheel), (3.6, karna_in, [(1, .55)]), (3.6, arjuna_in, [(2, .45)]), (3.8, race), (2.6, tip), (2.6, storm), (4.8, serpent, [(3, 1.3)]), (2.4, flies), (2.9, press, [(4, .05)]), (3.2, crown), (4.4, rise, [(5, 1.55)]), (3.2, last)]
 FIX = {}

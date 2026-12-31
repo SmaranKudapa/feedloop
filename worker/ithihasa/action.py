@@ -27,7 +27,8 @@ def chase(P, t, back=1.6, side=.4, up=.3, lens=.85, ahead=.12, roll=0.):
     p, q = np.asarray(P(t), float), np.asarray(P(t + ahead), float); f = uni(q - p); r = uni(np.cross(f, Y_)); return Cam(p - f * back + r * side + V(0, up, 0), p + f * 1.5 * (1 if back > 0 else 0), lens, roll)
 
 def strikes(t, *at, n=3, fps=24):
-    """Which frame of an impact this is (0, 1, 2) when a blow falls at one of these moments, else None:  i = strikes(t, hit); draw(c) if i is None else impact(c, draw, p, i)"""
+    """Which frame of an impact this is (0, 1, 2) when a blow falls at one of these moments, else None:  i = strikes(t, hit); draw(c) if i is None else impact(c, draw, p, 0, i)
+    The kind stays the same for all its frames, only the torn lines move (seed): turning black and white over from frame to frame is a flicker that can hurt people."""
     return next((i for a in at for i in (round((t - a) * fps),) if 0 <= i < n), None)
 
 # ---------------------------------------------------------------- whole pictures, changed
