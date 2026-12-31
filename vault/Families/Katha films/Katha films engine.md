@@ -22,3 +22,13 @@ Makes old Indian tales into wordless one-minute films (`worker/src/render/katha/
 - The owner can do the same: Queue, **Edit**, and say it in his own words. Shots, timing, music, words and the caption can all change. The reviewer checks that the change is there. The film keeps its posting time if it is ready before then, and the version from before stays until the new one passes (it can be brought back for a day under earlier versions).
 - A finished film stays saved until it is approved, so a run that stops goes on with the same film.
 - Code: `worker/src/katha/edits.ts` and `repair` in `worker/src/katha/store.ts`.
+
+## Pace (Dec 31 2026)
+
+- At most 60 seconds, 14 to 20 scenes, most of them 3 to 5 seconds. The channel's first film had 33 scenes and went by too fast for somebody who didn't know the tale.
+- Hanuman's Leap keeps its own faster cut: the owner approved it as it is.
+
+## A film the owner approved himself
+
+- It goes in the queue with worker_state `katha:post:<post id>` = `{ owner: '<file in render/katha/films>', idea, slot }`. It is rendered as it is, with its own soundtrack (`<file>.m4a`) when there is one, and the reviewer doesn't judge it.
+- When films miss their time, the whole line moves back, so they go out in the order they were in.

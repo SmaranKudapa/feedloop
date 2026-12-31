@@ -5,7 +5,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import type { RenderResult } from '../render.js';
 import type { SimSpec } from '../types.js';
-import { scorePlan, tidy, wholeFilm, type Film } from './film.js';
+import { REFERENCE, scorePlan, tidy, wholeFilm, type Film } from './film.js';
 import { look, prepare, ROOT, start } from './sandbox.js';
 
 /** Under 50 MB for 66 seconds: Supabase's free storage takes no bigger file (b:v below). */
@@ -25,12 +25,12 @@ async function part(job: string, from: number, to: number, file: string, tick: (
 
 export async function renderKatha(spec: SimSpec, outDir: string, opts: { onProgress?: (pct: number) => void } = {}): Promise<RenderResult> {
   const { film } = tidy((spec.custom as any)?.katha as Film); if (!film.shots.length) throw new Error('This film has no shots'); mkdirSync(outDir, { recursive: true });
-  const job = await prepare(film, join(outDir, 'job')), total = Math.round(film.beats * film.beatFrames), n = Math.min(4, Math.max(1, cpus().length - 1), Math.ceil(total / 300)), cut = (i: number) => Math.round((total * i) / n), wav = join(outDir, 'score.wav'), videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'); let drawn = 0;
+  const job = await prepare(film, join(outDir, 'job')), total = Math.round(film.beats * film.beatFrames), n = Math.min(4, Math.max(1, cpus().length - 1), Math.ceil(total / 300)), cut = (i: number) => Math.round((total * i) / n), track = film.track && /^[a-z0-9-]+$/.test(film.track) ? join(REFERENCE, '..', `${film.track}.m4a`) : null, wav = track ?? join(outDir, 'score.wav'), videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'); let drawn = 0;
   const tick = () => { if (++drawn % 30 === 0) opts.onProgress?.(Math.round((drawn / total) * 100)); };
   // the timeline is where the reviewer finds the cuts (agents/reviewer.ts cutTimes)
   mkdirSync(join(outDir, 'voice'), { recursive: true }); writeFileSync(join(outDir, 'voice', 'timeline.json'), JSON.stringify({ beats: film.shots.map((s) => ({ start: (s.at * film.beatFrames) / FPS + 0.2 })) }));
   await needs(); writeFileSync(join(outDir, 'score.json'), JSON.stringify(scorePlan(film)));
-  const [music] = await Promise.all([run(python, [join(ROOT, 'scripts/katha_score.py'), join(outDir, 'score.json'), join(ROOT, 'assets/katha/sounds'), wav]).then((o) => JSON.parse(o.trim().split('\n').pop()!) as { on_beat: number; steady: number; off_grid: number }), ...Array.from({ length: n }, (_, i) => part(job, cut(i), cut(i + 1), join(outDir, `part-${i}.mp4`), tick))]);
+  const [music] = await Promise.all([track ? { on_beat: 1, steady: 1, off_grid: 0 } : run(python, [join(ROOT, 'scripts/katha_score.py'), join(outDir, 'score.json'), join(ROOT, 'assets/katha/sounds'), wav]).then((o) => JSON.parse(o.trim().split('\n').pop()!) as { on_beat: number; steady: number; off_grid: number }), ...Array.from({ length: n }, (_, i) => part(job, cut(i), cut(i + 1), join(outDir, `part-${i}.mp4`), tick))]);
   writeFileSync(join(outDir, 'parts.txt'), Array.from({ length: n }, (_, i) => `file part-${i}.mp4`).join('\n')); await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(outDir, 'parts.txt'), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'fast', '-b:v', '4800k', '-maxrate', '8M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', videoPath], 30 * 60_000);
   // the picture for the grid: the film's own choice, or just after its second hit
   const at = Number(film.thumb), tb = at > 0 && at < film.beats ? at : (film.impacts[1] ?? film.beats / 2) + 1.6; await run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String((tb * film.beatFrames) / FPS), '-i', videoPath, '-frames:v', '1', thumbPath]);

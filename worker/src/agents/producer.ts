@@ -13,7 +13,7 @@ import { CLIP_FAMILY, KATHA_FAMILY, FORMATS, getFormat, MATH_FAMILY, NEWS_FAMILY
 import { isNoFootage } from '../clips/store.js';
 import { clipOf } from '../render/clip.js';
 import { prepareStory } from '../story/store.js';
-import { askedFor, forgetFilm, keptSlot, undoEdit } from '../katha/edits.js';
+import { askedFor, forgetFilm, keptSlot, ownersFilm, undoEdit } from '../katha/edits.js';
 import { keepDrawings } from '../katha/store.js';
 import { forgetNewsEdit, newsEdit, undoNewsEdit } from '../news/edits.js';
 import { TAKES } from '../render/news/render.js';
@@ -149,10 +149,10 @@ export async function produce(channel: Channel, post: Post) {
       await run.ok(`Rendered ${res.durationSec.toFixed(0)}s video (result: ${res.winner ?? 'n/a'}). Sending it to the reviewer.`, { seconds: Math.round(res.durationSec), format: format.label, ...(isKatha(spec) || isToon(spec) || isStudio(spec) ? {} : { spec }) });
 
       // ---- review (skipped when the owner turned the reviewer off for this channel: queued unchecked)
-      const off = !reviewerOn(channel);
-      const rv = await Run.start('reviewer', channel.id, post.id, off ? `Reviewer is off: queuing "${idea.title}" unchecked` : `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
+      const mine = isKatha(spec) && await ownersFilm(post.id), off = mine || !reviewerOn(channel);
+      const rv = await Run.start('reviewer', channel.id, post.id, mine ? `Queuing "${idea.title}": you approved it yourself` : off ? `Reviewer is off: queuing "${idea.title}" unchecked` : `Watching "${idea.title}"${attempt > 1 ? ` (try ${attempt})` : ''}`);
       let verdict;
-      if (off) verdict = { pass: true, score: 0, summary: 'Not reviewed (the reviewer is off for this channel).', issues: [] as Awaited<ReturnType<typeof reviewVideo>>['issues'], violated: [] as Awaited<ReturnType<typeof reviewVideo>>['violated'], fix: '' };
+      if (off) verdict = { pass: true, score: 0, summary: mine ? 'Approved by you.' : 'Not reviewed (the reviewer is off for this channel).', issues: [] as Awaited<ReturnType<typeof reviewVideo>>['issues'], violated: [] as Awaited<ReturnType<typeof reviewVideo>>['violated'], fix: '' };
       else try {
         verdict = await reviewVideo(channel, { videoPath: res.videoPath, dir, duration: res.durationSec, winner: res.winner, qa: res.qa ?? [], spec, title: idea.title, caption: captionFor(idea.caption, spec), postId: post.id, asked: isKatha(spec) ? await askedFor(post.id) : isNews(spec) ? (await newsEdit(post.id))?.asked : undefined });
       } catch (e) {
@@ -185,7 +185,7 @@ export async function produce(channel: Channel, post: Post) {
         if (isNews(spec) && edited) await forgetNewsEdit(post.id);
         if (isStudio(spec)) await forgetTake(post.id).catch(() => {});
         if (isMath(spec)) await recordMath(channel, spec, res.winner, post.id).catch((e) => rv.log(`Couldn't save the fight result: ${e instanceof Error ? e.message : e}`, 'warn'));
-        await rv.ok(`${off ? 'Queued without a review (the reviewer is off for this channel).' : `Approved (${verdict.score}/10): ${verdict.summary}`} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
+        await rv.ok(`${mine ? 'Queued as it is: you approved this film yourself.' : off ? 'Queued without a review (the reviewer is off for this channel).' : `Approved (${verdict.score}/10): ${verdict.summary}`} Scheduled for ${new Date(scheduled_for).toLocaleString('en-US', { timeZone: channel.timezone })}.`, { ...detail, video: video_url });
         return;
       }
 

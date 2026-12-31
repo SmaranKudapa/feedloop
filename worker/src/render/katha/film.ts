@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 export type Swell = { at: number; kind: 'grow' | 'rise' | 'fall' | 'tension'; beats: number; from: number; to: number; gain: number };
 export interface Score { groove: string; raga: string; levels: [number, number][]; swells: Swell[]; silences?: [number, number][]; hits?: number[]; bells?: number[]; conches?: number[] }
 export interface FilmShot { id: string; at: number; code: string; cam?: string; shake?: [number, number]; flash?: number; bend?: number; soft?: number; raw?: number; impactY?: number; grade?: (number | string)[]; bloom?: number[]; start?: Record<string, object>; acts?: Record<string, unknown[]>; sway?: Record<string, unknown[]>; flying?: Record<string, unknown[]>; see?: string }
-export interface Film { title: string; subtitle?: string; beats: number; beatFrames: number; pulseFrom?: number; impacts: number[]; names?: string[]; cast?: Record<string, Record<string, unknown>>; helpers?: string; score: Score; shots: FilmShot[]; /** Beat of the picture for the grid. */ thumb?: number; /** What was designed for it, in words, for the channel's library (katha/store.ts). */ designs?: { name: string; about: string; how: string }[]; people?: Record<string, string>; story?: { tale: string; source: string; url?: string } }
+export interface Film { /** The film's own finished soundtrack (a file next to the film file), instead of the composer's. */ track?: string; title: string; subtitle?: string; beats: number; beatFrames: number; pulseFrom?: number; impacts: number[]; names?: string[]; cast?: Record<string, Record<string, unknown>>; helpers?: string; score: Score; shots: FilmShot[]; /** Beat of the picture for the grid. */ thumb?: number; /** What was designed for it, in words, for the channel's library (katha/store.ts). */ designs?: { name: string; about: string; how: string }[]; people?: Record<string, string>; story?: { tale: string; source: string; url?: string } }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REFERENCE = join(HERE, 'films/hanumans-leap.js');
 export const GROOVES = ['urumi', 'kuthu'], RAGAS = ['mayamalavagowla', 'kalyani', 'kharaharapriya', 'shubhapantuvarali', 'mohanam', 'hamsadhwani', 'chakravakam'];
-export const SECONDS = { min: 45, max: 66 };
+export const SECONDS = { min: 45, max: 60 };
 export const secondsOf = (f: Pick<Film, 'beats' | 'beatFrames'>) => (f.beats * f.beatFrames) / 30;
 
 /** Reads a film file: "//# film {json}", "//# helpers", then "//# shot {json}" and that shot's drawing code. */
@@ -34,18 +34,21 @@ const third = (b: number) => Math.round(b * 3) / 3, num = (v: unknown, d: number
 /** Puts everything on the beat, fills in what is missing and says what is wrong with the whole. Never throws. */
 export function tidy(raw: any): { film: Film; problems: string[] } {
   const problems: string[] = [], f = { ...raw } as Film; f.beatFrames = Math.round(num(f.beatFrames, 12, 11, 13)); f.beats = Math.round(num(f.beats, 140));
-  const seen = new Set<string>(); f.shots = (Array.isArray(raw?.shots) ? raw.shots : []).filter((s: any) => s && s.id).map((s: any) => { let id = String(s.id).replace(/\W/g, '_').slice(0, 24); while (seen.has(id)) id += '_'; seen.add(id); return { ...s, id, at: third(num(s.at, 0, 0)), code: String(s.code ?? '') }; }).sort((a: FilmShot, b: FilmShot) => a.at - b.at);
+  const seen = new Set<string>(); f.shots = (Array.isArray(raw?.shots) ? raw.shots : []).filter((s: any) => s && s.id).map((s: any) => { let id = String(s.id).replace(/\W/g, '_').slice(0, 24); while (seen.has(id)) id += '_'; seen.add(id); return { ...s, id, at: raw.track ? num(s.at, 0, 0) : third(num(s.at, 0, 0)), /* a film with its own soundtrack keeps its exact cuts */ code: String(s.code ?? '') }; }).sort((a: FilmShot, b: FilmShot) => a.at - b.at);
   if (f.shots[0]) f.shots[0].at = 0;
   const end = (i: number) => f.shots[i + 1]?.at ?? f.beats;
-  f.shots.forEach((s, i) => { const n = end(i) - s.at; if (n < 1 && !s.raw) problems.push(`shot "${s.id}" lasts ${n.toFixed(1)} beats; nobody can read it. At least 1.5`); if (n > 12) problems.push(`shot "${s.id}" lasts ${n.toFixed(0)} beats; cut it in two or shorten it (at most 12, and only the ending that long)`); });
+  f.shots.forEach((s, i) => { const n = end(i) - s.at; if (n < 1 && !s.raw) problems.push(`shot "${s.id}" lasts ${n.toFixed(1)} beats; nobody can read it. At least 1.5`); if (n > 16) problems.push(`shot "${s.id}" lasts ${n.toFixed(0)} beats; cut it in two or shorten it (at most 16)`); });
   f.impacts = [...new Set((raw?.impacts ?? []).map((b: unknown) => Math.round(num(b, -1))))].filter((b): b is number => (b as number) > 1 && (b as number) < f.beats - 3).sort((a, b) => a - b);
   const sc = { ...(raw?.score ?? {}) } as Score; sc.groove = GROOVES.includes(sc.groove) ? sc.groove : 'urumi'; sc.raga = RAGAS.includes(sc.raga) ? sc.raga : 'mayamalavagowla';
   sc.levels = (sc.levels ?? []).filter((l) => Array.isArray(l)).map(([a, l]) => [Math.max(1, Math.round(num(a, 1))), Math.round(num(l, 2, 1, 4))] as [number, number]).sort((a, b) => a[0] - b[0]); if (!sc.levels.length) sc.levels = [[1, 2]];
   sc.swells = (sc.swells ?? []).filter((s) => s && ['grow', 'rise', 'fall', 'tension'].includes(s.kind)).map((s) => ({ kind: s.kind, at: third(num(s.at, 1, 1, f.beats - 4)), beats: num(s.beats, 2, 1, 5), from: num(s.from, s.kind === 'fall' ? 110 : 64, 45, 260), to: num(s.to, s.kind === 'fall' ? 56 : 180, 45, 260), gain: num(s.gain, 0.65, 0.3, 0.95) })).sort((a, b) => a.at - b.at);
   sc.silences = (sc.silences ?? []).filter((s) => Array.isArray(s) && s[1] > s[0] && s[1] - s[0] <= 1.01); if (sc.silences.length > 1) { problems.push('the music may stop only once in a film, for under a beat; the beat never breaks'); sc.silences = sc.silences.slice(0, 1); }
   for (const k of ['bells', 'conches'] as const) sc[k] = (sc[k] ?? []).map((b) => third(num(b, 1, 1, f.beats - 3))).slice(0, 6); f.score = sc;
-  const secs = secondsOf(f); if (secs < SECONDS.min || secs > SECONDS.max) problems.push(`the film runs ${secs.toFixed(0)} seconds; it has to be ${SECONDS.min} to ${SECONDS.max}`);
-  if (f.shots.length < 16) problems.push(`only ${f.shots.length} shots; a film this fast has 22 to 34`);
+  const secs = secondsOf(f); if (secs < SECONDS.min || secs > SECONDS.max + 0.5) problems.push(`the film runs ${secs.toFixed(0)} seconds; it has to be ${SECONDS.min} to ${SECONDS.max}`);
+  if (f.shots.length < 12) problems.push(`only ${f.shots.length} shots; a film has 14 to 20`);
+  const quick = f.shots.filter((s, i) => !s.raw && end(i) - s.at < 5);
+  if (f.shots.length > 21) problems.push(`${f.shots.length} shots is too fast to follow for somebody who doesn't know the tale; 14 to 20. Leave events out and give the rest 7 to 12 beats each`);
+  if (quick.length > 4) problems.push(`${quick.length} shots last under 2 seconds (${quick.map((s) => s.id).join(', ')}); at most 4, and only hits and leaps. Hold the others 7 to 12 beats`);
   if (f.impacts.length < 3) problems.push('fewer than 3 impact frames; put one on each of the film\'s real hits (4 to 8)'); if (f.impacts.length > 9) problems.push('more than 9 impact frames; they only work when they are rare');
   if (/[^\x20-\x7e’]/.test(`${f.title}${f.subtitle ?? ''}`)) problems.push('the title uses letters the lettering doesn\'t have: English letters only'); f.title = String(f.title ?? '').toUpperCase().slice(0, 26); f.subtitle = f.subtitle ? String(f.subtitle).toUpperCase().slice(0, 34) : undefined; f.names = (f.names ?? []).map((n) => String(n).toUpperCase());
   return { film: f, problems };
