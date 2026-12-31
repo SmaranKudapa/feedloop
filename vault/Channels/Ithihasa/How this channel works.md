@@ -58,3 +58,6 @@ Queue → the video → **Fix something**: one sentence, for an episode with the
 
 ## Settings and battles
 `worker/ithihasa/land.py` holds the grand settings (the city on the Ganga, the falls, the mountain ledge, the great hall, Kurukshetra) and the parts to build new ones; `worker/ithihasa/action.py` holds what fights are made of (impact frames, slow motion, a camera that rides along, sparks, dust, arrow storms, armies). The samples are `films/settings.py` and `films/karna.py`; the rules for the director are in `GUIDE.md` ("Settings worth looking at", "War and fights"). A battle never shows blood or wounds, and never flickers.
+
+## Easy to follow
+The writer gets `CLEAR` (`worker/src/ithihasa/store.ts`); `unclear()` in `plan.ts` turns a script down when nothing leads into the story after the opening or when too many of the narrator's sentences stand alone; the first-time viewer among the script readers names every place where they got lost, and those are mended before filming. **Edit** on a finished film understands a note about the story itself ("I couldn't follow it"): the script is told anew and the drawn pictures stay.

@@ -1,7 +1,7 @@
 ---
 type: "channel-instructions"
 channel: "Ithihasa"
-updated: "2026-12-30"
+updated: "2026-12-31"
 tags: ["instructions"]
 ---
 # Channel instructions (Ithihasa)
@@ -37,3 +37,5 @@ The owner's rules for this channel. Every agent follows them first. Edit them on
 - Every description, of Shorts and episodes, names the characters and the famous events of the video, by the names people search for ("Karna (Karn)", "Kurukshetra War").
 - Every video has its own thumbnail, drawn for it and not a frame of the film: one face with one big feeling and one huge danger or wonder, clear even as small as a thumb. On an episode the big words are always the series and the episode number ("MAHABHARATA / EPISODE 1"), on a Hanuman Chalisa Short always the series and the verse ("HANUMAN CHALISA / VERSE 5"), and nothing else; on any other Short they are one to four words that make people curious. It is honest, never gives the ending away, and shows gods and saints with dignity.
 - Most episodes run at least 8 minutes, light ones 5 to 6, none more than 10; the story map says how long. The time is filled with story: more detail, more turns, something new at least every 20 seconds, never waiting or repeating. Every episode answers its own question. Many then stop on a cliffhanger or a hook for the next one, as the map says, and some come to rest.
+- Every story is easy to follow at the first hearing: straightforward, in the order it happened, one step after the other. Right after the hook the narrator leads in ("Let's start from the beginning.", in new words every time), and joins every sentence to the last one with transition words (so, but, then, because, after that, meanwhile). A jump in time or place is always said out loud.
+- Settings are captivating: every place has something close, a middle, a far distance, its own light and weather, and life of its own, as in the settings sample. War and action scenes are fast and intense, as in the war sample (Arjuna against Karna): impact frames, particles, bold angles and a fast-moving camera, always clear, never bloody.

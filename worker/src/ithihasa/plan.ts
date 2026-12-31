@@ -13,7 +13,7 @@ export interface IthihasaPlan {
 }
 export const FORMAT_SHORT = 'ithihasa_short';
 /** Spoken words and shots of a Short. The gentle narrator speaks about 2.6 words a second at speed .75. */
-export const SHORT = { words: [70, 118] as const, lines: [6, 12] as const, shots: [11, 17] as const };
+export const SHORT = { words: [90, 150] as const, lines: [8, 15] as const, shots: [11, 17] as const };
 
 const str = (description: string) => ({ type: 'string', description });
 /** One spoken line, by anybody. */
@@ -40,6 +40,16 @@ export const planSchema = {
     } },
   },
 };
+/** Easy to follow (Smaran, Dec 30 2026: he could not follow the Garuda Short, a row of clipped sentences that jumped back in time without saying so). What the code can see of it; the rest is CLEAR in store.ts and the first-time viewer in script-review.ts. */
+const WAY_IN = /\b(beginning|start(s|ed)? (from|with|at|when|long)|go(es)? back|how did|how (it|this|all this) (all )?(began|started|happened|came)|it (all )?(began|started)|earlier|before (this|that|all)|(years?|days?|nights?) (ago|before)|long ago|let's)\b/i;
+const JOIN = /\b(so|but|then|because|after|before|meanwhile|now|later|when|while|until|once|first|next|finally|at last|instead|still|since|that's (why|how|when)|which is why|even though|and)\b/i;
+/** spoken: the lines in order, hook = how many of them belong to the opening. */
+export function unclear(spoken: IthihasaLine[], hook: number): string[] {
+  const plain = (l: IthihasaLine) => l.text.replace(/\*/g, ''), told = spoken.map((l, i) => ({ l, i })).filter((x) => person(x.l.who) === NARRATOR), rest = told.filter((x) => x.i >= hook), out: string[] = [];
+  if (!rest.slice(0, 2).some((x) => WAY_IN.test(plain(x.l)))) out.push('after the opening nothing leads into the story: the narrator\'s next line takes the viewer by the hand ("Let\'s start from the beginning.", "But how did it come to this?", "It all began when..."), in new words every time');
+  const loose = rest.filter((x) => !JOIN.test(plain(x.l)) && !WAY_IN.test(plain(x.l))); if (rest.length > 2 && loose.length > rest.length * 0.35) out.push(`these lines of the narrator stand alone; join each to what came before with a small word (so, but, then, because, after that, meanwhile, that's why): ${loose.map((x) => `"${plain(x.l)}"`).join(' ')}`);
+  return out;
+}
 export const words = (p: IthihasaPlan) => p.lines.map((l) => l.text).join(' ').split(/\s+/).filter(Boolean).length;
 /** What is wrong with a plan before anyone reads it. slack: how far past the word limits is still fine (0.1 = 10%), for a script that is good otherwise. */
 export function problems(p: IthihasaPlan, slack = 0): string[] {
@@ -51,6 +61,7 @@ export function problems(p: IthihasaPlan, slack = 0): string[] {
     const said = p.lines.filter((l) => person(l.who) !== NARRATOR), who = [...new Set(said.map((l) => person(l.who)))], by = new Map<string, string>(); if (said.length < 2) out.push('nobody in the story speaks: give the people in it at least two short lines of their own, where hearing them is stronger than being told');
     for (const x of who) { const v = voiceOf(x, p.speakers); if (!v) out.push(`no voice in "speakers" for ${x}`); else if (by.has(v)) out.push(`${x} and ${by.get(v)} have the same voice (${v}); give one of them another of THE VOICES`); else by.set(v, x); }
   }
+  if (p.speakers) out.push(...unclear(p.lines, Math.max(1, p.shots.filter((s) => s.job === 'hook' && s.line != null).length)));
   const placed = p.shots.map((s) => s.line).filter((x): x is number => x != null);
   for (let i = 0; i < L; i++) if (placed.filter((x) => x === i).length !== 1) out.push(`line ${i} must start in exactly one shot`);
   if (placed.some((x, i) => i && x <= placed[i - 1])) out.push('the lines must be spoken in order');
@@ -124,6 +135,7 @@ export function episodeProblems(e: IthihasaEpisode, slack = 0): string[] {
     const sexes = new Set(who.map((x) => CAST[voiceOf(x, e.speakers) ?? '']?.sex)); if (!sexes.has('female')) out.push('no woman speaks: give a woman of this story her own lines (a queen, a mother, a goddess, a maid who saw it)');
     if (e.chapters.filter((c) => c.lines.some((l) => person(l.who) !== NARRATOR)).length < n - 1) out.push('in all chapters but one, somebody in the story speaks');
   }
+  if (e.speakers) out.push(...unclear(e.chapters.flatMap((c) => c.lines), Math.max(1, (e.chapters[0]?.shots ?? []).filter((s) => s.job === 'hook' && s.line != null).length)));
   e.chapters.forEach((c, i) => {
     const at = `chapter ${i + 1}: `, w = wordsOf(c.lines), L = c.lines.length, S = c.shots.length;
     if (w < CHAPTER.words[0] * (1 - slack) || w > CHAPTER.words[1] * (1 + slack)) out.push(`${at}${w} spoken words; needs ${CHAPTER.words[0]}-${CHAPTER.words[1]}`);
