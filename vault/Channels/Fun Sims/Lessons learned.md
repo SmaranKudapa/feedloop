@@ -12,12 +12,16 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - In data formats, pick a stat whose values are clearly distinct, with no ties or near-ties, so the placings are easy to read. _(caught 223×)_
   - e.g. merged from earlier reviews
-- Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 205×)_
+- Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 206×)_
   - e.g. merged from earlier reviews
-- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including with giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 109×)_
+- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including with giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 111×)_
   - e.g. merged from earlier reviews
 - Hook, title and caption must name the same stat the data uses, and the result must not contradict them. If the biggest value might not win, ask it as a question ("Does the biggest population win?") or clearly frame an upset. _(caught 105×)_
   - e.g. merged from earlier reviews
+- Before finalising a title, compare it with the last 14 days and change the sentence structure and angle, not just one word. _(caught 4×)_
+  - e.g. The title "Name This Country Before the Last Piece Lands" repeats the 2026-12-24 video's "Name This Country Before the Last Piece Drops" with only the last word changed. That is inside the 14-day window.
+- Don't reuse the "country list: Pick ..." title template for a region already titled that way in the last 14 days. _(caught 1×)_
+  - e.g. The title "Brazil, Peru, Chile, Uruguay: Pick One Flag" follows the same template as the 2026-12-27 title "Brazil, Argentina, Colombia or Uruguay: Pick Your String": four South American countries, starting with Brazil and ending with Uruguay, then "Pick ...". The recovery plan says to send back near
 - Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 1×)_
   - e.g. merged from earlier reviews
 
@@ -28,11 +32,15 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Will it fit?
-- Center the shape at 70% or more of frame width or height, rotating or cropping elongated shapes so they read at a glance. Keep hole, pieces and wood high-contrast. Zoom on the final drop, hold a beat, then show the finished shape bright, not covered by the flag or name. _(caught 93×)_
+- Center the shape at 70% or more of frame width or height, rotating or cropping elongated shapes so they read at a glance. Keep hole, pieces and wood high-contrast. Zoom on the final drop, hold a beat, then show the finished shape bright, not covered by the flag or name. _(caught 95×)_
   - e.g. merged from earlier reviews
+- Give each Will it fit? title a sentence structure and angle that none of the last 14 days' titles used; swapping in synonyms does not count. _(caught 1×)_
+  - e.g. The title "How Fast Can You Recognise This Shape?" is near-identical to "How Early Can You Name This Country?" (Will it fit?, 2026-12-26). It keeps the same "How ___ Can You ___ This ___?" structure and the same speed-of-guessing angle, with only synonyms swapped.
+- A Will it fit? title must not reuse the piece-count and 'wooden pieces / country' wording of a recent one; take a different angle and sentence structure. _(caught 1×)_
+  - e.g. The title "9 Wooden Pieces, One Mystery Country" is a reshuffle of the 2027-01-01 Will it fit? title "One Hole, 8 Wooden Pieces: Name the Country": same piece-count angle and the same words (wooden pieces, one, country). Viewers would read it as a rerun, and the recovery plan says to send back near-
 
 ## Data showdown
-- Choose a tightly paced setup where each elimination is a large, clear fall off the edge and survivors don't bunch into an unreadable overlap. _(caught 48×)_
+- Choose a tightly paced setup where each elimination is a large, clear fall off the edge and survivors don't bunch into an unreadable overlap. _(caught 49×)_
   - e.g. merged from earlier reviews
 
 ## Escape & multiply
