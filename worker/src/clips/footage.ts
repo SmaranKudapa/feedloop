@@ -59,7 +59,7 @@ export function fileUrl(link: string): string {
     if (/\/folders\//.test(u.pathname)) throw new Error('That is a Google Drive folder. Add each video file\'s own link');
     const id = u.pathname.match(/\/d\/([\w-]{10,})/)?.[1] ?? u.searchParams.get('id');
     if (!id) throw new Error('No file found in that Google Drive link');
-    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download`;
   }
   if (host === 'dropbox.com') { u.searchParams.set('dl', '1'); return u.toString(); }
   return u.toString();
@@ -108,6 +108,9 @@ export function driveConfirm(html: string): string | null {
   return u.searchParams.get('id') && u.searchParams.get('confirm') ? u.toString() : null;
 }
 
+/** What a page says, in one short line, so an error names the real reason. */
+const pageText = (html: string) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+
 export interface Probe { duration: number; width: number; height: number; audio: boolean }
 export function probe(file: string): Probe {
   const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', file], { encoding: 'utf8' });
@@ -131,8 +134,8 @@ export async function fetchFootage(link: string): Promise<string> {
   old.forEach((f, i) => { kept += statSync(f).size; if (i && kept > 1.5 * 1024 ** 3) rmSync(f, { force: true }); });
   let r = await open(url);
   if (r.ok && new URL(url).hostname === 'drive.usercontent.google.com' && /text\/html/.test(r.headers.get('content-type') ?? '')) {
-    const next = driveConfirm(await r.text());
-    if (!next) throw new Error('Google Drive shows a page instead of the video. Share the file with "anyone with the link"; if it already is, Drive may have paused its downloads for a day because too many people fetched it');
+    const html = await r.text(), next = driveConfirm(html);
+    if (!next) throw new Error(`Google Drive shows a page instead of the video. Share the file with "anyone with the link"; if it already is, this is what Drive says: ${pageText(html) || 'nothing'}`);
     r = await open(next);
   }
   if (r.status === 401 || r.status === 403) throw new Error(`The site refused the download (${r.status}). Share the file with "anyone with the link"; if it is already open to everyone, that site blocks Feedloop, so put the file on Google Drive and use that link`);

@@ -30,7 +30,8 @@ test('a form that leads anywhere else is never followed', () => {
   assert.equal(driveConfirm('<html>Quota exceeded</html>'), null);
 });
 test('a large file: the page is confirmed once and the video arrives', async () => {
-  serve((u) => (u.searchParams.has('uuid') ? video() : html(page())));
+  // asked with its own confirm and without the page's other fields, Drive shows a page that has no button
+  serve((u) => (u.searchParams.has('uuid') ? video() : u.searchParams.has('confirm') ? html('<html>Sorry</html>') : html(page())));
   assert.ok(existsSync(await fetchFootage('https://drive.google.com/file/d/LARGE_FILE_1/view')));
   assert.equal(asked.length, 2);
 });
@@ -41,7 +42,7 @@ test('a small file still comes in one step', async () => {
 });
 test('a page without the button, or one that comes back again, is an error and not a loop', async () => {
   serve(() => html('<html>Quota exceeded</html>'));
-  await assert.rejects(fetchFootage('https://drive.google.com/file/d/CLOSED_FILE_1/view'), /page instead of the video/);
+  await assert.rejects(fetchFootage('https://drive.google.com/file/d/CLOSED_FILE_1/view'), /what Drive says: Quota exceeded/);
   serve(() => html(page()));
   await assert.rejects(fetchFootage('https://drive.google.com/file/d/LOOP_FILE_12/view'), /web page, not a video/);
   assert.equal(asked.length, 2);
