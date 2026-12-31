@@ -6,7 +6,7 @@ import { PLATFORM_LABEL } from '@/lib/types';
 
 const COLOR: Record<Platform, string> = { youtube: 'var(--youtube)', tiktok: 'var(--tiktok)', instagram: 'var(--instagram)' };
 
-/** Followers over time, one line per platform, one y-axis, direct labels + legend, crosshair tooltip. */
+/** Followers over time, one line per platform, one y-axis (from 0, or zoomed in on the change when the audience is already big), direct labels + legend, crosshair tooltip. */
 export function GrowthChart({ metrics }: { metrics: Metric[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -22,7 +22,7 @@ export function GrowthChart({ metrics }: { metrics: Metric[] }) {
   const H = W < 500 ? 230 : 280;
   const PAD = { l: 44, r: W < 500 ? 64 : 96, t: 12, b: 28 };
 
-  const { series, days, max } = useMemo(() => {
+  const { series, days, max, min } = useMemo(() => {
     // one point per platform per day (latest reading that day)
     const byDay = new Map<string, Map<Platform, number>>();
     for (const m of [...metrics].sort((a, b) => +new Date(a.captured_at) - +new Date(b.captured_at))) {
@@ -33,17 +33,21 @@ export function GrowthChart({ metrics }: { metrics: Metric[] }) {
     const days = [...byDay.keys()].sort();
     const plats = (['youtube', 'tiktok', 'instagram'] as Platform[]).filter((p) => metrics.some((m) => m.platform === p));
     const series = plats.map((p) => ({ p, pts: days.map((d) => byDay.get(d)!.get(p) ?? null) }));
-    const max = Math.max(10, ...series.flatMap((s) => s.pts.filter((v): v is number => v != null)));
-    return { series, days, max };
+    const all = series.flatMap((s) => s.pts.filter((v): v is number => v != null));
+    return { series, days, max: Math.max(10, ...all), min: all.length ? Math.min(...all) : 0 };
   }, [metrics]);
 
   if (days.length < 2) return <p className="muted">Fills in after a day or two.</p>;
 
-  const niceMax = (() => { const e = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / e) * e; })();
+  // whole-number steps of 1, 2 or 5
+  const base = min > max / 2 ? min : 0;
+  const rough = Math.max(1, (max - base) / 4), p10 = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].find((m) => m * p10 >= rough)! * p10;
+  const low = Math.floor(base / step) * step, top = Math.max(low + step * 4, Math.ceil(max / step) * step);
   const x = (i: number) => PAD.l + (i / (days.length - 1)) * (W - PAD.l - PAD.r);
-  const y = (v: number) => PAD.t + (1 - v / niceMax) * (H - PAD.t - PAD.b);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * niceMax);
-  const fmt = (v: number) => new Intl.NumberFormat('en-US', { notation: 'compact' }).format(v);
+  const y = (v: number) => PAD.t + (1 - (v - low) / (top - low)) * (H - PAD.t - PAD.b);
+  const ticks = Array.from({ length: Math.round((top - low) / step) + 1 }, (_, i) => low + i * step);
+  const fmt = (v: number) => (v < 100_000 ? v.toLocaleString('en-US') : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(v));
   const dfmt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
   // direct labels at line ends, nudged apart so they never collide
