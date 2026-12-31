@@ -3,13 +3,13 @@
  * every frame then gets the edit on top: zoom, flash and freeze on the hits, timed captions, the hit counter, the
  * creator's credit, the label of a paid clip and the closing line a campaign asks for (clips/edit.ts has the timing).
  */
-import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, ImageData, loadImage, type Canvas, type Image, type SKRSContext2D } from '@napi-rs/canvas';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanEdit, FPS, timeline, type Edit, type Say, type Timeline } from '../clips/edit.js';
-import { fetchFootage, probe, type Pay } from '../clips/footage.js';
+import { fetchFootage, fetchLogo, probe, type Pay } from '../clips/footage.js';
 import { drawReaction, loadFaces } from '../clips/reactions.js';
 import { loadSounds, mix, RATE } from '../clips/sound.js';
 import type { RenderResult } from './render.js';
@@ -25,6 +25,7 @@ export interface ClipPlan {
   hook?: string; // the first caption; drawn on its own for 3 s when there is no edit
   endLine?: string; // drawn over the last seconds: what the campaign wants viewers told
   credit?: string; // drawn the whole time
+  logo?: string; // link to the campaign's logo, drawn the whole time
   caption: string[]; // lines the caption must carry (clips/footage.ts)
   pay?: Pay; // the campaign that pays for this clip: draws the ad label, and clips/payouts.ts keeps track of it
 }
@@ -88,6 +89,12 @@ function drawAd(ctx: SKRSContext2D) {
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(44, 1458, w + 40, 60, 14); ctx.fill();
   ctx.fillStyle = '#000'; ctx.textBaseline = 'middle'; ctx.fillText('Paid ad', 64, 1489);
 }
+/** The campaign's logo, where one is required: on a dark plate right above the "Paid ad" label, so the game stays visible. */
+function drawLogo(ctx: SKRSContext2D, logo: Image) {
+  const k = Math.min(230 / logo.width, 84 / logo.height), w = logo.width * k, h = logo.height * k;
+  ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.beginPath(); ctx.roundRect(44, 1442 - h - 24, w + 32, h + 24, 14); ctx.fill();
+  ctx.drawImage(logo, 60, 1442 - h - 12, w, h);
+}
 const YELLOW = '#ffe14d', RED = '#ff3b4e';
 /** Big outlined words. *stars* mark the words in colour. How they arrive is the caption's `say`; late = seconds since the punchline landed. */
 function drawCaption(ctx: SKRSContext2D, text: string, age: number, y: number, max = 96, say: Say = 'pop', late = age) {
@@ -147,7 +154,7 @@ function spot(c: ClipPlan, sw: number, sh: number, t: number, x: number, y: numb
 }
 
 /** Everything the edit puts over the picture at time t. */
-function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t: number, size: { width: number; height: number }) {
+function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t: number, size: { width: number; height: number }, logo?: Image) {
   const last = [...tl.hits].reverse().find((h) => t >= h - 1e-6), age = last == null ? 9 : t - last, final = last != null && last === tl.hits.at(-1);
   const zoom = 1 + (final ? 0.24 : 0.13) * Math.exp(-age * (final ? 2.6 : 5)), shake = 16 * Math.exp(-age * 9);
   ctx.save();
@@ -168,6 +175,7 @@ function drawFrame(ctx: SKRSContext2D, pic: Canvas, tl: Timeline, c: ClipPlan, t
   if (closing) drawCaption(ctx, tl.end!.text, t - tl.end!.from, 820, 112);
   else if (cap) drawCaption(ctx, cap.text, t - cap.from, 580, 96, cap.say, t - cap.reveal);
   ctx.textAlign = 'left';
+  if (logo) drawLogo(ctx, logo);
   if (c.credit) drawCredit(ctx, c.credit);
   if (c.pay) drawAd(ctx);
 }
@@ -181,6 +189,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   const edit = cleanEdit(c.edit, c.start, c.end, c.edit?.hardEnd ? 4 : undefined);
   const tl = timeline(c.start, c.end, edit, c.endLine);
   if (!edit.captions.length && c.hook) tl.captions = [{ from: 0, to: Math.min(HOOK_SEC, tl.end?.from ?? tl.duration), text: c.hook, say: 'pop', reveal: 0 }];
+  const logo = c.logo ? await loadImage(await fetchLogo(c.logo)) : undefined; // a clip without the logo it must show is never made
   await loadFaces(tl.reactions.map((r) => r.face));
   const videoPath = join(outDir, 'video.mp4'), thumbPath = join(outDir, 'thumb.png'), wav = join(outDir, 'mix.f32');
 
@@ -207,7 +216,7 @@ export async function renderClip(spec: SimSpec, outDir: string, opts: { onProgre
   let held: Buffer[] = [], have = 0, index = -1, i = 0;
   const step = async () => { // draws every output frame that shows the picture just read
     while (i < tl.frames.length && Math.round((tl.frames[i] - c.start) * FPS) <= index && !broken) {
-      drawFrame(ctx, pic, tl, { ...c, edit }, i / FPS, p);
+      drawFrame(ctx, pic, tl, { ...c, edit }, i / FPS, p, logo);
       if (!enc.stdin.write(canvas.data())) await Promise.race([once(enc.stdin, 'drain'), done]);
       if (++i % 30 === 0) opts.onProgress?.(Math.min(99, Math.round((i / tl.frames.length) * 100)));
     }
