@@ -1,7 +1,7 @@
 ---
 type: "channel-instructions"
 channel: "Diggy Clips"
-updated: "2026-12-25"
+updated: "2026-12-31"
 tags: ["instructions"]
 ---
 # Channel instructions (Diggy Clips)
@@ -18,3 +18,4 @@ The owner's rules for this channel. Every agent follows them first (the reviewer
 - The Paid ad label sits at the bottom, above the credit.
 - Horror game clips are wanted too (unpaid ones): jump scares, a monster around the corner, a sudden death, or something nobody saw coming. The close-fight rule above is only for fighting games.
 - Horror clips come in two kinds. Perfectly cut: a calm build-up with at most one freeze zoom, then it stops dead in the middle of the scream or scare. Unexpected moment: ends right after the surprise. No bell on kills or hit counter on horror clips.
+- Any game is welcome, not only Roblox. In games without fights the turn can be a close call, a crash, a fire, a rescue or something going wrong; the close-fight rule is only for fighting games.
