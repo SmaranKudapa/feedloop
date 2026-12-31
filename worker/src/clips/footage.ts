@@ -94,6 +94,20 @@ export async function fetchLogo(link: string): Promise<Buffer> {
   return b;
 }
 
+/** Drive answers with a "Download anyway" page for files too large for its virus scan. This is where that page's button leads, or null. */
+export function driveConfirm(html: string): string | null {
+  const text = (v: string) => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const attr = (tag: string, name: string) => { const m = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')); return m ? text(m[1] ?? m[2]) : null; };
+  const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/i)?.[0];
+  const action = form && attr(form, 'action');
+  if (!form || !action) return null;
+  let u: URL;
+  try { u = new URL(action); } catch { return null; }
+  if (u.protocol !== 'https:' || u.hostname !== 'drive.usercontent.google.com' || u.pathname !== '/download') return null; // only Drive's own button
+  for (const tag of form.match(/<input\b[^>]*>/gi) ?? []) { const k = attr(tag, 'name'); if (k) u.searchParams.set(k, attr(tag, 'value') ?? ''); }
+  return u.searchParams.get('id') && u.searchParams.get('confirm') ? u.toString() : null;
+}
+
 export interface Probe { duration: number; width: number; height: number; audio: boolean }
 export function probe(file: string): Probe {
   const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', file], { encoding: 'utf8' });
@@ -115,7 +129,12 @@ export async function fetchFootage(link: string): Promise<string> {
   // the latest one always stays, and more as long as they are small (short ready-made clips are looked at together)
   let kept = 0;
   old.forEach((f, i) => { kept += statSync(f).size; if (i && kept > 1.5 * 1024 ** 3) rmSync(f, { force: true }); });
-  const r = await open(url);
+  let r = await open(url);
+  if (r.ok && new URL(url).hostname === 'drive.usercontent.google.com' && /text\/html/.test(r.headers.get('content-type') ?? '')) {
+    const next = driveConfirm(await r.text());
+    if (!next) throw new Error('Google Drive shows a page instead of the video. Share the file with "anyone with the link"; if it already is, Drive may have paused its downloads for a day because too many people fetched it');
+    r = await open(next);
+  }
   if (r.status === 401 || r.status === 403) throw new Error(`The site refused the download (${r.status}). Share the file with "anyone with the link"; if it is already open to everyone, that site blocks Feedloop, so put the file on Google Drive and use that link`);
   if (!r.ok || !r.body) throw new Error(`The footage could not be downloaded (${r.status})`);
   if (/text\/html/.test(r.headers.get('content-type') ?? '')) { await r.body.cancel(); throw new Error('The link opens a web page, not a video. Share the file with "anyone with the link"'); }
