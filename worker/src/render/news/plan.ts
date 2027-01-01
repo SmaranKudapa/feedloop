@@ -51,9 +51,9 @@ export const MAX_TOON_SHOTS = 2;
 /** Punch-ins per shot. In a two-second shot a second one (in and straight back out) only makes the eye search again (Dec 26 2026: "hard to follow"). */
 export const MAX_ZOOMS = 1;
 /** Shots in one episode, at most. Every cut makes a phone viewer find the people again; past this the story turns into flashes (Dec 26 2026). */
-export const MAX_SHOTS = 10;
-/** Length (owner, Dec 29 2026: "take out some of the jokes, it's just a lot", about 39 seconds and five comic ideas). Words before a plan is too long, words after the newspaper's own line, and seconds. */
-export const LENGTH = { words: 88, tail: 28, seconds: 33 };
+export const MAX_SHOTS = 13;
+/** Length (owner, Dec 29 2026: "take out some of the jokes, it's just a lot", about 39 seconds and five comic ideas; Jan 1 2027: the gas corner episode is "perfect", and it has 120 words in 13 shots, so the limit is what that one needs: the number of comic ideas was the problem, not the length). Words before a plan is too long, words after the newspaper's own line, and seconds. */
+export const LENGTH = { words: 120, tail: 28, seconds: 45 };
 /** Pace (owner, Dec 25 2026: "limit the humor gaps"). A joke pause is a hold of 0.5 s or more, or a shot where nobody speaks. */
 export const PACE = { pauses: 2, hold: 0.9, lastHold: 1.3, wait: 0.4, silentShot: 2.8, quiet: 5.5, reveal: 13 };
 /** Is a joke of this kind really built, or is it only a label on a shot? `run` = the shots tagged with it. Returns what is missing. */
@@ -193,7 +193,7 @@ export function check(raw: any): { plan: NewsPlan; problems: string[] } {
   const whyAt = why?.line ? shots.findIndex((s) => s.say && (plain(s.say).includes(plain(why.line)) || plain(why.line).includes(plain(s.say)))) : -1, firstGag = shots.findIndex((s) => s.part === 'story' && s.gag && s.gag !== 'own_idea');
   if (whyAt > 3 || (whyAt >= 0 && firstGag >= 0 && whyAt > firstGag)) problems.push(`the reason ("${why!.line}") comes in shot ${whyAt + 1}; say it in the first 4 shots, before any joke builds on it, so the viewer knows what everybody wants`);
   shots.forEach((s, i) => { const on = Array.isArray(s.cam?.on) ? s.cam!.on.length : 0; if (s.part === 'story' && on > 3 && !WIDE_GAGS.includes(s.gag ?? '')) problems.push(`shot ${i + 1}: the camera is on ${on} things, so everybody is small on a phone; keep it on the 2 or 3 that matter in this line (cam.on) and leave the rest out of the shot`); });
-  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > LENGTH.words) problems.push(`${total} spoken words is too long; aim for 60 to 80 (25 to 30 seconds). Cut a joke or a comment first, not a step of the story`);
+  const total = shots.reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (total > LENGTH.words) problems.push(`${total} spoken words is too long; aim for 80 to 115 (30 to 42 seconds). Cut a joke or a comment first, not a step of the story`);
   const tail = rev < 0 ? 0 : shots.slice(rev + 1).reduce((m, s) => m + spoken(s.say).split(/\s+/).filter(Boolean).length, 0); if (tail > LENGTH.tail) problems.push(`${tail} words after the newspaper line; keep it to ${LENGTH.tail}: one short true line, then the last joke`); if (shots.filter((s) => s.part === 'explain').length > 1) problems.push('two explain shots; one short true line is enough before the last joke');
   // ---- the voice acts (owner, Dec 29 2026): every line has its tone, and it changes where the feeling changes
   const said = shots.filter((s) => s.say), flat = said.filter((s) => !s.tone); if (flat.length) problems.push(`shot ${flat.map((s) => shots.indexOf(s) + 1).join(', ')}: fill in "tone": how the narrator says this line`); else if (new Set(said.map((s) => s.tone!.toLowerCase())).size < Math.min(4, said.length)) problems.push('the narrator says nearly every line in the same tone; change it where the feeling changes, most of all on the turn of a joke');
