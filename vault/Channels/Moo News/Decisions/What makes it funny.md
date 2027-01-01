@@ -62,3 +62,8 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - Now: the gas corner script is the standard every writer reads. The bare fact has to be funny before a joke is added (the scout scores it, 8 or more). Every line passes the swap test: if it works with another animal, person or place, it has left the story. Exaggeration turns the true thing up louder; an invented person may live through it, an invented second plot may not. A separate check reads every script against the true story.
 - Length: up to 120 words, 13 shots, about 30 to 42 seconds. Too many comic ideas was the monkey's problem, not its length.
 - This replaces "what happens gets more impossible with every step" and the count of three funny lines from Dec 29.
+
+## Staying on the story is not enough (owner, Jan 1 2027, the fake bear)
+- A script that only reported the facts: "I get the story, but I don't see the humor." The version with Kevin: "much better, go for it."
+- So every script needs somebody to follow with a silly pride or a bad plan, a viewer who knows early what is really going on, and a payoff we have been waiting for. After the news, that person still has not learned anything.
+- A brief with a line "SCRIPT:" is staged word for word. Nobody rewrites it.
