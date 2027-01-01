@@ -235,7 +235,7 @@ def bed(m, t0, t1, name='introduction', key=0, g=1., lead=True, drums=True, buil
     """Lays a piece between two moments. It ends on the last full bar before t1, its tune comes home, and it rings into what follows. Every piece of a film has the
     same Sa, so one can follow another. Two pieces that touch are handed over: the new one comes in quietly under the last notes of the old one."""
     name = OLD.get(name, name); last = name == 'cliffhanger'; T = t1 - t0 if last else max(1, math.floor((t1 - t0 + .35) / bar(name))) * bar(name); cues = m.__dict__.setdefault('cues', []); strict = not os.environ.get('MUSIC_LENIENT')
-    if strict and T < SHORT and not last: raise ValueError(f"mu.bed({t0:.1f}, {t1:.1f}, '{name}') is only {t1 - t0:.1f} s long. A piece needs at least {SHORT:.0f} s to say something: let the one before go on, or use mu.air (wind, birds) and noises alone here")
+    if strict and T < SHORT and not last: raise ValueError(f"mu.bed({t0:.1f}, {t1:.1f}, '{name}') has room for only {T:.1f} s of full bars. A piece needs at least {SHORT:.0f} s to say something: let the one before go on, or use mu.air (wind, birds) and noises alone here")
     for a, e, n in cues:
         if strict and min(t0 + T, e) - max(t0, a) > .6: raise ValueError(f"the pieces '{n}' ({a:.1f} to {e:.1f}) and '{name}' ({t0:.1f} to {t0 + T:.1f}) play at the same time: end one before the other begins")
     touch_ = any(-.6 <= t0 - e < 1.5 for _, e, _ in cues); cues.append((t0, t0 + T, name)); sa = TRACKS[name][2]; c = (name, round(T, 2), key, seed); x = _made[c] if c in _made else _made.setdefault(c, make(name, T, key + SA - sa, seed))
