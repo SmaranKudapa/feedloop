@@ -2,12 +2,20 @@
 type: "lessons"
 channel: "Math War"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
-updated: "2026-12-31"
+updated: "2027-01-01"
 tags: ["lessons", "qa"]
 ---
 # Lessons learned (Math War)
 
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
+
+## All videos
+- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 5×)_
+  - e.g. The caption "eˣ is its own derivative. x³ and x² aren't so lucky." points viewers to eˣ before they watch, and eˣ is the announced winner. It also implies x³ and x² suffer against d/dx, but both survive with more HP (67 and 85) than eˣ (38).
+- Before planning a duel, check the channel's history and never reuse a pair of balls that has already fought, however the title is worded. _(caught 1×)_
+  - e.g. n! vs eˣ was already a Math duel on 2026-12-24 ("Can n! beat eˣ?", eˣ won). This is the same matchup with the same result, and returning viewers would feel they have already seen it.
+- A caption's question must be open about who wins, so never ask who carried, clinched or saved a side before the video has shown the result. _(caught 1×)_
+  - e.g. The caption ends with "Which constant carried the team?", which takes for granted that pi and e win. It answers the title's question "Can pi and Euler's number take down infinity?" before the viewer has watched.
 
 ## Math duel
 - The title, caption and hook must describe exactly the competitors on screen. Don't promise a number of opponents or name fighters that aren't in the video. _(caught 4×)_
@@ -16,12 +24,6 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. The caption asks "Who should win the whole bracket: π, e, i or φ?". This names i and φ, which never appear in the video. The end card also shows no bracket.
 - Only mention a stage or bracket in the title or caption if the video actually shows the stage chip and bracket. Otherwise describe just the two fighters. _(caught 1×)_
   - e.g. The title says "Quarterfinal 1" and the caption says "one spot in the semis" and "win the whole bracket". The video has no stage chip and no bracket screen. The end card shows only WINS and 1-0, so the viewer sees a plain duel.
-
-## All videos
-- Captions must not single out the eventual winner's advantage or claim a fate for any fighter that the fight doesn't show. _(caught 3×)_
-  - e.g. The caption "eˣ is its own derivative. x³ and x² aren't so lucky." points viewers to eˣ before they watch, and eˣ is the announced winner. It also implies x³ and x² suffer against d/dx, but both survive with more HP (67 and 85) than eˣ (38).
-- Before planning a duel, check the channel's history and never reuse a pair of balls that has already fought, however the title is worded. _(caught 1×)_
-  - e.g. n! vs eˣ was already a Math duel on 2026-12-24 ("Can n! beat eˣ?", eˣ won). This is the same matchup with the same result, and returning viewers would feel they have already seen it.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Math duel] Move-name chips, multiplier labels and damage numbers need collision avoidance. Stagger or offset them so they never overlap each other or the balls. _(seen 1×)_

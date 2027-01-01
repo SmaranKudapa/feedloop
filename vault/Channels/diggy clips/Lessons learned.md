@@ -10,29 +10,25 @@ tags: ["lessons", "qa"]
 Rules the reviewer agent learned from bad videos, plus your own. The ideator and reviewer follow every one. Edit or delete them on the dashboard (Strategy tab).
 
 ## All videos
-- Fighting games: pick close fights against large, visible opponents where the player is hit, under fire, low on health or outnumbered, then turns it. Skip single uncontested kills, free long-range shots, clean streaks and match-leader stomps. _(caught 63×)_
+- Fighting games: pick close fights with large, visible opponents where the player is hit, under fire, low on health or outnumbered, then turns it. Skip single uncontested kills, long-range shots, clean streaks and leader stomps. _(caught 64×)_
   - e.g. merged from earlier reviews
-- Plan each freeze zoom on a face or object readable at a glance, ideally an enemy first seen large and front-on. Zoomed, it must be fully in frame and clear of HUD, arms, bodies and effects, never the back of a head or a model clipping the camera. If nothing qualifies, pick another moment (Perfectly cut may go without a zoom). _(caught 59×)_
+- Plan each freeze zoom on a face or object readable at a glance, ideally an enemy first seen large and front-on. Zoomed, it must be fully in frame and clear of HUD, arms, bodies and effects, never a back or a model clipping the camera. If a required zoom has no such target, pick another moment. _(caught 60×)_
   - e.g. merged from earlier reviews
-- Fighting games: use only kills where the victim is large in the crop, visibly hit and visibly dies, never long-range or through walls. If the last kill fails this, end on the previous one. Advance the hit counter when the kill banner appears. In Tyr, open on a close, visible threat (ambush, incoming fire) and count a kill only if the tank explodes and its wreck stays on screen. _(caught 57×)_
+- Fighting games: use only kills where the victim is large in the crop and visibly hit and dies, never through walls or at long range. If the last kill fails this, end on the previous one. Advance the hit counter with the kill banner. In Tyr, open on a close, visible threat and count a kill only if the tank explodes and its wreck stays on screen. _(caught 57×)_
   - e.g. merged from earlier reviews
-- Except in Perfectly cut, record enough for the whole payoff, any freeze zoom on it and about 1 s of result (including a death screen) at full brightness. If a campaign line covers the last 2.4 s, finish all of this before it starts. _(caught 23×)_
+- Except in Perfectly cut and abrupt fail endings, record the whole payoff, any zoom on it and about 1 s of result (including a death screen) at full brightness. Finish all of this before any campaign line covering the last 2.4 s. _(caught 23×)_
   - e.g. merged from earlier reviews
-- Drone, vehicle and hazard moments need a visible event and result (impact, snag, fire, rescue or discovery), not just a dive or camera tilt. In Dragon Egg Escape, use a large guardian or hazard that lunges, catches or knocks the egg loose. End drone clips about 1 s after the result unless showing what comes of it, with no routine flying as padding. _(caught 17×)_
+- Drone, vehicle and hazard moments need a visible event and result (impact, snag, fire, rescue or discovery), not just a dive or camera tilt. End drone clips about 1 s after the result unless showing what follows, with no routine flying. In Dragon Egg Escape, use a large, recognisable guardian or hazard that lunges, catches or knocks the egg loose, visible in any teaser cold open too. _(caught 18×)_
   - e.g. merged from earlier reviews
-- Horror: end on the surprise, scare or reaction to it, never back on routine gameplay or chores. _(caught 13×)_
+- Horror: end on the surprise, scare or reaction, never back on routine gameplay or chores. _(caught 13×)_
   - e.g. merged from earlier reviews
-- Put a freeze zoom only on a readable face or object, never on a back or a body filling the camera; drop the zoom if nothing qualifies. _(caught 1×)_
-  - e.g. The second freeze zoom (14.03s, frame 9) is a huge view of the back of a blue-haired head and black torso filling the picture. No face or readable moment is visible, the kill feed and HUD are blown up across the top, and it lands on the payoff, so it looks like a camera glitch.
 
 ## Wild moment
-- Wild: end within about 1 s of the biggest event, or follow an escalating chase to a visible result (caught, nearly caught or safe). A late fight or surprise attack needs a clear result before any campaign line; otherwise cut before it or pick another moment. In Flip Master, stay on one stunt: what the opening line names leads to the payoff, with no jump to another character or level. _(caught 27×)_
+- Wild: end about 1 s after the biggest event or last resolved elimination, before another enemy takes focus, or follow an escalating chase to a visible result. A late fight or surprise attack needs a clear result before any campaign line; otherwise cut before it or pick another moment. In Flip Master, stay on the one stunt the opening line names, with no jump to another character or level. _(caught 29×)_
   - e.g. merged from earlier reviews
-- End about 1 s after the last resolved elimination, before another close enemy becomes the focus (lesson 4). _(caught 2×)_
-  - e.g. After the second elimination (ELIM ANA589315), the player in the white cap, crouched right in front with the knife out, becomes the new focus. The picture then darkens under the LOADOUT line with no hit, death or escape, so the viewer is left waiting for a fight that never resolves.
 
 ## Perfectly cut
-- Perfectly cut: stop in the scare's first burst, while the monster or scare is largest and readable, before the player turns away, a tool or prop covers it or the view zooms out. In the export, check it stays large and unblocked for about 0.5 s up to the last frame. _(caught 24×)_
+- Perfectly cut: stop in the scare's first burst, before the player turns away, something covers it or the view zooms out. In the export, check the scare stays large, readable and unblocked for about 0.5 s up to the last frame. _(caught 24×)_
   - e.g. merged from earlier reviews
 
 ## Clutch clip
@@ -40,9 +36,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 
 ## Fail clip
-- Fail: keep to one fail and its aftermath, with no new attempt or second crash after it or under a campaign line. In Tyr, the player's destruction must be unmistakable (death screen or own wreck held at least 1 s); if only HUD numbers show it, pick another moment. _(caught 2×)_
+- Fail: keep to one fail and its aftermath, with no new attempt or second crash, including under a campaign line. In Tyr, the player's destruction must be unmistakable (death screen or own wreck held at least 1 s); HUD numbers alone are not enough. _(caught 2×)_
   - e.g. merged from earlier reviews
 
-## Cold open
-- In Dragon Egg Escape, only use a moment where the guardian or its attack is large and clearly recognisable on screen, including in the cold-open second. _(caught 1×)_
-  - e.g. The hook says "someone wants this egg back", but no guardian is recognisable in any of the sampled frames. The large dragon on screen is the one flying the egg home. The threat appears only as a text banner, a distance counter, dark and red block bursts at the bottom and one small "OUCH!". The openi
+## Instant replay
+- In an Instant replay, end the first pass about 1 s after the death or kill and flash straight into the replay, never including spectating, menus drawn out or the respawn. _(caught 1×)_
+  - e.g. After the player dies (frame 4), the first pass keeps running through a blank wall, the KILLER menu, spectating someone else's sniper view at an unrelated blue player (frames 5-7) and then a respawned walk down an empty hallway with a full 30/60 gun (frame 8). The replay only comes after several sec
