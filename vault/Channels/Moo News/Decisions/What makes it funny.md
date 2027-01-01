@@ -55,3 +55,15 @@ From the owner's notes on the first episode (the classroom gas station) and the 
 - It had five comic ideas in 39 seconds (waits like a husband, the cut-off, he unlocked it himself, the man waiting since March, the cow's candle).
 - So: what happens gets more absurd step by step, told plainly, and everybody acts as if it were normal. One big joke before the newspaper (a small second one at most) and the last line. No comparisons, no comments, no side characters with their own joke. 25 to 30 seconds.
 - This replaces "at least two extra jokes in the middle" from Dec 25.
+
+## The story is the joke (owner, Jan 1 2027, the octopus and the monkey)
+- "The humor completely takes the true story off the rails, and it isn't even funny, it's just random." And: "I want the stories to be outrageous and inherently funny or weird, like the very first gas corner video. Most of the humor should come from the story itself, and then the way it is told or exaggerated will add to it. The gas corner video was perfect."
+- What had gone wrong: the rule "more impossible with every step" made the writer invent a second plot (an octopus that turns off lights cooks the electrician dinner). The gas corner itself would have been refused: 120 words and 13 shots against limits of 88 and 10.
+- Now: the gas corner script is the standard every writer reads. The bare fact has to be funny before a joke is added (the scout scores it, 8 or more). Every line passes the swap test: if it works with another animal, person or place, it has left the story. Exaggeration turns the true thing up louder; an invented person may live through it, an invented second plot may not. A separate check reads every script against the true story.
+- Length: up to 120 words, 13 shots, about 30 to 42 seconds. Too many comic ideas was the monkey's problem, not its length.
+- This replaces "what happens gets more impossible with every step" and the count of three funny lines from Dec 29.
+
+## Staying on the story is not enough (owner, Jan 1 2027, the fake bear)
+- A script that only reported the facts: "I get the story, but I don't see the humor." The version with Kevin: "much better, go for it."
+- So every script needs somebody to follow with a silly pride or a bad plan, a viewer who knows early what is really going on, and a payoff we have been waiting for. After the news, that person still has not learned anything.
+- A brief with a line "SCRIPT:" is staged word for word. Nobody rewrites it.
