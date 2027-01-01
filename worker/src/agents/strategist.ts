@@ -66,8 +66,10 @@ export async function strategize(channel: Channel) {
     const { data } = await db.from('posts').select('id,title,hook,idea,spec,predicted_score,published_at,publications(platform,views,likes,comments,shares,engaged_views,avg_view_pct,avg_view_sec,subs_gained)')
       .eq('channel_id', channel.id).eq('status', 'published').gte('published_at', since);
     const posts = (data ?? []).filter((p: any) => p.published_at).map((p: any) => ({ p, c: countsOf(p.publications ?? [], p.spec?.durationSec), age: (Date.now() - new Date(p.published_at).getTime()) / 86400_000 }));
-    const ids = [...new Set(posts.map(({ p }) => p.spec?.custom?.clip).filter((c: any) => c && !c.game).map((c: any) => c.footage as string))];
-    const { data: filmed } = ids.length ? await db.from('footage').select('id,game').in('id', ids) : { data: [] };
+    // a clip uploaded by hand has no footage row; an empty id would make the whole lookup fail
+    const ids = [...new Set(posts.map(({ p }) => p.spec?.custom?.clip).filter((c: any) => c?.footage && !c.game).map((c: any) => c.footage as string))];
+    const { data: filmed, error: lost } = ids.length ? await db.from('footage').select('id,game').in('id', ids) : { data: [], error: null };
+    if (lost) await run.log(`Couldn't look up which game each clip shows: ${lost.message}`, 'warn');
     const games = new Map((filmed ?? []).filter((f: any) => f.game).map((f: any) => [f.id as string, f.game as string]));
     const base = baselines(posts);
     const scored = posts.map((x) => ({ ...x, reach: reachOf(x.c, x.age) }));
