@@ -1,0 +1,16 @@
+# TEMPORARY (never merged): repairs Garuda's last shot beside the other films
+name: ithihasa mend
+on: { push: { branches: [ithihasa-mend] } }
+permissions: { contents: write }
+concurrency: { group: ithihasa-mend, cancel-in-progress: false }
+jobs:
+  mend1:
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: mend1 }
+    secrets: inherit
+  mend2:
+    needs: mend1
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: mend2 }
+    secrets: inherit
