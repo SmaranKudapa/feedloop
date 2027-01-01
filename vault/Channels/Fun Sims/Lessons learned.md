@@ -12,9 +12,9 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## All videos
 - In data formats, pick a stat with clearly distinct values (no ties or near-ties) so placings are easy to read. _(caught 223×)_
   - e.g. merged from earlier reviews
-- Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 208×)_
+- Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 209×)_
   - e.g. merged from earlier reviews
-- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including through giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 115×)_
+- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including through giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 116×)_
   - e.g. merged from earlier reviews
 - Make hooks, titles and captions accurate: name the same stat the data uses and don't claim anything the video contradicts. If the biggest value might not win, ask it as a question or clearly frame an upset. For Escape & multiply, don't pair the ring total with a claim that every ring adds balls (the last one adds none). _(caught 106×)_
   - e.g. merged from earlier reviews

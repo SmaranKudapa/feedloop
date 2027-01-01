@@ -3,9 +3,9 @@ type: "reference"
 niche: "2D Simulations"
 source: "scout"
 url: "https://youtube.com/shorts/BiPFCupOFh8"
-views: 940195
+views: 944527
 published: "2026-12-28"
-velocity: 9590
+velocity: 8992
 score: 71
 pinned: false
 tags: ["reference","trending"]
@@ -13,8 +13,8 @@ tags: ["reference","trending"]
 # Can a Boxer, Grizzly Bear, or T-Rex Crush a Bowling Ball? 🦖💥 #shorts
 
 - **Link:** https://youtube.com/shorts/BiPFCupOFh8
-- **Views:** 940,195
-- **Views/hour:** 9,590
+- **Views:** 944,527
+- **Views/hour:** 8,992
 - **Viral potential:** 71/100
 
 ## Why it works / what to take from it
