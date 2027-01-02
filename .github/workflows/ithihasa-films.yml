@@ -1,0 +1,170 @@
+# TEMPORARY (never merged): the Garuda retelling and episode 1, side by side (Smaran, Dec 30 2026). Every link makes one film or chapter; what is finished already is skipped.
+name: ithihasa films
+on: { push: { branches: [ithihasa-films] } }
+permissions: { contents: write }
+concurrency: { group: ithihasa-films, cancel-in-progress: false }
+jobs:
+  garuda1:
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: garuda1 }
+    secrets: inherit
+  garuda2:
+    needs: garuda1
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: garuda2 }
+    secrets: inherit
+  garuda3:
+    needs: garuda2
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: garuda3 }
+    secrets: inherit
+  garuda4:
+    needs: garuda3
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 7c5cdb62-7d74-4e07-882b-2c11c91fe512, link: garuda4 }
+    secrets: inherit
+  bhim1:
+    needs: garuda4
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 9bef8679-e457-4453-b4a6-08815e34a9f2, link: bhim1 }
+    secrets: inherit
+  bhim2:
+    needs: bhim1
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 9bef8679-e457-4453-b4a6-08815e34a9f2, link: bhim2 }
+    secrets: inherit
+  bhim3:
+    needs: bhim2
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 9bef8679-e457-4453-b4a6-08815e34a9f2, link: bhim3 }
+    secrets: inherit
+  bhim4:
+    needs: bhim3
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 9bef8679-e457-4453-b4a6-08815e34a9f2, link: bhim4 }
+    secrets: inherit
+  ep1:
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep1 }
+    secrets: inherit
+  ep2:
+    needs: ep1
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep2 }
+    secrets: inherit
+  ep3:
+    needs: ep2
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep3 }
+    secrets: inherit
+  ep4:
+    needs: ep3
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep4 }
+    secrets: inherit
+  ep5:
+    needs: ep4
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep5 }
+    secrets: inherit
+  ep6:
+    needs: ep5
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep6 }
+    secrets: inherit
+  ep7:
+    needs: ep6
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep7 }
+    secrets: inherit
+  ep8:
+    needs: ep7
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep8 }
+    secrets: inherit
+  ep9:
+    needs: ep8
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep9 }
+    secrets: inherit
+  ep10:
+    needs: ep9
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep10 }
+    secrets: inherit
+  ep11:
+    needs: ep10
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep11 }
+    secrets: inherit
+  ep12:
+    needs: ep11
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep12 }
+    secrets: inherit
+  ep13:
+    needs: ep12
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep13 }
+    secrets: inherit
+  ep14:
+    needs: ep13
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep14 }
+    secrets: inherit
+  ep15:
+    needs: ep14
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep15 }
+    secrets: inherit
+  ep16:
+    needs: ep15
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep16 }
+    secrets: inherit
+  ep17:
+    needs: ep16
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep17 }
+    secrets: inherit
+  ep18:
+    needs: ep17
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep18 }
+    secrets: inherit
+  ep19:
+    needs: ep18
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep19 }
+    secrets: inherit
+  ep20:
+    needs: ep19
+    if: always()
+    uses: ./.github/workflows/ithihasa-one.yml
+    with: { post: 004b12e4-cfe8-4426-8971-a834dbba52ba, link: ep20 }
+    secrets: inherit

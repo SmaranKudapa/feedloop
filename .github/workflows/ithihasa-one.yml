@@ -1,0 +1,91 @@
+# TEMPORARY (never merged): one step of a film outside the hourly worker: hand over, film, deliver.
+name: ithihasa one film
+on: { workflow_call: { inputs: { post: { type: string, required: true }, link: { type: string, required: true } } } }
+permissions: { contents: write }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions: { contents: read }
+    outputs: { film: '${{ steps.work.outputs.film }}' }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - id: work
+        run: npx tsx scripts/ithihasa-one.ts
+        env:
+          FILM_BRIEF: ${{ runner.temp }}/film/brief.json
+          FILM_POST: ${{ inputs.post }}
+          WORKER_ID: github-actions-films
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+      - if: steps.work.outputs.film == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: 'film-brief-${{ inputs.link }}', path: '${{ runner.temp }}/film/brief.json' }
+
+  film:
+    needs: run
+    if: needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions: { contents: read }
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libegl1 libgl1 fonts-dejavu-core > /dev/null
+      - run: pip install -q kokoro-onnx==0.6.1 soundfile skia-python numpy scipy pillow numba opencv-python-headless
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/feedloop/kokoro, key: kokoro-v1.0-fp16 }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: 'film-brief-${{ inputs.link }}', path: '${{ runner.temp }}/film' }
+      - run: npx tsx scripts/ithihasa-film.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_CODE_MODEL: ${{ vars.LLM_CODE_MODEL }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'film-${{ inputs.link }}', path: '${{ runner.temp }}/film-out', if-no-files-found: ignore, retention-days: 14 }
+
+  deliver:
+    needs: [run, film]
+    if: always() && needs.run.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    concurrency: { group: ithihasa-deliver, cancel-in-progress: false }   # two films never write the library at the same moment
+    timeout-minutes: 60
+    permissions: { contents: write }   # finished chapters are kept in a draft GitHub release (src/ithihasa/masters.ts)
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - uses: actions/download-artifact@v4
+        with: { name: 'film-brief-${{ inputs.link }}', path: '${{ runner.temp }}/film' }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: 'film-${{ inputs.link }}', path: '${{ runner.temp }}/film-out' }
+      - run: npx tsx scripts/ithihasa-deliver.ts "$RUNNER_TEMP/film/brief.json" "$RUNNER_TEMP/film-out"
+        env:
+          WORKER_ID: github-actions-film
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
