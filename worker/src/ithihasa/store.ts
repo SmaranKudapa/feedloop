@@ -147,8 +147,8 @@ export async function readKept(channel: Channel, post: Post, spec: SimSpec): Pro
 }
 /** The title without the series and number the writer may have put behind it: the code adds them. */
 const bare = (t: string, series: string) => { const all = t.split(/\s*[|·]\s*/), own = all.filter((x) => !(x.toLowerCase().includes(series.toLowerCase()) && x.length < series.length + 14 || /^(ep(isode)?\.? ?)?\d+$/i.test(x.trim()))); return (own.length ? own : all).join(' | ').trim(); };
-/** An episode is called "Mahabharata 1 | Why Did This King Burn Every Snake Alive?" (the owner, Jan 2 2027). */
-export const episodeTitle = (title: string, series: string, part: number) => `${series} ${part} | ${bare(title, series)}`.slice(0, 98);
+/** An episode is called "Mahabharata Episode 1 | Why Did This King Burn Every Snake Alive?" (the owner, Jan 2 2027). */
+export const episodeTitle = (title: string, series: string, part: number) => `${series} Episode ${part} | ${bare(title, series)}`.slice(0, 98);
 export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   if (isEpisodePost(post.spec)) return planEpisode(channel, post, run);
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
