@@ -1,0 +1,21 @@
+# TEMPORARY (never merged): a watchable copy of chapter 4, repaired
+name: ithihasa show
+on: { push: { branches: [ithihasa-redeliver] } }
+permissions: { contents: read, actions: read }
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: film-ep8, path: '${{ runner.temp }}/f', run-id: 53277840172, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - run: npx tsx scripts/ithihasa-show.ts "$RUNNER_TEMP/f"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
