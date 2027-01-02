@@ -231,7 +231,8 @@ export async function produce(channel: Channel, post: Post) {
       if (isDrawPause(e)) await run.ok(msg).catch(() => {});
       else if ((e as any)?.name === 'PlanLimitError') await run.fail(e).catch(() => {});
       else if (!/^Review unavailable/.test(msg)) {
-        const storage = /storage|bucket|upload|413|payload/i.test(msg);
+        // the drawing machines' error names a step and a run number, which can look like a storage problem ("upload-artifact", "...413...")
+        const storage = !msg.startsWith('The drawing machines failed') && /storage|bucket|upload|413|payload/i.test(msg);
         void report(storage ? 'storage' : 'render', storage ? 'Storage' : 'Rendering', 'error', `${storage ? 'Upload to Supabase Storage failed' : `Rendering a ${format.label} video failed`}: ${msg.slice(0, 250)}`, storage ? 'Check the Supabase project is active (free projects pause after a week without activity) and the "videos" bucket exists.' : 'Usually a one-off; the post is retried. If it repeats, look at the renderer runs in the activity log.');
         await run.fail(e).catch(() => {});
       }

@@ -3,19 +3,19 @@ type: "reference"
 niche: "Math ball fights: math concepts battle with abilities based on what they do in math"
 source: "scout"
 url: "https://www.tiktok.com/@sarutofr/video/7723854852287139092"
-views: 1168781
+views: 1178504
 published: "2026-12-27"
-velocity: 8040
-score: 67
+velocity: 7785
+score: 65
 pinned: false
 tags: ["reference","trending"]
 ---
 # Who wins? #animation 
 
 - **Link:** https://www.tiktok.com/@sarutofr/video/7723854852287139092
-- **Views:** 1,168,781
-- **Views/hour:** 8,040
-- **Viral potential:** 67/100
+- **Views:** 1,178,504
+- **Views/hour:** 7,785
+- **Viral potential:** 65/100
 
 ## Why it works / what to take from it
 Found by the scout. Add your take here; the ideator reads it.
