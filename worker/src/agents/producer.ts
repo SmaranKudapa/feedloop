@@ -46,7 +46,12 @@ async function voiceover(line: string, dir: string): Promise<string | undefined>
 
 export async function upload(path: string, key: string, type: string, meta: { channelId: string; postId: string | null }) {
   const bytes = readFileSync(path);
-  must(await db.storage.from('videos').upload(key, bytes, { contentType: type, upsert: true }));
+  // storage sometimes fails for a second: hours of work must not be lost to that (Jan 2 2027)
+  for (let go = 0; ; go++) {
+    const r = await db.storage.from('videos').upload(key, bytes, { contentType: type, upsert: true }).catch((e) => ({ data: null, error: e as Error }));
+    if (!r.error) break; if (go >= 3) throw new Error(`Saving ${key} failed: ${r.error.message || r.error.name || 'storage gave no reason'}`);
+    await new Promise((d) => setTimeout(d, 4000 * (go + 1)));
+  }
   void recordStorage(bytes.length, meta);
   return db.storage.from('videos').getPublicUrl(key).data.publicUrl;
 }
