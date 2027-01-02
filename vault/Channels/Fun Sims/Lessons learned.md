@@ -14,13 +14,13 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
   - e.g. merged from earlier reviews
 - Plan a tight vertical layout with no dead space or empty track stretches. Within each format's sizing rules, make competitors large enough for flags to read on a phone. _(caught 209×)_
   - e.g. merged from earlier reviews
-- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including through giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 120×)_
+- In titles and captions, name only actual competitors and use one call to action. Never hint at the winner or answer, including through giant, tiny or underdog wording. For guess-the-shape videos, leave out the answer's name and flag emoji. _(caught 121×)_
   - e.g. merged from earlier reviews
 - Make hooks, titles and captions accurate: name the same stat the data uses and don't claim anything the video contradicts. If the biggest value might not win, ask it as a question or clearly frame an upset. For Escape & multiply, don't pair the ring total with a claim that every ring adds balls (the last one adds none). _(caught 106×)_
   - e.g. merged from earlier reviews
-- Compare each title with the last 14 days and change its sentence structure and angle, not just synonyms. Don't reuse a recent template, such as "country list: Pick ..." for the same region or the piece-count and "wooden pieces / country" wording of Will it fit?. _(caught 8×)_
+- Compare each title with the last 14 days and change its sentence structure and angle, not just synonyms. Don't reuse a recent template, such as "country list: Pick ..." for the same region or the piece-count and "wooden pieces / country" wording of Will it fit?. _(caught 9×)_
   - e.g. merged from earlier reviews
-- Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 1×)_
+- Never reuse a melody used in any format in the last 14 days, especially for guess-the-song videos. _(caught 2×)_
   - e.g. merged from earlier reviews
 - Sanity-check dataset values against common knowledge before using them, and never count territories such as Hong Kong or Macau as bordering countries. _(caught 1×)_
   - e.g. The final leaderboard shows China bordering 16 countries; the accepted figure is 14, level with Russia. The 16 appears to come from the dataset counting Hong Kong and Macau as separate countries. China's ball is also sized on that wrong number.
@@ -42,6 +42,8 @@ Rules the reviewer agent learned from bad videos, plus your own. The ideator and
 ## Song string art
 - A guess-the-song hook must say on screen that the viewer is naming a song or tune, for example "How many notes to name this song?". _(caught 1×)_
   - e.g. The hook "How many notes do you need?" is an unfinished question: need for what? The first frames show only a ball in an empty ring, and nothing on screen mentions a song or naming until "THE SONG WAS" at the very end. The title has "to Name It", but the on-screen hook drops it. The recovery plan re
+- Pick a melody that no format has used in the last 14 days. _(caught 1×)_
+  - e.g. The melody is korobeiniki, already used on 2026-12-26 (Song string art), 2026-12-29 (Escape & multiply) and 2026-12-30 (Song string art). The end card reveals the same answer again, so regular viewers have nothing to guess. The recovery plan says to send back any repeated melody.
 
 ## Engine problems (need a code fix, the ideator can't avoid them)
 - [Data showdown] Data showdown zoom must keep every fighter on the platform inside the frame _(seen 4×)_
