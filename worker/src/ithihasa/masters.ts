@@ -6,7 +6,10 @@ import { createReadStream, createWriteStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { config } from '../config.js';
-import { api, enabled } from '../vault.js';
+import { api as once, enabled } from '../vault.js';
+
+/** While ffmpeg cuts an episode for minutes, GitHub closes the idle connection; the next request then fails at once ("fetch failed"). Asked again, it gets a new one. */
+const api: typeof once = async (...a) => { for (let go = 0; ; go++) try { return await once(...a); } catch (e) { if (go >= 3) throw e; await new Promise((d) => setTimeout(d, 1500 * (go + 1))); } };
 
 const TAG = 'ithihasa-films';
 async function release(): Promise<number> {

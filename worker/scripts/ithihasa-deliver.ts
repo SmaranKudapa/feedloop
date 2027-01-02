@@ -112,7 +112,7 @@ async function finalCut(ep: NonNullable<ReturnType<typeof episodeOf>>, st: Chapt
   try {
     const films: string[] = [], scores: string[] = [], thumbs: string[] = [];
     for (const [k, c] of st.entries()) { films.push(await getMaster(c.film!, join(dir, `c${k}.mp4`))); scores.push(await getMaster(c.score!, join(dir, `c${k}.wav`))); const t = join(dir, `t${k}.png`); writeFileSync(t, Buffer.from(await (await fetch(c.thumb!)).arrayBuffer())); thumbs.push(t); }
-    const cut = join_(films, scores, dir), rounds = Number(epic.cuts ?? 0) + 1;
+    const cut = join_(films, scores, dir); await new Promise((d) => setTimeout(d, 2000)); /* nothing else ran while ffmpeg did: connections closed in the meantime are noticed now */ const rounds = Number(epic.cuts ?? 0) + 1;
     const art = Array.isArray(epic.cover) ? epic.cover as { url: string }[] : [], jpg = art[0] ? null : thumbnail(thumbs[0], join(dir, 'thumb.jpg')), key = `${channel.id}/${post.id}-${stamp}`;
     const [master, video_url, thumbnail_url] = await Promise.all([putMaster(cut.video, `${post.id.slice(0, 8)}-episode-${stamp}.mp4`, 'video/mp4'), upload(cut.preview, `${key}.mp4`, 'video/mp4', meta), jpg ? upload(jpg, `${key}.jpg`, 'image/jpeg', meta) : art[0].url]), at = await episodeSlot();
     must(await db.from('posts').update({ status: 'scheduled', locked_by: null, error: null, video_url, thumbnail_url, scheduled_for: at.toISOString(), reviewed_at: new Date().toISOString(), review: null, caption: describe(String(post.caption ?? ''), ep, cut.starts), spec: spec({ chapters: st, starts: cut.starts, master, cuts: rounds, recuts: 0 }) /* every chapter stays until the episode is out: the owner can still send one back (sendBack in film.ts) */ }).eq('id', post.id));
