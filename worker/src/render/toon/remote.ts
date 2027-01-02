@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { config } from '../../config.js';
 import { db } from '../../db.js';
 import { tidy, type Episode } from './film.js';
 
@@ -38,6 +39,27 @@ async function runsOf(postId?: string): Promise<string[]> {
   if (me) await db.from('worker_state').upsert({ key: runsKey(postId), value: [...was.filter((r) => r !== me), me].slice(-8), updated_at: new Date().toISOString() });
   return was.filter((r) => r !== me && /^\d+$/.test(String(r))).slice(-7);
 }
+export interface Job { name: string; conclusion: string | null; completed_at?: string | null; steps?: { name: string; conclusion: string | null }[] }
+/** Which drawing job of a run broke first, and in which step. */
+export function firstFailure(jobs: Job[]): string {
+  const ended = (c: string | null) => !!c && !['success', 'skipped', 'neutral'].includes(c), bad = jobs.filter((j) => j.name.startsWith('toon-') && ended(j.conclusion));
+  if (!bad.length) return 'GitHub shows no failed toon job, so the finished video was missing or could not be handed over in toon-join';
+  // when one of the eight breaks, GitHub cancels the others: the one that broke by itself is the cause
+  const own = (j: Job) => (j.conclusion === 'cancelled' ? 1 : 0), [j, ...rest] = [...bad].sort((a, b) => own(a) - own(b) || String(a.completed_at ?? '').localeCompare(String(b.completed_at ?? '')));
+  const step = j.steps?.find((s) => s.conclusion === 'failure') ?? j.steps?.find((s) => ended(s.conclusion)), outside = j.conclusion !== 'failure' || !step;
+  return `job "${j.name}" ${step ? `broke in step "${step.name}"` : 'broke outside its steps'} (${j.conclusion})${outside ? '; it may have been stopped from outside, by a time limit or a lack of memory' : ''}${rest.length ? `. Also not finished: ${rest.map((r) => r.name).join(', ')}` : ''}`;
+}
+/** Why the last run that was asked to draw this post didn't: the jobs themselves only say "failed". Never throws. */
+async function whyFailed(postId?: string): Promise<string> {
+  try {
+    const id = postId ? (((await db.from('worker_state').select('value').eq('key', runsKey(postId)).maybeSingle()).data as any)?.value as string[] | undefined)?.at(-1) : undefined;
+    if (!id) return 'No reason was saved, and it is not known which run drew it; a job may have been stopped from outside. Look at the toon jobs of the last worker runs on GitHub.';
+    const { token, repo } = config.github, page = `https://github.com/${repo}/actions/runs/${id}`;
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${id}/jobs?per_page=100`, { headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (!r?.ok) return `No reason was saved, and GitHub did not show the jobs (${r ? r.status : 'no answer'}); one may have been stopped from outside. Look at the toon jobs here: ${page}`;
+    return `Last time: ${firstFailure(((await r.json()) as { jobs?: Job[] }).jobs ?? [])}. The full error: ${page}`;
+  } catch (e) { return `No reason was saved, and looking it up failed: ${e instanceof Error ? e.message : e}`; }
+}
 /** Puts the finished video in outDir, or asks for it and throws DrawPause. */
 export async function fetchDrawn(ep: Episode, outDir: string, postId?: string): Promise<void> {
   const name = nameOf(ep), d = await read(name);
@@ -48,7 +70,7 @@ export async function fetchDrawn(ep: Episode, outDir: string, postId?: string): 
   }
   if (d?.status === 'asked' && !lost(d)) throw new DrawPause('Being drawn on eight machines; it is picked up when it is done.');
   const tries = (d?.tries ?? 0) + 1;
-  if (tries > TRIES) { await forgetDrawn(ep); throw new Error(`The drawing machines failed ${TRIES} times. Look at the toon jobs of the last worker runs on GitHub.`); }
+  if (tries > TRIES) { const why = await whyFailed(postId); await forgetDrawn(ep); throw new Error(`The drawing machines failed ${TRIES} times. ${why}`); }
   if (asked) throw new DrawPause('Another episode is being drawn; this one is next.');
   const { error } = await db.from('worker_state').upsert({ key: key(name), value: { status: 'asked', at: new Date().toISOString(), tries } satisfies Drawing, updated_at: new Date().toISOString() }); if (error) throw new Error(`Couldn't ask for the drawing: ${error.message}`);
   const file = process.env.TOON_BRIEF!; mkdirSync(dirname(file), { recursive: true });
