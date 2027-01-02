@@ -3,19 +3,19 @@ type: "reference"
 niche: "2D Simulations"
 source: "scout"
 url: "https://www.tiktok.com/@lashburnia.micronation/video/7723764150396128543"
-views: 1346784
+views: 1390743
 published: "2026-12-26"
-velocity: 9742
-score: 69
+velocity: 9573
+score: 71
 pinned: false
 tags: ["reference","trending"]
 ---
 # World’s SMALLEST COUNTRY | MICRONATION #micronation #geography
 
 - **Link:** https://www.tiktok.com/@lashburnia.micronation/video/7723764150396128543
-- **Views:** 1,346,784
-- **Views/hour:** 9,742
-- **Viral potential:** 69/100
+- **Views:** 1,390,743
+- **Views/hour:** 9,573
+- **Viral potential:** 71/100
 
 ## Why it works / what to take from it
 Found by the scout. Add your take here; the ideator reads it.
