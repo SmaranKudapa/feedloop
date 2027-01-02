@@ -3,6 +3,7 @@
     python3 studio.py film.py look   out.jpg t1 t2 ...   big stills at film times (or shot:seconds, e.g. duel:1.2)
     python3 studio.py film.py check  report.json         measures the film: feet, hands, faces, stillness, timing
     python3 studio.py film.py frames dir part parts      the real frames
+    python3 studio.py film.py speed                      how long the real frames will take, and which shots are slow
     python3 studio.py film.py score  out.wav
 SAY=folder with say.json and the narration."""
 import sys, os, json, copy, importlib.util, time as _time
@@ -382,6 +383,16 @@ def check_shot(film, only, step=1 / 6):
     for k, (d, _, _) in [(only, film.shots[only])]:
         for u in np.arange(.1, max(.15, d - .1), .5): t = float(film.start[k] + u); a = small(t); (a.mean() < 7) and u > .4 and add(k, t, 'black', '', 'the picture is black', 2); (a.reshape(-1, 3).std(0).mean() < 5) and .3 < u < d - .3 and add(k, t, 'blank', '', 'the picture is one flat colour', 2); (np.abs(small(min(t + .25, film.T - .01)) - a).mean() < .05) and add(k, t, 'frozen', '', 'nothing at all moves', 2)
     return F, N
+def _cost(k):
+    """Seconds one frame of shot k takes: one frame to warm up (what stands still is built once), then the middle of three."""
+    film = _F; d = film.shots[k][0]; s = skia.Surface(W, H); c = []
+    for u in (.05, .2, .5, .8): a = _time.time(); s.getCanvas().clear(0); film.frame(s.getCanvas(), float(film.start[k]) + d * u); s.makeImageSnapshot().encodeToData(skia.kJPEG, 97); c.append(_time.time() - a)
+    return sum(c[1:]) / 3
+def speed(film):
+    """Measured with every core busy, like the real drawing."""
+    global _F; _F = film; import multiprocessing as mp; n = os.cpu_count() or 2
+    with mp.get_context('fork').Pool(n) as pool: C = pool.map(_cost, range(len(film.shots)), 1)
+    M = [c * q[0] * FPS / n / 60 for c, q in zip(C, film.shots)]; return dict(minutes=round(sum(M), 1), shots=[dict(shot=film.names[k], frame=round(C[k], 2), minutes=round(M[k], 1)) for k in sorted(range(len(M)), key=lambda k: -M[k])])
 def main(a):
     if SOLID: import solid; solid.on()  # everybody as a true solid, painted flat
     film = Film(a[1]); cmd = a[2]
@@ -393,6 +404,7 @@ def main(a):
     elif cmd == 'sheet': n = int(a[4]); sheet(film, [film.T * (i + .5) / n for i in range(n)], a[3], int(a[5]) if len(a) > 5 else 8)
     elif cmd == 'look': sheet(film, [film.time(x) for x in a[4:]], a[3], min(3, len(a) - 4), 1500 if len(a) > 5 else 760)
     elif cmd == 'check': r = check(film, a[3]); print(json.dumps(dict(seconds=r['seconds'], measured=r['measured'], findings=len(r['findings']))))
+    elif cmd == 'speed': print('SPEED ' + json.dumps(speed(film)))
     elif cmd == 'frames':
         part, parts = int(a[4]), int(a[5]); os.makedirs(a[3], exist_ok=True); s = skia.Surface(W, H)
         a_, b_ = map(int, os.environ.get('SPAN', f'0:{int(film.T * FPS)}').split(':'))  # SPAN=from:to draws only these frames
