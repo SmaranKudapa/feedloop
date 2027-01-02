@@ -146,7 +146,9 @@ export async function readKept(channel: Channel, post: Post, spec: SimSpec): Pro
   } catch (x) { await run.fail(x); throw x; }
 }
 /** The title without the series and number the writer may have put behind it: the code adds them. */
-const bare = (t: string, series: string) => t.split(/\s*[|·]\s*/).filter((x, i) => !i || !(x.toLowerCase().includes(series.toLowerCase()) || /\bep(isode)?\.? ?\d+/i.test(x))).join(' | ').trim();
+const bare = (t: string, series: string) => { const all = t.split(/\s*[|·]\s*/), own = all.filter((x) => !(x.toLowerCase().includes(series.toLowerCase()) && x.length < series.length + 14 || /^(ep(isode)?\.? ?)?\d+$/i.test(x.trim()))); return (own.length ? own : all).join(' | ').trim(); };
+/** An episode is called "Mahabharata Episode 1 | Why Did This King Burn Every Snake Alive?" (the owner, Jan 2 2027). */
+export const episodeTitle = (title: string, series: string, part: number) => `${series} Episode ${part} | ${bare(title, series)}`.slice(0, 98);
 export async function planIthihasa(channel: Channel, post: Post, run: Run, redo?: { idea: Idea; spec: SimSpec; problems: string }): Promise<{ idea: Idea; spec: SimSpec }> {
   if (isEpisodePost(post.spec)) return planEpisode(channel, post, run);
   if (config.llmProvider !== 'claude-code') throw new Error(`${channel.name} checks its stories in the source texts on the web, which only works through Claude Code (CLAUDE_CODE_OAUTH_TOKEN).`);
@@ -271,7 +273,7 @@ ${voicesText(before)}
   // who speaks with which voice, fixed here: the cast and earlier parts win over what the script chose
   plan.speakers = [...new Set(plan.chapters.flatMap((c) => c.lines.map((l) => person(l.who))))].filter((x) => x !== NARRATOR).map((who) => ({ who, voice: voiceOf(who, d.plan.speakers, before) ?? 'steady' }));
   const record = await writeRecord({ series: s.title, part, key: here.part?.key ?? '', title: d.title, script: `${episodeText(plan)}\nLook: ${plan.look}\nReturning object: ${plan.motif}\nThe next part answers: ${plan.next}`, past: here.past, meta });
-  const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = `${bare(d.title, s.title)} | ${s.title} Ep. ${part}`.slice(0, 98);
+  const later = plan.sources.some((x) => x.status === 'later telling') ? '\nSome details come from later tellings.' : '', title = episodeTitle(d.title, s.title, part);
   const idea = { title, concept: plan.story, why_viral: d.why_viral, caption: `${d.caption}${later}`, hashtags: d.hashtags, predicted_score: d.predicted_score, voiceover: '' } as unknown as Idea;
   const spec = { template: FORMAT_EPISODE, hook: d.hook, durationSec: Math.round(episodeSeconds(plan)), competitors: [], palette: {}, params: {}, sound: { root: 62 }, twist: { kind: 'none', banner: '' }, seed: Math.floor(Math.random() * 1e9), custom: { title, ithihasa: { episode: true, series: s.title, plan, voice: set.voice ?? 'gentle', speed: set.speed ?? 0.75, checked: true, chapters: plan.chapters.map(() => ({})), record: { ...record, voices: plan.speakers } } } } as unknown as SimSpec;
   return { idea: { ...idea, spec } as Idea, spec };
