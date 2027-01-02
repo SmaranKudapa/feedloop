@@ -139,6 +139,12 @@ export function explain(a: Ability): string {
 }
 const PASSIVE_WHAT: Record<string, string> = { regen: 'slowly heals', armor: 'takes less damage', thorns: 'hurts attackers', haste: 'extra fast', growth: 'slowly grows' };
 
+/** A fight is calm until at least CALM_HP of damage has landed since the last time it counted: a 2 HP bump doesn't end a dry
+ *  spell. Fighters close in on each other when it gets calm, and the tuner avoids fights calm for over CALM_OK s. */
+const CALM_HP = 4, CALM_OK = 3.5;
+/** An aura around the caster waits this long (s) for an enemy to come close before it goes off anyway. */
+const AURA_WAIT = 1.6;
+
 /** Heal and drain can lift HP above the starting 100, up to this multiple. */
 const OVERHEAL = 1.5;
 export const MODE_OF_TEMPLATE: Record<string, MathMode> = { math_duel: 'duel', math_tournament: 'duel', math_boss: 'boss', math_ffa: 'ffa' };
@@ -158,6 +164,7 @@ export class MathDuel extends Sim {
   shake = 0;
   bg: Canvas | null = null;
   leader = -1; leadChanges = 0;
+  calmFrom = 0; calmDmg = 0; longestCalm = 0; // see CALM_HP
   winnerEnt: Ent | null = null;
   bracket: Bracket | null;
   stage: string;
@@ -231,6 +238,8 @@ export class MathDuel extends Sim {
 
   private tick(dt: number) {
     const t = this.t;
+    // nobody has been hurt for a while: the fighters turn toward each other harder, so close-range attacks get to land
+    const closeIn = 3.2 * clamp((t - this.calmFrom - 1.2) / 1.3, 0, 1);
     // ---- movement
     for (const e of this.ents) {
       if (!e.alive) continue;
@@ -246,7 +255,7 @@ export class MathDuel extends Sim {
       const want = e.speed * (e.dashT > 0 ? e.dashMult : 1);
       if (tg) {
         const dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy) || 1;
-        const k = e.owner ? 5 : e.dashT > 0 ? 8 : 0.35;
+        const k = e.owner ? 5 : e.dashT > 0 ? 8 : 0.35 + closeIn;
         e.vx += (dx / d) * want * k * dt; e.vy += (dy / d) * want * k * dt;
       }
       const sp = Math.hypot(e.vx, e.vy) || 1;
@@ -295,6 +304,7 @@ export class MathDuel extends Sim {
         if (e.cds[k] > 0) return;
         const tg = this.target(e);
         if (!tg) return;
+        if (a.type === 'zone' && a.on === 'self' && e.cds[k] > -AURA_WAIT && Math.hypot(tg.x - e.x, tg.y - e.y) > (a.r ?? 130) + tg.r + 40) return; // hold the aura until someone is near
         if (a.type === 'heal' && e.hp > e.maxHp * 0.75) { e.cds[k] = 0.5; return; }
         this.cast(e, a, k, tg);
         e.cds[k] = a.cd * this.rng.range(0.9, 1.15);
@@ -410,6 +420,7 @@ export class MathDuel extends Sim {
     if (e.boss) amt *= 1;
     if (amt <= 0) return;
     e.hp -= amt; e.flash = 1;
+    if (!e.owner && (this.calmDmg += amt) >= CALM_HP) this.endCalm();
     if (e.ball?.passive?.type === 'thorns' && att && att.alive && att !== e) { att.hp -= amt * e.ball.passive.value * 0.5; if (att.hp <= 0) this.kill(att, e); }
     const shown = Math.max(1, Math.round(amt));
     this.pop(x + this.rng.range(-14, 14), y - 10, `${shown}`, att?.color ?? INK, 30 + Math.min(34, shown * 1.6));
@@ -417,6 +428,8 @@ export class MathDuel extends Sim {
     if (amt >= 12 && !e.owner) this.shake = Math.max(this.shake, 0.18);
     if (e.hp <= 0) this.kill(e, att);
   }
+
+  private endCalm() { this.longestCalm = Math.max(this.longestCalm, this.t - this.calmFrom); this.calmFrom = this.t; this.calmDmg = 0; }
 
   private kill(e: Ent, by: Ent | null) {
     if (!e.alive) return;
@@ -436,6 +449,7 @@ export class MathDuel extends Sim {
     if (teams.size <= 1) {
       const w = this.mains.find((e) => e.alive) ?? null;
       this.winnerEnt = w;
+      this.endCalm();
       this.measure('math_finished', 'fight ends with a knockout before time runs out', true);
       this.finish(w?.comp ?? null, w ? `${plainMath(w.sym)} wins (${Math.max(1, Math.ceil(w.hp))} HP left)` : 'Nobody survived');
     }
@@ -454,6 +468,7 @@ export class MathDuel extends Sim {
 
   private pop(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless) return;
+    x = clamp(x, ARX + 40, ARX + ARS - 40); y = clamp(y, ARY + 110, ARY + ARS - 30); // it rises 70 px: stay inside the arena
     // stack numbers that land on top of each other (and keep them clear of the move chips above balls)
     for (let k = 0; k < 6 && this.pops.some((p) => this.t - p.t0 < 0.5 && Math.abs(p.x - x) < 48 && Math.abs(p.y - y) < 36); k++) y -= 38;
     this.pops.push({ x, y, t0: this.t, text, color, size });
@@ -694,7 +709,11 @@ export class MathDuel extends Sim {
         const cnt = a.count ?? 3;
         for (let i = 0; i < cnt; i++) {
           const [sx, sy] = this.sat(f, i, cnt);
-          for (const o of enemies) if (Math.hypot(o.x - sx, o.y - sy) < o.r + 13 && this.canHit(`f${f.uid}`, o, 0.45)) this.hurt(o, f.dmg, e, sx, sy);
+          for (const o of enemies) if (Math.hypot(o.x - sx, o.y - sy) < o.r + 13 && this.canHit(`f${f.uid}`, o, 0.45)) {
+            // the number pops on the far side of the ball that was hit, clear of the satellites (they can carry digits)
+            const d = Math.hypot(o.x - e.x, o.y - e.y) || 1;
+            this.hurt(o, f.dmg, e, o.x + ((o.x - e.x) / d) * (o.r + 26), o.y + ((o.y - e.y) / d) * (o.r + 26));
+          }
           for (const p of this.proj) if (p.owner.team !== e.team && Math.hypot(p.x - sx, p.y - sy) < p.r + 13) p.alive = false;
         }
         break;
@@ -1054,10 +1073,12 @@ export class MathDuel extends Sim {
     if (!e.owner && this.t - e.labelT < 1.1 && !this.finished) {
       const k = clamp((this.t - e.labelT) / 0.15, 0, 1), fade = clamp((1.1 - (this.t - e.labelT)) / 0.25, 0, 1);
       ctx.save(); ctx.globalAlpha = fade; ctx.font = '800 26px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      const tw = ctx.measureText(e.label).width + 26, y = e.y - e.r - 14 - 10 * k;
-      ctx.fillStyle = 'rgba(9,12,19,0.82)'; ctx.beginPath(); ctx.roundRect(e.x - tw / 2, y - 36, tw, 38, 10); ctx.fill();
+      const tw = ctx.measureText(e.label).width + 26, up = e.y - e.r - 14 - 10 * k;
+      // always whole inside the arena: slides along the side walls, goes under the ball at the top wall
+      const x = clamp(e.x, ARX + tw / 2 + 10, ARX + ARS - tw / 2 - 10), y = up - 36 < ARY + 10 ? e.y + e.r + 50 + 10 * k : up;
+      ctx.fillStyle = 'rgba(9,12,19,0.82)'; ctx.beginPath(); ctx.roundRect(x - tw / 2, y - 36, tw, 38, 10); ctx.fill();
       ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = e.color; ctx.fillText(e.label, e.x, y - 5);
+      ctx.fillStyle = e.color; ctx.fillText(e.label, x, y - 5);
       ctx.restore();
     }
   }
@@ -1250,12 +1271,12 @@ export function runHeadless(spec: SimSpec, seed: number, scale: number, bal: num
   const dt = 1 / 240, cap = spec.durationSec + 0.5;
   while (sim.t < cap && !sim.finished) sim.step(dt);
   const w = sim.winnerEnt;
-  return { finished: sim.finished && sim.qa.math_finished?.hit === 1, endT: sim.finished ? sim.finishT : Infinity, hpFrac: w ? w.hp / w.maxHp : 0, lead: sim.leadChanges, winner: w ? sim.mains.indexOf(w) : -1 };
+  return { finished: sim.finished && sim.qa.math_finished?.hit === 1, endT: sim.finished ? sim.finishT : Infinity, hpFrac: w ? w.hp / w.maxHp : 0, lead: sim.leadChanges, calm: sim.longestCalm, winner: w ? sim.mains.indexOf(w) : -1 };
 }
 
 /**
  * Picks the seed and damage scale that make the best fight: ends at ~80% of durationSec by knockout, the
- * winner is low on HP, and the lead changes hands. Cached per spec.
+ * winner is low on HP, the lead changes hands, and HP never stands still for long. Cached per spec.
  */
 export function tuneMath(spec: SimSpec) {
   const key = tuneKey(spec);
@@ -1268,6 +1289,7 @@ export function tuneMath(spec: SimSpec) {
     if (r.hpFrac > 0.3) s -= (r.hpFrac - 0.3) * 6;
     if (r.hpFrac < 0.03) s -= 0.4;
     s += Math.min(3, r.lead) * 0.25;
+    if (r.calm > CALM_OK) s -= (r.calm - CALM_OK) * 0.8; // HP has to keep moving
     return s;
   };
   // damage scale: find the scale that lands the typical fight near the goal, then pick the best seed
